@@ -7,27 +7,30 @@
 </style></head><body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol><symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol><symbol id="fork" viewBox="0 0 24 24"><path d="M8 3v7a4 4 0 0 0 8 0V3m-4 11v7"/></symbol><symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol></svg>
 <header><nav class="wrap"><div class="brand"><svg class="logo" viewBox="0 0 36 40" aria-hidden="true"><path fill="#272a23" d="M18 2C9 2 2 5 2 12c0 9 11 25 16 26 5-1 16-17 16-26C34 5 27 2 18 2Z"/><g fill="none" stroke="#c2ed6a" stroke-width="2.6" stroke-linecap="round"><path d="M9 12h18M11 17h14M14 22h8"/></g></svg>Picktone</div><button id="help" class="help"><span class="question" aria-hidden="true">?</span>How to tune</button></nav></header>
-<main class="wrap"><div class="intro"><div><h1>Guitar tuner<span>.</span></h1><p>Standard tuning for six-string guitar.</p></div><span class="cal"><svg class="ico"><use href="#fork"/></svg>A4 = 440 Hz</span></div>
+<main class="wrap"><div class="intro"><div><h1>Guitar tuner<span>.</span></h1><p>Tune by ear or find the nearest note with your mic.</p></div><span class="cal"><svg class="ico"><use href="#fork"/></svg>A4 = 440 Hz</span></div>
 <section class="unit" aria-label="Live guitar tuner"><div class="hardware"><span class="small"><span class="led" id="led"></span>Pitch meter</span><div class="vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-<div class="lcd"><div class="readout"><div class="notearea"><div id="cap" class="caption">Reference</div><div class="note" id="note">E<sub>2</sub></div><div id="hz" class="hz">82.41 Hz</div></div><div class="meter"><svg viewBox="0 0 320 92" aria-label="Pitch deviation in cents"><g id="ticks"></g><g id="needle" style="display:none" fill="#24331b"><path d="M160 16l-2 47h4z"/><circle cx="160" cy="64" r="3.5"/></g><g text-anchor="middle"><text x="27" y="82">−50</text><text x="160" y="88">0</text><text x="293" y="82">+50</text></g></svg><div id="tuning" class="tuning">Microphone off</div></div></div><div class="strip"><span id="status" role="status">Start the mic to tune a string.</span><span class="signal" id="signal" aria-hidden="true"></span></div></div>
-<div class="controls"><button id="listen" class="btn primary"><svg class="ico"><use href="#mic"/></svg><span>Start microphone</span></button><button id="tone" class="btn ref"><svg class="ico"><use href="#speaker"/></svg><span>Play reference</span></button><span class="screws" aria-hidden="true"><i></i><i></i></span></div></section>
-<section class="strings"><div class="selector"><h2>Guitar strings</h2><button id="auto" class="auto" aria-pressed="true"><span class="dot"></span>Auto-detect</button></div><div class="keys" id="keys"></div><p class="hint">Tap a string to lock the tuner to that note.</p></section><div class="foot"><svg class="ico"><use href="#lock"/></svg>Microphone audio stays on your device.</div></main>
-<dialog id="guide"><h2>How to tune</h2><ol><li>Tap <b>Start microphone</b> and allow microphone access on your phone.</li><li>Mute the other strings and pluck one open string. Let it ring while the meter settles.</li><li>If it reads <b>flat</b>, tighten that string slightly. If it reads <b>sharp</b>, loosen it slightly. Pluck again until the meter reads <b>In tune</b>.</li><li>If a string is far out of tune, tap its card first. String 6 is the thickest (low E), and string 1 is the thinnest (high E). <b>Play reference</b> lets you hear the selected note.</li></ol><form method="dialog"><button class="btn primary">Got it</button></form></dialog>
+<div class="lcd"><div class="readout"><div class="notearea"><div id="cap" class="caption">Input note</div><div class="note" id="note">–</div><div id="hz" class="hz">— Hz</div></div><div class="meter"><svg viewBox="0 0 320 92" aria-label="Pitch deviation in cents"><g id="ticks"></g><g id="needle" style="display:none" fill="#24331b"><path d="M160 16l-2 47h4z"/><circle cx="160" cy="64" r="3.5"/></g><g text-anchor="middle"><text x="27" y="82">−50</text><text x="160" y="88">0</text><text x="293" y="82">+50</text></g></svg><div id="tuning" class="tuning">Microphone off</div></div></div><div class="strip"><span id="status" role="status">Start the mic to tune a string.</span><span class="signal" id="signal" aria-hidden="true"></span></div></div>
+<div class="controls"><button id="listen" class="btn primary"><svg class="ico"><use href="#mic"/></svg><span>Start microphone</span></button><button id="tone" class="btn ref" title="Play reference tone"><svg class="ico"><use href="#speaker"/></svg><span>Play A4</span></button><span class="screws" aria-hidden="true"><i></i><i></i></span></div></section>
+<section class="strings"><div class="selector"><h2>Guitar strings</h2><button id="auto" class="auto" aria-pressed="true"><span class="dot"></span>Auto-detect</button></div><div class="keys" id="keys"></div><p class="hint">Auto-detect follows the nearest note. Tap a string to lock onto it.</p></section><div class="foot"><svg class="ico"><use href="#lock"/></svg>Microphone audio stays on your device.</div></main>
+<dialog id="guide"><h2>How to tune</h2><ol><li>Tap <b>Start microphone</b> and allow microphone access on your phone.</li><li>Pluck one string at a time. Auto-detect shows the nearest note, including when you use a capo.</li><li>If it reads <b>flat</b>, tighten that string slightly. If it reads <b>sharp</b>, loosen it slightly. Pluck again until the meter reads <b>In tune</b>.</li><li>If a string is far out of tune, tap its card first. String 6 is the thickest (low E), and string 1 is the thinnest (high E). Tap <b>Auto-detect</b> to release the lock. The reference button plays the locked or last detected note, or A4 before the first reading.</li></ol><form method="dialog"><button class="btn primary">Got it</button></form></dialog>
 <script id="pitch-engine">
-const guitarStrings = [40,45,50,55,59,64].map((midi,i)=>({
-  name:['E','A','D','G','B','E'][i], octave:Math.floor(midi/12)-1, hz:440*2**((midi-69)/12)
-}));
+const noteNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+function noteFromMidi(midi){
+  return {name:noteNames[midi%12], octave:Math.floor(midi/12)-1, hz:440*2**((midi-69)/12)};
+}
+const guitarStrings = [40,45,50,55,59,64].map(noteFromMidi);
+const concertA = noteFromMidi(69);
 const centsBetween=(hz,target)=>1200*Math.log2(hz/target);
-function nearestString(hz){
-  return guitarStrings.reduce((best,s,i)=>Math.abs(centsBetween(hz,s.hz))<Math.abs(centsBetween(hz,guitarStrings[best].hz))?i:best,0);
+function nearestNote(hz){
+  return noteFromMidi(Math.round(69+12*Math.log2(hz/440)));
 }
 // YIN's normalized difference selects the first sufficiently periodic lag.
 // Interpolate the local difference minimum for sub-sample period resolution.
 function makeDetector(length,sampleRate){
-  const step=Math.max(1,Math.floor(sampleRate/12000)),rate=sampleRate/step;
-  const data=new Float32Array(Math.floor(length/step)), maxLag=Math.ceil(rate/58);
+  const step=Math.max(1,Math.round(sampleRate/24000)),rate=sampleRate/step;
+  const data=new Float32Array(Math.floor(length/step)), maxLag=Math.ceil(rate/48);
   const diff=new Float64Array(maxLag+2), norm=new Float64Array(maxLag+2);
-  const count=data.length-maxLag-1, minLag=Math.max(2,Math.floor(rate/440));
+  const count=data.length-maxLag-1, minLag=Math.max(2,Math.floor(rate/1500));
   return function detect(input){
     let energy=0,mean=0;
     for(let i=0;i<data.length;i++){
@@ -47,7 +50,7 @@ function makeDetector(length,sampleRate){
         const a=diff[p-1],b=diff[p],c=diff[lag],den=2*(a+c-2*b);
         const delta=den?Math.max(-.5,Math.min(.5,(a-c)/den)):0;
         const hz=rate/(p+delta);
-        return {hz:hz>=58&&hz<=440?hz:null,level};
+        return {hz:hz>=48&&hz<=1500?hz:null,level};
       }
     }
     return {hz:null,level};
@@ -58,42 +61,48 @@ function makeDetector(length,sampleRate){
 'use strict';
 const el=id=>document.getElementById(id), listen=el('listen'), tone=el('tone');
 const audioClass=window.AudioContext||window.webkitAudioContext;
-let active=0,automatic=true,listening=false,pending=false,epoch=0;
+let lockedString=null,detectedNote=null;
+let listening=false,pending=false,epoch=0;
 let audio=null,stream=null,source=null,analyser=null,frame=null,clock=0;
 let oscillator=null,toneEpoch=0,tonePending=false,releaseAt=0,history=[],lastGood=0,lastTick=0;
 const fmt=s=>s.name+'<sub>'+s.octave+'</sub>';
 function setStatus(message){if(el('status').textContent!==message)el('status').textContent=message}
 function keys(){
   [...el('keys').children].forEach((btn,i)=>{
-    btn.classList.toggle('chosen',i===active);
-    btn.setAttribute('aria-pressed',String(i===active&&!automatic));
+    btn.classList.toggle('chosen',i===lockedString);
+    btn.setAttribute('aria-pressed',String(i===lockedString));
   });
-  el('auto').setAttribute('aria-pressed',automatic);
+  el('auto').setAttribute('aria-pressed',String(lockedString===null));
+}
+function referenceNote(){return guitarStrings[lockedString] ?? detectedNote ?? concertA}
+function updateToneLabel(){
+  const s=referenceNote();
+  tone.querySelector('span').textContent=oscillator?'Stop reference':'Play '+s.name+s.octave;
 }
 function resetDisplay(message){
-  const s=guitarStrings[active],showRef=!!oscillator||!listening||!automatic;
+  const s=referenceNote(),showRef=!!oscillator||lockedString!==null;
   el('cap').textContent=showRef?'Reference':'Input note';
   el('note').innerHTML=showRef?fmt(s):'–';
   el('hz').textContent=showRef?s.hz.toFixed(2)+' Hz':'— Hz';
   el('needle').style.display='none';
   el('tuning').textContent=oscillator?'Reference tone':listening?'Listening…':'Microphone off';
-  setStatus(message || (oscillator?'Playing '+s.name+s.octave+' reference.':listening?'Pluck one open string.':'Start the mic to tune a string.'));
+  setStatus(message || (oscillator?'Playing '+s.name+s.octave+' reference.':listening?'Pluck one string.':'Start the mic to tune a string.'));
 }
 function clearReadings(){history=[];lastGood=0;setLevel(0)}
 function setLevel(level){
   const qty=Math.min(9,Math.max(0,Math.ceil(2*Math.log2(1+level*130))));
   [...el('signal').children].forEach((bar,i)=>bar.classList.toggle('lit',i<qty));
 }
-function select(i){
-  stopTone();active=i;automatic=false;keys();clearReadings();resetDisplay();
+function setLockedString(i){
+  stopTone();lockedString=i;detectedNote=null;keys();updateToneLabel();clearReadings();resetDisplay();
 }
 guitarStrings.forEach((s,i)=>{
   const btn=document.createElement('button');btn.className='key';btn.style.setProperty('--w',(6-i)+'px');
   btn.setAttribute('aria-label','Lock string '+(6-i)+', '+s.name+s.octave+', '+s.hz.toFixed(2)+' hertz');
   btn.innerHTML='<span class="kn">String '+(6-i)+'</span><span class="keynote">'+fmt(s)+'</span><span class="wire"></span><span class="keyhz">'+s.hz.toFixed(2)+' Hz</span>';
-  btn.onclick=()=>select(i);el('keys').append(btn);
+  btn.onclick=()=>setLockedString(i);el('keys').append(btn);
 });
-el('auto').onclick=()=>{stopTone();automatic=!automatic;keys();clearReadings();resetDisplay()};
+el('auto').onclick=()=>{if(lockedString!==null)setLockedString(null)};
 el('help').onclick=()=>el('guide').showModal();
 el('guide').onclick=e=>{if(e.target===el('guide') && !e.target.matches(':hover'))el('guide').close()};
 for(let i=0;i<9;i++){const bar=document.createElement('i');bar.style.height=(4+i)+'px';el('signal').append(bar)}
@@ -103,11 +112,11 @@ for(let i=-25;i<=25;i++){
   const point=r=>[160+r*Math.sin(angle),244-r*Math.cos(angle)].join(' ');
   marks+='<path d="M'+point(225)+' L'+point(225-(i===0?20:major?14:7))+'" stroke="'+(i===0?'#283d1d':'#667653')+'" stroke-width="'+(major?2.5:1.5)+'"/>';
 }
-el('ticks').innerHTML=marks;keys();
+el('ticks').innerHTML=marks;keys();updateToneLabel();
 function stopTone(){
   toneEpoch++;tonePending=false;
   if(oscillator){const previous=oscillator;oscillator=null;try{previous.stop()}catch{} previous.disconnect();releaseAt=performance.now()+400;}
-  tone.querySelector('span').textContent='Play reference';tone.setAttribute('aria-pressed','false');
+  updateToneLabel();tone.setAttribute('aria-pressed','false');
 }
 async function readyAudio(){
   if(!audioClass)throw Error('unsupported');
@@ -120,19 +129,22 @@ tone.onclick=async()=>{
   const id=++toneEpoch;tonePending=true;
   try{
     const ctx=await readyAudio();if(id!==toneEpoch)return;
-    tonePending=false;const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime,s=guitarStrings[active];
+    tonePending=false;const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime,s=referenceNote();
     osc.type='triangle';osc.frequency.value=s.hz;
     gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.14,now+.03);
     gain.gain.exponentialRampToValueAtTime(.075,now+1.5);gain.gain.exponentialRampToValueAtTime(.0001,now+2);
     osc.connect(gain);gain.connect(ctx.destination);oscillator=osc;
-    osc.onended=()=>{gain.disconnect();osc.disconnect();if(oscillator===osc){oscillator=null;releaseAt=performance.now()+400;tone.querySelector('span').textContent='Play reference';tone.setAttribute('aria-pressed','false');resetDisplay()}};
-    osc.start();osc.stop(now+2);clearReadings();resetDisplay();tone.querySelector('span').textContent='Stop reference';tone.setAttribute('aria-pressed','true');
+    osc.onended=()=>{gain.disconnect();osc.disconnect();if(oscillator===osc){oscillator=null;releaseAt=performance.now()+400;updateToneLabel();tone.setAttribute('aria-pressed','false');resetDisplay()}};
+    osc.start();osc.stop(now+2);clearReadings();resetDisplay();updateToneLabel();tone.setAttribute('aria-pressed','true');
   }catch{if(id===toneEpoch){stopTone();resetDisplay('Audio playback is unavailable in this browser.')}}
 };
 function showReading(hz){
-  if(automatic){const candidate=nearestString(hz);if(candidate!==active){active=candidate;keys()}}
-  const s=guitarStrings[active],c=centsBetween(hz,s.hz),rounded=Math.round(c);
-  el('cap').textContent='String '+(6-active);el('note').innerHTML=fmt(s);el('hz').textContent=hz.toFixed(2)+' Hz';
+  const chromatic=lockedString===null;
+  const s=chromatic?nearestNote(hz):guitarStrings[lockedString];
+  if(chromatic && detectedNote?.hz!==s.hz){detectedNote=s;updateToneLabel()}
+  const c=centsBetween(hz,s.hz),rounded=Math.round(c);
+  el('cap').textContent=chromatic?'Input note':'String '+(6-lockedString);
+  el('note').innerHTML=fmt(s);el('hz').textContent=hz.toFixed(2)+' Hz';
   const needle=el('needle');needle.style.display='';needle.setAttribute('transform','rotate('+Math.max(-36,Math.min(36,c*.72))+' 160 244)');
   el('tuning').textContent=(rounded>0?'+':'')+rounded+' ¢ · '+(Math.abs(c)<=5?'In tune':c<0?'Flat':'Sharp');
   setStatus(Math.abs(c)<=5?'In tune. Pluck the next string.':c<0?'Tighten the string slightly.':'Loosen the string slightly.');
