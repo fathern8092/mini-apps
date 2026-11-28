@@ -41,6 +41,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #frame video,#frame img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
 #frame::after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:17px 2px;border-inline:2px solid #ffffff80}
 #cameraDialog .primary{margin-top:.5rem}#settings .wide{margin-top:.75rem}.danger{color:var(--red)}.deleteActions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}#deleteMessage{margin-top:.5rem}
+.collector{margin:.6rem 0;padding:.45rem .65rem;border-left:3px solid #748c70;background:#e8ecdf;border-radius:3px;font-size:.87rem;line-height:1.45}.collector p{margin:0}.collector strong{font-variant-numeric:tabular-nums}.collector a{color:inherit}
 </style></head>
 <body><main>
 <header><h1>Sleeve<i>note</i></h1><button id="settingsButton">Settings</button></header>
@@ -170,7 +171,7 @@ function display(data,key,thumb) {
   renderNames(data);
   $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
   $("resultYear").replaceChildren();
-  if (key != null) { $("resultYear").append(yearSlot(key)); queueYear(key); }
+  if (key != null) { $("resultYear").append(yearSlot(key),collectorSlot(key)); queueYear(key); }
   $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
@@ -246,7 +247,7 @@ async function correctSearch(key,details,candidate) {
         fillCatalogueNames(data,candidate.title);
       }
       updated = {...row,data,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
-        originalRelease:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
+        originalRelease:null,community:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
       store.put(updated,key);
     };
   });
@@ -397,6 +398,18 @@ async function catalogueJSON(url, interval, signal, token = read("discogsToken")
   }
   try { return await response.json(); }
   catch { signal?.throwIfAborted(); throw fail(provider + " returned an unreadable response.",15000); }
+}
+const detailsCache = new Map();
+async function discogsDetails(kind,id,signal) {
+  signal?.throwIfAborted();
+  const path = "/" + kind + "/" + id, cached = detailsCache.get(path);
+  if (cached && Date.now() < cached.expires) return cached.value;
+  const value = await catalogueJSON(discogsAPI + path,2500,signal);
+  if (value) {
+    if (detailsCache.size >= 16) detailsCache.delete(detailsCache.keys().next().value);
+    detailsCache.set(path,{value,expires:Date.now()+300000});
+  }
+  return value;
 }
 function nameParts(value) {
   const text = (value || "").normalize("NFKC");
@@ -577,9 +590,9 @@ async function pressingPrice(id, basis, edition) {
   return {state:"listed",...meta,amount:price.value,currency:price.currency,count};
 }
 async function priceForMaster(masterId,tried) {
-  const master = await catalogueJSON(discogsAPI + "/masters/" + masterId,2500);
+  const master = await discogsDetails("masters",masterId);
   if (Number.isSafeInteger(master?.main_release) && master.main_release > 0 && !tried.has(String(master.main_release))) {
-    const release = await catalogueJSON(discogsAPI + "/releases/" + master.main_release,2500);
+    const release = await discogsDetails("releases",master.main_release);
     if (release?.formats?.some(f => f.name === "Vinyl")) {
       return pressingPrice(String(master.main_release),"reference",[release.country,release.year].filter(Boolean).join(" · "));
     }
@@ -595,7 +608,7 @@ async function findPrice(row,hints,reportAlbum = () => {},suggestions = []) {
     const id = String(selected);
     let vinyl = id === known;
     if (!vinyl) {
-      const release = await catalogueJSON(discogsAPI + "/releases/" + id,2500);
+      const release = await discogsDetails("releases",id);
       vinyl = release?.formats?.some(f => f.name === "Vinyl");
       if (vinyl) {
         hints.discogs = discogsThumb(release);
@@ -666,6 +679,98 @@ function discogsThumb(release) {
   return typeof url === "string" && /^https:\/\/i\.discogs\.com\//.test(url) ? url : "";
 }
 const coverJobs = new Set(), yearJobs = new Set();
+function collectorSlot(key,info) {
+  const box = document.createElement("div"); box.className = "collector"; box.dataset.collectorKey = key;
+  renderCommunity(box,info); return box;
+}
+function renderCommunity(box,info) {
+  box.replaceChildren();
+  box.hidden = !(info?.counts || info?.rating);
+  if (box.hidden) return;
+  const line = (url,label,value) => {
+    const p = document.createElement("p"), link = document.createElement("a"), strong = document.createElement("strong");
+    link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = label;
+    strong.textContent = value; p.append(link," · ",strong); box.append(p);
+  };
+  if (info.counts) {
+    const {have,want,scope,id} = info.counts;
+    const counts = [];
+    if (have != null) counts.push(have.toLocaleString() + " in collections");
+    if (want != null) counts.push(want.toLocaleString() + " on wantlists");
+    line("https://www.discogs.com/" + scope + "/" + id,scope === "master" ? "Discogs · all editions" : "Discogs · reference edition",counts.join(" · "));
+  }
+  if (info.rating) {
+    const {average,count,id} = info.rating;
+    line("https://www.discogs.com/release/" + id,"Discogs edition rating",count ?
+      average.toFixed(2) + "/5 · " + count.toLocaleString() + (count === 1 ? " rating" : " ratings") : "No ratings yet");
+  }
+}
+function collectorRefs(row) {
+  const album = row.data.discogsAlbum;
+  const release = (!row.priceRelease && releaseID(row.price?.source)) || releaseID(row.data.source) ||
+    (album?.type === "release" && album.id) || null;
+  const master = (album?.type === "master" && album.id) || row.artHints?.masterId || null;
+  return {release,master,key:[release,master].join("/")};
+}
+function collectorCounts(raw,scope,id) {
+  const number = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+  const have = number(raw?.have), want = number(raw?.want);
+  return have == null && want == null ? null : {scope,id,have,want};
+}
+async function loadCommunity(key,row,signal) {
+  const refs = collectorRefs(row);
+  if (!refs.release && !refs.master) return;
+  let info = row.community?.key === refs.key ? row.community : null;
+  if (!info || info.retryAt <= Date.now()) {
+    let releaseId = refs.release, masterId = refs.master, release, master, failed = false;
+    let counts = info?.counts || null, rating = info?.rating || null;
+    try {
+      if (!releaseId && masterId) {
+        master = await discogsDetails("masters",masterId,signal);
+        releaseId = master?.main_release;
+      }
+      if (releaseId) {
+        release = await discogsDetails("releases",releaseId,signal);
+        masterId ||= release?.master_id;
+        const raw = release?.community, votes = raw?.rating;
+        if (Number.isSafeInteger(votes?.count) && votes.count >= 0 &&
+            (votes.count === 0 || (Number.isFinite(votes.average) && votes.average >= 1 && votes.average <= 5))) {
+          rating = {id:releaseId,count:votes.count,average:votes.average};
+        }
+        if (counts?.scope !== "master") counts = collectorCounts(raw,"release",releaseId) || counts;
+      }
+    } catch { signal.throwIfAborted(); failed = true; }
+    if (masterId) {
+      try {
+        const artist = master?.artists?.[0]?.name || release?.artists?.[0]?.name || row.data.artist || row.data.artistOriginal;
+        const title = master?.title || release?.title || row.data.album || row.data.albumOriginal;
+        const query = new URLSearchParams({type:"master",release_title:title,per_page:"25"});
+        if (artist) query.set("artist",artist);
+        const page = await catalogueJSON(discogsAPI + "/database/search?" + query,2500,signal);
+        const match = page?.results?.find(item => item.type === "master" && item.id === Number(masterId));
+        counts = collectorCounts(match?.community,"master",masterId) || counts;
+      } catch { signal.throwIfAborted(); failed = true; }
+    }
+    signal.throwIfAborted();
+    info = {key:refs.key,counts,rating,retryAt:Date.now() + (failed ? 60000 : priceTTL)};
+    let saved = false;
+    await editHistory("readwrite",store => {
+      const read = store.get(key);
+      read.onsuccess = () => {
+        const current = read.result;
+        if (current && current.priceRevision === row.priceRevision && collectorRefs(current).key === refs.key) {
+          store.put({...current,community:info},key); saved = true;
+        }
+      };
+    });
+    if (!saved) return;
+    changes?.postMessage({type:"community",key,info});
+  }
+  paintCommunity(key,info);
+}
+function paintCommunity(key,info) {
+  for (const box of document.querySelectorAll('[data-collector-key="' + key + '"]')) renderCommunity(box,info);
+}
 function yearSlot(key,info) {
   const line = document.createElement("p");
   line.className = "releaseYear"; line.dataset.yearKey = key;
@@ -754,7 +859,7 @@ async function findCover(row,signal) {
   const id = releaseID(row.price?.source) || releaseID(row.data.source);
   let discogs = hints.discogs;
   if (discogs == null && id && !hints.mbid) {
-    try { discogs = discogsThumb(await catalogueJSON("https://api.discogs.com/releases/" + id,2500,signal)); }
+    try { discogs = discogsThumb(await discogsDetails("releases",id,signal)); }
     catch { signal.throwIfAborted(); }
   }
   if (discogs) {
@@ -795,9 +900,9 @@ async function findOriginalRelease(row,signal) {
   const id = (!row.priceRelease && releaseID(row.price?.source)) || releaseID(row.data.source);
   let masterId = row.artHints?.masterId;
   try {
-    if (!masterId && id) masterId = (await catalogueJSON(discogsAPI + "/releases/" + id,2500,signal))?.master_id;
+    if (!masterId && id) masterId = (await discogsDetails("releases",id,signal))?.master_id;
     if (Number.isSafeInteger(masterId) && masterId > 0) {
-      const master = await catalogueJSON(discogsAPI + "/masters/" + masterId,2500,signal);
+      const master = await discogsDetails("masters",masterId,signal);
       const year = catalogueYear(master?.year);
       if (year) return {year,source:"https://www.discogs.com/master/" + masterId};
     }
@@ -818,6 +923,7 @@ async function loadYear(key,signal) {
     if (!await patchHistory(key,{originalRelease:info},row)) return;
   }
   paintYear(key,info); changes?.postMessage({type:"year",key,info});
+  await loadCommunity(key,row,signal);
 }
 async function drainCovers() {
   if (loadingCovers || !navigator.onLine) return;
@@ -864,7 +970,8 @@ $("releaseForm").onsubmit = async event => {
   if (!id) { $("releaseMessage").textContent = "Use a release link or ID. A master album can have several pressings."; return; }
   const key = Number($("releaseForm").dataset.key);
   try {
-    await patchHistory(key,{priceRelease:id,price:null,artHints:{},needsPrice:1});
+    await patchHistory(key,{priceRelease:id,price:null,artHints:{},community:null,needsPrice:1});
+    paintCommunity(key,null);
     const row = await editHistory("readonly",store => store.get(key));
     if (row) repaintPrice(key,row.data,null);
     $("releaseDialog").close(); wakePrices();
@@ -921,6 +1028,7 @@ async function drainPrices() {
     });
     if (!applied) continue;
     repaintPrice(key,row.data,price);
+    if (displayedKey === key || document.querySelector('details[open] [data-collector-key="' + key + '"]')) queueYear(key);
     changes?.postMessage({ type:"price", key, result:row.data, price });
   }
 }
@@ -989,7 +1097,9 @@ async function queueTransaction(mode, action) {
   } finally { db.close(); }
 }
 const scanDate = new Intl.DateTimeFormat(undefined, { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
-function historyItem(key, { when, data, thumb, price, cover, originalRelease }) {
+function historyItem(key,row) {
+  const {when,data,thumb,price,cover,originalRelease} = row;
+  const community = row.community?.key === collectorRefs(row).key ? row.community : null;
   const item = document.createElement("details");
   const summary = document.createElement("summary"), meta = document.createElement("span");
   summary.textContent = data.album || data.albumOriginal || data.catalogue || "Album unidentified";
@@ -999,7 +1109,7 @@ function historyItem(key, { when, data, thumb, price, cover, originalRelease }) 
   const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
   if (freshPrice(price)) renderPrice(amount,price,true); else amount.textContent = "View price";
   const identity = document.createElement("p"); identity.dataset.identityKey = key; renderIdentity(identity,data,price);
-  summary.append(meta,amount); item.append(summary,identity,yearSlot(key,originalRelease));
+  summary.append(meta,amount); item.append(summary,identity,yearSlot(key,originalRelease),collectorSlot(key,community));
   const lines = [
     [data.artistOriginal, data.albumOriginal].filter(Boolean).join(" · "),
     data.genre, data.catalogue && "Catalogue no. " + data.catalogue,
@@ -1011,7 +1121,7 @@ function historyItem(key, { when, data, thumb, price, cover, originalRelease }) 
   remove.className = "small danger"; remove.textContent = "Delete scan";
   remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
   item.append(marketLinks(data,key,price),remove);
-  item.ontoggle = () => { if (item.open) { if (!originalRelease?.year) queueYear(key); refreshOldPrice(key).catch(() => {}); } };
+  item.ontoggle = () => { if (item.open) { queueYear(key); refreshOldPrice(key).catch(() => {}); } };
   return item;
 }
 let historyVersion = 0, oldestKey;
@@ -1139,6 +1249,7 @@ if (changes) changes.onmessage = ({ data }) => {
     return;
   }
   if (data.type === "match") { paintIdentity(data.key,data.result); return; }
+  if (data.type === "community") { paintCommunity(data.key,data.info); return; }
   if (data.type === "year") { paintYear(data.key,data.info); return; }
   if (data.type === "cover") { paintCover(data.key,data.cover); return; }
   if (data.type === "queue" || data.type === "result") interruptCover();
