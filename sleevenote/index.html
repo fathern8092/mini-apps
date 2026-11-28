@@ -184,9 +184,90 @@ function display(data,key,thumb) {
   if (key != null) info.append(yearSlot(key));
   info.append(genreLine(data.genre));
   if (key != null) { info.append(collectorSlot(key)); queueYear(key); }
-  $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
+  $("verdict").textContent = data.fit; renderTasteReason($("reason"),data);
+  if (key != null) queueTaste(key,data);
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
+}
+function renderTasteReason(node,data) {
+  const tentative = data.identification === "uncertain" && !data.discogsAlbum && !data.source && data.tasteSources?.length;
+  node.textContent = (tentative ? "If this sleeve identification is right: " : "") + (data.reason || "");
+  for (const source of data.tasteSources || []) {
+    if (!/^https?:\/\//i.test(source.url)) continue;
+    const link = document.createElement("a");
+    link.href = source.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = source.title || new URL(link.href).hostname;
+    node.append(" · ",link);
+  }
+}
+function paintTaste(key,data) {
+  if (displayedKey === key) {
+    $("verdict").textContent = data.fit; renderTasteReason($("reason"),data);
+  }
+  for (const node of document.querySelectorAll('[data-taste-key="' + key + '"]')) {
+    renderTasteReason(node,data); node.prepend(data.fit + " · ");
+  }
+}
+function tasteIdentity(data) {
+  if (data.fit !== "Taste fit unclear" || (data.identification === "unreadable" && !data.discogsAlbum && !data.source)) return "";
+  const artist = data.artist || data.artistOriginal, album = data.album || data.albumOriginal;
+  return artist && album ? JSON.stringify([artist,album]) : "";
+}
+const tasteJobs = new Set();
+let tasting = false;
+function queueTaste(key,data) {
+  if (!tasteIdentity(data) || !config.url) return;
+  tasteJobs.add(key); drainTaste().catch(() => {});
+}
+async function drainTaste() {
+  if (tasting || !config.url || !navigator.onLine) return;
+  tasting = true;
+  try {
+    for (const key of tasteJobs) {
+      if (!navigator.onLine) break;
+      tasteJobs.delete(key);
+      await researchScan(key);
+    }
+  } finally { tasting = false; }
+}
+async function researchScan(key) {
+  let scan, savedProfile, identity;
+  const started = Date.now();
+  // Claim in storage so overlapping tabs, history and scan completion share a request.
+  await editHistory("readwrite",store => {
+    const read = store.get(key);
+    read.onsuccess = () => {
+      const row = read.result;
+      if (!row || !(identity = tasteIdentity(row.data))) return;
+      const previous = row.tasteLookup;
+      if (previous?.identity === identity && (previous.done || previous.retryAt > started)) return;
+      scan = row.data; savedProfile = row.profile || profile;
+      store.put({...row,profile:savedProfile,tasteLookup:{identity,started,retryAt:started+100000}},key);
+    };
+  });
+  if (!scan) return;
+  paintTaste(key,{...scan,reason:"Checking music sources…"});
+  let result, done = true;
+  try {
+    const {artist,artistOriginal,album,albumOriginal} = scan;
+    result = await api(config,"/album-match",new Blob([JSON.stringify({stage:"taste",scan:{artist,artistOriginal,album,albumOriginal},profile:savedProfile})],{type:"application/json"}));
+    if (!result.fit || !result.reason || !Array.isArray(result.sources) ||
+        (result.fit !== "Taste fit unclear" && !result.sources.length)) throw new Error("Incomplete taste lookup");
+  } catch {
+    done = false;
+    result = {fit:"Taste fit unclear",reason:"Web lookup interrupted. Reopen this scan in a minute to retry.",sources:[]};
+  }
+  let data;
+  await editHistory("readwrite",store => {
+    const read = store.get(key);
+    read.onsuccess = () => {
+      const row = read.result;
+      if (!row || row.tasteLookup?.started !== started || tasteIdentity(row.data) !== identity) return;
+      data = {...row.data,fit:result.fit,reason:result.reason,tasteSources:result.sources};
+      store.put({...row,data,tasteLookup:{identity,done,retryAt:done ? 0 : Date.now()+60000}},key);
+    };
+  });
+  if (data) { paintTaste(key,data); changes?.postMessage({type:"taste",key}); }
 }
 function renderNames(data) {
   $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
@@ -293,18 +374,18 @@ async function correctSearch(key,details,candidate) {
       if (details.artist !== row.data.artist || details.album !== row.data.album) {
         if (details.artist !== row.data.artist) data.artistOriginal = "";
         if (details.album !== row.data.album) data.albumOriginal = "";
-        Object.assign(data,{identification:"uncertain",genre:candidate?.styles || "",fit:"Taste fit unclear",reason:"Album details changed after the sleeve was scanned."});
+        Object.assign(data,{tasteSources:[],identification:"uncertain",genre:candidate?.styles || "",fit:"Taste fit unclear",reason:"Album details changed after the sleeve was scanned."});
       }
       if (candidate) {
         data.discogsAlbum = {type:candidate.type || "release",id:candidate.id,title:candidate.title,confirmed:true};
         fillCatalogueNames(data,candidate.title);
       }
-      updated = {...row,data,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
+      updated = {...row,data,tasteLookup:null,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
         originalRelease:null,community:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
       store.put(updated,key);
     };
   });
-  if (updated) { showCorrection(key,updated); changes?.postMessage({type:"corrected",key}); queueYear(key); wakePrices(); }
+  if (updated) { queueTaste(key,updated.data); showCorrection(key,updated); changes?.postMessage({type:"corrected",key}); queueYear(key); wakePrices(); }
 }
 $("editSearchForm").onsubmit = async event => {
   event.preventDefault();
@@ -1257,14 +1338,15 @@ async function drainPrices() {
           if (!current || current.priceRevision !== row.priceRevision || current.priceRelease !== row.priceRelease) return;
           saved = fillCatalogueNames({...current.data,discogsAlbum:album},album.title);
           if (album.assisted && (saved.album !== current.data.album || saved.artist !== current.data.artist)) {
-            Object.assign(saved,{fit:"Taste fit unclear",genre:"",reason:"Album details changed after the sleeve was scanned."});
-            correctedRow = {...current,data:saved,originalRelease:null,community:null,cover:"",coverRetryAt:0};
+            Object.assign(saved,{tasteSources:[],fit:"Taste fit unclear",genre:"",reason:"Album details changed after the sleeve was scanned."});
+            correctedRow = {...current,data:saved,tasteLookup:null,originalRelease:null,community:null,cover:"",coverRetryAt:0};
           }
           store.put(correctedRow || {...current,data:saved},key);
         };
       });
       if (!saved) return;
       row.data = saved;
+      queueTaste(key,saved);
       if (correctedRow) {
         showCorrection(key,correctedRow); changes?.postMessage({type:"corrected",key}); return;
       }
@@ -1382,12 +1464,13 @@ function historyItem(key,row) {
   appendLine([data.artistOriginal,data.albumOriginal].filter(Boolean).join(" · "));
   item.append(yearSlot(key,originalRelease),genreLine(data.genre),collectorSlot(key,community),identity);
   appendLine(data.catalogue && "Catalogue no. " + data.catalogue);
-  appendLine([data.fit,data.reason].filter(Boolean).join(" · "));
+  const taste = document.createElement("p"); taste.dataset.tasteKey = key;
+  renderTasteReason(taste,data); taste.prepend(data.fit + " · "); item.append(taste);
   const remove = document.createElement("button");
   remove.className = "small danger"; remove.textContent = "Delete scan";
   remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
   item.append(marketLinks(data,key,price),remove);
-  item.ontoggle = () => { if (item.open) { queueYear(key); refreshOldPrice(key).catch(() => {}); } };
+  item.ontoggle = () => { if (item.open) { queueTaste(key,data); queueYear(key); refreshOldPrice(key).catch(() => {}); } };
   return item;
 }
 let historyVersion = 0, oldestKey;
@@ -1515,6 +1598,10 @@ if (changes) changes.onmessage = ({ data }) => {
     editHistory("readonly",s => s.get(data.key)).then(row => { if (row) showCorrection(data.key,row); }).catch(() => {});
     return;
   }
+  if (data.type === "taste") {
+    editHistory("readonly",s => s.get(data.key)).then(row => { if (row) paintTaste(data.key,row.data); }).catch(() => {});
+    return;
+  }
   if (data.type === "match") { paintIdentity(data.key,data.result); return; }
   if (data.type === "community") { paintCommunity(data.key,data.info); return; }
   if (data.type === "year") { paintYear(data.key,data.info); return; }
@@ -1559,7 +1646,7 @@ async function processQueue(exclusive) {
       key = await queueTransaction("readwrite",(store,tx) => {
         store.delete(job.id);
         if (result.identification !== "unreadable" && (result.album || result.albumOriginal || result.catalogue)) {
-          return tx.objectStore("scans").add({ when:job.when, thumb:job.thumb, data:result, needsPrice:1 });
+          return tx.objectStore("scans").add({ when:job.when, profile:job.profile, thumb:job.thumb, data:result, needsPrice:1 });
         }
       });
     } catch (error) {
@@ -1733,7 +1820,7 @@ async function restoreQueue() {
   wakePrices();
 }
 window.addEventListener("online",() => {
-  changed(); wakeQueue(); wakePrices();
+  changed(); wakeQueue(); wakePrices(); drainTaste().catch(() => {});
   if (document.querySelector(".bahtQuote")) { nextRateAttempt = 0; refreshBaht(); }
 });
 window.addEventListener("offline",() => { interruptCover(); changed(); });
