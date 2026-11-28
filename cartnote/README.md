@@ -1,6 +1,6 @@
 # Kart Klub
 
-Open Kart Klub from the mini apps directory. Use **Take photo** for a single box, cartridge or barcode. Photos go first to GPT-4.1 mini through the saved Sleevenote connection. A straight-on photo that fills the frame helps identify the edition. The scanner can also read Japanese and English lettering. Titles and PriceCharting game URLs can be entered manually.
+Open Kart Klub from the mini apps directory. Use **Take photo** for a single box, cartridge or barcode. Photos go first to GPT-4.1 mini through the saved Sleevenote connection. A straight-on photo that fills the frame helps identify the edition. The scanner can also read Japanese and English lettering. The scanner selects the best-supported game automatically. It labels tentative identifications and may ask for a clearer photo of the spine or barcode when the edition is unresolved. Manual title and PriceCharting URL entry are also available.
 
 ## Recognition
 
@@ -10,6 +10,6 @@ The **Use AI photo identification** setting is enabled by default and respects a
 
 ## Price and history
 
-PriceCharting’s complete-in-box field covers the game with its original box and manual. The app reads Japanese catalogue pages through Jina Reader, with a source link for each quote. It checks the platform, keeps separate editions available for selection, and treats a missing CIB field as unavailable. Game and box without a manual can have a different value. The source amount is USD. Optional JPY and GBP displays use Frankfurter reference rates and show the rate date. An offline or failed refresh can show a previously checked value with its date.
+PriceCharting’s complete-in-box field covers the game with its original box and manual. The app reads Japanese catalogue pages through Jina Reader, with a source link for each quote. It checks the platform, compares edition names and checks printed product codes when available, and treats a missing CIB field as unavailable. Game and box without a manual can have a different value. The source amount is USD. Results and scan history display pounds with Thai baht in brackets using Frankfurter reference rates. The result includes the rate date. An offline or failed refresh can show a previously checked value with its date.
 
 Game summaries link to their Wikipedia articles. AI scanner summaries are labelled. Recent scans and settings are stored on the device.

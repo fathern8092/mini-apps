@@ -1,4 +1,4 @@
-import {systems,norm,lookup,barcodeMatch,productURL,searchURL} from "./market.js";
+import {systems,norm,lookup,barcodeMatch,relatedEditions,productCodeMatch,productURL,searchURL} from "./market.js";
 import {catalogue,decodeTitle,suggest,visualMatches,textMatches,readText} from "./recognition.js";
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;};
@@ -15,12 +15,6 @@ function storeRecord(){if(!active)return;saved=[active,...saved.filter(x=>x.id!=
 function setPhoto(src){$("preview").hidden=!src;$("hero").hidden=!!src;if(src)$("preview").src=src;else $("preview").removeAttribute("src");}
 function option(parent,title,subtitle,fn){
   const b=make("button",title,"option");b.type="button";if(subtitle)b.append(make("small",subtitle));b.onclick=fn;parent.append(b);return b;
-}
-function showChoices(heading,games,fn){
-  const el=$("alternatives");el.replaceChildren();
-  if(!games.length)return;
-  el.append(make("h3",heading));
-  for(const g of games)option(el,g.title,[systems[g.system],g.jp].filter(Boolean).join(" · "),()=>fn(g));
 }
 const systemOptions=$("platform");systemOptions.add(new Option("All Japanese consoles",""));
 for(const [key,name] of Object.entries(systems))systemOptions.add(new Option(key==="famicom"?"Famicom (Japanese NES)":key==="super-famicom"?"Super Famicom (Japanese SNES)":name,key));
@@ -65,15 +59,24 @@ $("searchForm").onsubmit=async e=>{
   }
   $("search").close();begin(g,"Entered title",{keepPhoto:editSearch});
 };
+const validRate=n=>Number.isFinite(n) && n>0;
+function pairedPrice(usd,fx,high=usd){
+  const span=formatter=>usd===high?formatter(usd):formatter(usd)+"–"+formatter(high);
+  if(!validRate(fx?.rates?.GBP))return span(n=>money(n,"USD"));
+  const pounds=span(n=>money(n*fx.rates.GBP,"GBP"));
+  if(!validRate(fx.rates.THB))return "≈ "+pounds;
+  const fmt=new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
+  return "≈ "+pounds+" ("+span(n=>"฿"+fmt.format(n*fx.rates.THB))+")";
+}
 let fxTask,fxAttempt=0;
 function rates(){
   if(!fxTask || Date.now()-fxAttempt>60000)fxTask=(async()=>{
     fxAttempt=Date.now();
-    const last=get("rates",null);if(last && Date.now()-last.checked<86400000)return last;
+    const last=get("rates",null);if(validRate(last?.rates?.THB) && validRate(last?.rates?.GBP) && Date.now()-last.checked<86400000)return last;
     try{
-      const res=await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=GBP,JPY",{signal:AbortSignal.timeout(14000)});
+      const res=await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=GBP,THB",{signal:AbortSignal.timeout(14000)});
       if(!res.ok)throw Error();const d=await res.json();
-      if(!(d.rates?.JPY>0 && d.rates?.GBP>0))throw Error();const fx={...d,checked:Date.now()};put("rates",fx);return fx;
+      if(!(validRate(d.rates?.THB) && validRate(d.rates?.GBP)))throw Error();const fx={...d,checked:Date.now()};put("rates",fx);return fx;
     }catch{return last;}
   })();
   return fxTask;
@@ -81,18 +84,28 @@ function rates(){
 function showPrice(){
   const g=active,m=g?.match,price=$("price"),note=$("priceNote"),links=$("priceLinks");links.replaceChildren();
   if(!g)return;
-  if(!m){price.textContent=g.pending?"Checking guide…":"Price unavailable";note.textContent=g.message||"Looking for this release in the Japanese catalogue.";}
+  if(!m && g.editions?.length){
+    const values=g.editions.map(e=>e.value),low=Math.min(...values),high=Math.max(...values);
+    price.textContent=pairedPrice(low,get("rates",null),high);
+    const detail="Boxed guide range for "+g.editions.length+" possible Japanese editions. A barcode or spine photo may narrow it.";
+    note.textContent=detail;
+    rates().then(fx=>{if(active===g){
+      price.textContent=pairedPrice(low,fx,high);
+      note.textContent=detail+(fx?.date?" FX "+fx.date+".":" Exchange rates unavailable.");
+    }});
+    for(const e of g.editions)links.append(link(e.title+" ↗",e.url));
+  }else if(!m){price.textContent=g.pending?"Checking guide…":"Price unavailable";note.textContent=g.message||"Looking for this release in the Japanese catalogue.";}
   else{
     price.textContent=m.value ? money(m.value,"USD") : "No boxed price listed";
     const condition="International guide for the game, original box and manual.";
     const base=m.title+" · "+systems[m.system]+" · "+(g.cached?"Saved quote from ":"")+day(g.checked);
     note.textContent=base+". "+condition;
-    const currency=$("currency").value;
-    if(m.value && currency!=="USD")rates().then(fx=>{
-      if(active!==g || $("currency").value!==currency)return;
-      if(!fx?.rates?.[currency]){note.textContent=base+". "+condition+" Exchange rate unavailable.";return;}
-      price.textContent="≈ "+money(m.value*fx.rates[currency],currency);
-      note.textContent=money(m.value,"USD")+" · "+base+". "+condition+" FX "+fx.date+".";
+    if(m.value)rates().then(fx=>{
+      if(active!==g)return;
+      price.textContent=pairedPrice(m.value,fx);
+      const conversion=validRate(fx?.rates?.GBP)?" FX "+fx.date+".":" Sterling conversion unavailable.";
+      const baht=validRate(fx?.rates?.GBP) && !validRate(fx.rates.THB)?" Baht conversion unavailable.":"";
+      note.textContent=money(m.value,"USD")+" · "+base+". "+condition+conversion+baht;
     });
   }
   const target=m?.url || (g.url && productURL(g.url)?.url) || searchURL(g.title,g.system);
@@ -136,31 +149,30 @@ function renderStory(){
 function draw(){
   document.querySelector(".quote").hidden=false;
   const g=active;$("result").hidden=!g;if(!g)return;
-  $("basis").textContent=g.basis;$("name").textContent=g.title;
-  $("subtitle").textContent=[g.jp && g.jp!==g.title && g.jp,systems[g.system]||"Console unconfirmed",g.code].filter(Boolean).join(" · ");
+  $("basis").textContent=g.basis;$("name").textContent=g.displayTitle||g.title;
+  $("subtitle").textContent=[g.displayTitle && norm(g.displayTitle)!==norm(g.title) && g.title,g.jp && g.jp!==g.title && g.jp,systems[g.system]||"Console unconfirmed",g.code].filter(Boolean).join(" · ");
   showPrice();renderStory();
-  showChoices("Choose the matching Japanese edition",g.choices||[],x=>{
-    const same=[g.title,g.jp,...g.aliases].some(t=>norm(t)===norm(x.title));
-    const story=same?{jp:g.jp,wiki:g.wiki,description:g.description,article:g.article}:{};
-    begin({...x,...story,verified:x},"Selected catalogue edition",{keepPhoto:true});
-  });
 }
 async function begin(info,basis,{keepPhoto=false}={}){
   const rev=++generation,previous=keepPhoto?active:null;
   if(!keepPhoto){scannerNote();photo="";setPhoto("");}
   const g={id:previous?.id||crypto.randomUUID(),at:previous?.at||Date.now(),thumb:photo||previous?.thumb||"",title:info.title,
     jp:info.jp||"",system:info.system||"",wiki:info.wiki,aliases:info.aliases||[],searchTerms:info.searchTerms||[],code:info.code,description:info.description||"",
-    article:info.article,url:info.url,basis,pending:true};
-  if(!g.url && !g.aliases.length && /[ぁ-ヿ一-龯]/.test(g.title)){
+    article:info.article,url:info.url,displayTitle:info.displayTitle,basis,pending:true};
+  if(/[ぁ-ヿ一-龯]/.test(g.title) && !/[a-z]/i.test(g.title)){
+    const latin=g.aliases.find(a=>/[a-z]/i.test(a) && !/[ぁ-ヿ一-龯]/.test(a));
+    if(latin){g.jp=g.jp||g.title;g.title=latin;}
+  }
+  if(!g.url && /[ぁ-ヿ一-龯]/.test(g.title) && !/[a-z]/i.test(g.title)){
     try {
       const u=new URL("https://ja.wikipedia.org/w/api.php");u.search=new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",redirects:"1",titles:g.title,prop:"langlinks",lllang:"en"});
       const r=await fetch(u,{signal:AbortSignal.timeout(4000)});
       const alias=(await r.json()).query?.pages?.[0]?.langlinks?.[0]?.title;
-      if(alias){g.wiki=alias;g.aliases=[alias.replace(/ \([^)]*\)$/,"")];}
+      if(alias){g.wiki=alias;g.jp=g.jp||g.title;g.title=alias.replace(/ \([^)]*\)$/,"");g.aliases=[g.jp];}
     }catch{}
     if(!current(rev))return;
   }
-  const old=saved.find(x=>x.match?.value && (g.url===x.match.url || (g.system && g.system===x.system && norm(g.title)===norm(x.title))));
+  const old=saved.find(x=>x.match?.value && (!g.code || norm(x.code)===norm(g.code)) && (g.url===x.match.url || (g.system && g.system===x.system && norm(g.title)===norm(x.title))));
   active=g;status("");draw();storeRecord();
   if(!g.url && g.system){
     try{const {known}=await catalogue();if(!current(rev))return;const edition=known(g.system,g.title);
@@ -169,11 +181,13 @@ async function begin(info,basis,{keepPhoto=false}={}){
   const story=g.description?Promise.resolve():wiki(g,rev);
   try{
     const {match,items}=info.verified ? {match:info.verified,items:[]} : await lookup(g);if(!current(rev))return;
-    if(match){g.match=match;g.checked=Date.now();if(g.url){g.title=match.title;g.system=match.system;}}
-    else {g.choices=items;g.message=items.length?"Select the edition that matches the box.":"No matching boxed guide found. Try the Japanese or romanised title, or paste the guide URL.";}
-  }catch(e){if(!current(rev))return;g.message=e.name==="TimeoutError"?"Price lookup timed out. Retry or open the guide.":e.message;}
+    if(match){g.match=match;g.checked=Date.now();g.system=match.system;
+      if(g.url || !/[a-z]/i.test(g.title))g.title=match.title;
+    }
+    else {g.editions=relatedEditions(g,items);g.message=items.length?"The guide could not distinguish the Japanese edition. Try a photo of the barcode or the product code on the spine.":"No matching Japanese boxed price found. Try a photo of the barcode or spine.";}
+  }catch(e){if(!current(rev))return;g.lookupFailed=true;g.message=e.name==="TimeoutError"?"Price lookup timed out. Retry or open the guide.":e.message;}
   if(!current(rev))return;
-  if(!g.match && !g.choices?.length && old && g.message){g.match=old.match;g.checked=old.checked;g.cached=true;}
+  if(!g.match && g.lookupFailed && old){g.match=old.match;g.checked=old.checked;g.cached=true;}
   g.pending=false;draw();storeRecord();
   await story;
   if(!current(rev) || g.description || !g.match || g.match.genre || g.match.released)return;
@@ -204,20 +218,22 @@ async function cloudScan(canvas,config){
   const d=await r.json();
   if(!["likely","uncertain"].includes(d.identification) || !(d.title||d.jp))return null;
   return {title:d.title||d.jp,jp:d.jp,aliases:[d.romanised,d.international].filter(Boolean),system:Object.hasOwn(systems,d.system)?d.system:"",
-    description:d.summary,code:d.code,certain:d.identification==="likely" && d.region==="Japan",region:d.region};
+    displayTitle:/[a-z]/i.test(d.international||"")?d.international:"",description:d.summary,code:d.code,certain:d.identification==="likely" && d.region==="Japan",region:d.region};
 }
 function scannerNote(text=""){
   $("scannerNote").textContent=text;$("scannerNote").hidden=!text;
 }
-function scanChoices(games,note,raw="",basis="Photo identification"){
-  active=null;$("result").hidden=false;$("basis").textContent=basis;$("name").textContent=games.length?"Check the game":"Title unclear";
+function unreadable(note){
+  active=null;$("result").hidden=false;$("basis").textContent="Photo identification";$("name").textContent="Title unclear";
   $("subtitle").textContent=note;document.querySelector(".quote").hidden=true;$("historyText").replaceChildren();
-  showChoices("Possible matches",games,g=>{document.querySelector(".quote").hidden=false;begin(g,basis==="AI photo identification"?"Selected AI suggestion":"Selected photo match",{keepPhoto:true});});
-  const btn=make("button","Enter or correct title","quiet");btn.onclick=()=>{editSearch=true;openSearch();$("query").value=raw;void hints();};$("alternatives").append(btn);
+}
+function sameGame(a,b){
+  const names=[a.title,a.jp,...(a.aliases||[])].filter(Boolean).map(norm);
+  return (!a.system || !b.system || a.system===b.system) && [b.title,b.jp,...(b.aliases||[])].some(n=>n && names.includes(norm(n)));
 }
 async function scan(file){
   const rev=++generation;scannerNote();active=null;photo="";setPhoto("");$("result").hidden=true;status("Reading photo…");
-  let canvas;
+  let canvas,aiGuess;
   try {
     const u=URL.createObjectURL(file),img=new Image();
     try{img.src=u;await img.decode();canvas=imageCanvas(img,1450);}finally{URL.revokeObjectURL(u);}
@@ -237,13 +253,10 @@ async function scan(file){
         }
         if(!current(rev))return;
         if(game?.certain && game.system){begin(game,"Identified by AI",{keepPhoto:true});return;}
-        if(game){
-          status("");
-          const note=game.region==="Other"?"The photo appears to show a non-Japanese release. Select the game to look up its Japanese counterpart.":"Check the title and Japanese console before pricing.";
-          scanChoices([game],note,"","AI photo identification");return;
-        }
+        if(game){aiGuess=game;reason="";}
+        if(game?.region==="Other"){game.code="";scannerNote("The guide is for the Japanese counterpart of the game in the photo.");}
       }
-      scannerNote(reason+" Using on-device recognition for this photo.");
+      if(reason)scannerNote(reason+" Using on-device recognition for this photo.");
     }
     if("BarcodeDetector" in window){
       status("Checking for a printed barcode…");
@@ -264,33 +277,69 @@ async function scan(file){
       const full=titles.find(t=>t[0]===a.system && norm(t[1])===norm(a.title));
       const base=a.title.split(" - ")[0];
       return {...(full?decodeTitle(full):{}),...a,searchTerms:base!==a.title?[base]:[]};};
-    if(best && best.score<17 && runner?.score>best.score*1.32+3){begin(enrich(best),"Matched box artwork",{keepPhoto:true});return;}
+    if(best && best.score<17 && runner?.score>best.score*1.32+3){
+      const artwork=enrich(best),agree=aiGuess && sameGame(aiGuess,artwork);
+      const match=agree?{...aiGuess,...artwork,aliases:[...new Set([...(aiGuess.aliases||[]),...(artwork.aliases||[])])]}:artwork;
+      begin(match,agree?"Likely match · AI and cover artwork":"Matched box artwork",{keepPhoto:true});return;
+    }
+    if(aiGuess){
+      const corroborated=art.filter(a=>a.score<29 && sameGame(aiGuess,enrich(a)));
+      const row=titles.filter(r=>sameGame(aiGuess,decodeTitle(r)));
+      const platforms=new Set(row.map(r=>r[0]));
+      const inferred=corroborated[0]?.system || (platforms.size===1?row[0][0]:"");
+      aiGuess.system=aiGuess.system||inferred;
+      const name=row.find(r=>r[0]===aiGuess.system);
+      if(name && !/[a-z]/i.test(aiGuess.title)){aiGuess.jp=aiGuess.jp||aiGuess.title;aiGuess.title=name[1];}
+      const evidence=corroborated.length?"Likely match · AI and cover artwork":"Best guess from AI";
+      begin(aiGuess,aiGuess.region==="Other"?"Likely Japanese counterpart":evidence,{keepPhoto:true});return;
+    }
     status("Reading Japanese and English lettering…");let words="";
     try{words=await readText(canvas,p=>{if(current(rev))status("Reading box lettering · "+p+"%");});}catch{}
     if(!current(rev))return;
     const compact=words.normalize("NFKC").replace(/\s+/g,"");
     const consoleHint=/super\s*famicom|スーパーファミコン|SHVC-/i.test(compact)?"super-famicom":/GAME\s*BOY\s*COLOR|ゲームボーイカラー/i.test(compact)?"jp-gameboy-color":/GAME\s*BOY\s*ADVANCE|ゲームボーイアドバンス/i.test(compact)?"jp-gameboy-advance":/GAME\s*BOY|ゲームボーイ|DMG-/i.test(compact)?"jp-gameboy":/family\s*computer|ファミリーコンピュータ|HVC-/i.test(compact)?"famicom":"";
-    const games=textMatches(words,titles,consoleHint);
-    const lines=words.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>=3 && l.length<=80 && /[\p{L}]/u.test(l) &&
-      !/nintendo|ゲームボーイ|ファミコン|super famicom|game boy|playstation|made in|copyright|©|株式会社/i.test(l));
-    for(const a of games.length?[]:art.filter(a=>a.score<29 && (!consoleHint || a.system===consoleHint))){
-      if(!games.some(g=>g.system===a.system && norm(g.title)===norm(a.title)))games.push(enrich(a));}
-    if(!games.length){
-      for(const title of lines.slice(0,3))games.push({title,system:consoleHint});
+    const code=words.normalize("NFKC").match(/\b(?:SHVC|HVC|DMG|CGB|AGB|NUS|SHL|SLPS|SLPM)[-‐‑–]\s*[A-Z0-9]{2,6}\b/i)?.[0]?.replace(/[-‐‑–]\s*/,"-");
+    if(code){
+      status("Checking the printed product code…");
+      const match=await productCodeMatch(code,consoleHint).catch(()=>null);
+      if(!current(rev))return;
+      if(match){begin({...match,code,verified:match},"Matched printed product code",{keepPhoto:true});return;}
     }
-    status("");scanChoices(games.slice(0,6),games.length?"Choose the title printed on your box. You can correct the console before pricing.":"Try a straight-on photo that fills the frame, or enter the title.",words.split("\n").map(s=>s.trim()).find(s=>s.length>=3)?.slice(0,90)||"");
-  }catch{if(current(rev)){status("");scanChoices([],"Couldn’t read that photo. Choose another image or enter a title.");}}
+    const games=textMatches(words,titles,consoleHint);
+    const plausibleArt=art.filter(a=>a.score<29 && (!consoleHint || a.system===consoleHint));
+    const agreement=games.find(g=>plausibleArt.some(a=>sameGame(g,enrich(a))));
+    if(agreement){begin(agreement,"Likely match · lettering and cover artwork",{keepPhoto:true});return;}
+    if(games.length){
+      const bestText={...games[0]};
+      const tied=games.filter(g=>g.score===bestText.score);
+      if(!consoleHint && tied.some(g=>g.system!==bestText.system))bestText.system="";
+      begin(bestText,"Best guess from printed title",{keepPhoto:true});return;
+    }
+    if(plausibleArt.length){begin(enrich(plausibleArt[0]),"Best guess from cover artwork",{keepPhoto:true});return;}
+    const printed=words.split(/\r?\n/).map(l=>l.trim()).find(l=>l.length>=3 && l.length<=80 && /[\p{L}]/u.test(l) &&
+      !/nintendo|ゲームボーイ|ファミコン|super famicom|game boy|playstation|made in|copyright|©|株式会社/i.test(l));
+    if(printed){begin({title:printed,system:consoleHint},"Possible title from lettering",{keepPhoto:true});return;}
+    status("");unreadable("Take a closer photo of the box front, spine or barcode. One game per photo works best.");
+  }catch{if(current(rev)){if(aiGuess){begin(aiGuess,"Best guess from AI",{keepPhoto:true});return;}status("");unreadable("Try another photo of the box front, spine or barcode.");}}
 }
 $("take").onclick=()=>$("camera").click();$("choose").onclick=()=>$("file").click();
 for(const id of ["file","camera"])$(id).onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)void scan(f);};
 $("historyBtn").onclick=()=>{
   const el=$("saved");el.replaceChildren();if(!saved.length)el.append(make("p","Your scanned games will appear here."));
-  for(const g of saved)option(el,g.title,[systems[g.system],g.match?.value && money(g.match.value,"USD"),day(g.at)].filter(Boolean).join(" · "),()=>{
-    ++generation;scannerNote();active={...g,pending:false};if(g.pending)active.message="Lookup interrupted. Tap Retry to finish.";photo=g.thumb;setPhoto(photo);
-    status("");draw();$("history").close();});
+  const entries=saved.map(g=>{
+    const values=g.match?.value?[g.match.value]:(g.editions||[]).map(e=>e.value);
+    const line=fx=>[systems[g.system],values.length?pairedPrice(Math.min(...values),fx,Math.max(...values)):"",day(g.at)].filter(Boolean).join(" · ");
+    const button=option(el,g.displayTitle||g.title,line(get("rates",null)),()=>{
+      ++generation;scannerNote();active={...g,pending:false};if(g.pending)active.message="Lookup interrupted. Tap Retry to finish.";photo=g.thumb;setPhoto(photo);
+      status("");draw();$("history").close();
+      if(g.choices?.length && !g.match)begin(g,g.basis,{keepPhoto:true});
+    });
+    return {button,line};
+  });
+  if(entries.length)rates().then(fx=>entries.forEach(({button,line})=>{button.querySelector("small").textContent=line(fx);}));
   $("history").showModal();
 };
-$("currency").value=get("currency","JPY");$("currency").onchange=()=>{put("currency",$("currency").value);showPrice();};
+
 $("settingsBtn").onclick=()=>{$("useAI").checked=get("useAI",true);$("settingsStatus").textContent="";$("settings").showModal();};
 $("useAI").onchange=()=>{
   put("useAI",$("useAI").checked);
@@ -301,4 +350,4 @@ document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog")
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 
-if($("currency").value!=="USD")void rates();
+void rates();
