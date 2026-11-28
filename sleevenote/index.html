@@ -53,14 +53,14 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
 <section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
-<section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit">Edit</button></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
 <dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
 <div id="frame"><video id="viewfinder" muted playsinline autoplay></video><img id="still" alt="Square crop of your photo" hidden></div>
-<p id="cameraNote" role="status"></p><button id="shutter" class="primary wide" disabled>Take square photo</button>
+<p id="cameraNote" role="status"></p><button id="shutter" class="primary wide" disabled>Take photo</button>
 <button id="phoneCamera" class="wide" hidden>Use phone camera</button><input id="native" type="file" accept="image/*" capture="environment" hidden></dialog>
 <dialog id="settings" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Settings</h2><button class="close" aria-label="Close">×</button></div>
+<section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit" aria-label="Edit your taste">Edit</button></section>
 <button class="wide" id="connect">Scanner connection</button><button class="wide" id="priceConnection">Discogs pricing</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
 <dialog id="discogsSettings" aria-labelledby="discogsTitle"><div class="row"><h2 id="discogsTitle">Discogs pricing</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p>Sleevenote searches Discogs directly. If Discogs asks you to sign in, generate a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a>.</p>
@@ -889,7 +889,7 @@ async function openCamera() {
   resetCamera(); const session = cameraSession;
   $("frame").hidden = $("shutter").hidden = video.hidden = false;
   $("phoneCamera").hidden = true; $("shutter").disabled = true;
-  $("shutter").textContent = "Take square photo"; $("cameraNote").textContent = "Opening camera…";
+  $("cameraNote").textContent = "Opening camera…";
   cameraDialog.showModal();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}},audio:false});
@@ -925,7 +925,7 @@ $("native").onchange = async () => {
     if (session !== cameraSession || !cameraDialog.open) return;
     video.hidden = $("phoneCamera").hidden = true;
     still.hidden = $("frame").hidden = $("shutter").hidden = $("shutter").disabled = false;
-    $("shutter").textContent = "Use square photo"; $("cameraNote").textContent = "Check the crop before scanning.";
+    $("cameraNote").textContent = "Check the crop before scanning.";
   } catch { if (session === cameraSession) cameraFallback("Couldn’t read that photo. Try taking another."); }
 };
 $("shutter").onclick = () => preparePhoto(async () => {
