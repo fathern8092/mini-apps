@@ -436,7 +436,7 @@ async function catalogueJSON(url, interval, signal, token = read("discogsToken")
       const delay = value && /^\d+$/.test(value) ? Number(value)*1000 : Date.parse(value) - Date.now();
       const pause = Math.max(interval,Number.isFinite(delay) ? delay : 60000);
       nextCall.set(host,Date.now() + pause);
-      throw fail(provider + (response.status === 429 ? " rate-limited the lookup (429)." : " is busy (503)."),pause);
+      throw Object.assign(fail(provider + (response.status === 429 ? " rate-limited the lookup (429)." : " is busy (503)."),pause),{status:response.status});
     }
     if ([401,403].includes(response.status)) throw Object.assign(fail(provider + " refused the lookup (" + response.status + ")."),{status:response.status});
     throw fail(provider + " returned HTTP " + response.status + ".",response.status >= 500 ? 15000 : 0);
@@ -444,12 +444,21 @@ async function catalogueJSON(url, interval, signal, token = read("discogsToken")
   try { return await response.json(); }
   catch { signal?.throwIfAborted(); throw fail(provider + " returned an unreadable response.",15000); }
 }
+async function publicDiscogs(path,signal) {
+  const url = discogsAPI + path;
+  try { return await catalogueJSON(url,2500,signal); }
+  catch (error) {
+    signal.throwIfAborted();
+    if (![401,403].includes(error.status) || !read("discogsToken")) throw error;
+    return catalogueJSON(url,2500,signal,null);
+  }
+}
 const detailsCache = new Map();
 async function discogsDetails(kind,id,signal) {
   signal?.throwIfAborted();
   const path = "/" + kind + "/" + id, cached = detailsCache.get(path);
   if (cached && Date.now() < cached.expires) return cached.value;
-  const value = await catalogueJSON(discogsAPI + path,2500,signal);
+  const value = await publicDiscogs(path,signal);
   if (value) {
     if (detailsCache.size >= 16) detailsCache.delete(detailsCache.keys().next().value);
     detailsCache.set(path,{value,expires:Date.now()+300000});
@@ -744,7 +753,13 @@ function renderCommunity(box,info) {
     line(scope === "master" ? "All editions" : "Reference edition",counts.join(" · "));
   } else line("Collections and wantlists","Unavailable");
   const rating = info.albumRating;
-  let value = info.masterId && !info.ratingFailed ? "Checking…" : "Unavailable";
+  let value = "Finding album…";
+  if (info.masterId) {
+    value = info.ratingFailed ? "Retrying…" : "Checking…";
+    if (info.editionTotal) value += " " + (info.editionsChecked || 0) + "/" + info.editionTotal + " editions";
+  } else if (info.masterState === "ungrouped") value = "No grouped editions on Discogs";
+  else if (info.masterState === "missing") value = "Discogs release unavailable";
+  else if (info.masterState === "retry") value = "Retrying album lookup…";
   if (rating) {
     value = rating.count ? rating.average.toFixed(2) + "/5 · " + rating.count.toLocaleString() +
       (rating.count === 1 ? " rating" : " ratings") : "No ratings yet";
@@ -765,10 +780,13 @@ function collectorCounts(raw,scope,id) {
 }
 async function loadCommunity(key,row,signal) {
   const refs = collectorRefs(row);
-  if (!refs.release && !refs.master) return;
   let info = row.community?.key === refs.key ? row.community : null;
-  if (!info || !("masterId" in info) || info.retryAt <= Date.now()) {
-    let releaseId = refs.release, masterId = refs.master || info?.masterId, release, master, failed = false;
+  const yearMaster = /^https:\/\/www\.discogs\.com\/master\/(\d+)(?:[-/?#]|$)/.exec(row.originalRelease?.source || "")?.[1];
+  const knownMaster = refs.master || info?.masterId || (yearMaster && Number(yearMaster)) ||
+    (info?.counts?.scope === "master" && info.counts.id);
+  if (!refs.release && !knownMaster) return;
+  if (!info || (!info.masterId && (knownMaster || !info.masterState)) || info.retryAt <= Date.now()) {
+    let releaseId = refs.release, masterId = knownMaster, release, master, failed = false;
     let counts = info?.counts || null;
     try {
       if (!releaseId && masterId) {
@@ -794,7 +812,9 @@ async function loadCommunity(key,row,signal) {
       } catch { signal.throwIfAborted(); failed = true; }
     }
     signal.throwIfAborted();
-    info = {key:refs.key,counts,masterId:masterId || null,retryAt:Date.now() + (failed ? 60000 : priceTTL)};
+    info = {key:refs.key,counts,masterId:masterId || null,
+      masterState:masterId ? "found" : failed ? "retry" : release ? "ungrouped" : "missing",
+      retryAt:Date.now() + (failed ? 60000 : priceTTL)};
     let saved = false;
     await editHistory("readwrite",store => {
       const read = store.get(key);
@@ -805,6 +825,8 @@ async function loadCommunity(key,row,signal) {
           if (previous?.key === refs.key && previous.masterId === info.masterId && info.masterId) {
             info.albumRating = previous.albumRating;
             info.ratingFailed = previous.ratingFailed;
+            info.editionsChecked = previous.editionsChecked;
+            info.editionTotal = previous.editionTotal;
           }
           store.put({...current,community:info},key); saved = true;
         }
@@ -814,16 +836,49 @@ async function loadCommunity(key,row,signal) {
     changes?.postMessage({type:"community",key,info});
   }
   paintCommunity(key,info);
-  if (info.masterId && !(info.albumRating?.expires > Date.now()) && !ratingJobs.has(key)) ratingJobs.set(key,0);
+  if (!ratingJobs.has(key)) {
+    if (info.masterId && !(info.albumRating?.expires > Date.now())) ratingJobs.set(key,0);
+    else if (info.masterState === "retry") ratingJobs.set(key,info.retryAt);
+  }
 }
 // One low-priority request per turn. Persist the cursor so a new scan or app restart
 // can interrupt an album lookup without losing the editions already counted.
 const ratingJobs = new Map();
 const albumRatings = new Map();
+function editionVotes(raw) {
+  if (!Number.isSafeInteger(raw?.count) || raw.count < 0) return null;
+  if (raw.count && !(Number.isFinite(raw.average) && raw.average >= 1 && raw.average <= 5)) return null;
+  return raw;
+}
+async function readEditionVotes(id,signal) {
+  const path = "/releases/" + id;
+  const cached = detailsCache.get(path);
+  if (cached?.expires > Date.now() && Number(cached.value.id) === id) {
+    const votes = editionVotes(cached.value.community?.rating);
+    if (votes) return votes;
+  }
+  try {
+    const data = await publicDiscogs(path + "/rating",signal);
+    const votes = Number(data?.release_id) === id && editionVotes(data?.rating);
+    if (votes) return votes;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error.deferred || [429,503].includes(error.status)) throw error;
+  }
+  const release = await discogsDetails("releases",id,signal);
+  if (!release) return null;
+  const votes = Number(release.id) === id && editionVotes(release.community?.rating);
+  if (!votes) throw new Error("Discogs returned incomplete edition ratings");
+  return votes;
+}
 async function advanceRating(key,signal) {
   const row = await editHistory("readonly",store => store.get(key));
   const info = row?.community, master = info?.masterId;
-  if (!master || info.key !== collectorRefs(row).key || info.albumRating?.expires > Date.now()) return;
+  if (!info || info.key !== collectorRefs(row).key || info.albumRating?.expires > Date.now()) return;
+  if (!master) {
+    if (info.masterState === "retry") await loadCommunity(key,row,signal);
+    return;
+  }
   const previous = row.albumTally;
   const tally = previous?.master === master ? previous :
     {master,page:1,ids:[],index:0,votes:0,points:0};
@@ -832,7 +887,7 @@ async function advanceRating(key,signal) {
   let retryAt = 0;
   try {
     if (!rating && tally.page) {
-      const page = await catalogueJSON(discogsAPI + "/masters/" + master + "/versions?per_page=100&page=" + tally.page,2500,signal);
+      const page = await publicDiscogs("/masters/" + master + "/versions?per_page=100&page=" + tally.page,signal);
       const pagination = page?.pagination;
       if (pagination?.page !== tally.page || !Number.isSafeInteger(pagination.pages) || pagination.pages < tally.page ||
           !Number.isSafeInteger(pagination.items) || !page.versions?.length ||
@@ -847,16 +902,11 @@ async function advanceRating(key,signal) {
       tally.page = tally.page < pagination.pages ? tally.page + 1 : 0;
     } else if (!rating) {
       const id = tally.ids[tally.index];
-      const data = await catalogueJSON(discogsAPI + "/releases/" + id + "/rating",2500,signal);
-      if (data === null) {
+      const votes = await readEditionVotes(id,signal);
+      if (!votes) {
         // A removed edition requires a fresh list, never a partial album score.
         Object.assign(tally,{page:1,ids:[],index:0,votes:0,points:0});
         throw new Error("Edition removed");
-      }
-      const votes = data?.rating;
-      if (data.release_id !== id || !Number.isSafeInteger(votes?.count) || votes.count < 0 ||
-          (votes.count && !(Number.isFinite(votes.average) && votes.average >= 1 && votes.average <= 5))) {
-        throw new Error("Edition rating unavailable");
       }
       tally.votes += votes.count;
       if (votes.count) tally.points += votes.count * votes.average;
@@ -868,7 +918,7 @@ async function advanceRating(key,signal) {
     }
   } catch (error) {
     signal.throwIfAborted();
-    retryAt = Date.now() + Math.max(error.retryDelay || 0,60000);
+    retryAt = Date.now() + Math.max(error.retryDelay || 0,15000);
   }
   signal.throwIfAborted();
   let saved;
@@ -879,7 +929,7 @@ async function advanceRating(key,signal) {
       if (!community || current.priceRevision !== row.priceRevision || collectorRefs(current).key !== info.key ||
           community.masterId !== master || current.albumTally?.revision !== previous?.revision ||
           community.albumRating?.expires > Date.now()) return;
-      saved = {...community,ratingFailed:Boolean(retryAt)};
+      saved = {...community,ratingFailed:Boolean(retryAt),editionsChecked:tally.index,editionTotal:tally.page ? 0 : tally.ids.length};
       if (rating) saved.albumRating = rating;
       store.put({...current,community:saved,albumTally:rating ? null : {...tally,revision:(previous?.revision || 0)+1}},key);
     };
@@ -1045,7 +1095,7 @@ async function loadYear(key,signal) {
     if (!await patchHistory(key,{originalRelease:info},row)) return;
   }
   paintYear(key,info); changes?.postMessage({type:"year",key,info});
-  await loadCommunity(key,row,signal);
+  await loadCommunity(key,{...row,originalRelease:info},signal);
 }
 async function drainCovers() {
   if (loadingCovers || !navigator.onLine) return;
@@ -1092,8 +1142,10 @@ async function drainCovers() {
       coverJobs.delete(key);
       if (ratingJobs.size) break;
     }
-  } catch { /* A missing cover leaves the sleeve photo in place. */ }
-  finally {
+  } catch {
+    // A scan can interrupt the year lookup before it queues the album rating.
+    if (coverController?.signal.aborted) reschedule = true;
+  } finally {
     loadingCovers = false; coverController = null;
     if (reschedule) wakeCovers();
   }
