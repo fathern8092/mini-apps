@@ -1,6 +1,6 @@
 # Kart Klub
 
-Open Kart Klub from the mini apps directory. Use **Take photo** for a single box, cartridge or barcode. Photos go first to GPT-4.1 mini through the saved Sleevenote connection. A straight-on photo that fills the frame helps identify the edition. The scanner can also read Japanese and English lettering. The scanner selects the best-supported game automatically. It labels tentative identifications and may ask for a clearer photo of the spine or barcode when the edition is unresolved. Manual title and PriceCharting URL entry are also available.
+Open Kart Klub from the mini apps directory. Use **Take photo** for a single box, cartridge or barcode. Photos go first to GPT-6.1 Terra through the saved Sleevenote connection. A straight-on photo that fills the frame helps identify the edition. The scanner can also read Japanese and English lettering. The scanner selects the best-supported game automatically. It labels tentative identifications and may ask for a clearer photo of the spine or barcode when the edition is unresolved. Manual title and PriceCharting URL entry are also available.
 
 ## Recognition
 

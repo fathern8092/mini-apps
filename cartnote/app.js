@@ -211,9 +211,9 @@ function scanner(){
 }
 async function cloudScan(canvas,config){
   const fd=new FormData();fd.append("photo",await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.78)),"box.jpg");
-  const r=await fetch(config.url+"/game-scan",{method:"POST",body:fd,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
-    headers:{Authorization:"Bearer "+config.token},signal:AbortSignal.timeout(42000)});
-  if(r.status===404)throw Error("Update your Sleevenote Worker to enable AI game scanning.");
+  const r=await fetch(config.url+"/game-scan/terra",{method:"POST",body:fd,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
+    headers:{Authorization:"Bearer "+config.token},signal:AbortSignal.timeout(95000)});
+  if(r.status===404)throw Error("Update your Sleevenote Worker to enable GPT-6.1 Terra for game scans.");
   if(r.status===401 || r.status===403)throw Error("Check your scanner connection in Sleevenote Settings.");
   if(!r.ok)throw Error("The AI scanner is unavailable.");
   const d=await r.json();
@@ -243,7 +243,7 @@ async function scan(file){
       const connection=scanner();
       let reason="Connect the AI scanner in Sleevenote Settings.";
       if(connection){
-        status("Identifying the game with AI…");
+        status("Identifying the game with GPT-6.1 Terra…");
         let game;
         try{
           game=await cloudScan(imageCanvas(canvas,1050),connection);
