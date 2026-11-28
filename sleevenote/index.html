@@ -64,7 +64,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <button id="phoneCamera" class="wide" hidden>Use phone camera</button><input id="native" type="file" accept="image/*" capture="environment" hidden></dialog>
 <dialog id="settings" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Settings</h2><button class="close" aria-label="Close">×</button></div>
 <section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit" aria-label="Edit your taste">Edit</button></section>
-<button class="wide" id="connect">Scanner connection</button><button class="wide" id="priceConnection">Discogs pricing</button><details><summary>Last.fm listener counts</summary><p>In your Cloudflare Worker settings, add the secret <b>LASTFM_API_KEY</b> using your <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">Last.fm API key</a>, then deploy. Album lookups require Last.fm Pro from 1 December 2026.</p></details><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
+<button class="wide" id="connect">Scanner connection</button><button class="wide" id="priceConnection">Discogs pricing</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
 <dialog id="discogsSettings" aria-labelledby="discogsTitle"><div class="row"><h2 id="discogsTitle">Discogs pricing</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p>Sleevenote searches Discogs directly. If Discogs asks you to sign in, generate a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a>.</p>
 <form id="discogsForm"><label for="discogsToken">Discogs personal access token</label><input type="password" id="discogsToken" required autocomplete="off" spellcheck="false">
@@ -184,7 +184,7 @@ function display(data,key,thumb) {
   info.replaceChildren();
   if (key != null) info.append(yearSlot(key));
   info.append(genreLine(data.genre));
-  if (key != null) { info.append(collectorSlot(key),listenerSlot(key,data)); queueYear(key); }
+  if (key != null) { info.append(collectorSlot(key)); queueYear(key); }
   $("verdict").textContent = data.fit; renderTasteReason($("reason"),data);
   renderAlbumNote($("albumNote"),data);
   if (key != null) queueResearch(key,data);
@@ -244,78 +244,8 @@ function albumIdentity(data) {
 }
 const researchJobs = new Set();
 let researching = false;
-function renderListeners(node,data) {
-  const saved = data.lastfm;
-  node.replaceChildren();
-  node.hidden = saved?.identity !== albumIdentity(data) || !["found","unmatched","keyRejected"].includes(saved?.state);
-  if (node.hidden) return;
-  if (saved.state !== "found") {
-    node.textContent = saved.state === "unmatched" ? "Last.fm · Album not matched" : "Last.fm · Check API access in Settings";
-    return;
-  }
-  const link = document.createElement("a");
-  link.textContent = saved.count.toLocaleString() + (saved.count === 1 ? " Last.fm listener" : " Last.fm listeners");
-  link.href = saved.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-  node.append(link);
-}
-function listenerSlot(key,data) {
-  const node = document.createElement("p");
-  node.className = "genre"; node.dataset.listenersKey = key;
-  renderListeners(node,data); return node;
-}
-function paintListeners(key,data) {
-  for (const node of document.querySelectorAll('[data-listeners-key="' + key + '"]')) renderListeners(node,data);
-}
-const listenerJobs = new Set();
-let loadingListeners = false, listenersPausedUntil = 0;
-function queueListeners(key) {
-  listenerJobs.add(key); drainListeners().catch(() => {});
-}
-async function drainListeners() {
-  if (loadingListeners || !navigator.onLine) return;
-  loadingListeners = true;
-  try {
-    for (const key of listenerJobs) {
-      if (!navigator.onLine) break;
-      listenerJobs.delete(key);
-      if (Date.now() < listenersPausedUntil) continue;
-      if (navigator.locks) await navigator.locks.request("sleevenote.lastfm." + key,() => loadListeners(key));
-      else await loadListeners(key);
-    }
-  } finally { loadingListeners = false; }
-}
-async function loadListeners(key) {
-  const row = await editHistory("readonly",s => s.get(key));
-  if (!row) return;
-  const identity = albumIdentity(row.data), saved = row.data.lastfm;
-  if (!identity) return;
-  if (saved?.identity === identity && saved.expires > Date.now()) { paintListeners(key,row.data); return; }
-  const {artist,artistOriginal,album,albumOriginal} = row.data;
-  const body = new Blob([JSON.stringify({stage:"listeners",scan:{artist,artistOriginal,album,albumOriginal}})],{type:"application/json"});
-  let result;
-  try { result = await api(config,"/album-match",body); }
-  catch { listenersPausedUntil = Date.now()+30000; return; }
-  if (result.state === "unconfigured") { listenersPausedUntil = Date.now()+60000; return; }
-  if (!["found","unmatched","keyRejected"].includes(result.state)) return;
-  if (result.state === "found" && (!Number.isSafeInteger(result.count) || result.count < 0 ||
-      !/^https:\/\/www\.last\.fm\/music\//.test(result.url))) return;
-  if (result.state === "keyRejected") listenersPausedUntil = Date.now()+60000;
-  const ttl = result.state === "found" ? 7*86400000 : result.state === "unmatched" ? 86400000 : 60000;
-  let data;
-  await editHistory("readwrite",store => {
-    const req = store.get(key);
-    req.onsuccess = () => {
-      const current = req.result;
-      if (!current || albumIdentity(current.data) !== identity || current.priceRevision !== row.priceRevision) return;
-      data = {...current.data,lastfm:{...result,identity,expires:Date.now()+ttl}};
-      store.put({...current,data},key);
-    };
-  });
-  if (data) { paintListeners(key,data); changes?.postMessage({type:"listeners",key}); }
-}
 function queueResearch(key,data) {
   if (!albumIdentity(data) || !config.url) return;
-  queueListeners(key);
   researchJobs.add(key); drainResearch().catch(() => {});
 }
 async function drainResearch() {
@@ -493,7 +423,7 @@ async function correctSearch(key,details,candidate) {
       }
       const sameAlbum = albumIdentity(data) === albumIdentity(row.data) &&
         (!candidate || (row.data.discogsAlbum?.id === candidate.id && row.data.discogsAlbum?.type === candidate.type));
-      if (!sameAlbum) { delete data.albumNote; delete data.lastfm; }
+      if (!sameAlbum) delete data.albumNote;
       updated = {...row,data,tasteLookup:null,aboutLookup:sameAlbum ? row.aboutLookup : null,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
         originalRelease:null,community:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
       store.put(updated,key);
@@ -1453,7 +1383,7 @@ async function drainPrices() {
           saved = fillCatalogueNames({...current.data,discogsAlbum:album},album.title);
           if (album.assisted && (saved.album !== current.data.album || saved.artist !== current.data.artist)) {
             Object.assign(saved,{tasteSources:[],fit:"Taste fit unclear",genre:"",reason:"Album details changed after the sleeve was scanned."});
-            delete saved.albumNote; delete saved.lastfm;
+            delete saved.albumNote;
             correctedRow = {...current,data:saved,tasteLookup:null,aboutLookup:null,originalRelease:null,community:null,cover:"",coverRetryAt:0};
           }
           store.put(correctedRow || {...current,data:saved},key);
@@ -1577,7 +1507,7 @@ function historyItem(key,row) {
     if (text) { const p = document.createElement("p"); p.textContent = text; item.append(p); }
   };
   appendLine([data.artistOriginal,data.albumOriginal].filter(Boolean).join(" · "));
-  item.append(yearSlot(key,originalRelease),genreLine(data.genre),collectorSlot(key,community),listenerSlot(key,data),identity);
+  item.append(yearSlot(key,originalRelease),genreLine(data.genre),collectorSlot(key,community),identity);
   appendLine(data.catalogue && "Catalogue no. " + data.catalogue);
   const taste = document.createElement("p"); taste.dataset.tasteKey = key;
   renderTasteReason(taste,data); taste.prepend(data.fit + " · "); item.append(taste);
@@ -1712,10 +1642,6 @@ if (changes) changes.onmessage = ({ data }) => {
   if (data.type === "deleted") { historyDeleted(data); return; }
   if (data.type === "corrected") {
     editHistory("readonly",s => s.get(data.key)).then(row => { if (row) showCorrection(data.key,row); }).catch(() => {});
-    return;
-  }
-  if (data.type === "listeners") {
-    editHistory("readonly",s => s.get(data.key)).then(row => { if (row) paintListeners(data.key,row.data); }).catch(() => {});
     return;
   }
   if (data.type === "taste" || data.type === "about") {
@@ -1940,7 +1866,7 @@ async function restoreQueue() {
   wakePrices();
 }
 window.addEventListener("online",() => {
-  changed(); wakeQueue(); wakePrices(); drainListeners().catch(() => {}); drainResearch().catch(() => {});
+  changed(); wakeQueue(); wakePrices(); drainResearch().catch(() => {});
   if (document.querySelector(".bahtQuote")) { nextRateAttempt = 0; refreshBaht(); }
 });
 window.addEventListener("offline",() => { interruptCover(); changed(); });
