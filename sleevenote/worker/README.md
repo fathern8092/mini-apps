@@ -1,6 +1,6 @@
 # Connect Sleevenote
 
-1. Open [Sleevenote](https://fathern8092.github.io/mini-apps/sleevenote/) on your phone. In **Connection**, choose **Generate code** and **Copy code**. Keep this code private.
+1. Open [Sleevenote](https://fathern8092.github.io/mini-apps/sleevenote/) on your phone. In **Settings → Scanner connection**, choose **Generate code** and **Copy code**. Keep this code private.
 2. Enable billing on your [OpenAI API project](https://platform.openai.com/settings/organization/billing/overview) and [create a project API key](https://platform.openai.com/api-keys) with Responses API access.
 3. [Deploy the Worker to your Cloudflare account](https://deploy.workers.cloudflare.com/?url=https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker). Cloudflare may ask you to connect GitHub and create a copy of the Worker project. Supply the OpenAI key as `OPENAI_API_KEY` and the generated phone code as `SCAN_TOKEN`. If the deploy screen skips these fields, open the Worker’s **Settings → Variables and Secrets**, add both as secrets, and deploy the change.
 4. Copy the deployed HTTPS address ending in `.workers.dev` into Sleevenote’s **Worker URL** field and choose **Check & save connection**. This checks the Worker and your code. The first scan also checks the model key and billing.

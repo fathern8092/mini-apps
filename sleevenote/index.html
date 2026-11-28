@@ -36,21 +36,33 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #queue li{display:flex;align-items:center;gap:.65rem;border-top:1px solid var(--line);padding:.4rem 0}
 #queue img,.historyThumb{width:2.8rem;height:2.8rem;object-fit:cover;border-radius:4px}#queue span{flex:1;min-width:0;font-size:.87rem}
 .albumHeading{display:flex;align-items:center;gap:.75rem}.albumHeading>div{min-width:0}.resultThumb{width:4.25rem;height:4.25rem;object-fit:contain;background:#ebe8dd;border-radius:4px;flex:none}.historyThumb{float:right;margin-left:.5rem}#historyList summary{min-height:3rem}
+.priceQuote{display:inline-block;padding:.15em .55em;border-radius:4px;background:#dbe9d7;color:#20472b;font-weight:750;font-variant-numeric:tabular-nums}#result .priceQuote{font-size:1.05rem}
+#cameraDialog{padding:.8rem;max-height:96dvh}#frame{position:relative;isolation:isolate;margin:.5rem auto;width:min(100%,max(8rem,calc(96dvh - 11rem)));aspect-ratio:1;background:#17231f;overflow:hidden}
+#frame video,#frame img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
+#frame::after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:17px 2px;border-inline:2px solid #ffffff80}
+#cameraDialog .primary{margin-top:.5rem}#settings .wide{margin-top:.75rem}.danger{color:var(--red)}.deleteActions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}#deleteMessage{margin-top:.5rem}
 </style></head>
 <body><main>
-<header><h1>Sleeve<i>note</i></h1><button id="connect">Connection</button></header>
+<header><h1>Sleeve<i>note</i></h1><button id="settingsButton">Settings</button></header>
 <div class="stage">
   <div class="art" aria-hidden="true"><div class="vinyl"></div><div class="sleeve"></div></div>
   <img id="preview" alt="Sleeve ready to scan" hidden>
 </div>
 <div class="actions"><button id="camera" class="primary">Take photo</button><button id="choose">Choose photo</button></div>
-<input id="file" type="file" accept="image/*" hidden><input id="native" type="file" accept="image/*" capture="environment" hidden>
+<input id="file" type="file" accept="image/*" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
 <section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit">Edit</button></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
+<dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
+<div id="frame"><video id="viewfinder" muted playsinline autoplay></video><img id="still" alt="Square crop of your photo" hidden></div>
+<p id="cameraNote" role="status"></p><button id="shutter" class="primary wide" disabled>Take square photo</button>
+<button id="phoneCamera" class="wide" hidden>Use phone camera</button><input id="native" type="file" accept="image/*" capture="environment" hidden></dialog>
+<dialog id="settings" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Settings</h2><button class="close" aria-label="Close">×</button></div>
+<button class="wide" id="connect">Scanner connection</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteMessage"><h2 id="deleteTitle">Delete scan?</h2><p id="deleteMessage"></p><div class="deleteActions"><button id="cancelDelete" autofocus>Cancel</button><button id="confirmDelete" class="danger">Delete</button></div></dialog>
 <dialog id="history"><div class="row"><h2>Scan history</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p id="historyMessage" role="status"></p><div id="historyList"></div><button id="more" hidden>Show older scans</button></dialog>
 <dialog id="releaseDialog"><form id="releaseForm"><div class="row"><h2>Use a Discogs release</h2><button class="close" type="button" aria-label="Close">×</button></div>
@@ -89,7 +101,8 @@ function showConnection() {
   $("connectStatus").textContent = "";
   $("connection").showModal();
 }
-$("connect").onclick = showConnection;
+$("settingsButton").onclick = () => { $("settingsMessage").textContent = ""; $("settings").showModal(); };
+$("connect").onclick = () => { $("settings").close(); showConnection(); };
 $("edit").onclick = () => { $("profile").value = profile; $("taste").showModal(); };
 document.querySelectorAll(".close").forEach(button => button.onclick = () => button.closest("dialog").close());
 $("tasteForm").onsubmit = event => {
@@ -140,7 +153,9 @@ $("connectionForm").onsubmit = async event => {
   finally { $("saveConnection").disabled = false; }
 };
 function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
+let displayedKey;
 function display(data,key,thumb) {
+  displayedKey = key;
   $("albumImage").replaceChildren(coverSlot(key,thumb,"resultThumb"));
   $("albumImage").hidden = key == null && !thumb;
   $("identity").textContent = data.source ? "Album matched on Discogs" : ({ likely:"Likely identification", uncertain:"Tentative identification", unreadable:"Sleeve unreadable" })[data.identification];
@@ -154,18 +169,23 @@ function display(data,key,thumb) {
 }
 const priceTTL = 6 * 60 * 60 * 1000;
 const freshPrice = price => price && Date.now() - price.checked < (price.state === "unavailable" ? 60000 : priceTTL);
-function priceText(price, compact = false) {
+function priceStatus(price, compact) {
   if (price?.state === "unavailable") {
     return (price.reason || "The previous price lookup failed.") + (price.retryAt && !compact ? " A retry is queued." : "");
   }
   if (price?.state === "invalidRelease") return "That release could not be verified as vinyl. Check the Discogs link.";
   if (!freshPrice(price)) return "Checking Discogs price…";
-  if (price.state === "listed") {
-    const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency}).format(price.amount);
-    return compact ? "Listed from " + money : "Listed from " + money + " · " + price.count +
-      (price.count === 1 ? " copy. " : " copies. ") + "Check the reference pressing and condition.";
-  }
   return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", unmatched:"No matching vinyl release found." }[price.state];
+}
+function renderPrice(node, price, compact = false) {
+  if (price?.state !== "listed" || !freshPrice(price)) {
+    node.textContent = priceStatus(price,compact); return;
+  }
+  const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency}).format(price.amount);
+  const quote = document.createElement("strong");
+  quote.className = "priceQuote"; quote.textContent = "Listed from " + money;
+  node.replaceChildren(quote);
+  if (!compact) node.append(" · " + price.count + (price.count === 1 ? " copy. " : " copies. ") + "Check the reference pressing and condition.");
 }
 function marketLinks(data, key, price) {
   const box = document.createElement("div");
@@ -180,7 +200,7 @@ function marketLinks(data, key, price) {
   link.href = match ? "https://www.discogs.com/release/" + match : url.href;
   link.textContent = match ? "Data provided by Discogs ↗" : "Find vinyl prices on Discogs ↗";
   if (key != null) {
-    const note = document.createElement("p"); note.className = "priceInfo"; note.textContent = priceText(price);
+    const note = document.createElement("p"); note.className = "priceInfo"; renderPrice(note,price);
     box.append(note);
   }
   box.append(link);
@@ -288,7 +308,7 @@ async function findPrice(row,hints) {
 }
 function repaintPrice(key,data,price) {
   for (const box of document.querySelectorAll('.discogs[data-price-key="' + key + '"]')) box.replaceWith(marketLinks(data,key,price));
-  for (const summary of document.querySelectorAll('[data-price-summary="' + key + '"]')) summary.textContent = priceText(price,true);
+  for (const summary of document.querySelectorAll('[data-price-summary="' + key + '"]')) renderPrice(summary,price,true);
 }
 async function editHistory(mode, action) {
   const db = await openHistory();
@@ -546,7 +566,7 @@ function historyItem(key, { when, data, thumb, price, cover }) {
   meta.className = "historyMeta";
   meta.textContent = [data.artist || data.artistOriginal, scanDate.format(when)].filter(Boolean).join(" · ");
   const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
-  amount.textContent = freshPrice(price) ? priceText(price,true) : "View price";
+  if (freshPrice(price)) renderPrice(amount,price,true); else amount.textContent = "View price";
   summary.append(meta,amount); item.append(summary);
   const lines = [data.identification === "uncertain" && "Tentative identification",
     [data.artistOriginal, data.albumOriginal].filter(Boolean).join(" · "),
@@ -555,7 +575,10 @@ function historyItem(key, { when, data, thumb, price, cover }) {
   for (const line of lines.filter(Boolean)) {
     const p = document.createElement("p"); p.textContent = line; item.append(p);
   }
-  item.append(marketLinks(data,key,price));
+  const remove = document.createElement("button");
+  remove.className = "small danger"; remove.textContent = "Delete scan";
+  remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
+  item.append(marketLinks(data,key,price),remove);
   item.ontoggle = () => { if (item.open) refreshOldPrice(key).catch(() => {}); };
   return item;
 }
@@ -591,6 +614,46 @@ async function loadHistory(before) {
 $("historyButton").onclick = () => { $("history").showModal(); loadHistory(); };
 $("more").onclick = () => loadHistory(oldestKey);
 
+let deletion;
+function askDelete(key,album,all = false) {
+  deletion = { key, all };
+  $("deleteTitle").textContent = all ? "Delete all scan history?" : "Delete scan?";
+  $("deleteMessage").textContent = all ? "This permanently removes the scans currently in your history on this device. Queued photos and settings are kept." : "This permanently removes “" + album + "” from this device.";
+  $("confirmDelete").textContent = all ? "Delete all" : "Delete scan";
+  $("deleteDialog").showModal();
+}
+$("clearHistory").onclick = async () => {
+  const button = $("clearHistory"); button.disabled = true;
+  try {
+    const last = await editHistory("readonly",s => s.openKeyCursor(null,"prev"));
+    if (!$("settings").open) return;
+    if (last) askDelete(last.key,null,true);
+    else $("settingsMessage").textContent = "Scan history is already empty.";
+  } catch { $("settingsMessage").textContent = "Couldn’t read scan history."; }
+  finally { button.disabled = false; }
+};
+function historyDeleted({key,all}) {
+  const removed = id => all ? id <= key : id === key;
+  for (const id of coverJobs) if (removed(id)) coverJobs.delete(id);
+  if (displayedKey != null && removed(displayedKey)) {
+    displayedKey = undefined;
+    $("result").hidden = $("preview").hidden = true;
+    $("preview").removeAttribute("src"); $("albumImage").replaceChildren(); $("discogs").replaceChildren();
+    status("Ready to scan.");
+  }
+  if ($("history").open) loadHistory();
+}
+$("cancelDelete").onclick = () => $("deleteDialog").close();
+$("confirmDelete").onclick = async () => {
+  const action = deletion, button = $("confirmDelete"); button.disabled = true;
+  try {
+    await editHistory("readwrite",s => s.delete(action.all ? IDBKeyRange.upperBound(action.key) : action.key));
+    historyDeleted(action); changes?.postMessage({type:"deleted",...action});
+    $("deleteDialog").close();
+    if (action.all) $("settingsMessage").textContent = "Scan history deleted.";
+  } catch { $("deleteMessage").textContent = "Couldn’t delete the scan history. Try again."; }
+  finally { button.disabled = false; }
+};
 const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("sleevenote.scans") : null;
 let preparing = false, draining = false, wakeAgain = false, viewVersion = 0;
 
@@ -637,6 +700,7 @@ function showCompleted(job, data, key) {
   if ($("history").open) loadHistory();
 }
 if (changes) changes.onmessage = ({ data }) => {
+  if (data.type === "deleted") { historyDeleted(data); return; }
   if (data.type === "cover") { paintCover(data.key,data.cover); return; }
   if (data.type === "queue" || data.type === "result") interruptCover();
   if (data.type === "price") { repaintPrice(data.key,data.result,data.price); wakeCovers(); return; }
@@ -724,27 +788,102 @@ function thumbnail(source, width, height, size = 96) {
   canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
   return canvas.toDataURL("image/jpeg",.65);
 }
-async function capture(file) {
-  interruptCover(); preparing = true; updateCaptureButtons();
-  const url = URL.createObjectURL(file), img = new Image();
-  try {
-    img.src = url; await img.decode();
-    const image = compress(img,img.naturalWidth,img.naturalHeight);
-    const thumb = thumbnail(img,img.naturalWidth,img.naturalHeight);
-    await queueTransaction("readwrite",store => store.add({ image, thumb, profile, when:Date.now(), started:0, error:"" }));
-    // Leave the last completed sleeve and its verdict together while new photos wait.
-    if ($("result").hidden) showPhoto(image);
-    status(navigator.onLine ? "Photo queued. You can take the next one." : "Saved offline. You can keep taking photos.");
-    changed();
-    if (!config.url) showConnection();
-    else wakeQueue();
-  } catch { status("Couldn’t save this photo to the queue. Choose it again or check device storage."); }
-  finally { URL.revokeObjectURL(url); preparing = false; updateCaptureButtons(); wakeCovers(); }
+async function enqueuePhoto(source,width,height) {
+  const image = compress(source,width,height), thumb = thumbnail(source,width,height);
+  await queueTransaction("readwrite",store => store.add({ image, thumb, profile, when:Date.now(), started:0, error:"" }));
+  if ($("result").hidden) showPhoto(image);
+  status(navigator.onLine ? "Photo queued. You can take the next one." : "Saved offline. You can keep taking photos.");
+  changed();
+  if (!config.url) showConnection(); else wakeQueue();
 }
-$("camera").onclick = () => $("native").click();
+async function preparePhoto(action) {
+  interruptCover(); preparing = true; updateCaptureButtons();
+  try { await action(); }
+  catch { status("Couldn’t save this photo. Try again or check device storage."); }
+  finally { preparing = false; updateCaptureButtons(); wakeCovers(); }
+}
+function squareFrame(source,width,height) {
+  const side = Math.min(width,height);
+  if (!side) throw new Error("Camera frame unavailable.");
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = Math.min(side,1440);
+  canvas.getContext("2d").drawImage(source,(width-side)/2,(height-side)/2,side,side,0,0,canvas.width,canvas.height);
+  return canvas;
+}
+const cameraDialog = $("cameraDialog"), video = $("viewfinder");
+let cameraSession = 0, cameraStream, stillURL;
+function stopLiveCamera() {
+  cameraSession++;
+  cameraStream?.getTracks().forEach(track => track.stop());
+  cameraStream = null; video.srcObject = null;
+}
+function resetCamera() {
+  stopLiveCamera();
+  $("still").removeAttribute("src"); $("still").hidden = true;
+  if (stillURL) URL.revokeObjectURL(stillURL);
+  stillURL = null;
+}
+function cameraFallback(message) {
+  stopLiveCamera(); $("frame").hidden = $("shutter").hidden = true;
+  $("cameraNote").textContent = message; $("phoneCamera").hidden = false;
+}
+async function openCamera() {
+  resetCamera(); const session = cameraSession;
+  $("frame").hidden = $("shutter").hidden = video.hidden = false;
+  $("phoneCamera").hidden = true; $("shutter").disabled = true;
+  $("shutter").textContent = "Take square photo"; $("cameraNote").textContent = "Opening camera…";
+  cameraDialog.showModal();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    if (session !== cameraSession || !cameraDialog.open) { stream.getTracks().forEach(track => track.stop()); return; }
+    cameraStream = stream; video.srcObject = stream; await video.play();
+    if (session !== cameraSession || !cameraDialog.open) return;
+    stream.getVideoTracks()[0].onended = () => {
+      if (session === cameraSession) cameraFallback("Camera disconnected. Use your phone camera to take a photo.");
+    };
+    $("shutter").disabled = false; $("cameraNote").textContent = "Line up the sleeve inside the square.";
+  } catch {
+    if (session === cameraSession && cameraDialog.open) cameraFallback("Live preview is unavailable. Use your phone camera, then check the square crop.");
+  }
+}
+cameraDialog.addEventListener("close",() => { if (!cameraDialog.open) resetCamera(); });
+function leaveLiveCamera() {
+  if (cameraDialog.open && !$("frame").hidden && !$("viewfinder").hidden) { resetCamera(); cameraDialog.close(); }
+}
+document.addEventListener("visibilitychange",() => { if (document.hidden) leaveLiveCamera(); });
+window.addEventListener("pagehide",leaveLiveCamera);
+$("camera").onclick = openCamera;
+$("phoneCamera").onclick = () => $("native").click();
+$("native").onchange = async () => {
+  const file = $("native").files[0]; $("native").value = "";
+  if (!file) return;
+  resetCamera(); const session = cameraSession;
+  $("shutter").disabled = true; $("phoneCamera").hidden = true;
+  $("cameraNote").textContent = "Preparing square preview…";
+  stillURL = URL.createObjectURL(file); const still = $("still");
+  if (!cameraDialog.open) cameraDialog.showModal();
+  try {
+    still.src = stillURL; await still.decode();
+    if (session !== cameraSession || !cameraDialog.open) return;
+    video.hidden = $("phoneCamera").hidden = true;
+    still.hidden = $("frame").hidden = $("shutter").hidden = $("shutter").disabled = false;
+    $("shutter").textContent = "Use square photo"; $("cameraNote").textContent = "Check the crop before scanning.";
+  } catch { if (session === cameraSession) cameraFallback("Couldn’t read that photo. Try taking another."); }
+};
+$("shutter").onclick = () => preparePhoto(async () => {
+  const still = $("still");
+  let photo;
+  try { photo = still.hidden ? squareFrame(video,video.videoWidth,video.videoHeight) : squareFrame(still,still.naturalWidth,still.naturalHeight); }
+  finally { resetCamera(); cameraDialog.close(); }
+  await enqueuePhoto(photo,photo.width,photo.height);
+});
 $("choose").onclick = () => $("file").click();
-for (const id of ["file","native"]) $(id).onchange = () => {
-  const file = $(id).files[0]; $(id).value = ""; if (file) capture(file);
+$("file").onchange = () => {
+  const file = $("file").files[0]; $("file").value = "";
+  if (file) preparePhoto(async () => {
+    const url = URL.createObjectURL(file), img = new Image();
+    try { img.src = url; await img.decode(); await enqueuePhoto(img,img.naturalWidth,img.naturalHeight); }
+    finally { URL.revokeObjectURL(url); }
+  });
 };
 async function restoreQueue() {
   const previous = read("pending");
