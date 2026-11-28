@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e8"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png">
-<title>Cartnote</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script>
+<title>Kart Klub</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script>
 </head>
 <body><main>
-<header><h1>Cart<i>note.</i></h1><button id="settingsBtn" class="quiet">Settings</button></header>
+<header><h1>Kart <i>Klub.</i></h1><button id="settingsBtn" class="quiet">Settings</button></header>
 <div class="stage" id="stage"><img id="hero" src="./icon-512.png" alt=""><img id="preview" alt="Selected game photo" hidden></div>
 <div class="actions"><button class="primary" id="take">Take photo</button><button id="choose">Choose photo</button></div>
 <input type="file" accept="image/*" capture="environment" id="camera" hidden><input type="file" accept="image/*" id="file" hidden>
 <div class="under"><p id="status" role="status">Fill the frame with one game box.</p><button class="quiet" id="manual">Enter title</button></div>
+<p class="sub" role="status" id="scannerNote" hidden></p>
 <section id="result" hidden aria-live="polite">
 <div class="row"><span class="label" id="basis"></span><button class="quiet" id="edit">Edit match</button></div>
 <h2 id="name"></h2><p class="sub" id="subtitle"></p>
@@ -26,8 +27,9 @@
 <dialog id="history"><div class="row"><h2>Scan history</h2><button class="close" aria-label="Close">×</button></div><div id="saved"></div></dialog>
 <dialog id="settings"><div class="row"><h2>Settings</h2><button class="close" aria-label="Close">×</button></div>
 <label for="currency">Display currency</label><select id="currency"><option value="JPY">Japanese yen · JPY</option><option value="GBP">British pounds · GBP</option><option value="USD">US dollars · USD</option></select>
-<label class="check"><input type="checkbox" id="useAI"> Use my Sleevenote scanner</label>
-<p class="sub">Optional. Sends photos to your saved Sleevenote Worker for artwork recognition. Requires the Worker version with game scanning. The built-in scanner runs on this device.</p>
+<label class="check"><input type="checkbox" id="useAI"> Use AI photo identification</label>
+<p class="sub">Photos go to GPT-4.1 mini through your saved Sleevenote connection. If AI identification is unavailable, Kart Klub tries the barcode, cover artwork and printed title on your device.</p>
+<p class="sub"><a href="../sleevenote/">Open Sleevenote</a> to connect the scanner in Settings. Older connections may need the <a href="https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker" target="_blank" rel="noreferrer">updated game-scanning Worker</a>.</p>
 <p class="sub">Prices come from public PriceCharting pages via Jina Reader. Game descriptions come from Wikipedia or your scanner. Cover matching uses Japanese release art indexed from Libretro Thumbnails and PriceCharting. Bilingual titles use Wikidata. Wikipedia excerpts are available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
 <button class="quiet" id="clear">Clear scan history</button><p id="settingsStatus" role="status"></p></dialog>
 </body></html>

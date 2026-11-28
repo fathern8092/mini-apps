@@ -147,7 +147,7 @@ function draw(){
 }
 async function begin(info,basis,{keepPhoto=false}={}){
   const rev=++generation,previous=keepPhoto?active:null;
-  if(!keepPhoto){photo="";setPhoto("");}
+  if(!keepPhoto){scannerNote();photo="";setPhoto("");}
   const g={id:previous?.id||crypto.randomUUID(),at:previous?.at||Date.now(),thumb:photo||previous?.thumb||"",title:info.title,
     jp:info.jp||"",system:info.system||"",wiki:info.wiki,aliases:info.aliases||[],searchTerms:info.searchTerms||[],code:info.code,description:info.description||"",
     article:info.article,url:info.url,basis,pending:true};
@@ -194,29 +194,57 @@ function scanner(){
     if(u.origin===c.url && u.protocol==="https:" && u.hostname.endsWith(".workers.dev") && !u.port && typeof c.token==="string" && c.token.length>=24)return c;
   }catch{}return null;
 }
-async function cloudScan(canvas){
-  const config=scanner();if(!config)return null;
+async function cloudScan(canvas,config){
   const fd=new FormData();fd.append("photo",await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.78)),"box.jpg");
   const r=await fetch(config.url+"/game-scan",{method:"POST",body:fd,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
     headers:{Authorization:"Bearer "+config.token},signal:AbortSignal.timeout(42000)});
-  if(!r.ok)throw Error("Optional scanner unavailable");const d=await r.json();
-  if(!d.title && !d.jp)return null;
+  if(r.status===404)throw Error("Update your Sleevenote Worker to enable AI game scanning.");
+  if(r.status===401 || r.status===403)throw Error("Check your scanner connection in Sleevenote Settings.");
+  if(!r.ok)throw Error("The AI scanner is unavailable.");
+  const d=await r.json();
+  if(!["likely","uncertain"].includes(d.identification) || !(d.title||d.jp))return null;
   return {title:d.title||d.jp,jp:d.jp,aliases:[d.romanised,d.international].filter(Boolean),system:Object.hasOwn(systems,d.system)?d.system:"",
     description:d.summary,code:d.code,certain:d.identification==="likely" && d.region==="Japan",region:d.region};
 }
-function scanChoices(games,note,raw=""){
-  active=null;$("result").hidden=false;$("basis").textContent="Photo identification";$("name").textContent=games.length?"Check the game":"Title unclear";
+function scannerNote(text=""){
+  $("scannerNote").textContent=text;$("scannerNote").hidden=!text;
+}
+function scanChoices(games,note,raw="",basis="Photo identification"){
+  active=null;$("result").hidden=false;$("basis").textContent=basis;$("name").textContent=games.length?"Check the game":"Title unclear";
   $("subtitle").textContent=note;document.querySelector(".quote").hidden=true;$("historyText").replaceChildren();
-  showChoices("Possible matches",games,g=>{document.querySelector(".quote").hidden=false;begin(g,"Selected photo match",{keepPhoto:true});});
+  showChoices("Possible matches",games,g=>{document.querySelector(".quote").hidden=false;begin(g,basis==="AI photo identification"?"Selected AI suggestion":"Selected photo match",{keepPhoto:true});});
   const btn=make("button","Enter or correct title","quiet");btn.onclick=()=>{editSearch=true;openSearch();$("query").value=raw;void hints();};$("alternatives").append(btn);
 }
 async function scan(file){
-  const rev=++generation;active=null;photo="";setPhoto("");$("result").hidden=true;status("Reading photo…");
+  const rev=++generation;scannerNote();active=null;photo="";setPhoto("");$("result").hidden=true;status("Reading photo…");
   let canvas;
   try {
     const u=URL.createObjectURL(file),img=new Image();
     try{img.src=u;await img.decode();canvas=imageCanvas(img,1450);}finally{URL.revokeObjectURL(u);}
     if(!current(rev))return;photo=imageCanvas(canvas,170).toDataURL("image/jpeg",.68);setPhoto(canvas.toDataURL("image/jpeg",.76));
+    if(get("useAI",true)){
+      const connection=scanner();
+      let reason="Connect the AI scanner in Sleevenote Settings.";
+      if(connection){
+        status("Identifying the game with AI…");
+        let game;
+        try{
+          game=await cloudScan(imageCanvas(canvas,1050),connection);
+          reason="AI could not identify this game.";
+        }catch(error){
+          reason=error.name==="TimeoutError"?"The AI scan timed out.":
+            error instanceof TypeError?"Couldn’t reach the AI scanner.":error.message;
+        }
+        if(!current(rev))return;
+        if(game?.certain && game.system){begin(game,"Identified by AI",{keepPhoto:true});return;}
+        if(game){
+          status("");
+          const note=game.region==="Other"?"The photo appears to show a non-Japanese release. Select the game to look up its Japanese counterpart.":"Check the title and Japanese console before pricing.";
+          scanChoices([game],note,"","AI photo identification");return;
+        }
+      }
+      scannerNote(reason+" Using on-device recognition for this photo.");
+    }
     if("BarcodeDetector" in window){
       status("Checking for a printed barcode…");
       try{
@@ -227,14 +255,7 @@ async function scan(file){
       }catch{}
     }
     if(!current(rev))return;
-    let cloudFailed=false;
-    if(get("useAI",false) && scanner()){
-      status("Identifying the box artwork…");let g;try{g=await cloudScan(imageCanvas(canvas,1050));}catch{cloudFailed=true;}
-      if(!current(rev))return;
-      if(g?.certain && g.system){begin(g,"Identified from photo",{keepPhoto:true});return;}
-      if(g){status("");scanChoices([g],g.region==="Other"?"The photo appears to show a non-Japanese release. Select the game to look up its Japanese counterpart.":"Check the title and Japanese console before pricing.");return;}
-    }
-    status(cloudFailed?"Using built-in cover matching…":"Comparing Japanese box artwork…");
+    status("Comparing Japanese box artwork…");
     const {covers,titles,known}=await catalogue();if(!current(rev))return;
     const art=visualMatches(canvas,covers),best=art[0],runner=art[1];
     const enrich=a=>{
@@ -265,14 +286,17 @@ for(const id of ["file","camera"])$(id).onchange=e=>{const f=e.target.files[0];e
 $("historyBtn").onclick=()=>{
   const el=$("saved");el.replaceChildren();if(!saved.length)el.append(make("p","Your scanned games will appear here."));
   for(const g of saved)option(el,g.title,[systems[g.system],g.match?.value && money(g.match.value,"USD"),day(g.at)].filter(Boolean).join(" · "),()=>{
-    ++generation;active={...g,pending:false};if(g.pending)active.message="Lookup interrupted. Tap Retry to finish.";photo=g.thumb;setPhoto(photo);
+    ++generation;scannerNote();active={...g,pending:false};if(g.pending)active.message="Lookup interrupted. Tap Retry to finish.";photo=g.thumb;setPhoto(photo);
     status("");draw();$("history").close();});
   $("history").showModal();
 };
 $("currency").value=get("currency","JPY");$("currency").onchange=()=>{put("currency",$("currency").value);showPrice();};
-$("settingsBtn").onclick=()=>{$("useAI").checked=get("useAI",false);$("settingsStatus").textContent="";$("settings").showModal();};
-$("useAI").onchange=()=>{if($("useAI").checked && !scanner()){$("settingsStatus").textContent="Set up Sleevenote’s scanner on this browser first."; $("useAI").checked=false;}put("useAI",$("useAI").checked);};
-$("clear").onclick=()=>{if(confirm("Delete all Cartnote scan history from this device?")){++generation;saved=[];active=null;photo="";setPhoto("");put("history",[]);$("result").hidden=true;status("Fill the frame with one game box.");$("settingsStatus").textContent="Scan history cleared.";}};
+$("settingsBtn").onclick=()=>{$("useAI").checked=get("useAI",true);$("settingsStatus").textContent="";$("settings").showModal();};
+$("useAI").onchange=()=>{
+  put("useAI",$("useAI").checked);
+  $("settingsStatus").textContent=$("useAI").checked && !scanner()?"Set up the scanner in Sleevenote Settings on this browser.":"";
+};
+$("clear").onclick=()=>{if(confirm("Delete all Kart Klub scan history from this device?")){++generation;scannerNote();saved=[];active=null;photo="";setPhoto("");put("history",[]);$("result").hidden=true;status("Fill the frame with one game box.");$("settingsStatus").textContent="Scan history cleared.";}};
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});

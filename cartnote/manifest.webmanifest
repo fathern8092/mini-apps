@@ -1,5 +1,5 @@
 {
-  "name": "Cartnote", "short_name": "Cartnote",
+  "name": "Kart Klub", "short_name": "Kart Klub",
   "description": "Identify Japanese game boxes, read their history and check complete-in-box prices.",
   "id": "/mini-apps/cartnote/", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#f5f2e8", "theme_color": "#f5f2e8",
