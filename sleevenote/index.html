@@ -25,7 +25,7 @@ a{color:#88402f;text-underline-offset:.15em}header button{border:0;padding:.4rem
 #retry{margin:0 0 .65rem}section.panel{padding:.78rem 0;border-top:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 .eyebrow,label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 #profileLine{margin:.22rem 0 0;white-space:pre-line;overflow-wrap:anywhere}.small{border:0;color:var(--red);padding:.4rem;min-width:44px}
-#result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,#genre,#evidence{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason{font-size:.93rem;line-height:1.45}#result{overflow-wrap:anywhere}
+#result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,#genre,#evidence,.releaseYear{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason{font-size:.93rem;line-height:1.45}#result{overflow-wrap:anywhere}
 dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:#f4f1e7;padding:1.2rem}dialog::backdrop{background:#14231dcc}dialog h2{font:700 1.55rem Georgia,serif}dialog p,dialog li{font-size:.9rem;line-height:1.5}dialog label{display:block;margin:1rem 0 .35rem}input,textarea{width:100%;color:var(--ink);background:#fffcf4;border:1px solid #9caa97;padding:.7rem;border-radius:5px;font-size:1rem}textarea{resize:vertical}dialog .primary{margin-top:.8rem}dialog ol{padding-left:1.25rem}dialog li+li{margin-top:.4rem}summary{cursor:pointer;font-weight:650;padding:.6rem 0}#connectStatus{margin:.5rem 0}#tokenActions{display:flex;gap:.8rem}#tokenActions button{font-size:.85rem}dialog button.close{border:0;font-size:1.2rem} [hidden]{display:none!important}
 .discogs{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .8rem;margin-top:.4rem}.discogs a{font-size:.88rem;padding:.5rem 0}.priceInfo{flex-basis:100%;font-size:.88rem;line-height:1.4}.priceInfo:empty{display:none}
 #historyButton{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:.85rem 0;color:var(--ink)}
@@ -52,7 +52,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <input id="file" type="file" accept="image/*" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
-<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
+<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><div id="resultYear"></div><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
 <dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
@@ -168,6 +168,8 @@ function display(data,key,thumb) {
   $("artist").textContent = data.artist || data.artistOriginal || "";
   $("original").textContent = [data.artistOriginal !== $("artist").textContent && data.artistOriginal, data.albumOriginal !== $("album").textContent && data.albumOriginal].filter(Boolean).join(" · ");
   $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
+  $("resultYear").replaceChildren();
+  if (key != null) { $("resultYear").append(yearSlot(key)); queueYear(key); }
   $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
@@ -213,6 +215,14 @@ function marketLinks(data, key, price) {
     box.append(note);
   }
   box.append(link);
+  const album = data.album || data.albumOriginal;
+  if (album && data.identification !== "unreadable") {
+    const rym = document.createElement("a");
+    const url = new URL("https://rateyourmusic.com/search");
+    url.search = new URLSearchParams({searchtype:"l",searchterm:[data.artist || data.artistOriginal,album].filter(Boolean).join(" ")});
+    rym.href = url.href; rym.target = "_blank"; rym.rel = "noopener noreferrer";
+    rym.textContent = "Find on Rate Your Music ↗"; box.append(rym);
+  }
   if (price?.state === "discogsAuth") {
     const setup = document.createElement("button"); setup.className = "small"; setup.textContent = "Discogs pricing";
     setup.onclick = showDiscogsSettings; box.append(setup);
@@ -358,7 +368,7 @@ async function* searchDiscogs(record) {
       Number(b.item.country === "Japan") - Number(a.item.country === "Japan") ||
       (b.item.community?.have || 0) - (a.item.community?.have || 0));
     for (const {item,sameCatalogue} of matches) {
-      yield {id:String(item.id), basis:sameCatalogue ? "catalogue" : "reference",
+      yield {id:String(item.id), masterId:item.master_id, basis:sameCatalogue ? "catalogue" : "reference",
         edition:[item.catno,item.country,item.year].filter(Boolean).join(" · "), thumb:discogsThumb(item)};
     }
   }
@@ -387,7 +397,10 @@ async function findPrice(row,hints) {
     if (!vinyl) {
       const release = await catalogueJSON(discogsAPI + "/releases/" + id,2500);
       vinyl = release?.formats?.some(f => f.name === "Vinyl");
-      if (vinyl) hints.discogs = discogsThumb(release);
+      if (vinyl) {
+        hints.discogs = discogsThumb(release);
+        if (!row.priceRelease && release.master_id > 0) hints.masterId = release.master_id;
+      }
       else if (row.priceRelease) return {state:"invalidRelease"};
     }
     tried.add(id);
@@ -402,6 +415,7 @@ async function findPrice(row,hints) {
     if (candidate.basis === "catalogue" && catalogueChecks >= 3) continue;
     if (candidate.basis === "catalogue") catalogueChecks++;
     tried.add(candidate.id);
+    if (candidate.masterId > 0 && !hints.masterId) hints.masterId = candidate.masterId;
     const price = await pressingPrice(candidate.id,candidate.basis,candidate.edition);
     if (price.state === "listed") {
       if (candidate.thumb) hints.discogs = candidate.thumb;
@@ -435,7 +449,21 @@ function discogsThumb(release) {
   const url = release?.images?.find(image => image.type === "primary")?.uri150 || release?.thumb;
   return typeof url === "string" && /^https:\/\/i\.discogs\.com\//.test(url) ? url : "";
 }
-const coverJobs = new Set();
+const coverJobs = new Set(), yearJobs = new Set();
+function yearSlot(key,info) {
+  const line = document.createElement("p");
+  line.className = "releaseYear"; line.dataset.yearKey = key;
+  renderYear(line,info); return line;
+}
+function renderYear(line,info) {
+  if (!info?.year) { line.textContent = info ? "Original release year unconfirmed" : "Original release year pending…"; return; }
+  const link = document.createElement("a"); link.href = info.source; link.target = "_blank"; link.rel = "noopener noreferrer";
+  link.textContent = info.year; line.replaceChildren("Originally released in ",link);
+}
+function paintYear(key,info) {
+  for (const line of document.querySelectorAll('[data-year-key="' + key + '"]')) renderYear(line,info);
+}
+function queueYear(key) { yearJobs.add(key); wakeCovers(); }
 let coverTimer, coverController, loadingCovers = false;
 function coverSlot(key,thumb,style,cover) {
   const img = new Image();
@@ -459,7 +487,7 @@ function paintCover(key,src) {
 function interruptCover() { coverController?.abort(); }
 function wakeCovers() {
   clearTimeout(coverTimer);
-  if (!coverJobs.size || !navigator.onLine) return;
+  if (!(coverJobs.size || yearJobs.size) || !navigator.onLine) return;
   coverTimer = setTimeout(drainCovers,300);
 }
 async function higherPriorityWork() {
@@ -523,25 +551,69 @@ async function findCover(row,signal) {
       if (image) return image;
     } catch { signal.throwIfAborted(); }
   }
-  // A sleeve can have a reliable album identification even without a priced pressing.
-  const record = row.data;
-  if (record.identification !== "likely") return "";
+  const groupId = row.originalRelease?.groupId || (await findReleaseGroup(row.data,signal))?.id;
+  return groupId ? smallCover("https://coverartarchive.org/release-group/" + groupId + "/front-250",signal) : "";
+}
+async function findReleaseGroup(record,signal) {
+  if (record.identification !== "likely") return null;
   const artist = record.artist || record.artistOriginal, album = record.album || record.albumOriginal;
-  if (!artist || !album) return "";
+  if (!artist || !album) return null;
   const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
   const query = "artist:" + quote(artist) + " AND releasegroup:" + quote(album);
   const found = await catalogueJSON("https://musicbrainz.org/ws/2/release-group/?" +
     new URLSearchParams({ query,fmt:"json",limit:"5" }),1100,signal);
   const artists = [artist,record.artistOriginal].map(normalName).filter(Boolean);
   const titles = [album,record.albumOriginal].map(normalName).filter(Boolean);
-  const group = found?.["release-groups"]?.find(item => mbUUID.test(item.id) && titles.includes(normalName(item.title)) &&
+  const groups = (found?.["release-groups"] || []).filter(item => mbUUID.test(item.id) && titles.includes(normalName(item.title)) &&
     item["artist-credit"]?.some(c => [c.name,c.artist?.name,c.artist?.["sort-name"]].some(n => artists.includes(normalName(n)))));
-  return group ? smallCover("https://coverartarchive.org/release-group/" + group.id + "/front-250",signal) : "";
+  if (groups.length === 1) return groups[0];
+  const albums = groups.filter(item => item["primary-type"] === "Album");
+  return albums.length === 1 ? albums[0] : null;
+}
+function catalogueYear(value) {
+  const year = Number(String(value || "").match(/^(\d{4})(?:-|$)/)?.[1]);
+  return year >= 1877 && year <= new Date().getFullYear() ? year : null;
+}
+async function findOriginalRelease(row,signal) {
+  // A user can pin any pressing as a price reference. Use the identified album for its year.
+  const id = (!row.priceRelease && releaseID(row.price?.source)) || releaseID(row.data.source);
+  let masterId = row.artHints?.masterId;
+  try {
+    if (!masterId && id) masterId = (await catalogueJSON(discogsAPI + "/releases/" + id,2500,signal))?.master_id;
+    if (Number.isSafeInteger(masterId) && masterId > 0) {
+      const master = await catalogueJSON(discogsAPI + "/masters/" + masterId,2500,signal);
+      const year = catalogueYear(master?.year);
+      if (year) return {year,source:"https://www.discogs.com/master/" + masterId};
+    }
+  } catch { signal.throwIfAborted(); }
+  const group = await findReleaseGroup(row.data,signal);
+  const year = catalogueYear(group?.["first-release-date"]);
+  return year ? {year,groupId:group.id,source:"https://musicbrainz.org/release-group/" + group.id} : {};
+}
+async function loadYear(key,signal) {
+  const row = await editHistory("readonly",s => s.get(key));
+  if (!row) return;
+  let info = row.originalRelease;
+  if (!info?.year && !(info?.retryAt > Date.now())) {
+    try { info = await findOriginalRelease(row,signal); }
+    catch { signal.throwIfAborted(); info = {}; }
+    signal.throwIfAborted();
+    if (!info.year) info.retryAt = Date.now() + 60000;
+    await patchHistory(key,{originalRelease:info});
+  }
+  paintYear(key,info); changes?.postMessage({type:"year",key,info});
 }
 async function drainCovers() {
   if (loadingCovers || !navigator.onLine) return;
   loadingCovers = true;
+  let finishedYears = false;
   try {
+    for (const key of yearJobs) {
+      if (await higherPriorityWork() || !navigator.onLine) return;
+      coverController = new AbortController();
+      await loadYear(key,coverController.signal); yearJobs.delete(key);
+    }
+    finishedYears = true;
     for (const key of coverJobs) {
       if (await higherPriorityWork() || !navigator.onLine) break;
       coverController = new AbortController();
@@ -563,7 +635,10 @@ async function drainCovers() {
       coverJobs.delete(key);
     }
   } catch { /* A missing cover leaves the sleeve photo in place. */ }
-  finally { loadingCovers = false; coverController = null; }
+  finally {
+    loadingCovers = false; coverController = null;
+    if (finishedYears && yearJobs.size) wakeCovers();
+  }
 }
 
 $("releaseForm").onsubmit = async event => {
@@ -681,7 +756,7 @@ async function queueTransaction(mode, action) {
   } finally { db.close(); }
 }
 const scanDate = new Intl.DateTimeFormat(undefined, { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
-function historyItem(key, { when, data, thumb, price, cover }) {
+function historyItem(key, { when, data, thumb, price, cover, originalRelease }) {
   const item = document.createElement("details");
   const summary = document.createElement("summary"), meta = document.createElement("span");
   summary.textContent = data.album || data.albumOriginal;
@@ -690,7 +765,7 @@ function historyItem(key, { when, data, thumb, price, cover }) {
   meta.textContent = [data.artist || data.artistOriginal, scanDate.format(when)].filter(Boolean).join(" · ");
   const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
   if (freshPrice(price)) renderPrice(amount,price,true); else amount.textContent = "View price";
-  summary.append(meta,amount); item.append(summary);
+  summary.append(meta,amount); item.append(summary,yearSlot(key,originalRelease));
   const lines = [data.identification === "uncertain" && "Tentative identification",
     [data.artistOriginal, data.albumOriginal].filter(Boolean).join(" · "),
     data.genre, data.catalogue && "Catalogue no. " + data.catalogue,
@@ -702,7 +777,7 @@ function historyItem(key, { when, data, thumb, price, cover }) {
   remove.className = "small danger"; remove.textContent = "Delete scan";
   remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
   item.append(marketLinks(data,key,price),remove);
-  item.ontoggle = () => { if (item.open) refreshOldPrice(key).catch(() => {}); };
+  item.ontoggle = () => { if (item.open) { if (!originalRelease?.year) queueYear(key); refreshOldPrice(key).catch(() => {}); } };
   return item;
 }
 let historyVersion = 0, oldestKey;
@@ -758,6 +833,7 @@ $("clearHistory").onclick = async () => {
 function historyDeleted({key,all}) {
   const removed = id => all ? id <= key : id === key;
   for (const id of coverJobs) if (removed(id)) coverJobs.delete(id);
+  for (const id of yearJobs) if (removed(id)) yearJobs.delete(id);
   if (displayedKey != null && removed(displayedKey)) {
     displayedKey = undefined;
     $("result").hidden = $("preview").hidden = true;
@@ -824,6 +900,7 @@ function showCompleted(job, data, key) {
 }
 if (changes) changes.onmessage = ({ data }) => {
   if (data.type === "deleted") { historyDeleted(data); return; }
+  if (data.type === "year") { paintYear(data.key,data.info); return; }
   if (data.type === "cover") { paintCover(data.key,data.cover); return; }
   if (data.type === "queue" || data.type === "result") interruptCover();
   if (data.type === "price") { repaintPrice(data.key,data.result,data.price); wakeCovers(); return; }
