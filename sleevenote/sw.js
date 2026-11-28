@@ -1,4 +1,4 @@
-const cacheName = "sleevenote-shell-v16";
+const cacheName = "sleevenote-shell-v17";
 const files = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const resources = new Set(files.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener("install", event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path, { cache: "reload" })))).then(() => self.skipWaiting())));

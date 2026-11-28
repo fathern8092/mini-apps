@@ -686,7 +686,7 @@ function collectorSlot(key,info) {
 }
 function renderCommunity(box,info) {
   box.replaceChildren();
-  box.hidden = !(info?.counts || info?.rating);
+  box.hidden = !info;
   if (box.hidden) return;
   const line = (label,value) => {
     const p = document.createElement("p"), strong = document.createElement("strong");
@@ -698,12 +698,14 @@ function renderCommunity(box,info) {
     if (have != null) counts.push(have.toLocaleString() + " in collections");
     if (want != null) counts.push(want.toLocaleString() + " on wantlists");
     line(scope === "master" ? "All editions" : "Reference edition",counts.join(" · "));
+  } else line("Collections and wantlists","Unavailable");
+  const rating = info.albumRating;
+  let value = info.masterId && !info.ratingFailed ? "Checking…" : "Unavailable";
+  if (rating) {
+    value = rating.count ? rating.average.toFixed(2) + "/5 · " + rating.count.toLocaleString() +
+      (rating.count === 1 ? " rating" : " ratings") : "No ratings yet";
   }
-  if (info.rating) {
-    const {average,count} = info.rating;
-    line("Discogs edition rating",count ?
-      average.toFixed(2) + "/5 · " + count.toLocaleString() + (count === 1 ? " rating" : " ratings") : "No ratings yet");
-  }
+  line("All-editions rating",value);
 }
 function collectorRefs(row) {
   const album = row.data.discogsAlbum;
@@ -721,9 +723,9 @@ async function loadCommunity(key,row,signal) {
   const refs = collectorRefs(row);
   if (!refs.release && !refs.master) return;
   let info = row.community?.key === refs.key ? row.community : null;
-  if (!info || info.retryAt <= Date.now()) {
-    let releaseId = refs.release, masterId = refs.master, release, master, failed = false;
-    let counts = info?.counts || null, rating = info?.rating || null;
+  if (!info || !("masterId" in info) || info.retryAt <= Date.now()) {
+    let releaseId = refs.release, masterId = refs.master || info?.masterId, release, master, failed = false;
+    let counts = info?.counts || null;
     try {
       if (!releaseId && masterId) {
         master = await discogsDetails("masters",masterId,signal);
@@ -732,11 +734,7 @@ async function loadCommunity(key,row,signal) {
       if (releaseId) {
         release = await discogsDetails("releases",releaseId,signal);
         masterId ||= release?.master_id;
-        const raw = release?.community, votes = raw?.rating;
-        if (Number.isSafeInteger(votes?.count) && votes.count >= 0 &&
-            (votes.count === 0 || (Number.isFinite(votes.average) && votes.average >= 1 && votes.average <= 5))) {
-          rating = {id:releaseId,count:votes.count,average:votes.average};
-        }
+        const raw = release?.community;
         if (counts?.scope !== "master") counts = collectorCounts(raw,"release",releaseId) || counts;
       }
     } catch { signal.throwIfAborted(); failed = true; }
@@ -752,13 +750,18 @@ async function loadCommunity(key,row,signal) {
       } catch { signal.throwIfAborted(); failed = true; }
     }
     signal.throwIfAborted();
-    info = {key:refs.key,counts,rating,retryAt:Date.now() + (failed ? 60000 : priceTTL)};
+    info = {key:refs.key,counts,masterId:masterId || null,retryAt:Date.now() + (failed ? 60000 : priceTTL)};
     let saved = false;
     await editHistory("readwrite",store => {
       const read = store.get(key);
       read.onsuccess = () => {
         const current = read.result;
         if (current && current.priceRevision === row.priceRevision && collectorRefs(current).key === refs.key) {
+          const previous = current.community;
+          if (previous?.key === refs.key && previous.masterId === info.masterId && info.masterId) {
+            info.albumRating = previous.albumRating;
+            info.ratingFailed = previous.ratingFailed;
+          }
           store.put({...current,community:info},key); saved = true;
         }
       };
@@ -767,6 +770,80 @@ async function loadCommunity(key,row,signal) {
     changes?.postMessage({type:"community",key,info});
   }
   paintCommunity(key,info);
+  if (info.masterId && !(info.albumRating?.expires > Date.now()) && !ratingJobs.has(key)) ratingJobs.set(key,0);
+}
+// One low-priority request per turn. Persist the cursor so a new scan or app restart
+// can interrupt an album lookup without losing the editions already counted.
+const ratingJobs = new Map();
+const albumRatings = new Map();
+async function advanceRating(key,signal) {
+  const row = await editHistory("readonly",store => store.get(key));
+  const info = row?.community, master = info?.masterId;
+  if (!master || info.key !== collectorRefs(row).key || info.albumRating?.expires > Date.now()) return;
+  const previous = row.albumTally;
+  const tally = previous?.master === master ? previous :
+    {master,page:1,ids:[],index:0,votes:0,points:0};
+  let rating = albumRatings.get(master);
+  if (!(rating?.expires > Date.now())) rating = null;
+  let retryAt = 0;
+  try {
+    if (!rating && tally.page) {
+      const page = await catalogueJSON(discogsAPI + "/masters/" + master + "/versions?per_page=100&page=" + tally.page,2500,signal);
+      const pagination = page?.pagination;
+      if (pagination?.page !== tally.page || !Number.isSafeInteger(pagination.pages) || pagination.pages < tally.page ||
+          !Number.isSafeInteger(pagination.items) || !page.versions?.length ||
+          !page.versions.every(v => Number.isSafeInteger(v.id) && v.id > 0)) throw new Error("Incomplete edition list");
+      const ids = [...new Set([...tally.ids,...page.versions.map(v => v.id)])];
+      if (tally.page === pagination.pages && ids.length !== pagination.items) {
+        // The catalogue changed while paging. Start from its new first page.
+        Object.assign(tally,{page:1,ids:[]});
+        throw new Error("Edition list changed");
+      }
+      tally.ids = ids;
+      tally.page = tally.page < pagination.pages ? tally.page + 1 : 0;
+    } else if (!rating) {
+      const id = tally.ids[tally.index];
+      const data = await catalogueJSON(discogsAPI + "/releases/" + id + "/rating",2500,signal);
+      if (data === null) {
+        // A removed edition requires a fresh list, never a partial album score.
+        Object.assign(tally,{page:1,ids:[],index:0,votes:0,points:0});
+        throw new Error("Edition removed");
+      }
+      const votes = data?.rating;
+      if (data.release_id !== id || !Number.isSafeInteger(votes?.count) || votes.count < 0 ||
+          (votes.count && !(Number.isFinite(votes.average) && votes.average >= 1 && votes.average <= 5))) {
+        throw new Error("Edition rating unavailable");
+      }
+      tally.votes += votes.count;
+      if (votes.count) tally.points += votes.count * votes.average;
+      tally.index++;
+      if (tally.index === tally.ids.length) {
+        rating = {count:tally.votes,average:tally.votes ? tally.points/tally.votes : 0,expires:Date.now()+7*86400000};
+        albumRatings.set(master,rating);
+      }
+    }
+  } catch (error) {
+    signal.throwIfAborted();
+    retryAt = Date.now() + Math.max(error.retryDelay || 0,60000);
+  }
+  signal.throwIfAborted();
+  let saved;
+  await editHistory("readwrite",store => {
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const current = request.result, community = current?.community;
+      if (!community || current.priceRevision !== row.priceRevision || collectorRefs(current).key !== info.key ||
+          community.masterId !== master || current.albumTally?.revision !== previous?.revision ||
+          community.albumRating?.expires > Date.now()) return;
+      saved = {...community,ratingFailed:Boolean(retryAt)};
+      if (rating) saved.albumRating = rating;
+      store.put({...current,community:saved,albumTally:rating ? null : {...tally,revision:(previous?.revision || 0)+1}},key);
+    };
+  });
+  if (saved) {
+    paintCommunity(key,saved); changes?.postMessage({type:"community",key,info:saved});
+  }
+  if (!rating) ratingJobs.set(key,retryAt);
 }
 function paintCommunity(key,info) {
   for (const box of document.querySelectorAll('[data-collector-key="' + key + '"]')) renderCommunity(box,info);
@@ -808,8 +885,9 @@ function paintCover(key,src) {
 function interruptCover() { coverController?.abort(); }
 function wakeCovers() {
   clearTimeout(coverTimer);
-  if (!(coverJobs.size || yearJobs.size) || !navigator.onLine) return;
-  coverTimer = setTimeout(drainCovers,300);
+  if (!(coverJobs.size || yearJobs.size || ratingJobs.size) || !navigator.onLine) return;
+  const due = yearJobs.size || coverJobs.size ? 0 : Math.min(...ratingJobs.values());
+  coverTimer = setTimeout(drainCovers,Math.max(300,due - Date.now()));
 }
 async function higherPriorityWork() {
   if (preparing || draining || pricing) return true;
@@ -928,14 +1006,27 @@ async function loadYear(key,signal) {
 async function drainCovers() {
   if (loadingCovers || !navigator.onLine) return;
   loadingCovers = true;
-  let finishedYears = false;
+  let reschedule = false;
   try {
     for (const key of yearJobs) {
       if (await higherPriorityWork() || !navigator.onLine) return;
       coverController = new AbortController();
       await loadYear(key,coverController.signal); yearJobs.delete(key);
     }
-    finishedYears = true;
+    const nextRating = [...ratingJobs].find(([,due]) => due <= Date.now());
+    if (nextRating) {
+      if (await higherPriorityWork() || !navigator.onLine) return;
+      const [key] = nextRating;
+      ratingJobs.delete(key);
+      coverController = new AbortController();
+      try { await advanceRating(key,coverController.signal); }
+      catch (error) {
+        ratingJobs.set(key,coverController.signal.aborted ? 0 : Date.now()+60000);
+        reschedule = true;
+        throw error;
+      }
+    }
+    reschedule = true;
     for (const key of coverJobs) {
       if (await higherPriorityWork() || !navigator.onLine) break;
       coverController = new AbortController();
@@ -955,11 +1046,12 @@ async function drainCovers() {
         changes?.postMessage({type:"cover",key,cover});
       }
       coverJobs.delete(key);
+      if (ratingJobs.size) break;
     }
   } catch { /* A missing cover leaves the sleeve photo in place. */ }
   finally {
     loadingCovers = false; coverController = null;
-    if (finishedYears && yearJobs.size) wakeCovers();
+    if (reschedule) wakeCovers();
   }
 }
 
@@ -1028,7 +1120,7 @@ async function drainPrices() {
     });
     if (!applied) continue;
     repaintPrice(key,row.data,price);
-    if (displayedKey === key || document.querySelector('details[open] [data-collector-key="' + key + '"]')) queueYear(key);
+    if (row.data.discogsAlbum || row.data.source || hints.masterId || displayedKey === key) queueYear(key);
     changes?.postMessage({ type:"price", key, result:row.data, price });
   }
 }
@@ -1178,6 +1270,7 @@ function historyDeleted({key,all}) {
   const removed = id => all ? id <= key : id === key;
   for (const id of coverJobs) if (removed(id)) coverJobs.delete(id);
   for (const id of yearJobs) if (removed(id)) yearJobs.delete(id);
+  for (const id of ratingJobs.keys()) if (removed(id)) ratingJobs.delete(id);
   if (displayedKey != null && removed(displayedKey)) {
     displayedKey = undefined;
     $("result").hidden = $("preview").hidden = true;
