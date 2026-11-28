@@ -204,6 +204,7 @@ function renderIdentity(node,data,price) {
   link.href = album ? "https://www.discogs.com/" + album.type + "/" + album.id : "https://www.discogs.com/release/" + release;
   link.target = "_blank"; link.rel = "noopener noreferrer";
   link.textContent = album?.confirmed ? "Confirmed on Discogs · " + album.title + " ↗" : "Album matched on Discogs ↗";
+  if (album?.artwork) link.textContent = "Cover matched on Discogs ↗";
   if (album?.assisted && !album.confirmed) link.textContent = "Likely Discogs album ↗";
   if (album?.title) link.title = album.title;
   node.replaceChildren(link);
@@ -497,7 +498,15 @@ function fillCatalogueNames(data,credit) {
   if (!titles.length) return data;
   for (const [field,value] of [["artist",artist],["album",titles.join(" - ")]]) {
     const original = field + "Original";
-    const parts = searchNames(data[field],data[original]).concat(nameParts(value));
+    const catalogueParts = nameParts(value);
+    if (data.discogsAlbum?.assisted) {
+      // A recovery match may correct the initial transcription displayed on the card.
+      const scanned = new Set(searchNames(data[field],data[original]).flatMap(v=>nameForms(v,field === "artist")));
+      if (!nameForms(value,field === "artist").some(v=>scanned.has(v))) {
+        data[field] = ""; data[original] = "";
+      }
+    }
+    const parts = searchNames(data[field],data[original]).concat(catalogueParts);
     const native = parts.find(p => japaneseName.test(p) && !/\p{Script=Latin}/u.test(p)) || parts.find(p => japaneseName.test(p));
     const latin = parts.find(p => /\p{Script=Latin}/u.test(p) && !japaneseName.test(p));
     if (native && (!data[original] || !japaneseName.test(data[original]))) data[original] = native;
@@ -545,11 +554,12 @@ function nominate(suggestions,item,score,reason) {
   suggestions.sort((a,b) => b.score - a.score);
   suggestions.splice(3);
 }
-async function assistedAlbum(record) {
+async function assistedAlbum(record,thumb) {
   const scan = {};
   for (const name of ["artist","artistOriginal","album","albumOriginal","catalogue","genre","sleeveClues","reason"])
     if (record[name]) scan[name] = record[name];
-  const call = payload => api(config,"/album-match",new Blob([JSON.stringify({...payload,scan})],{type:"application/json"}));
+  const sleeve = typeof thumb === "string" && thumb.startsWith("data:image/jpeg;base64,") && thumb.length <= 44000 ? thumb : undefined;
+  const call = payload => api(config,"/album-match",new Blob([JSON.stringify({...payload,scan,sleeve})],{type:"application/json"}));
   const plan = await call({stage:"plan"});
   const candidates = new Map();
   const add = item => {
@@ -724,14 +734,14 @@ async function findPrice(row,hints,reportAlbum = () => {},suggestions = []) {
       if (first.state === "listed" || row.priceRelease) return first;
     }
   }
-  if ((data.discogsAlbum?.confirmed || data.discogsAlbum?.assisted) && data.discogsAlbum.type === "master")
-    return first || priceForMaster(data.discogsAlbum.id,tried,Boolean(data.discogsAlbum.assisted));
+  if ((data.discogsAlbum?.confirmed || data.discogsAlbum?.assisted || data.discogsAlbum?.artwork) && data.discogsAlbum.type === "master")
+    return first || priceForMaster(data.discogsAlbum.id,tried,Boolean(data.discogsAlbum.assisted || data.discogsAlbum.artwork));
   let attempted = false, matchNote = "";
   const recover = async () => {
     if (attempted || !config.url || !config.token || first || data.source || row.priceRelease || row.data.discogsAlbum ||
         data.identification === "unreadable") return null;
     attempted = true;
-    try { return await assistedAlbum(data); }
+    try { return await assistedAlbum(data,row.thumb); }
     catch (error) {
       matchNote = error.workerStatus === 404 ? "AI album lookup needs a scanner Worker update." : "AI album lookup could not finish.";
       return null;
@@ -1239,18 +1249,26 @@ async function drainPrices() {
     const hints = { ...row.artHints }, initialToken = read("discogsToken");
     const reportAlbum = async album => {
       if (row.data.discogsAlbum || row.priceRelease) return;
-      let saved;
+      let saved, correctedRow;
       await editHistory("readwrite",store => {
         const read = store.get(key);
         read.onsuccess = () => {
           const current = read.result;
           if (!current || current.priceRevision !== row.priceRevision || current.priceRelease !== row.priceRelease) return;
           saved = fillCatalogueNames({...current.data,discogsAlbum:album},album.title);
-          store.put({...current,data:saved},key);
+          if (album.assisted && (saved.album !== current.data.album || saved.artist !== current.data.artist)) {
+            Object.assign(saved,{fit:"Taste fit unclear",genre:"",reason:"Album details changed after the sleeve was scanned."});
+            correctedRow = {...current,data:saved,originalRelease:null,community:null,cover:"",coverRetryAt:0};
+          }
+          store.put(correctedRow || {...current,data:saved},key);
         };
       });
       if (!saved) return;
-      row.data = saved; paintIdentity(key,saved);
+      row.data = saved;
+      if (correctedRow) {
+        showCorrection(key,correctedRow); changes?.postMessage({type:"corrected",key}); return;
+      }
+      paintIdentity(key,saved);
       changes?.postMessage({type:"match",key,result:saved});
     };
     const suggestions = [];
@@ -1535,6 +1553,7 @@ async function processQueue(exclusive) {
     try {
       const form = new FormData();
       form.set("photo",await (await fetch(job.image)).blob(),"sleeve.jpg"); form.set("profile",job.profile);
+      if (job.signature) form.set("signature",job.signature);
       result = await api(config,"/scan",form);
       if (!["likely","uncertain","unreadable"].includes(result.identification) || typeof result.fit !== "string") throw new Error("Unexpected scan result.");
       key = await queueTransaction("readwrite",(store,tx) => {
@@ -1587,9 +1606,25 @@ function thumbnail(source, width, height, size = 96) {
   canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
   return canvas.toDataURL("image/jpeg",.65);
 }
+// Compare the layout of the entire printed jacket. Omit the outer cells to tolerate a thin border.
+function sleeveSignature(source,width,height) {
+  if (Math.min(width,height)/Math.max(width,height) < .88) return "";
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
+  const ctx = canvas.getContext("2d",{willReadFrequently:true});
+  ctx.imageSmoothingQuality = "high"; ctx.drawImage(source,0,0,16,16);
+  const {data} = ctx.getImageData(0,0,16,16);
+  let signature = "";
+  for (let y=1;y<15;y++) for (let x=1;x<15;x++) {
+    const i = (16*y+x)*4;
+    signature += ((data[i]+2*data[i+1]+data[i+2])>>6).toString(16);
+  }
+  return signature;
+}
 async function enqueuePhoto(source,width,height) {
-  const image = compress(source,width,height), thumb = thumbnail(source,width,height);
-  await queueTransaction("readwrite",store => store.add({ image, thumb, profile, when:Date.now(), started:0, error:"" }));
+  const image = compress(source,width,height), signature = sleeveSignature(source,width,height);
+  let thumb = thumbnail(source,width,height,320);
+  if (thumb.length > 44000) thumb = thumbnail(source,width,height,192);
+  await queueTransaction("readwrite",store => store.add({ image, thumb, signature, profile, when:Date.now(), started:0, error:"" }));
   if ($("result").hidden) showPhoto(image);
   status(navigator.onLine ? "Photo queued. You can take the next one." : "Saved offline. You can keep taking photos.");
   changed();
