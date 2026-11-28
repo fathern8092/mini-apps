@@ -32,6 +32,10 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #historyButton span:last-child{color:var(--red)}#historyList details{border-top:1px solid var(--line);padding:.25rem 0;overflow-wrap:anywhere}
 #historyList summary{padding:.55rem 0}.historyMeta{display:block;font-weight:400;font-size:.85rem;color:var(--muted);padding-top:.15rem}
 #historyList details p{margin:.25rem 0}#historyList details[open]{padding-bottom:.65rem}#more{width:100%;margin-top:.5rem}#historyMessage{margin:.5rem 0}
+#queue{list-style:none;margin:.25rem 0 .9rem;padding:0;max-height:15rem;overflow:auto}
+#queue li{display:flex;align-items:center;gap:.65rem;border-top:1px solid var(--line);padding:.4rem 0}
+#queue img,.historyThumb{width:2.8rem;height:2.8rem;object-fit:cover;border-radius:4px}#queue span{flex:1;min-width:0;font-size:.87rem}
+.historyThumb{float:right;margin-left:.5rem}#historyList summary{min-height:3rem}
 </style></head>
 <body><main>
 <header><h1>Sleeve<i>note</i></h1><button id="connect">Connection</button></header>
@@ -42,7 +46,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <div class="actions"><button id="camera" class="primary">Take photo</button><button id="choose">Choose photo</button></div>
 <input id="file" type="file" accept="image/*" hidden><input id="native" type="file" accept="image/*" capture="environment" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
-<button id="retry" class="wide" hidden>Scan this photo</button>
+<p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
 <section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><h2 id="album"></h2><p id="artist"></p><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit">Edit</button></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
@@ -72,13 +76,8 @@ function write(key, value) {
 let config = {};
 try { config = JSON.parse(read("connection") || "{}") || {}; } catch {}
 let profile = read("profile") || "I like city pop.";
-let pending = read("pending"), busy = false;
 function status(message) { $("status").textContent = message; }
-function update() {
-  $("camera").disabled = $("choose").disabled = $("retry").disabled = busy;
-  $("retry").hidden = !pending;
-  $("profileLine").textContent = profile;
-}
+function update() { $("profileLine").textContent = profile; }
 function showConnection() {
   $("endpoint").value = config.url || "";
   if (!$("token").value) $("token").value = config.token || read("draftCode") || "";
@@ -132,85 +131,197 @@ $("connectionForm").onsubmit = async event => {
     const data = await api(next, "/connection");
     if (data.ready !== true) throw new Error("This URL didn’t return a Sleevenote connection.");
     config = next; const saved = write("connection", JSON.stringify(next)); write("draftCode", null);
-    $("connection").close(); status(saved ? (pending ? "Connected. Scan the saved photo when ready." : "Connected. Ready to scan.") : "Connected for this session only.");
+    $("connection").close(); status(saved ? "Connected. Ready to scan." : "Connected for this session only."); wakeQueue();
   } catch (e) { $("connectStatus").textContent = e.message; }
   finally { $("saveConnection").disabled = false; }
 };
 function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
-function display(data) {
-  if (!["likely","uncertain","unreadable"].includes(data.identification) || typeof data.fit !== "string") throw new Error("Unexpected scan result. Check the Worker version.");
+function display(data,key) {
   $("identity").textContent = data.source ? "Album matched on Discogs" : ({ likely:"Likely identification", uncertain:"Tentative identification", unreadable:"Sleeve unreadable" })[data.identification];
   $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
   $("artist").textContent = data.artist || data.artistOriginal || "";
   $("original").textContent = [data.artistOriginal !== $("artist").textContent && data.artistOriginal, data.albumOriginal !== $("album").textContent && data.albumOriginal].filter(Boolean).join(" · ");
   $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
   $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
-  $("discogs").replaceChildren(marketLinks(data));
+  $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
 }
-function marketLinks(data) {
+const priceTTL = 6 * 60 * 60 * 1000;
+const freshPrice = price => price && Date.now() - price.checked < (price.state === "unavailable" ? 60000 : priceTTL);
+function priceText(price, compact = false) {
+  if (!freshPrice(price)) return "Checking Discogs price…";
+  if (price.state === "listed") {
+    const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency}).format(price.amount);
+    return compact ? "Listed from " + money : "Listed from " + money + " · " + price.count +
+      (price.count === 1 ? " copy. " : " copies. ") + "Check the reference pressing and condition.";
+  }
+  return { none:"No copies currently listed.", unmatched:"No matching vinyl price found.", unavailable:"Price temporarily unavailable." }[price.state];
+}
+function marketLinks(data, key, price) {
   const box = document.createElement("div");
   box.className = "discogs";
-  const release = /^https:\/\/www\.discogs\.com\/release\/(\d+)$/.exec(data.source || "");
+  if (key != null) box.dataset.priceKey = key;
+  const match = releaseID(price?.source) || releaseID(data.source);
   const query = [data.artist || data.artistOriginal, data.album || data.albumOriginal, data.catalogue].filter(Boolean).join(" ");
-  if (!release && !query) return box;
-  const link = document.createElement("a");
-  link.target = "_blank"; link.rel = "noopener noreferrer";
-  if (!release) {
-    const url = new URL("https://www.discogs.com/search/");
-    url.search = new URLSearchParams({ q: query, type: "release", format_exact: "Vinyl" });
-    link.href = url; link.textContent = "Find vinyl prices on Discogs ↗";
-    box.append(link); return box;
+  if (!match && !query) return box;
+  const link = document.createElement("a"); link.target = "_blank"; link.rel = "noopener noreferrer";
+  const url = new URL("https://www.discogs.com/search/");
+  url.search = new URLSearchParams({ q:query, type:"release", format_exact:"Vinyl" });
+  link.href = match ? "https://www.discogs.com/release/" + match : url.href;
+  link.textContent = match ? "Data provided by Discogs ↗" : "Find vinyl prices on Discogs ↗";
+  if (key != null) {
+    const note = document.createElement("p"); note.className = "priceInfo"; note.textContent = priceText(price);
+    box.append(note);
   }
-  link.href = release[0]; link.textContent = "View Discogs release ↗";
-  const button = document.createElement("button"), note = document.createElement("p");
-  button.type = "button"; button.textContent = "Check price"; note.className = "priceInfo"; note.setAttribute("role","status");
-  button.onclick = async () => {
-    button.disabled = true; note.textContent = "Checking listings…";
-    try {
-      const response = await fetch("https://api.discogs.com/marketplace/stats/" + release[1] + "?curr_abbr=GBP",
-        { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(6000) });
-      if (!response.ok) throw new Error();
-      const { lowest_price: price, num_for_sale: count, blocked_from_sale: blocked } = await response.json();
-      if (blocked || count === 0 || count === null) {
-        note.textContent = "No active Discogs listings for this release.";
-      } else if (price && Number.isFinite(price.value) && price.value > 0 && /^[A-Z]{3}$/.test(price.currency) && Number.isInteger(count) && count > 0) {
-        const amount = new Intl.NumberFormat("en-GB", { style:"currency", currency:price.currency }).format(price.value);
-        note.textContent = "Listed from " + amount + " · " + count + (count === 1 ? " copy." : " copies.") + " Check the linked pressing and condition.";
-      } else { note.textContent = "No asking price available for this release."; }
-    } catch { note.textContent = "Price unavailable. Retry or open the Discogs release."; }
-    finally { button.disabled = false; }
-  };
-  box.append(button, link, note); return box;
+  box.append(link); return box;
 }
 
-// Append each scan in its own transaction so tabs and installed-app windows can share history.
+function releaseID(url) {
+  return /^https?:\/\/(?:www\.)?discogs\.com\/(?:[a-z]{2}\/)?release\/(\d+)(?:[-/?#].*)?$/i.exec(url || "")?.[1];
+}
+const normalName = value => (value || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const nextCall = new Map();
+async function catalogueJSON(url, interval) {
+  const host = new URL(url).hostname;
+  const wait = (nextCall.get(host) || 0) - Date.now();
+  if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
+  nextCall.set(host,Date.now() + interval);
+  const response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(7500)});
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    if (response.status === 429 || response.status === 503) nextCall.set(host,Date.now() + 60000);
+    throw new Error("Catalogue unavailable");
+  }
+  return response.json();
+}
+async function discogsFromMusicBrainz(record) {
+  const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
+  const artist = record.artist || record.artistOriginal, title = record.album || record.albumOriginal;
+  if (!record.catalogue && !(artist && title)) return null;
+  const query = record.catalogue ? "catno:" + quote(record.catalogue) : "artist:" + quote(artist) + " AND release:" + quote(title);
+  const path = "https://musicbrainz.org/ws/2/release/";
+  const found = await catalogueJSON(path + "?" + new URLSearchParams({ query,fmt:"json",limit:"12" }),1100);
+  const artists = [artist,record.artistOriginal].map(normalName).filter(Boolean);
+  const titles = [title,record.albumOriginal].map(normalName).filter(Boolean);
+  const matches = (found?.releases || []).filter(item => {
+    if (!item.media?.some(m => /vinyl/i.test(m.format))) return false;
+    const artistMatches = item["artist-credit"]?.some(c => [c.name,c.artist?.name,c.artist?.["sort-name"]].some(n => artists.includes(normalName(n))));
+    const titleMatches = titles.includes(normalName(item.title));
+    if (!record.catalogue) return artistMatches && titleMatches;
+    return (artistMatches || titleMatches) && item["label-info"]?.some(l => normalName(l["catalog-number"]) === normalName(record.catalogue));
+  });
+  for (const item of matches.slice(0,2)) {
+    if (!/^[a-f\d-]{36}$/i.test(item.id)) continue;
+    const release = await catalogueJSON(path + item.id + "?inc=url-rels&fmt=json",1100);
+    for (const rel of release?.relations || []) {
+      const id = rel.type === "discogs" && releaseID(rel.url?.resource);
+      if (id) return id;
+    }
+  }
+  return null;
+}
+async function findPrice(data) {
+  let id = releaseID(data.source);
+  if (id) {
+    const release = await catalogueJSON("https://api.discogs.com/releases/" + id,2500);
+    if (!release?.formats?.some(f => f.name === "Vinyl")) id = null;
+  }
+  if (!id) id = await discogsFromMusicBrainz(data);
+  if (!id) return { state:"unmatched" };
+  const source = "https://www.discogs.com/release/" + id;
+  const stats = await catalogueJSON("https://api.discogs.com/marketplace/stats/" + id + "?curr_abbr=GBP",2500);
+  if (!stats) return { state:"unmatched" };
+  const { lowest_price:price, num_for_sale:count } = stats;
+  if (stats.blocked_from_sale || count === 0 || count === null) return { state:"none", source };
+  if (!Number.isInteger(count) || count < 1 || !(price?.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw new Error("Invalid listing");
+  return { state:"listed", source, amount:price.value, currency:price.currency, count };
+}
+function repaintPrice(key,data,price) {
+  for (const box of document.querySelectorAll('.discogs[data-price-key="' + key + '"]')) box.replaceWith(marketLinks(data,key,price));
+  for (const summary of document.querySelectorAll('[data-price-summary="' + key + '"]')) summary.textContent = priceText(price,true);
+}
+async function editHistory(mode, action) {
+  const db = await openHistory();
+  try {
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction("scans",mode), req = action(tx.objectStore("scans"));
+      tx.oncomplete = () => resolve(req?.result); tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+let pricing = false, priceWake = false;
+async function drainPrices() {
+  while (navigator.onLine) {
+    const cursor = await editHistory("readonly",s => s.index("needsPrice").openCursor(IDBKeyRange.only(1)));
+    if (!cursor) return;
+    const row = cursor.value, key = cursor.primaryKey;
+    let price;
+    try { price = await findPrice(row.data); }
+    catch { if (!navigator.onLine) return; price = { state:"unavailable" }; }
+    price.checked = Date.now();
+    await editHistory("readwrite",s => s.put({ ...row, price, needsPrice:0 },key));
+    repaintPrice(key,row.data,price);
+    changes?.postMessage({ type:"price", key, result:row.data, price });
+  }
+}
+async function wakePrices() {
+  if (pricing) { priceWake = true; return; }
+  if (!navigator.onLine) return;
+  pricing = true;
+  try {
+    do {
+      priceWake = false;
+      if (navigator.locks) await navigator.locks.request("sleevenote.price-worker",drainPrices);
+      else await drainPrices();
+    } while (priceWake);
+  } catch { /* Pending lookups resume when the app next opens. */ }
+  finally { pricing = false; }
+}
+async function refreshOldPrice(key) {
+  await editHistory("readwrite",s => {
+    const read = s.get(key);
+    read.onsuccess = () => { if (read.result && !freshPrice(read.result.price)) s.put({ ...read.result, needsPrice:1 },key); };
+  });
+  wakePrices();
+}
+
 function openHistory() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("sleevenote.history", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("scans", { autoIncrement:true });
+    const request = indexedDB.open("sleevenote.history", 3);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const scans = db.objectStoreNames.contains("scans") ? request.transaction.objectStore("scans") : db.createObjectStore("scans", { autoIncrement:true });
+      if (!scans.indexNames.contains("needsPrice")) scans.createIndex("needsPrice","needsPrice");
+      if (!db.objectStoreNames.contains("queue")) db.createObjectStore("queue", { keyPath:"id", autoIncrement:true });
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
-async function saveScan(data) {
+async function queueTransaction(mode, action) {
   const db = await openHistory();
   try {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("scans", "readwrite");
-      tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
-      tx.objectStore("scans").add({ when:Date.now(), data });
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(mode === "readonly" ? ["queue"] : ["queue","scans"],mode);
+      const request = action(tx.objectStore("queue"), tx);
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onabort = () => reject(tx.error);
     });
   } finally { db.close(); }
 }
 const scanDate = new Intl.DateTimeFormat(undefined, { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
-function historyItem({ when, data }) {
+function historyItem(key, { when, data, thumb, price }) {
   const item = document.createElement("details");
   const summary = document.createElement("summary"), meta = document.createElement("span");
   summary.textContent = data.album || data.albumOriginal;
+  if (thumb) {
+    const photo = new Image(); photo.className = "historyThumb"; photo.alt = ""; photo.src = thumb; summary.prepend(photo);
+  }
   meta.className = "historyMeta";
   meta.textContent = [data.artist || data.artistOriginal, scanDate.format(when)].filter(Boolean).join(" · ");
-  summary.append(meta); item.append(summary);
+  const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
+  amount.textContent = freshPrice(price) ? priceText(price,true) : "View price";
+  summary.append(meta,amount); item.append(summary);
   const lines = [data.identification === "uncertain" && "Tentative identification",
     [data.artistOriginal, data.albumOriginal].filter(Boolean).join(" · "),
     data.genre, data.catalogue && "Catalogue no. " + data.catalogue,
@@ -218,7 +329,9 @@ function historyItem({ when, data }) {
   for (const line of lines.filter(Boolean)) {
     const p = document.createElement("p"); p.textContent = line; item.append(p);
   }
-  item.append(marketLinks(data)); return item;
+  item.append(marketLinks(data,key,price));
+  item.ontoggle = () => { if (item.open) refreshOldPrice(key).catch(() => {}); };
+  return item;
 }
 let historyVersion = 0, oldestKey;
 async function loadHistory(before) {
@@ -242,7 +355,7 @@ async function loadHistory(before) {
     } finally { db.close(); }
     if (version !== historyVersion) return;
     if (!before) $("historyList").replaceChildren();
-    for (const row of page.rows) $("historyList").append(historyItem(row.value));
+    for (const row of page.rows) $("historyList").append(historyItem(row.key,row.value));
     oldestKey = page.rows.at(-1)?.key; $("more").hidden = !page.more;
     $("historyMessage").textContent = $("historyList").childElementCount ? "" : "Albums you scan will appear here on this device.";
   } catch {
@@ -252,28 +365,116 @@ async function loadHistory(before) {
 $("historyButton").onclick = () => { $("history").showModal(); loadHistory(); };
 $("more").onclick = () => loadHistory(oldestKey);
 
-async function identify() {
-  if (!config.url) { status("Photo ready. Set up Connection to identify it."); showConnection(); return; }
-  if (!navigator.onLine) { status("Offline. Retry when you have a signal. Taking another photo replaces this one."); return; }
-  status("Reading the sleeve…");
-  const form = new FormData();
-  form.set("photo", await (await fetch(pending)).blob(), "sleeve.jpg");
-  form.set("profile", profile);
-  const data = await api(config, "/scan", form);
-  display(data); pending = null; write("pending", null);
-  status("Ready for the next sleeve.");
-  if (data.identification !== "unreadable" && (data.album || data.albumOriginal)) {
+const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("sleevenote.scans") : null;
+let preparing = false, draining = false, wakeAgain = false, viewVersion = 0;
+
+function updateCaptureButtons() {
+  $("camera").disabled = $("choose").disabled = preparing;
+}
+async function refreshQueue() {
+  const version = ++viewVersion;
+  const jobs = await queueTransaction("readonly", store => store.getAll());
+  if (version !== viewVersion) return;
+  const rows = jobs.map(job => {
+    const row = document.createElement("li"), photo = new Image(), label = document.createElement("span");
+    photo.src = job.thumb || job.image; photo.alt = ""; row.append(photo, label);
+    label.textContent = job.error || (job.started ? "Reading sleeve…" : (navigator.onLine ? "Queued" : "Saved offline"));
+    if (job.error) {
+      const retry = document.createElement("button"); retry.textContent = "Retry";
+      retry.onclick = async () => {
+        retry.disabled = true;
+        try {
+          await queueTransaction("readwrite", store => {
+            const read = store.get(job.id);
+            read.onsuccess = () => {
+              if (read.result?.error) store.put({ ...read.result, started:0, error:"" });
+            };
+          });
+          changed(); wakeQueue();
+        } catch { status("Couldn’t retry this photo. Reopen Sleevenote."); retry.disabled = false; }
+      };
+      row.append(retry);
+    }
+    return row;
+  });
+  $("queue").replaceChildren(...rows); $("queue").hidden = !rows.length;
+  $("queueCount").textContent = rows.length + (rows.length === 1 ? " pending sleeve" : " pending sleeves");
+  $("queueCount").hidden = !rows.length;
+}
+function changed() {
+  refreshQueue().catch(() => status("Couldn’t read the saved queue."));
+  changes?.postMessage({ type:"queue" });
+}
+function showCompleted(job, data, key) {
+  display(data,key); showPhoto(job.image); $("preview").alt = "Sleeve for " + (data.album || data.albumOriginal || "this result");
+  status("Scan complete. You can take another photo.");
+  if ($("history").open) loadHistory();
+}
+if (changes) changes.onmessage = ({ data }) => {
+  if (data.type === "price") { repaintPrice(data.key,data.result,data.price); return; }
+  if (data.type === "result") showCompleted(data.job, data.result,data.key);
+  refreshQueue().catch(() => {});
+};
+
+async function claimPhoto(exclusive) {
+  let selected;
+  await queueTransaction("readwrite",store => {
+    const read = store.getAll();
+    read.onsuccess = () => {
+      const jobs = read.result;
+      const active = jobs.find(item => item.started);
+      if (active) {
+        // Without Web Locks another window may still own the in-flight request.
+        const remaining = 120000 - (Date.now() - active.started);
+        if (!exclusive && remaining > 0) { setTimeout(wakeQueue,remaining + 100); return; }
+        store.put({ ...active, started:0, error:"Scan interrupted. Retry this sleeve." });
+      }
+      selected = jobs.find(item => !item.started && !item.error);
+      if (selected) store.put({ ...selected, started:Date.now() });
+    };
+  });
+  return selected;
+}
+async function processQueue(exclusive) {
+  while (config.url && navigator.onLine) {
+    const job = await claimPhoto(exclusive);
+    changed();
+    if (!job) return;
+    let result, key;
     try {
-      await saveScan(data);
-      if ($("history").open) await loadHistory();
-    } catch { status("Scan complete, but this device couldn’t save it to history."); }
+      const form = new FormData();
+      form.set("photo",await (await fetch(job.image)).blob(),"sleeve.jpg"); form.set("profile",job.profile);
+      result = await api(config,"/scan",form);
+      if (!["likely","uncertain","unreadable"].includes(result.identification) || typeof result.fit !== "string") throw new Error("Unexpected scan result.");
+      key = await queueTransaction("readwrite",(store,tx) => {
+        store.delete(job.id);
+        if (result.identification !== "unreadable" && (result.album || result.albumOriginal)) {
+          return tx.objectStore("scans").add({ when:job.when, thumb:job.thumb, data:result, needsPrice:1 });
+        }
+      });
+    } catch (error) {
+      await queueTransaction("readwrite", store => store.put({ ...job, started:0, error:error.message || "Scan failed." }));
+      changed();
+      continue;
+    }
+    showCompleted(job,result,key);
+    changes?.postMessage({ type:"result", job:{ image:job.image }, result, key });
+    if (key != null) wakePrices();
+    changed();
   }
 }
-async function run(task) {
-  if (busy) return;
-  busy = true; update();
-  try { await task(); } catch (error) { status(error.message || "Couldn’t read the photo. Try another image."); }
-  finally { busy = false; update(); }
+async function wakeQueue() {
+  if (draining) { wakeAgain = true; return; }
+  if (!config.url || !navigator.onLine) return;
+  draining = true;
+  try {
+    do {
+      wakeAgain = false;
+      if (navigator.locks) await navigator.locks.request("sleevenote.scan-worker",() => processQueue(true));
+      else await processQueue(false);
+    } while (wakeAgain);
+  } catch { status("Couldn’t start the scan queue. Your saved photos can be retried when you reopen Sleevenote."); }
+  finally { draining = false; }
 }
 function compress(source, width, height) {
   if (!width || !height) throw new Error("Couldn’t read this image. Try another photo.");
@@ -288,24 +489,46 @@ function compress(source, width, height) {
   }
   throw new Error("Image too large. Try framing just the sleeve.");
 }
-async function capture(source, width, height) {
-  const image = compress(source,width,height); pending = image;
-  const saved = write("pending", image); $("result").hidden = true;
-  showPhoto(image);
-  try { await identify(); } finally { if (!saved && pending) status($("status").textContent + " Keep this page open to retain the photo."); }
+function thumbnail(source, width, height) {
+  const canvas = document.createElement("canvas"), scale = 96 / Math.max(width,height);
+  canvas.width = Math.max(1,Math.round(width*scale)); canvas.height = Math.max(1,Math.round(height*scale));
+  canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL("image/jpeg",.65);
+}
+async function capture(file) {
+  preparing = true; updateCaptureButtons();
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const image = compress(img,img.naturalWidth,img.naturalHeight);
+    const thumb = thumbnail(img,img.naturalWidth,img.naturalHeight);
+    await queueTransaction("readwrite",store => store.add({ image, thumb, profile, when:Date.now(), started:0, error:"" }));
+    // Leave the last completed sleeve and its verdict together while new photos wait.
+    if ($("result").hidden) showPhoto(image);
+    status(navigator.onLine ? "Photo queued. You can take the next one." : "Saved offline. You can keep taking photos.");
+    changed();
+    if (!config.url) showConnection();
+    else wakeQueue();
+  } catch { status("Couldn’t save this photo to the queue. Choose it again or check device storage."); }
+  finally { URL.revokeObjectURL(url); preparing = false; updateCaptureButtons(); }
 }
 $("camera").onclick = () => $("native").click();
 $("choose").onclick = () => $("file").click();
 for (const id of ["file","native"]) $(id).onchange = () => {
-  const file = $(id).files[0]; $(id).value = ""; if (!file) return;
-  run(async () => {
-    const url = URL.createObjectURL(file); const img = new Image();
-    try { img.src = url; await img.decode(); await capture(img,img.naturalWidth,img.naturalHeight); }
-    finally { URL.revokeObjectURL(url); }
-  });
+  const file = $(id).files[0]; $(id).value = ""; if (file) capture(file);
 };
-$("retry").onclick = () => run(identify);
-if (pending) { showPhoto(pending); status("Your last unscanned photo is ready to retry."); }
+async function restoreQueue() {
+  const previous = read("pending");
+  if (previous) {
+    // Key zero imports the single pending photo retained by the earlier app.
+    await queueTransaction("readwrite",store => store.put({ id:0, image:previous, profile, when:Date.now(), started:0, error:"Saved sleeve from your last visit." }));
+    write("pending",null);
+  }
+  await refreshQueue(); wakeQueue(); wakePrices();
+}
+window.addEventListener("online",() => { changed(); wakeQueue(); wakePrices(); });
+window.addEventListener("offline",changed);
+restoreQueue().catch(() => status("Device storage is unavailable. Photos need storage to queue."));
 update();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 </script></body></html>
