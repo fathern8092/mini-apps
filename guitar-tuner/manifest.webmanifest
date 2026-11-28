@@ -2,6 +2,7 @@
   "id": "./",
   "name": "Picktone Guitar Tuner",
   "short_name": "Picktone",
+  "description": "Six-string tuning with your microphone or by ear.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

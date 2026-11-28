@@ -2,6 +2,7 @@
   "id": "./",
   "name": "Bedtime",
   "short_name": "Bedtime",
+  "description": "Play a lullaby and keep track of how long bedtime takes.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

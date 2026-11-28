@@ -1,0 +1,18 @@
+---
+layout: null
+---
+{
+  "revision": "{{ site.time | date: '%s' }}",
+  "manifests": [
+    {%- assign first_app = true -%}
+    {%- for file in site.static_files -%}
+      {%- assign path = file.path | remove_first: '/' -%}
+      {%- assign parts = path | split: '/' -%}
+      {%- if parts.size == 2 and parts.last == 'manifest.webmanifest' -%}
+        {%- unless first_app -%},{%- endunless -%}
+        {{- path | jsonify -}}
+        {%- assign first_app = false -%}
+      {%- endif -%}
+    {%- endfor -%}
+  ]
+}

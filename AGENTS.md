@@ -7,7 +7,7 @@ This is a public collection of small, mobile-first web apps for one person. The 
 - Give it a short, lowercase, hyphenated folder name. Keep the entry point at `<app-name>/index.html` and put its assets alongside it. Use relative URLs so the app works under the repository’s Pages path.
 - Start with plain HTML, CSS and JavaScript. Add a dependency or a build step only when the app benefits from it. Use `guitar-tuner/` as a working example of packaging.
 - Give the app its own linked `manifest.webmanifest`, meaningful name, short launcher name, and 192 px and 512 px PNG icons. In a manifest beside the entry point, set `id`, `start_url`, and `scope` to `./`, and `display` to `standalone`. An installed icon should open that app directly.
-- In the same change, add a link and a one-sentence description to the root homepage. Update that entry if the app’s name or purpose changes. Keep the README linked to the homepage so there is one catalogue to maintain.
+- Put the one-sentence catalogue description in the app’s `description` manifest field. GitHub Pages discovers each top-level app folder with a `manifest.webmanifest` during publication. The collection reads the name, description, start URL and icon from that manifest automatically.
 
 ## Change an existing app
 
