@@ -41,7 +41,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #frame video,#frame img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
 #frame::after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:17px 2px;border-inline:2px solid #ffffff80}
 #cameraDialog .primary{margin-top:.5rem}#settings .wide{margin-top:.75rem}.danger{color:var(--red)}.deleteActions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}#deleteMessage{margin-top:.5rem}
-.collector{margin:.6rem 0;padding:.45rem .65rem;border-left:3px solid #748c70;background:#e8ecdf;border-radius:3px;font-size:.87rem;line-height:1.45}.collector p{margin:0}.collector strong{font-variant-numeric:tabular-nums}.collector a{color:inherit}
+.collector{margin:.6rem 0;padding:.45rem .65rem;border-left:3px solid #748c70;background:#e8ecdf;border-radius:3px;font-size:.87rem;line-height:1.45}.collector p{margin:0}.collector strong{font-variant-numeric:tabular-nums}
 </style></head>
 <body><main>
 <header><h1>Sleeve<i>note</i></h1><button id="settingsButton">Settings</button></header>
@@ -53,7 +53,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <input id="file" type="file" accept="image/*" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
-<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><div id="resultYear"></div><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
+<section id="result" aria-live="polite" hidden><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><div id="resultYear"></div><p class="eyebrow" id="identity"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
 <dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
@@ -218,10 +218,6 @@ function renderPrice(node, price, compact = false) {
   const quote = document.createElement("strong");
   quote.className = "priceQuote"; quote.textContent = (price.basis === "reference" ? "Reference pressing from " : "Listed from ") + money;
   node.replaceChildren(quote);
-  if (!compact) {
-    const description = {catalogue:"Catalogue number matches",reference:"Album match",selected:"Your selected release"}[price.basis] || "Reference pressing";
-    node.append(" · " + price.count + (price.count === 1 ? " copy. " : " copies. ") + [description,price.edition].filter(Boolean).join(" · ") + ".");
-  }
 }
 function showCorrection(key,row) {
   if (displayedKey === key) { display(row.data,key,row.thumb); repaintPrice(key,row.data,row.price); }
@@ -687,21 +683,20 @@ function renderCommunity(box,info) {
   box.replaceChildren();
   box.hidden = !(info?.counts || info?.rating);
   if (box.hidden) return;
-  const line = (url,label,value) => {
-    const p = document.createElement("p"), link = document.createElement("a"), strong = document.createElement("strong");
-    link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = label;
-    strong.textContent = value; p.append(link," · ",strong); box.append(p);
+  const line = (label,value) => {
+    const p = document.createElement("p"), strong = document.createElement("strong");
+    strong.textContent = value; p.append(label," · ",strong); box.append(p);
   };
   if (info.counts) {
-    const {have,want,scope,id} = info.counts;
+    const {have,want,scope} = info.counts;
     const counts = [];
     if (have != null) counts.push(have.toLocaleString() + " in collections");
     if (want != null) counts.push(want.toLocaleString() + " on wantlists");
-    line("https://www.discogs.com/" + scope + "/" + id,scope === "master" ? "Discogs · all editions" : "Discogs · reference edition",counts.join(" · "));
+    line(scope === "master" ? "All editions" : "Reference edition",counts.join(" · "));
   }
   if (info.rating) {
-    const {average,count,id} = info.rating;
-    line("https://www.discogs.com/release/" + id,"Discogs edition rating",count ?
+    const {average,count} = info.rating;
+    line("Discogs edition rating",count ?
       average.toFixed(2) + "/5 · " + count.toLocaleString() + (count === 1 ? " rating" : " ratings") : "No ratings yet");
   }
 }
@@ -1109,14 +1104,15 @@ function historyItem(key,row) {
   const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
   if (freshPrice(price)) renderPrice(amount,price,true); else amount.textContent = "View price";
   const identity = document.createElement("p"); identity.dataset.identityKey = key; renderIdentity(identity,data,price);
-  summary.append(meta,amount); item.append(summary,identity,yearSlot(key,originalRelease),collectorSlot(key,community));
-  const lines = [
-    [data.artistOriginal, data.albumOriginal].filter(Boolean).join(" · "),
-    data.genre, data.catalogue && "Catalogue no. " + data.catalogue,
-    [data.fit, data.reason].filter(Boolean).join(" · ")];
-  for (const line of lines.filter(Boolean)) {
-    const p = document.createElement("p"); p.textContent = line; item.append(p);
-  }
+  summary.append(meta,amount); item.append(summary);
+  const appendLine = text => {
+    if (text) { const p = document.createElement("p"); p.textContent = text; item.append(p); }
+  };
+  appendLine([data.artistOriginal,data.albumOriginal].filter(Boolean).join(" · "));
+  appendLine(data.genre);
+  item.append(yearSlot(key,originalRelease),collectorSlot(key,community),identity);
+  appendLine(data.catalogue && "Catalogue no. " + data.catalogue);
+  appendLine([data.fit,data.reason].filter(Boolean).join(" · "));
   const remove = document.createElement("button");
   remove.className = "small danger"; remove.textContent = "Delete scan";
   remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
