@@ -61,7 +61,12 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <p id="cameraNote" role="status"></p><button id="shutter" class="primary wide" disabled>Take square photo</button>
 <button id="phoneCamera" class="wide" hidden>Use phone camera</button><input id="native" type="file" accept="image/*" capture="environment" hidden></dialog>
 <dialog id="settings" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Settings</h2><button class="close" aria-label="Close">×</button></div>
-<button class="wide" id="connect">Scanner connection</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
+<button class="wide" id="connect">Scanner connection</button><button class="wide" id="priceConnection">Discogs pricing</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
+<dialog id="discogsSettings" aria-labelledby="discogsTitle"><div class="row"><h2 id="discogsTitle">Discogs pricing</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<p>Sleevenote searches Discogs directly. If Discogs asks you to sign in, generate a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a>.</p>
+<form id="discogsForm"><label for="discogsToken">Discogs personal access token</label><input type="password" id="discogsToken" required autocomplete="off" spellcheck="false">
+<p>Saving remembers the token on this device. It is sent only to the Discogs API.</p><button class="primary wide" id="saveDiscogs">Check and save token</button></form>
+<button class="small" id="forgetDiscogs" hidden>Remove saved token</button><p id="discogsMessage" role="status"></p></dialog>
 <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteMessage"><h2 id="deleteTitle">Delete scan?</h2><p id="deleteMessage"></p><div class="deleteActions"><button id="cancelDelete" autofocus>Cancel</button><button id="confirmDelete" class="danger">Delete</button></div></dialog>
 <dialog id="history"><div class="row"><h2>Scan history</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p id="historyMessage" role="status"></p><div id="historyList"></div><button id="more" hidden>Show older scans</button></dialog>
@@ -173,6 +178,7 @@ function priceStatus(price, compact) {
   if (price?.state === "unavailable") {
     return (price.reason || "The previous price lookup failed.") + (price.retryAt && !compact ? " A retry is queued." : "");
   }
+  if (price?.state === "discogsAuth") return "Discogs declined access. Check the token in Discogs pricing or choose a release.";
   if (price?.state === "invalidRelease") return "That release could not be verified as vinyl. Check the Discogs link.";
   if (!freshPrice(price)) return "Checking Discogs price…";
   return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", unmatched:"No matching vinyl release found." }[price.state];
@@ -204,7 +210,11 @@ function marketLinks(data, key, price) {
     box.append(note);
   }
   box.append(link);
-  if (key != null && ["unavailable","unmatched","invalidRelease"].includes(price?.state)) {
+  if (price?.state === "discogsAuth") {
+    const setup = document.createElement("button"); setup.className = "small"; setup.textContent = "Discogs pricing";
+    setup.onclick = showDiscogsSettings; box.append(setup);
+  }
+  if (key != null && ["unavailable","unmatched","invalidRelease","discogsAuth"].includes(price?.state)) {
     const choose = document.createElement("button"); choose.type = "button"; choose.className = "small";
     choose.textContent = "Use a Discogs release";
     choose.onclick = () => {
@@ -221,20 +231,52 @@ function releaseID(url) {
   return /^https?:\/\/(?:www\.)?discogs\.com\/(?:[a-z]{2}\/)?release\/(\d+)(?:[-/?#].*)?$/i.exec(url || "")?.[1];
 }
 const normalName = value => (value || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const discogsAPI = "https://api.discogs.com";
+function showDiscogsSettings() {
+  $("discogsToken").value = ""; $("forgetDiscogs").hidden = !read("discogsToken");
+  $("discogsMessage").textContent = read("discogsToken") ? "A token is saved on this device." : "";
+  $("discogsSettings").showModal();
+}
+$("priceConnection").onclick = showDiscogsSettings;
+$("discogsSettings").addEventListener("close",() => { $("discogsToken").value = ""; });
+$("forgetDiscogs").onclick = () => {
+  if (write("discogsToken",null)) {
+    $("forgetDiscogs").hidden = true; $("discogsMessage").textContent = "Token removed.";
+  } else $("discogsMessage").textContent = "Couldn’t remove the saved token.";
+};
+$("discogsForm").onsubmit = async event => {
+  event.preventDefault();
+  const token = $("discogsToken").value.trim(), note = $("discogsMessage");
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(token) || token.startsWith("sk-") || token === config.token) {
+    note.textContent = "Enter the personal token from your Discogs developer settings."; return;
+  }
+  $("saveDiscogs").disabled = true; note.textContent = "Checking Discogs…";
+  try {
+    const user = await catalogueJSON(discogsAPI + "/oauth/identity",2500,undefined,token);
+    if (!user?.username) throw new Error("Discogs couldn’t verify that token.");
+    if (!write("discogsToken",token)) throw new Error("Couldn’t save the token on this device.");
+    $("discogsToken").value = ""; $("forgetDiscogs").hidden = false;
+    await retryMissingPrices(true);
+    note.textContent = "Connected. Missing prices are queued."; wakePrices();
+  } catch (error) { note.textContent = error.message; }
+  finally { $("saveDiscogs").disabled = false; }
+};
 const nextCall = new Map();
-async function catalogueJSON(url, interval, signal) {
+async function catalogueJSON(url, interval, signal, token = read("discogsToken")) {
   const host = new URL(url).hostname;
   const provider = host === "api.discogs.com" ? "Discogs" : "MusicBrainz";
   const fail = (message, retryDelay = 0) => Object.assign(new Error(message),{ retryDelay });
   const wait = (nextCall.get(host) || 0) - Date.now();
-  if (wait > interval) throw fail(provider + " requested a pause.",wait);
+  if (wait > interval) throw Object.assign(fail(provider + " requested a pause.",wait),{ deferred:true });
   if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
   signal?.throwIfAborted();
   nextCall.set(host,Date.now() + interval);
   const timeout = AbortSignal.timeout(15000);
   let response;
   try {
-    response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",
+    const authenticated = new URL(url).origin === discogsAPI && token;
+    response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer", redirect:"error",
+      ...(authenticated ? {headers:{Authorization:"Discogs token=" + token},cache:"no-store"} : {}),
       priority:signal ? "low" : "auto", signal:signal ? AbortSignal.any([signal,timeout]) : timeout});
   } catch {
     signal?.throwIfAborted();
@@ -249,35 +291,35 @@ async function catalogueJSON(url, interval, signal) {
       nextCall.set(host,Date.now() + pause);
       throw fail(provider + (response.status === 429 ? " rate-limited the lookup (429)." : " is busy (503)."),pause);
     }
-    if ([401,403].includes(response.status)) throw fail(provider + " refused the lookup (" + response.status + ").");
+    if ([401,403].includes(response.status)) throw Object.assign(fail(provider + " refused the lookup (" + response.status + ")."),{status:response.status});
     throw fail(provider + " returned HTTP " + response.status + ".",response.status >= 500 ? 15000 : 0);
   }
   try { return await response.json(); }
   catch { signal?.throwIfAborted(); throw fail(provider + " returned an unreadable response.",15000); }
 }
-async function discogsFromMusicBrainz(record, hints) {
-  const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
-  const artist = record.artist || record.artistOriginal, title = record.album || record.albumOriginal;
-  if (!record.catalogue && !(artist && title)) return null;
-  const query = record.catalogue ? "catno:" + quote(record.catalogue) : "artist:" + quote(artist) + " AND release:" + quote(title);
-  const path = "https://musicbrainz.org/ws/2/release/";
-  const found = await catalogueJSON(path + "?" + new URLSearchParams({ query,fmt:"json",limit:"12" }),1100);
-  const artists = [artist,record.artistOriginal].map(normalName).filter(Boolean);
-  const titles = [title,record.albumOriginal].map(normalName).filter(Boolean);
-  const matches = (found?.releases || []).filter(item => {
-    if (!item.media?.some(m => /vinyl/i.test(m.format))) return false;
-    const artistMatches = item["artist-credit"]?.some(c => [c.name,c.artist?.name,c.artist?.["sort-name"]].some(n => artists.includes(normalName(n))));
-    const titleMatches = titles.includes(normalName(item.title));
-    if (!record.catalogue) return artistMatches && titleMatches;
-    return (artistMatches || titleMatches) && item["label-info"]?.some(l => normalName(l["catalog-number"]) === normalName(record.catalogue));
-  });
-  for (const item of matches.slice(0,2)) {
-    if (!/^[a-f\d-]{36}$/i.test(item.id)) continue;
-    if (!hints.mbid) hints.mbid = item.id;
-    const release = await catalogueJSON(path + item.id + "?inc=url-rels&fmt=json",1100);
-    for (const rel of release?.relations || []) {
-      const id = rel.type === "discogs" && releaseID(rel.url?.resource);
-      if (id) { hints.mbid = item.id; return id; }
+async function searchDiscogs(record,hints) {
+  const artists = [record.artist,record.artistOriginal].filter(Boolean);
+  const albums = [record.album,record.albumOriginal].filter(Boolean);
+  if (!albums.length || (!artists.length && !record.catalogue)) return null;
+  const matchesName = (value,names) => value.split(/\s+=\s+/).some(part =>
+    names.some(name => normalName(name) === normalName(part.replace(/\s*\(\d+\)\s*\*?$/,""))));
+  const queries = record.catalogue ? [{catno:record.catalogue}] : [{artist:artists[0],release_title:albums[0]}];
+  if (!record.catalogue && record.artistOriginal && record.albumOriginal &&
+      (artists[0] !== record.artistOriginal || albums[0] !== record.albumOriginal)) {
+    queries.push({artist:record.artistOriginal,release_title:record.albumOriginal});
+  }
+  for (const fields of queries) {
+    const query = new URLSearchParams({type:"release",format:"Vinyl",per_page:"12",...fields});
+    const page = await catalogueJSON(discogsAPI + "/database/search?" + query,2500);
+    if (!Array.isArray(page?.results)) throw new Error("Discogs returned incomplete search results.");
+    for (const item of page.results) {
+      if (!Number.isSafeInteger(item.id) || item.id <= 0 || item.type !== "release" || !item.format?.includes("Vinyl")) continue;
+      if (record.catalogue && normalName(item.catno) !== normalName(record.catalogue)) continue;
+      const [artist,...title] = (item.title || "").split(" - ");
+      if (!matchesName(title.join(" - "),albums) || (artists.length && !matchesName(artist,artists))) continue;
+      const thumb = discogsThumb(item);
+      if (thumb) hints.discogs = thumb;
+      return String(item.id);
     }
   }
   return null;
@@ -294,7 +336,7 @@ async function findPrice(row,hints) {
     }
     else hints.discogs = discogsThumb(release);
   }
-  if (!id) id = await discogsFromMusicBrainz(data,hints);
+  if (!id) id = await searchDiscogs(data,hints);
   if (!id) return { state:"unmatched" };
   const source = "https://www.discogs.com/release/" + id;
   let stats;
@@ -485,13 +527,14 @@ async function drainPrices() {
     }
     const row = cursor.value, key = cursor.primaryKey;
     let price;
-    const hints = { ...row.artHints };
+    const hints = { ...row.artHints }, initialToken = read("discogsToken");
     try { price = await findPrice(row,hints); }
     catch (error) {
       if (!navigator.onLine) return;
-      const attempts = (row.price?.attempts || 0) + 1;
+      if ([401,403].includes(error.status) && initialToken !== read("discogsToken")) continue;
+      const attempts = (row.price?.attempts || 0) + (error.deferred ? 0 : 1);
       const delay = error.retryDelay && attempts < 3 ? Math.max(error.retryDelay,15000*attempts) : 0;
-      price = {state:"unavailable", reason:error.message, attempts, retryAt:delay ? Date.now()+delay : 0,
+      price = {state:[401,403].includes(error.status) ? "discogsAuth" : "unavailable", reason:error.message, attempts, retryAt:delay ? Date.now()+delay : 0,
         source:error.source || row.price?.source};
     }
     price.checked = Date.now();
@@ -500,7 +543,7 @@ async function drainPrices() {
       const read = store.get(key);
       read.onsuccess = () => {
         const current = read.result;
-        if (!current || current.priceRelease !== row.priceRelease) return;
+        if (!current || current.priceRelease !== row.priceRelease || current.priceRevision !== row.priceRevision) return;
         store.put({...current,price,artHints:hints,needsPrice:price.retryAt || 0},key); applied = true;
       };
     });
@@ -522,6 +565,22 @@ async function wakePrices() {
     } while (priceWake);
   } catch { /* Pending lookups resume when the app next opens. */ }
   finally { pricing = false; wakeCovers(); }
+}
+async function retryMissingPrices(includeAuth) {
+  await editHistory("readwrite",store => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const row = cursor.value, state = row.price?.state;
+      if (state === "unmatched" || (state === "unavailable" && (includeAuth || /musicbrainz/i.test(row.price.reason || "") || !row.price.source)) ||
+          (includeAuth && state === "discogsAuth")) {
+        const price = row.price.source ? {source:row.price.source} : null;
+        cursor.update({...row,price,needsPrice:1,priceRevision:(row.priceRevision || 0) + 1});
+      }
+      cursor.continue();
+    };
+  });
 }
 async function refreshOldPrice(key) {
   await editHistory("readwrite",s => {
@@ -892,7 +951,11 @@ async function restoreQueue() {
     await queueTransaction("readwrite",store => store.put({ id:0, image:previous, profile, when:Date.now(), started:0, error:"Saved sleeve from your last visit." }));
     write("pending",null);
   }
-  await refreshQueue(); wakeQueue(); wakePrices();
+  await refreshQueue(); wakeQueue();
+  if (!read("directPriceMigration")) {
+    await retryMissingPrices(false); write("directPriceMigration","1");
+  }
+  wakePrices();
 }
 window.addEventListener("online",() => { changed(); wakeQueue(); wakePrices(); });
 window.addEventListener("offline",() => { interruptCover(); changed(); });
