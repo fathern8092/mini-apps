@@ -189,9 +189,12 @@ function renderPrice(node, price, compact = false) {
   }
   const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency}).format(price.amount);
   const quote = document.createElement("strong");
-  quote.className = "priceQuote"; quote.textContent = "Listed from " + money;
+  quote.className = "priceQuote"; quote.textContent = (price.basis === "reference" ? "Reference pressing from " : "Listed from ") + money;
   node.replaceChildren(quote);
-  if (!compact) node.append(" · " + price.count + (price.count === 1 ? " copy. " : " copies. ") + "Check the reference pressing and condition.");
+  if (!compact) {
+    const description = {catalogue:"Catalogue number matches",reference:"Album match",selected:"Your selected release"}[price.basis] || "Reference pressing";
+    node.append(" · " + price.count + (price.count === 1 ? " copy. " : " copies. ") + [description,price.edition].filter(Boolean).join(" · ") + ".");
+  }
 }
 function marketLinks(data, key, price) {
   const box = document.createElement("div");
@@ -214,7 +217,7 @@ function marketLinks(data, key, price) {
     const setup = document.createElement("button"); setup.className = "small"; setup.textContent = "Discogs pricing";
     setup.onclick = showDiscogsSettings; box.append(setup);
   }
-  if (key != null && ["unavailable","unmatched","invalidRelease","discogsAuth"].includes(price?.state)) {
+  if (key != null && ["unavailable","unmatched","invalidRelease","discogsAuth","none","noQuote"].includes(price?.state)) {
     const choose = document.createElement("button"); choose.type = "button"; choose.className = "small";
     choose.textContent = "Use a Discogs release";
     choose.onclick = () => {
@@ -297,56 +300,117 @@ async function catalogueJSON(url, interval, signal, token = read("discogsToken")
   try { return await response.json(); }
   catch { signal?.throwIfAborted(); throw fail(provider + " returned an unreadable response.",15000); }
 }
-async function searchDiscogs(record,hints) {
+function nameForms(value,artist) {
+  const forms = [];
+  for (let part of (value || "").normalize("NFKC").split(/\s*=\s*|\s+\/\s+/)) {
+    // Strip Latin accents without removing the voicing marks in Japanese names.
+    part = part.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu,"$1").normalize("NFC").toLowerCase();
+    if (artist) part = part.replace(/\s*\(\d+\)\s*\*?$/,"");
+    const words = part.trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    forms.push(normalName(part));
+    if (artist && words.length && words.every(word => /^[a-z]+$/.test(word))) {
+      const folded = words.map(word => word.replace(/oh(?=[^aeiouy]|$)|ou|oo/g,"o").replace(/uu/g,"u"));
+      forms.push(folded.join(""));
+      if (folded.length === 2) forms.push(folded[1] + folded[0]);
+    }
+  }
+  return forms.filter(Boolean);
+}
+async function* searchDiscogs(record) {
   const artists = [record.artist,record.artistOriginal].filter(Boolean);
   const albums = [record.album,record.albumOriginal].filter(Boolean);
-  if (!albums.length || (!artists.length && !record.catalogue)) return null;
-  const matchesName = (value,names) => value.split(/\s+=\s+/).some(part =>
-    names.some(name => normalName(name) === normalName(part.replace(/\s*\(\d+\)\s*\*?$/,""))));
-  const queries = record.catalogue ? [{catno:record.catalogue}] : [{artist:artists[0],release_title:albums[0]}];
-  if (!record.catalogue && record.artistOriginal && record.albumOriginal &&
-      (artists[0] !== record.artistOriginal || albums[0] !== record.albumOriginal)) {
-    queries.push({artist:record.artistOriginal,release_title:record.albumOriginal});
+  if (!albums.length || (!artists.length && !record.catalogue)) return;
+  const names = new Set(artists.flatMap(name => nameForms(name,true)));
+  const titles = new Set(albums.flatMap(name => nameForms(name,false)));
+  const cat = normalName(record.catalogue);
+  const queries = [];
+  if (cat) queries.push({catno:record.catalogue});
+  if (artists.length) {
+    queries.push({artist:artists[0],release_title:albums[0]});
+    queries.push({artist:record.artistOriginal || artists[0],release_title:record.albumOriginal || albums[0]});
+    // A first name plus title can retrieve a different romanisation. Verify the full credit below.
+    for (const word of (record.artist || "").split(/[\s,]+/).filter(word => word.length >= 3).slice(0,2)) {
+      queries.push({artist:word,release_title:albums[0]});
+    }
   }
+  const searched = new Set();
   for (const fields of queries) {
-    const query = new URLSearchParams({type:"release",format:"Vinyl",per_page:"12",...fields});
+    const query = new URLSearchParams({type:"release",format:"Vinyl",per_page:"25",...fields}).toString();
+    if (searched.has(query)) continue;
+    searched.add(query);
     const page = await catalogueJSON(discogsAPI + "/database/search?" + query,2500);
     if (!Array.isArray(page?.results)) throw new Error("Discogs returned incomplete search results.");
+    const matches = [];
     for (const item of page.results) {
       if (!Number.isSafeInteger(item.id) || item.id <= 0 || item.type !== "release" || !item.format?.includes("Vinyl")) continue;
-      if (record.catalogue && normalName(item.catno) !== normalName(record.catalogue)) continue;
+      const sameCatalogue = !!cat && normalName(item.catno) === cat;
+      if (fields.catno && !sameCatalogue) continue;
       const [artist,...title] = (item.title || "").split(" - ");
-      if (!matchesName(title.join(" - "),albums) || (artists.length && !matchesName(artist,artists))) continue;
-      const thumb = discogsThumb(item);
-      if (thumb) hints.discogs = thumb;
-      return String(item.id);
+      if (!nameForms(title.join(" - "),false).some(name => titles.has(name))) continue;
+      if (artists.length && !nameForms(artist,true).some(name => names.has(name))) continue;
+      if (!sameCatalogue && (item.format.includes("Unofficial Release") ||
+          (!item.format.includes("Album") && item.format.some(format => ["Single","7\"","Maxi-Single","EP"].includes(format))))) continue;
+      matches.push({item,sameCatalogue});
+    }
+    matches.sort((a,b) => Number(b.sameCatalogue) - Number(a.sameCatalogue) ||
+      Number(a.item.format.includes("Unofficial Release")) - Number(b.item.format.includes("Unofficial Release")) ||
+      Number(a.item.format.includes("Promo")) - Number(b.item.format.includes("Promo")) ||
+      Number(b.item.country === "Japan") - Number(a.item.country === "Japan") ||
+      (b.item.community?.have || 0) - (a.item.community?.have || 0));
+    for (const {item,sameCatalogue} of matches) {
+      yield {id:String(item.id), basis:sameCatalogue ? "catalogue" : "reference",
+        edition:[item.catno,item.country,item.year].filter(Boolean).join(" · "), thumb:discogsThumb(item)};
     }
   }
-  return null;
+}
+async function pressingPrice(id, basis, edition) {
+  const meta = {source:"https://www.discogs.com/release/" + id,basis,edition};
+  let stats;
+  try { stats = await catalogueJSON(discogsAPI + "/marketplace/stats/" + id + "?curr_abbr=GBP",2500); }
+  catch (error) { Object.assign(error,meta); throw error; }
+  if (!stats) return {state:"noQuote",...meta};
+  const {lowest_price:price,num_for_sale:count} = stats;
+  if (stats.blocked_from_sale || count === 0 || count === null) return {state:"none",...meta};
+  if (!Number.isInteger(count) || count < 1) throw Object.assign(new Error("Discogs returned incomplete listing data."),meta);
+  if (price == null || price.value == null) return {state:"noQuote",...meta};
+  if (!(price.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw Object.assign(new Error("Discogs returned incomplete listing data."),meta);
+  return {state:"listed",...meta,amount:price.value,currency:price.currency,count};
 }
 async function findPrice(row,hints) {
-  const data = row.data;
-  const known = releaseID(row.price?.source);
-  let id = row.priceRelease || known || releaseID(data.source);
-  if (id && id !== known) {
-    const release = await catalogueJSON("https://api.discogs.com/releases/" + id,2500);
-    if (!release?.formats?.some(f => f.name === "Vinyl")) {
-      if (row.priceRelease) return { state:"invalidRelease" };
-      id = null;
+  const data = row.data, known = releaseID(row.price?.source);
+  const selected = row.priceRelease || known || releaseID(data.source);
+  const tried = new Set();
+  let first;
+  if (selected) {
+    const id = String(selected);
+    let vinyl = id === known;
+    if (!vinyl) {
+      const release = await catalogueJSON(discogsAPI + "/releases/" + id,2500);
+      vinyl = release?.formats?.some(f => f.name === "Vinyl");
+      if (vinyl) hints.discogs = discogsThumb(release);
+      else if (row.priceRelease) return {state:"invalidRelease"};
     }
-    else hints.discogs = discogsThumb(release);
+    tried.add(id);
+    if (vinyl) {
+      first = await pressingPrice(id,row.priceRelease ? "selected" : (row.price?.basis || "reference"),row.price?.edition || "");
+      if (first.state === "listed" || row.priceRelease) return first;
+    }
   }
-  if (!id) id = await searchDiscogs(data,hints);
-  if (!id) return { state:"unmatched" };
-  const source = "https://www.discogs.com/release/" + id;
-  let stats;
-  try { stats = await catalogueJSON("https://api.discogs.com/marketplace/stats/" + id + "?curr_abbr=GBP",2500); }
-  catch (error) { error.source = source; throw error; }
-  if (!stats) return { state:"noQuote", source };
-  const { lowest_price:price, num_for_sale:count } = stats;
-  if (stats.blocked_from_sale || count === 0 || count === null) return { state:"none", source };
-  if (!Number.isInteger(count) || count < 1 || !(price?.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw Object.assign(new Error("Discogs returned incomplete listing data."),{source});
-  return { state:"listed", source, amount:price.value, currency:price.currency, count };
+  let catalogueChecks = first ? 1 : 0;
+  for await (const candidate of searchDiscogs(data)) {
+    if (tried.has(candidate.id)) continue;
+    if (candidate.basis === "catalogue" && catalogueChecks >= 3) continue;
+    if (candidate.basis === "catalogue") catalogueChecks++;
+    tried.add(candidate.id);
+    const price = await pressingPrice(candidate.id,candidate.basis,candidate.edition);
+    if (price.state === "listed") {
+      if (candidate.thumb) hints.discogs = candidate.thumb;
+      return price;
+    }
+    first ??= price;
+    if (tried.size >= 4) break;
+  }
+  return first || {state:"unmatched"};
 }
 function repaintPrice(key,data,price) {
   for (const box of document.querySelectorAll('.discogs[data-price-key="' + key + '"]')) box.replaceWith(marketLinks(data,key,price));
@@ -535,7 +599,7 @@ async function drainPrices() {
       const attempts = (row.price?.attempts || 0) + (error.deferred ? 0 : 1);
       const delay = error.retryDelay && attempts < 3 ? Math.max(error.retryDelay,15000*attempts) : 0;
       price = {state:[401,403].includes(error.status) ? "discogsAuth" : "unavailable", reason:error.message, attempts, retryAt:delay ? Date.now()+delay : 0,
-        source:error.source || row.price?.source};
+        source:error.source || row.price?.source,basis:error.basis || row.price?.basis,edition:error.edition || row.price?.edition};
     }
     price.checked = Date.now();
     let applied = false;
@@ -573,10 +637,10 @@ async function retryMissingPrices(includeAuth) {
       const cursor = request.result;
       if (!cursor) return;
       const row = cursor.value, state = row.price?.state;
-      if (state === "unmatched" || (state === "unavailable" && (includeAuth || /musicbrainz/i.test(row.price.reason || "") || !row.price.source)) ||
+      if (state === "unmatched" || (!row.priceRelease && ["none","noQuote"].includes(state)) || (state === "unavailable" && (includeAuth || /musicbrainz/i.test(row.price.reason || "") || !row.price.source)) ||
           (includeAuth && state === "discogsAuth")) {
-        const price = row.price.source ? {source:row.price.source} : null;
-        cursor.update({...row,price,needsPrice:1,priceRevision:(row.priceRevision || 0) + 1});
+        const price = row.price.source ? {source:row.price.source,basis:row.price.basis,edition:row.price.edition} : null;
+        cursor.update({...row,price,needsPrice:Date.now(),priceRevision:(row.priceRevision || 0) + 1});
       }
       cursor.continue();
     };
@@ -952,8 +1016,8 @@ async function restoreQueue() {
     write("pending",null);
   }
   await refreshQueue(); wakeQueue();
-  if (!read("directPriceMigration")) {
-    await retryMissingPrices(false); write("directPriceMigration","1");
+  if (read("directPriceMigration") !== "2") {
+    await retryMissingPrices(false); write("directPriceMigration","2");
   }
   wakePrices();
 }
