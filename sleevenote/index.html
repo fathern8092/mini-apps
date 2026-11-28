@@ -35,7 +35,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #queue{list-style:none;margin:.25rem 0 .9rem;padding:0;max-height:15rem;overflow:auto}
 #queue li{display:flex;align-items:center;gap:.65rem;border-top:1px solid var(--line);padding:.4rem 0}
 #queue img,.historyThumb{width:2.8rem;height:2.8rem;object-fit:cover;border-radius:4px}#queue span{flex:1;min-width:0;font-size:.87rem}
-.historyThumb{float:right;margin-left:.5rem}#historyList summary{min-height:3rem}
+.albumHeading{display:flex;align-items:center;gap:.75rem}.albumHeading>div{min-width:0}.resultThumb{width:4.25rem;height:4.25rem;object-fit:contain;background:#ebe8dd;border-radius:4px;flex:none}.historyThumb{float:right;margin-left:.5rem}#historyList summary{min-height:3rem}
 </style></head>
 <body><main>
 <header><h1>Sleeve<i>note</i></h1><button id="connect">Connection</button></header>
@@ -47,7 +47,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <input id="file" type="file" accept="image/*" hidden><input id="native" type="file" accept="image/*" capture="environment" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
-<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><h2 id="album"></h2><p id="artist"></p><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
+<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit">Edit</button></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
@@ -136,7 +136,9 @@ $("connectionForm").onsubmit = async event => {
   finally { $("saveConnection").disabled = false; }
 };
 function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
-function display(data,key) {
+function display(data,key,thumb) {
+  $("albumImage").replaceChildren(coverSlot(key,thumb,"resultThumb"));
+  $("albumImage").hidden = key == null && !thumb;
   $("identity").textContent = data.source ? "Album matched on Discogs" : ({ likely:"Likely identification", uncertain:"Tentative identification", unreadable:"Sleeve unreadable" })[data.identification];
   $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
   $("artist").textContent = data.artist || data.artistOriginal || "";
@@ -181,12 +183,15 @@ function releaseID(url) {
 }
 const normalName = value => (value || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const nextCall = new Map();
-async function catalogueJSON(url, interval) {
+async function catalogueJSON(url, interval, signal) {
   const host = new URL(url).hostname;
   const wait = (nextCall.get(host) || 0) - Date.now();
   if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
+  signal?.throwIfAborted();
   nextCall.set(host,Date.now() + interval);
-  const response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(7500)});
+  const timeout = AbortSignal.timeout(7500);
+  const response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",
+    priority:signal ? "low" : "auto", signal:signal ? AbortSignal.any([signal,timeout]) : timeout});
   if (response.status === 404) return null;
   if (!response.ok) {
     if (response.status === 429 || response.status === 503) nextCall.set(host,Date.now() + 60000);
@@ -194,7 +199,7 @@ async function catalogueJSON(url, interval) {
   }
   return response.json();
 }
-async function discogsFromMusicBrainz(record) {
+async function discogsFromMusicBrainz(record, hints) {
   const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
   const artist = record.artist || record.artistOriginal, title = record.album || record.albumOriginal;
   if (!record.catalogue && !(artist && title)) return null;
@@ -212,21 +217,23 @@ async function discogsFromMusicBrainz(record) {
   });
   for (const item of matches.slice(0,2)) {
     if (!/^[a-f\d-]{36}$/i.test(item.id)) continue;
+    if (!hints.mbid) hints.mbid = item.id;
     const release = await catalogueJSON(path + item.id + "?inc=url-rels&fmt=json",1100);
     for (const rel of release?.relations || []) {
       const id = rel.type === "discogs" && releaseID(rel.url?.resource);
-      if (id) return id;
+      if (id) { hints.mbid = item.id; return id; }
     }
   }
   return null;
 }
-async function findPrice(data) {
+async function findPrice(data,hints) {
   let id = releaseID(data.source);
   if (id) {
     const release = await catalogueJSON("https://api.discogs.com/releases/" + id,2500);
     if (!release?.formats?.some(f => f.name === "Vinyl")) id = null;
+    else hints.discogs = discogsThumb(release);
   }
-  if (!id) id = await discogsFromMusicBrainz(data);
+  if (!id) id = await discogsFromMusicBrainz(data,hints);
   if (!id) return { state:"unmatched" };
   const source = "https://www.discogs.com/release/" + id;
   const stats = await catalogueJSON("https://api.discogs.com/marketplace/stats/" + id + "?curr_abbr=GBP",2500);
@@ -249,6 +256,147 @@ async function editHistory(mode, action) {
     });
   } finally { db.close(); }
 }
+function patchHistory(key, fields) {
+  return editHistory("readwrite",store => {
+    const request = store.get(key);
+    request.onsuccess = () => { if (request.result) store.put({ ...request.result,...fields },key); };
+  });
+}
+function discogsThumb(release) {
+  const url = release?.images?.find(image => image.type === "primary")?.uri150 || release?.thumb;
+  return typeof url === "string" && /^https:\/\/i\.discogs\.com\//.test(url) ? url : "";
+}
+const coverJobs = new Set();
+let coverTimer, coverController, loadingCovers = false;
+function coverSlot(key,thumb,style,cover) {
+  const img = new Image();
+  img.className = style; img.alt = "Scanned sleeve"; img.hidden = !thumb;
+  if (thumb) img.src = thumb;
+  if (key != null) {
+    img.dataset.coverKey = key;
+    if (cover?.startsWith("data:image/jpeg;base64,")) {
+      img.src = cover; img.alt = "Album cover"; img.hidden = false;
+    } else {
+      coverJobs.add(key); wakeCovers();
+    }
+  }
+  return img;
+}
+function paintCover(key,src) {
+  for (const img of document.querySelectorAll('[data-cover-key="' + key + '"]')) {
+    img.src = src; img.hidden = false; img.alt = "Album cover";
+  }
+}
+function interruptCover() { coverController?.abort(); }
+function wakeCovers() {
+  clearTimeout(coverTimer);
+  if (!coverJobs.size || !navigator.onLine) return;
+  coverTimer = setTimeout(drainCovers,300);
+}
+async function higherPriorityWork() {
+  if (preparing || draining || pricing) return true;
+  const prices = await editHistory("readonly",s => s.index("needsPrice").count(1));
+  if (prices) return true;
+  // Consult shared state too: an installed app or a second tab can own the upload.
+  return config.url && (await queueTransaction("readonly",s => s.getAll())).some(job => !job.error);
+}
+function loadCoverImage(url,signal) {
+  return new Promise((resolve,reject) => {
+    signal.throwIfAborted();
+    const img = new Image();
+    img.fetchPriority = "low"; img.referrerPolicy = "no-referrer";
+    const cleanup = () => { img.onload = img.onerror = null; signal.removeEventListener("abort",cancel); };
+    const cancel = () => { cleanup(); img.removeAttribute("src"); reject(signal.reason); };
+    img.onload = () => { cleanup(); resolve(img); };
+    img.onerror = () => { cleanup(); reject(new Error("Cover unavailable")); };
+    signal.addEventListener("abort",cancel,{once:true});
+    img.src = url;
+  });
+}
+async function smallCover(url,signal) {
+  // CORS-enabled sources can be stored as a small offline thumbnail. Other CDNs
+  // permit plain image display; let the browser cache those under the source URL.
+  const timeout = AbortSignal.any([signal,AbortSignal.timeout(6500)]);
+  let response;
+  try { response = await fetch(url,{ credentials:"omit",referrerPolicy:"no-referrer",priority:"low",signal:timeout }); }
+  catch (error) {
+    timeout.throwIfAborted();
+    await loadCoverImage(url,timeout); return url;
+  }
+  if (!response.ok) return "";
+  const blob = await response.blob(), local = URL.createObjectURL(blob);
+  try {
+    const img = await loadCoverImage(local,timeout);
+    return thumbnail(img,img.naturalWidth,img.naturalHeight,160);
+  } finally { URL.revokeObjectURL(local); }
+}
+const mbUUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+async function findCover(row,signal) {
+  if (row.cover) {
+    if (row.cover.startsWith("data:")) return row.cover;
+    await loadCoverImage(row.cover,AbortSignal.any([signal,AbortSignal.timeout(6500)]));
+    return row.cover;
+  }
+  const hints = row.artHints || {};
+  const id = releaseID(row.price?.source) || releaseID(row.data.source);
+  let discogs = hints.discogs;
+  if (discogs == null && id && !hints.mbid) {
+    try { discogs = discogsThumb(await catalogueJSON("https://api.discogs.com/releases/" + id,2500,signal)); }
+    catch { signal.throwIfAborted(); }
+  }
+  if (discogs) {
+    try { const image = await smallCover(discogs,signal); if (image) return image; }
+    catch { signal.throwIfAborted(); }
+  }
+  if (mbUUID.test(hints.mbid)) {
+    try {
+      const image = await smallCover("https://coverartarchive.org/release/" + hints.mbid + "/front-250",signal);
+      if (image) return image;
+    } catch { signal.throwIfAborted(); }
+  }
+  // A sleeve can have a reliable album identification even without a priced pressing.
+  const record = row.data;
+  if (record.identification !== "likely") return "";
+  const artist = record.artist || record.artistOriginal, album = record.album || record.albumOriginal;
+  if (!artist || !album) return "";
+  const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
+  const query = "artist:" + quote(artist) + " AND releasegroup:" + quote(album);
+  const found = await catalogueJSON("https://musicbrainz.org/ws/2/release-group/?" +
+    new URLSearchParams({ query,fmt:"json",limit:"5" }),1100,signal);
+  const artists = [artist,record.artistOriginal].map(normalName).filter(Boolean);
+  const titles = [album,record.albumOriginal].map(normalName).filter(Boolean);
+  const group = found?.["release-groups"]?.find(item => mbUUID.test(item.id) && titles.includes(normalName(item.title)) &&
+    item["artist-credit"]?.some(c => [c.name,c.artist?.name,c.artist?.["sort-name"]].some(n => artists.includes(normalName(n)))));
+  return group ? smallCover("https://coverartarchive.org/release-group/" + group.id + "/front-250",signal) : "";
+}
+async function drainCovers() {
+  if (loadingCovers || !navigator.onLine) return;
+  loadingCovers = true;
+  try {
+    for (const key of coverJobs) {
+      if (await higherPriorityWork() || !navigator.onLine) break;
+      coverController = new AbortController();
+      const signal = coverController.signal;
+      const row = await editHistory("readonly",s => s.get(key));
+      if (!row || (!row.cover && row.coverRetryAt > Date.now())) { coverJobs.delete(key); continue; }
+      let cover;
+      try {
+        cover = await findCover(row,signal); signal.throwIfAborted();
+        await patchHistory(key,{cover, coverRetryAt:cover ? 0 : Date.now() + 86400000});
+      } catch {
+        if (signal.aborted || !navigator.onLine) break;
+        await patchHistory(key,{cover:"",coverRetryAt:Date.now() + 60000});
+      }
+      if (cover) {
+        paintCover(key,cover);
+        changes?.postMessage({type:"cover",key,cover});
+      }
+      coverJobs.delete(key);
+    }
+  } catch { /* A missing cover leaves the sleeve photo in place. */ }
+  finally { loadingCovers = false; coverController = null; }
+}
+
 let pricing = false, priceWake = false;
 async function drainPrices() {
   while (navigator.onLine) {
@@ -256,10 +404,11 @@ async function drainPrices() {
     if (!cursor) return;
     const row = cursor.value, key = cursor.primaryKey;
     let price;
-    try { price = await findPrice(row.data); }
+    const hints = {};
+    try { price = await findPrice(row.data,hints); }
     catch { if (!navigator.onLine) return; price = { state:"unavailable" }; }
     price.checked = Date.now();
-    await editHistory("readwrite",s => s.put({ ...row, price, needsPrice:0 },key));
+    await patchHistory(key,{ price, artHints:hints, needsPrice:0 });
     repaintPrice(key,row.data,price);
     changes?.postMessage({ type:"price", key, result:row.data, price });
   }
@@ -267,6 +416,7 @@ async function drainPrices() {
 async function wakePrices() {
   if (pricing) { priceWake = true; return; }
   if (!navigator.onLine) return;
+  interruptCover();
   pricing = true;
   try {
     do {
@@ -275,7 +425,7 @@ async function wakePrices() {
       else await drainPrices();
     } while (priceWake);
   } catch { /* Pending lookups resume when the app next opens. */ }
-  finally { pricing = false; }
+  finally { pricing = false; wakeCovers(); }
 }
 async function refreshOldPrice(key) {
   await editHistory("readwrite",s => {
@@ -310,13 +460,11 @@ async function queueTransaction(mode, action) {
   } finally { db.close(); }
 }
 const scanDate = new Intl.DateTimeFormat(undefined, { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
-function historyItem(key, { when, data, thumb, price }) {
+function historyItem(key, { when, data, thumb, price, cover }) {
   const item = document.createElement("details");
   const summary = document.createElement("summary"), meta = document.createElement("span");
   summary.textContent = data.album || data.albumOriginal;
-  if (thumb) {
-    const photo = new Image(); photo.className = "historyThumb"; photo.alt = ""; photo.src = thumb; summary.prepend(photo);
-  }
+  summary.prepend(coverSlot(key,thumb,"historyThumb",cover));
   meta.className = "historyMeta";
   meta.textContent = [data.artist || data.artistOriginal, scanDate.format(when)].filter(Boolean).join(" · ");
   const amount = document.createElement("span"); amount.className = "historyMeta"; amount.dataset.priceSummary = key;
@@ -406,14 +554,16 @@ function changed() {
   changes?.postMessage({ type:"queue" });
 }
 function showCompleted(job, data, key) {
-  display(data,key); showPhoto(job.image); $("preview").alt = "Sleeve for " + (data.album || data.albumOriginal || "this result");
+  display(data,key,job.thumb || job.image); showPhoto(job.image); $("preview").alt = "Sleeve for " + (data.album || data.albumOriginal || "this result");
   status("Scan complete. You can take another photo.");
   if ($("history").open) loadHistory();
 }
 if (changes) changes.onmessage = ({ data }) => {
-  if (data.type === "price") { repaintPrice(data.key,data.result,data.price); return; }
+  if (data.type === "cover") { paintCover(data.key,data.cover); return; }
+  if (data.type === "queue" || data.type === "result") interruptCover();
+  if (data.type === "price") { repaintPrice(data.key,data.result,data.price); wakeCovers(); return; }
   if (data.type === "result") showCompleted(data.job, data.result,data.key);
-  refreshQueue().catch(() => {});
+  refreshQueue().catch(() => {}).finally(wakeCovers);
 };
 
 async function claimPhoto(exclusive) {
@@ -458,7 +608,7 @@ async function processQueue(exclusive) {
       continue;
     }
     showCompleted(job,result,key);
-    changes?.postMessage({ type:"result", job:{ image:job.image }, result, key });
+    changes?.postMessage({ type:"result", job:{ image:job.image, thumb:job.thumb }, result, key });
     if (key != null) wakePrices();
     changed();
   }
@@ -466,6 +616,7 @@ async function processQueue(exclusive) {
 async function wakeQueue() {
   if (draining) { wakeAgain = true; return; }
   if (!config.url || !navigator.onLine) return;
+  interruptCover();
   draining = true;
   try {
     do {
@@ -474,7 +625,7 @@ async function wakeQueue() {
       else await processQueue(false);
     } while (wakeAgain);
   } catch { status("Couldn’t start the scan queue. Your saved photos can be retried when you reopen Sleevenote."); }
-  finally { draining = false; }
+  finally { draining = false; wakeCovers(); }
 }
 function compress(source, width, height) {
   if (!width || !height) throw new Error("Couldn’t read this image. Try another photo.");
@@ -489,14 +640,14 @@ function compress(source, width, height) {
   }
   throw new Error("Image too large. Try framing just the sleeve.");
 }
-function thumbnail(source, width, height) {
-  const canvas = document.createElement("canvas"), scale = 96 / Math.max(width,height);
+function thumbnail(source, width, height, size = 96) {
+  const canvas = document.createElement("canvas"), scale = size / Math.max(width,height);
   canvas.width = Math.max(1,Math.round(width*scale)); canvas.height = Math.max(1,Math.round(height*scale));
   canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
   return canvas.toDataURL("image/jpeg",.65);
 }
 async function capture(file) {
-  preparing = true; updateCaptureButtons();
+  interruptCover(); preparing = true; updateCaptureButtons();
   const url = URL.createObjectURL(file), img = new Image();
   try {
     img.src = url; await img.decode();
@@ -510,7 +661,7 @@ async function capture(file) {
     if (!config.url) showConnection();
     else wakeQueue();
   } catch { status("Couldn’t save this photo to the queue. Choose it again or check device storage."); }
-  finally { URL.revokeObjectURL(url); preparing = false; updateCaptureButtons(); }
+  finally { URL.revokeObjectURL(url); preparing = false; updateCaptureButtons(); wakeCovers(); }
 }
 $("camera").onclick = () => $("native").click();
 $("choose").onclick = () => $("file").click();
@@ -527,7 +678,7 @@ async function restoreQueue() {
   await refreshQueue(); wakeQueue(); wakePrices();
 }
 window.addEventListener("online",() => { changed(); wakeQueue(); wakePrices(); });
-window.addEventListener("offline",changed);
+window.addEventListener("offline",() => { interruptCover(); changed(); });
 restoreQueue().catch(() => status("Device storage is unavailable. Photos need storage to queue."));
 update();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
