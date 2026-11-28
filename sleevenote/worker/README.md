@@ -11,7 +11,7 @@ Sleeve images are resized on the phone. Each photo joins a queue on the device w
 
 For automatic catalogue matching, add a [Discogs personal access token](https://www.discogs.com/settings/developers) as the Worker secret `DISCOGS_TOKEN` and deploy the change. The Worker searches using a visible catalogue number or artist and album, then checks candidate names against the scan. When catalogue styles are available, a short text-only model request uses them to reassess the recommendation. Otherwise the sleeve-based estimate and a manual Discogs search link remain available. Album matches do not establish an exact pressing.
 
-After the basic result appears, the app looks up the lowest current Discogs asking price in GBP for a reference vinyl release. When the Worker supplies no release link, the app tries to locate one using MusicBrainz. It saves the quote against the scan on this device. Opening an older history entry refreshes expired quotes.
+After the basic result appears, the app looks up the lowest current Discogs asking price in GBP for a reference vinyl release. When the Worker supplies no release link, the app tries to locate one using MusicBrainz. It saves the quote against the scan on this device. Opening an older history entry refreshes expired quotes. The app identifies the service that failed and retries temporary lookup failures up to twice. If matching fails, open the saved scan, choose **Use a Discogs release**, and enter the URL or numeric ID of the vinyl pressing. This retrieves the listing price without repeating recognition.
 
 ## Existing checkout
 

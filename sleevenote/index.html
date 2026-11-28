@@ -53,12 +53,16 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 </main>
 <dialog id="history"><div class="row"><h2>Scan history</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p id="historyMessage" role="status"></p><div id="historyList"></div><button id="more" hidden>Show older scans</button></dialog>
+<dialog id="releaseDialog"><form id="releaseForm"><div class="row"><h2>Use a Discogs release</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<p id="releaseAlbum"></p><label for="releaseInput">Vinyl release URL or numeric ID</label><input id="releaseInput" required autocomplete="off" placeholder="https://www.discogs.com/release/…">
+<p id="releaseMessage" role="status"></p><button class="primary wide">Look up price</button></form></dialog>
 <dialog id="taste"><form id="tasteForm"><div class="row"><h2>Your taste</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <label for="profile">What do you like listening to?</label><textarea id="profile" rows="4" maxlength="800" required></textarea><button class="primary wide">Save profile</button></form></dialog>
 <dialog id="connection"><div class="row"><h2>Connection</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <details id="guide"><summary>Set up the scanner</summary><ol><li>Create an <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI API key</a> with <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">API billing</a> enabled.</li>
 <li>Generate an access code below and copy it. Use it for <b>SCAN_TOKEN</b> when you <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker" target="_blank" rel="noreferrer">deploy the Worker on Cloudflare</a>. Enter the OpenAI key there as <b>OPENAI_API_KEY</b>.</li>
-<li>Paste the deployed Worker URL below and save. This phone remembers your connection.</li></ol></details>
+<li>Paste the deployed Worker URL below and save. This phone remembers your connection.</li></ol>
+<p>For direct Discogs matching on new scans, add a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a> to your Cloudflare Worker as the secret <b>DISCOGS_TOKEN</b> and deploy the settings change.</p></details>
 <form id="connectionForm"><label for="endpoint">Worker URL</label><input type="url" id="endpoint" placeholder="https://sleevenote.your-name.workers.dev" required autocomplete="off" spellcheck="false">
 <label for="token">Private access code</label><input id="token" type="password" required minlength="24" maxlength="256" autocomplete="off" spellcheck="false">
 <div id="tokenActions"><button type="button" class="small" id="generate">Generate code</button><button type="button" class="small" id="copy">Copy code</button></div>
@@ -151,13 +155,17 @@ function display(data,key,thumb) {
 const priceTTL = 6 * 60 * 60 * 1000;
 const freshPrice = price => price && Date.now() - price.checked < (price.state === "unavailable" ? 60000 : priceTTL);
 function priceText(price, compact = false) {
+  if (price?.state === "unavailable") {
+    return (price.reason || "The previous price lookup failed.") + (price.retryAt && !compact ? " A retry is queued." : "");
+  }
+  if (price?.state === "invalidRelease") return "That release could not be verified as vinyl. Check the Discogs link.";
   if (!freshPrice(price)) return "Checking Discogs price…";
   if (price.state === "listed") {
     const money = new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency}).format(price.amount);
     return compact ? "Listed from " + money : "Listed from " + money + " · " + price.count +
       (price.count === 1 ? " copy. " : " copies. ") + "Check the reference pressing and condition.";
   }
-  return { none:"No copies currently listed.", unmatched:"No matching vinyl price found.", unavailable:"Price temporarily unavailable." }[price.state];
+  return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", unmatched:"No matching vinyl release found." }[price.state];
 }
 function marketLinks(data, key, price) {
   const box = document.createElement("div");
@@ -175,7 +183,18 @@ function marketLinks(data, key, price) {
     const note = document.createElement("p"); note.className = "priceInfo"; note.textContent = priceText(price);
     box.append(note);
   }
-  box.append(link); return box;
+  box.append(link);
+  if (key != null && ["unavailable","unmatched","invalidRelease"].includes(price?.state)) {
+    const choose = document.createElement("button"); choose.type = "button"; choose.className = "small";
+    choose.textContent = "Use a Discogs release";
+    choose.onclick = () => {
+      $("releaseForm").dataset.key = key;
+      $("releaseAlbum").textContent = [data.artist || data.artistOriginal,data.album || data.albumOriginal].filter(Boolean).join(" · ");
+      $("releaseInput").value = ""; $("releaseMessage").textContent = ""; $("releaseDialog").showModal();
+    };
+    box.append(choose);
+  }
+  return box;
 }
 
 function releaseID(url) {
@@ -185,19 +204,36 @@ const normalName = value => (value || "").normalize("NFKC").toLowerCase().replac
 const nextCall = new Map();
 async function catalogueJSON(url, interval, signal) {
   const host = new URL(url).hostname;
+  const provider = host === "api.discogs.com" ? "Discogs" : "MusicBrainz";
+  const fail = (message, retryDelay = 0) => Object.assign(new Error(message),{ retryDelay });
   const wait = (nextCall.get(host) || 0) - Date.now();
+  if (wait > interval) throw fail(provider + " requested a pause.",wait);
   if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
   signal?.throwIfAborted();
   nextCall.set(host,Date.now() + interval);
-  const timeout = AbortSignal.timeout(7500);
-  const response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",
-    priority:signal ? "low" : "auto", signal:signal ? AbortSignal.any([signal,timeout]) : timeout});
+  const timeout = AbortSignal.timeout(15000);
+  let response;
+  try {
+    response = await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",
+      priority:signal ? "low" : "auto", signal:signal ? AbortSignal.any([signal,timeout]) : timeout});
+  } catch {
+    signal?.throwIfAborted();
+    throw fail(timeout.aborted ? provider + " timed out." : "Couldn’t reach " + provider + " from this browser.",15000);
+  }
   if (response.status === 404) return null;
   if (!response.ok) {
-    if (response.status === 429 || response.status === 503) nextCall.set(host,Date.now() + 60000);
-    throw new Error("Catalogue unavailable");
+    if (response.status === 429 || response.status === 503) {
+      const value = response.headers.get("Retry-After");
+      const delay = value && /^\d+$/.test(value) ? Number(value)*1000 : Date.parse(value) - Date.now();
+      const pause = Math.max(interval,Number.isFinite(delay) ? delay : 60000);
+      nextCall.set(host,Date.now() + pause);
+      throw fail(provider + (response.status === 429 ? " rate-limited the lookup (429)." : " is busy (503)."),pause);
+    }
+    if ([401,403].includes(response.status)) throw fail(provider + " refused the lookup (" + response.status + ").");
+    throw fail(provider + " returned HTTP " + response.status + ".",response.status >= 500 ? 15000 : 0);
   }
-  return response.json();
+  try { return await response.json(); }
+  catch { signal?.throwIfAborted(); throw fail(provider + " returned an unreadable response.",15000); }
 }
 async function discogsFromMusicBrainz(record, hints) {
   const quote = text => '"' + text.replace(/[\\"]/g,"\\$&") + '"';
@@ -226,21 +262,28 @@ async function discogsFromMusicBrainz(record, hints) {
   }
   return null;
 }
-async function findPrice(data,hints) {
-  let id = releaseID(data.source);
-  if (id) {
+async function findPrice(row,hints) {
+  const data = row.data;
+  const known = releaseID(row.price?.source);
+  let id = row.priceRelease || known || releaseID(data.source);
+  if (id && id !== known) {
     const release = await catalogueJSON("https://api.discogs.com/releases/" + id,2500);
-    if (!release?.formats?.some(f => f.name === "Vinyl")) id = null;
+    if (!release?.formats?.some(f => f.name === "Vinyl")) {
+      if (row.priceRelease) return { state:"invalidRelease" };
+      id = null;
+    }
     else hints.discogs = discogsThumb(release);
   }
   if (!id) id = await discogsFromMusicBrainz(data,hints);
   if (!id) return { state:"unmatched" };
   const source = "https://www.discogs.com/release/" + id;
-  const stats = await catalogueJSON("https://api.discogs.com/marketplace/stats/" + id + "?curr_abbr=GBP",2500);
-  if (!stats) return { state:"unmatched" };
+  let stats;
+  try { stats = await catalogueJSON("https://api.discogs.com/marketplace/stats/" + id + "?curr_abbr=GBP",2500); }
+  catch (error) { error.source = source; throw error; }
+  if (!stats) return { state:"noQuote", source };
   const { lowest_price:price, num_for_sale:count } = stats;
   if (stats.blocked_from_sale || count === 0 || count === null) return { state:"none", source };
-  if (!Number.isInteger(count) || count < 1 || !(price?.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw new Error("Invalid listing");
+  if (!Number.isInteger(count) || count < 1 || !(price?.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw Object.assign(new Error("Discogs returned incomplete listing data."),{source});
   return { state:"listed", source, amount:price.value, currency:price.currency, count };
 }
 function repaintPrice(key,data,price) {
@@ -397,18 +440,51 @@ async function drainCovers() {
   finally { loadingCovers = false; coverController = null; }
 }
 
-let pricing = false, priceWake = false;
+$("releaseForm").onsubmit = async event => {
+  event.preventDefault();
+  const raw = $("releaseInput").value.trim();
+  const id = /^\d{1,16}$/.test(raw) ? raw : releaseID(raw);
+  if (!id) { $("releaseMessage").textContent = "Use a release link or ID. A master album can have several pressings."; return; }
+  const key = Number($("releaseForm").dataset.key);
+  try {
+    await patchHistory(key,{priceRelease:id,price:null,artHints:{},needsPrice:1});
+    const row = await editHistory("readonly",store => store.get(key));
+    if (row) repaintPrice(key,row.data,null);
+    $("releaseDialog").close(); wakePrices();
+  } catch { $("releaseMessage").textContent = "Couldn’t save the release on this device."; }
+};
+let pricing = false, priceWake = false, priceTimer;
 async function drainPrices() {
   while (navigator.onLine) {
-    const cursor = await editHistory("readonly",s => s.index("needsPrice").openCursor(IDBKeyRange.only(1)));
+    const cursor = await editHistory("readonly",s => s.index("needsPrice").openCursor(IDBKeyRange.lowerBound(1)));
     if (!cursor) return;
+    if (cursor.key > Date.now()) {
+      clearTimeout(priceTimer);
+      priceTimer = setTimeout(wakePrices,Math.min(2147483647,cursor.key - Date.now() + 50));
+      return;
+    }
     const row = cursor.value, key = cursor.primaryKey;
     let price;
-    const hints = {};
-    try { price = await findPrice(row.data,hints); }
-    catch { if (!navigator.onLine) return; price = { state:"unavailable" }; }
+    const hints = { ...row.artHints };
+    try { price = await findPrice(row,hints); }
+    catch (error) {
+      if (!navigator.onLine) return;
+      const attempts = (row.price?.attempts || 0) + 1;
+      const delay = error.retryDelay && attempts < 3 ? Math.max(error.retryDelay,15000*attempts) : 0;
+      price = {state:"unavailable", reason:error.message, attempts, retryAt:delay ? Date.now()+delay : 0,
+        source:error.source || row.price?.source};
+    }
     price.checked = Date.now();
-    await patchHistory(key,{ price, artHints:hints, needsPrice:0 });
+    let applied = false;
+    await editHistory("readwrite",store => {
+      const read = store.get(key);
+      read.onsuccess = () => {
+        const current = read.result;
+        if (!current || current.priceRelease !== row.priceRelease) return;
+        store.put({...current,price,artHints:hints,needsPrice:price.retryAt || 0},key); applied = true;
+      };
+    });
+    if (!applied) continue;
     repaintPrice(key,row.data,price);
     changes?.postMessage({ type:"price", key, result:row.data, price });
   }
@@ -430,7 +506,9 @@ async function wakePrices() {
 async function refreshOldPrice(key) {
   await editHistory("readwrite",s => {
     const read = s.get(key);
-    read.onsuccess = () => { if (read.result && !freshPrice(read.result.price)) s.put({ ...read.result, needsPrice:1 },key); };
+    read.onsuccess = () => { if (read.result && !read.result.needsPrice && !freshPrice(read.result.price)) {
+      s.put({ ...read.result, needsPrice:1 },key);
+    } };
   });
   wakePrices();
 }
