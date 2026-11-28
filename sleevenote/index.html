@@ -140,7 +140,7 @@ async function api(settings, route, body) {
   try { response = await fetch(settings.url + route, options); }
   catch { throw new Error("Couldn’t reach the Worker. Check the connection and Worker URL."); }
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || "Worker error (" + response.status + ").");
+  if (!response.ok) throw Object.assign(new Error(result.error || "Worker error (" + response.status + ")."),{workerStatus:response.status});
   return result;
 }
 $("connectionForm").onsubmit = async event => {
@@ -204,6 +204,7 @@ function renderIdentity(node,data,price) {
   link.href = album ? "https://www.discogs.com/" + album.type + "/" + album.id : "https://www.discogs.com/release/" + release;
   link.target = "_blank"; link.rel = "noopener noreferrer";
   link.textContent = album?.confirmed ? "Confirmed on Discogs · " + album.title + " ↗" : "Album matched on Discogs ↗";
+  if (album?.assisted && !album.confirmed) link.textContent = "Likely Discogs album ↗";
   if (album?.title) link.title = album.title;
   node.replaceChildren(link);
 }
@@ -220,7 +221,7 @@ function priceStatus(price, compact) {
   if (price?.state === "discogsAuth") return "Discogs declined access. Check the token in Discogs pricing or choose a release.";
   if (price?.state === "invalidRelease") return "That release could not be verified as vinyl. Check the Discogs link.";
   if (!freshPrice(price)) return "Checking Discogs price…";
-  return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", albumOnly:"Album found on Discogs. Vinyl price unconfirmed.", unmatched:price.suggestions?.length ? "Discogs match unconfirmed." : "No close Discogs match found." }[price.state];
+  return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", albumOnly:"Album found on Discogs. Vinyl price unconfirmed.", unmatched:price.matchNote || (price.suggestions?.length ? "Discogs match unconfirmed." : "No close Discogs match found.") }[price.state];
 }
 const wholeBaht = new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
 const fxDay = 86400000;
@@ -448,7 +449,7 @@ async function publicDiscogs(path,signal) {
   const url = discogsAPI + path;
   try { return await catalogueJSON(url,2500,signal); }
   catch (error) {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     if (![401,403].includes(error.status) || !read("discogsToken")) throw error;
     return catalogueJSON(url,2500,signal,null);
   }
@@ -544,7 +545,31 @@ function nominate(suggestions,item,score,reason) {
   suggestions.sort((a,b) => b.score - a.score);
   suggestions.splice(3);
 }
-async function* searchDiscogs(record,suggestions = []) {
+async function assistedAlbum(record) {
+  const scan = {};
+  for (const name of ["artist","artistOriginal","album","albumOriginal","catalogue","genre","sleeveClues","reason"])
+    if (record[name]) scan[name] = record[name];
+  const call = payload => api(config,"/album-match",new Blob([JSON.stringify({...payload,scan})],{type:"application/json"}));
+  const plan = await call({stage:"plan"});
+  const candidates = new Map();
+  const add = item => {
+    if (Number.isSafeInteger(item?.id) && item.id > 0 && typeof item.title === "string")
+      candidates.set(item.id,{id:item.id,title:item.title.slice(0,300),year:String(item.year || "").slice(0,4)});
+  };
+  if (Array.isArray(plan.candidates)) plan.candidates.forEach(add);
+  else {
+    for (const q of (plan.queries || []).slice(0,2)) {
+      const params = new URLSearchParams({type:"master",q,per_page:"15"});
+      const page = await catalogueJSON(discogsAPI + "/database/search?" + params,2500);
+      for (const item of page?.results || []) if (item.type === "master") add(item);
+    }
+  }
+  if (!candidates.size) return null;
+  const selection = await call({stage:"choose",candidates:[...candidates.values()]});
+  const album = candidates.get(selection.id);
+  return album ? {albumOnly:true,assisted:true,id:album.id,masterId:album.id,title:album.title} : null;
+}
+async function* searchDiscogs(record,suggestions = [],recover) {
   const artists = searchNames(record.artist,record.artistOriginal);
   const albums = searchNames(record.album,record.albumOriginal);
   const names = new Set(artists.flatMap(name => nameForms(name,true)));
@@ -571,8 +596,21 @@ async function* searchDiscogs(record,suggestions = []) {
     const masterSearch = fields.type === "master";
     const query = new URLSearchParams({type:"release",...(masterSearch ? {} : {format:"Vinyl"}),per_page:"25",...fields}).toString();
     if (searched.has(query)) continue;
+    if (searched.size === 2 && recover) {
+      const album = await recover();
+      if (album) { yield album; return; }
+    }
     searched.add(query);
-    const page = await catalogueJSON(discogsAPI + "/database/search?" + query,2500);
+    let page;
+    try { page = await catalogueJSON(discogsAPI + "/database/search?" + query,2500); }
+    catch (error) {
+      // The Worker may have Discogs access even when the phone does not.
+      if (recover && [401,403].includes(error.status)) {
+        const album = await recover();
+        if (album) { yield album; return; }
+      }
+      throw error;
+    }
     if (!Array.isArray(page?.results)) throw new Error("Discogs returned incomplete search results.");
     const matches = [], credits = new Map();
     // Editions of one Discogs master can credit the same album in different scripts.
@@ -629,6 +667,10 @@ async function* searchDiscogs(record,suggestions = []) {
         edition:[item.catno,item.country,item.year].filter(Boolean).join(" · "), thumb:discogsThumb(item)};
     }
   }
+  if (recover) {
+    const album = await recover();
+    if (album) yield album;
+  }
 }
 async function pressingPrice(id, basis, edition) {
   const meta = {source:"https://www.discogs.com/release/" + id,basis,edition};
@@ -643,13 +685,19 @@ async function pressingPrice(id, basis, edition) {
   if (!(price.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw Object.assign(new Error("Discogs returned incomplete listing data."),meta);
   return {state:"listed",...meta,amount:price.value,currency:price.currency,count};
 }
-async function priceForMaster(masterId,tried) {
+async function priceForMaster(masterId,tried,checkVersions = false) {
   const master = await discogsDetails("masters",masterId);
   if (Number.isSafeInteger(master?.main_release) && master.main_release > 0 && !tried.has(String(master.main_release))) {
     const release = await discogsDetails("releases",master.main_release);
     if (release?.formats?.some(f => f.name === "Vinyl")) {
       return pressingPrice(String(master.main_release),"reference",[release.country,release.year].filter(Boolean).join(" · "));
     }
+  }
+  if (checkVersions) {
+    const page = await publicDiscogs("/masters/" + masterId + "/versions?format=Vinyl&per_page=25&page=1");
+    const versions = (page?.versions || []).filter(v=>Number.isSafeInteger(v.id) && v.major_formats?.includes("Vinyl") && !tried.has(String(v.id)));
+    const version = versions.find(v=>v.country === "Japan") || versions[0];
+    if (version) return pressingPrice(String(version.id),"reference",[version.country,version.released].filter(Boolean).join(" · "));
   }
   return {state:"albumOnly"};
 }
@@ -676,15 +724,26 @@ async function findPrice(row,hints,reportAlbum = () => {},suggestions = []) {
       if (first.state === "listed" || row.priceRelease) return first;
     }
   }
-  if (data.discogsAlbum?.confirmed && data.discogsAlbum.type === "master")
-    return first || priceForMaster(data.discogsAlbum.id,tried);
+  if ((data.discogsAlbum?.confirmed || data.discogsAlbum?.assisted) && data.discogsAlbum.type === "master")
+    return first || priceForMaster(data.discogsAlbum.id,tried,Boolean(data.discogsAlbum.assisted));
+  let attempted = false, matchNote = "";
+  const recover = async () => {
+    if (attempted || !config.url || !config.token || first || data.source || row.priceRelease || row.data.discogsAlbum ||
+        data.identification === "unreadable") return null;
+    attempted = true;
+    try { return await assistedAlbum(data); }
+    catch (error) {
+      matchNote = error.workerStatus === 404 ? "AI album lookup needs a scanner Worker update." : "AI album lookup could not finish.";
+      return null;
+    }
+  };
   let catalogueChecks = first ? 1 : 0;
-  for await (const candidate of searchDiscogs(data,suggestions)) {
+  for await (const candidate of searchDiscogs(data,suggestions,recover)) {
     if (candidate.albumOnly) {
       if (first) break;
-      await reportAlbum({type:"master",id:candidate.masterId,title:candidate.title});
+      await reportAlbum({type:"master",id:candidate.masterId,title:candidate.title,...(candidate.assisted ? {assisted:true} : {})});
       hints.masterId = candidate.masterId;
-      return priceForMaster(candidate.masterId,tried);
+      return priceForMaster(candidate.masterId,tried,candidate.assisted);
     }
     if (tried.has(candidate.id)) continue;
     if (candidate.basis === "catalogue" && catalogueChecks >= 3) continue;
@@ -700,7 +759,7 @@ async function findPrice(row,hints,reportAlbum = () => {},suggestions = []) {
     first ??= price;
     if (tried.size >= 4) break;
   }
-  return first || (data.discogsAlbum ? {state:"albumOnly"} : {state:"unmatched",suggestions});
+  return first || (data.discogsAlbum ? {state:"albumOnly"} : {state:"unmatched",suggestions,matchNote,assistedChecked:attempted});
 }
 function repaintPrice(key,data,price) {
   paintIdentity(key,data,price);
@@ -1253,7 +1312,8 @@ async function retryMissingPrices(includeAuth) {
 async function refreshOldPrice(key) {
   await editHistory("readwrite",s => {
     const read = s.get(key);
-    read.onsuccess = () => { if (read.result && !read.result.needsPrice && !freshPrice(read.result.price)) {
+    read.onsuccess = () => { if (read.result && !read.result.needsPrice && (!freshPrice(read.result.price) ||
+        (config.url && read.result.price?.state === "unmatched" && !read.result.price.assistedChecked))) {
       s.put({ ...read.result, needsPrice:1 },key);
     } };
   });

@@ -15,6 +15,8 @@ After the basic result appears, the app looks up the lowest current Discogs aski
 
 The reveal and scan history link to the matched Discogs album as soon as the background search verifies it. When the pressing search misses, Sleevenote also searches Discogs master releases across formats. On an unresolved scan, use **Edit search** to correct the artist, album or catalogue number, or tap a suggested pressing when its details match the sleeve.
 
+After the first direct searches miss, the background lookup asks the Worker for up to two short searches using the scan’s names, sleeve clues and description. Discogs supplies the master album candidates. The model can select a returned candidate or abstain. A likely album link can appear before a reference vinyl price is available. The lookup uses the existing OpenAI binding and can search with the Worker’s Discogs token or the phone’s Discogs connection. Older Workers continue to support the direct search. Deploy the updated Worker to enable the text-only `/album-match` route.
+
 ## Existing checkout
 
 To deploy directly from this directory with Wrangler, run `npx wrangler deploy`, then `npx wrangler secret put OPENAI_API_KEY` and `npx wrangler secret put SCAN_TOKEN`. Enter each value at its prompt. The Worker rejects scans until both secrets are configured.
