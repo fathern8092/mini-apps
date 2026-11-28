@@ -43,6 +43,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #frame::after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:17px 2px;border-inline:2px solid #ffffff80}
 #cameraDialog .primary{margin-top:.5rem}#settings .wide{margin-top:.75rem}.danger{color:var(--red)}.deleteActions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}#deleteMessage{margin-top:.5rem}
 .collector{margin:.6rem 0;padding:.45rem .65rem;border-left:3px solid #748c70;background:#e8ecdf;border-radius:3px;font-size:.87rem;line-height:1.45}.collector p{margin:0}.collector strong{font-variant-numeric:tabular-nums}
+.albumNote{border-top:1px solid var(--line);margin:.75rem 0;padding-top:.6rem}.albumNote h3{font:700 1.05rem Georgia,serif;margin:0 0 .28rem}.albumNote p{font-size:.92rem;line-height:1.5}.albumNote small{display:block;margin-top:.25rem;font-size:.78rem}
 </style></head>
 <body><main>
 <header><h1>Sleeve<i>note</i></h1><button id="settingsButton">Settings</button></header>
@@ -54,7 +55,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <input id="file" type="file" accept="image/*" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
-<section id="result" aria-live="polite" hidden><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><div id="resultInfo"></div><p class="eyebrow" id="identity"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
+<section id="result" aria-live="polite" hidden><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><div id="resultInfo"></div><p class="eyebrow" id="identity"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div><section class="albumNote" id="albumNote" hidden></section></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
 <dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
@@ -185,7 +186,8 @@ function display(data,key,thumb) {
   info.append(genreLine(data.genre));
   if (key != null) { info.append(collectorSlot(key)); queueYear(key); }
   $("verdict").textContent = data.fit; renderTasteReason($("reason"),data);
-  if (key != null) queueTaste(key,data);
+  renderAlbumNote($("albumNote"),data);
+  if (key != null) queueResearch(key,data);
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
 }
@@ -208,29 +210,59 @@ function paintTaste(key,data) {
     renderTasteReason(node,data); node.prepend(data.fit + " · ");
   }
 }
-function tasteIdentity(data) {
-  if (data.fit !== "Taste fit unclear" || (data.identification === "unreadable" && !data.discogsAlbum && !data.source)) return "";
+function renderAlbumNote(node,data) {
+  node.replaceChildren();
+  const identity = albumIdentity(data);
+  node.hidden = !identity;
+  if (!identity) return;
+  const note = data.albumNote?.identity === identity ? data.albumNote : null;
+  const heading = document.createElement("h3"), paragraph = document.createElement("p");
+  heading.textContent = "About this album";
+  paragraph.textContent = note?.text || (note?.error ? "Album lookup interrupted. Reopen this scan in a minute to retry."
+    : note ? "No reliable album background found." : navigator.onLine ? "Looking up the album…" : "Waiting for a connection…");
+  node.append(heading,paragraph);
+  if (!note?.sources?.length) return;
+  const links = document.createElement("small");
+  for (const source of note.sources) {
+    if (!/^https?:\/\//i.test(source.url)) continue;
+    const link = document.createElement("a"); link.href = source.url;
+    link.target = "_blank"; link.rel = "noopener noreferrer"; link.title = source.title;
+    link.textContent = source.title || new URL(link.href).hostname;
+    if (links.childElementCount) links.append(" · ");
+    links.append(link);
+  }
+  node.append(links);
+}
+function paintAlbumNote(key,data) {
+  if (displayedKey === key) renderAlbumNote($("albumNote"),data);
+  for (const node of document.querySelectorAll('[data-note-key="' + key + '"]')) renderAlbumNote(node,data);
+}
+function albumIdentity(data) {
+  if (data.identification === "unreadable" && !data.discogsAlbum && !data.source) return "";
   const artist = data.artist || data.artistOriginal, album = data.album || data.albumOriginal;
   return artist && album ? JSON.stringify([artist,album]) : "";
 }
-const tasteJobs = new Set();
-let tasting = false;
-function queueTaste(key,data) {
-  if (!tasteIdentity(data) || !config.url) return;
-  tasteJobs.add(key); drainTaste().catch(() => {});
+const researchJobs = new Set();
+let researching = false;
+function queueResearch(key,data) {
+  if (!albumIdentity(data) || !config.url) return;
+  researchJobs.add(key); drainResearch().catch(() => {});
 }
-async function drainTaste() {
-  if (tasting || !config.url || !navigator.onLine) return;
-  tasting = true;
+async function drainResearch() {
+  if (researching || !config.url || !navigator.onLine) return;
+  researching = true;
   try {
-    for (const key of tasteJobs) {
+    for (const key of researchJobs) {
       if (!navigator.onLine) break;
-      tasteJobs.delete(key);
-      await researchScan(key);
+      researchJobs.delete(key);
+      await researchScan(key,"taste");
+      await researchScan(key,"about");
     }
-  } finally { tasting = false; }
+  } finally { researching = false; }
 }
-async function researchScan(key) {
+async function researchScan(key,stage = "taste") {
+  const about = stage === "about";
+  const lookup = about ? "aboutLookup" : "tasteLookup";
   let scan, savedProfile, identity;
   const started = Date.now();
   // Claim in storage so overlapping tabs, history and scan completion share a request.
@@ -238,36 +270,39 @@ async function researchScan(key) {
     const read = store.get(key);
     read.onsuccess = () => {
       const row = read.result;
-      if (!row || !(identity = tasteIdentity(row.data))) return;
-      const previous = row.tasteLookup;
+      if (!row || !(identity = albumIdentity(row.data)) || (!about && row.data.fit !== "Taste fit unclear")) return;
+      const previous = row[lookup];
       if (previous?.identity === identity && (previous.done || previous.retryAt > started)) return;
       scan = row.data; savedProfile = row.profile || profile;
-      store.put({...row,profile:savedProfile,tasteLookup:{identity,started,retryAt:started+100000}},key);
+      store.put({...row,profile:about ? row.profile : savedProfile,[lookup]:{identity,started,retryAt:started+100000}},key);
     };
   });
   if (!scan) return;
-  paintTaste(key,{...scan,reason:"Checking music sources…"});
+  if (!about) paintTaste(key,{...scan,reason:"Checking music sources…"});
   let result, done = true;
   try {
     const {artist,artistOriginal,album,albumOriginal} = scan;
-    result = await api(config,"/album-match",new Blob([JSON.stringify({stage:"taste",scan:{artist,artistOriginal,album,albumOriginal},profile:savedProfile})],{type:"application/json"}));
-    if (!result.fit || !result.reason || !Array.isArray(result.sources) ||
-        (result.fit !== "Taste fit unclear" && !result.sources.length)) throw new Error("Incomplete taste lookup");
+    result = await api(config,"/album-match",new Blob([JSON.stringify({stage,scan:{artist,artistOriginal,album,albumOriginal},discogs:about ? scan.discogsAlbum : undefined,profile:about ? undefined : savedProfile})],{type:"application/json"}));
+    if (!Array.isArray(result.sources)) throw new Error("Missing research sources");
+    if (about) {
+      if (typeof result.text !== "string" || (result.text && !result.sources.length)) throw new Error("Incomplete album note");
+    } else if (!result.fit || !result.reason || (result.fit !== "Taste fit unclear" && !result.sources.length)) throw new Error("Incomplete taste lookup");
   } catch {
     done = false;
-    result = {fit:"Taste fit unclear",reason:"Web lookup interrupted. Reopen this scan in a minute to retry.",sources:[]};
+    result = about ? {text:"",sources:[],error:true} : {fit:"Taste fit unclear",reason:"Web lookup interrupted. Reopen this scan in a minute to retry.",sources:[]};
   }
   let data;
   await editHistory("readwrite",store => {
     const read = store.get(key);
     read.onsuccess = () => {
       const row = read.result;
-      if (!row || row.tasteLookup?.started !== started || tasteIdentity(row.data) !== identity) return;
-      data = {...row.data,fit:result.fit,reason:result.reason,tasteSources:result.sources};
-      store.put({...row,data,tasteLookup:{identity,done,retryAt:done ? 0 : Date.now()+60000}},key);
+      if (!row || row[lookup]?.started !== started || albumIdentity(row.data) !== identity || (!about && row.data.fit !== "Taste fit unclear")) return;
+      data = about ? {...row.data,albumNote:{identity,...result}}
+        : {...row.data,fit:result.fit,reason:result.reason,tasteSources:result.sources};
+      store.put({...row,data,[lookup]:{identity,done,retryAt:done ? 0 : Date.now()+60000}},key);
     };
   });
-  if (data) { paintTaste(key,data); changes?.postMessage({type:"taste",key}); }
+  if (data) { (about ? paintAlbumNote : paintTaste)(key,data); changes?.postMessage({type:stage,key}); }
 }
 function renderNames(data) {
   $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
@@ -380,12 +415,15 @@ async function correctSearch(key,details,candidate) {
         data.discogsAlbum = {type:candidate.type || "release",id:candidate.id,title:candidate.title,confirmed:true};
         fillCatalogueNames(data,candidate.title);
       }
-      updated = {...row,data,tasteLookup:null,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
+      const sameAlbum = albumIdentity(data) === albumIdentity(row.data) &&
+        (!candidate || (row.data.discogsAlbum?.id === candidate.id && row.data.discogsAlbum?.type === candidate.type));
+      if (!sameAlbum) delete data.albumNote;
+      updated = {...row,data,tasteLookup:null,aboutLookup:sameAlbum ? row.aboutLookup : null,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
         originalRelease:null,community:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
       store.put(updated,key);
     };
   });
-  if (updated) { queueTaste(key,updated.data); showCorrection(key,updated); changes?.postMessage({type:"corrected",key}); queueYear(key); wakePrices(); }
+  if (updated) { queueResearch(key,updated.data); showCorrection(key,updated); changes?.postMessage({type:"corrected",key}); queueYear(key); wakePrices(); }
 }
 $("editSearchForm").onsubmit = async event => {
   event.preventDefault();
@@ -1339,14 +1377,15 @@ async function drainPrices() {
           saved = fillCatalogueNames({...current.data,discogsAlbum:album},album.title);
           if (album.assisted && (saved.album !== current.data.album || saved.artist !== current.data.artist)) {
             Object.assign(saved,{tasteSources:[],fit:"Taste fit unclear",genre:"",reason:"Album details changed after the sleeve was scanned."});
-            correctedRow = {...current,data:saved,tasteLookup:null,originalRelease:null,community:null,cover:"",coverRetryAt:0};
+            delete saved.albumNote;
+            correctedRow = {...current,data:saved,tasteLookup:null,aboutLookup:null,originalRelease:null,community:null,cover:"",coverRetryAt:0};
           }
           store.put(correctedRow || {...current,data:saved},key);
         };
       });
       if (!saved) return;
       row.data = saved;
-      queueTaste(key,saved);
+      queueResearch(key,saved);
       if (correctedRow) {
         showCorrection(key,correctedRow); changes?.postMessage({type:"corrected",key}); return;
       }
@@ -1469,8 +1508,9 @@ function historyItem(key,row) {
   const remove = document.createElement("button");
   remove.className = "small danger"; remove.textContent = "Delete scan";
   remove.onclick = () => askDelete(key,data.album || data.albumOriginal);
-  item.append(marketLinks(data,key,price),remove);
-  item.ontoggle = () => { if (item.open) { queueTaste(key,data); queueYear(key); refreshOldPrice(key).catch(() => {}); } };
+  const note = document.createElement("section"); note.className = "albumNote"; note.dataset.noteKey = key;
+  renderAlbumNote(note,data); item.append(marketLinks(data,key,price),note,remove);
+  item.ontoggle = () => { if (item.open) { queueResearch(key,data); queueYear(key); refreshOldPrice(key).catch(() => {}); } };
   return item;
 }
 let historyVersion = 0, oldestKey;
@@ -1598,8 +1638,8 @@ if (changes) changes.onmessage = ({ data }) => {
     editHistory("readonly",s => s.get(data.key)).then(row => { if (row) showCorrection(data.key,row); }).catch(() => {});
     return;
   }
-  if (data.type === "taste") {
-    editHistory("readonly",s => s.get(data.key)).then(row => { if (row) paintTaste(data.key,row.data); }).catch(() => {});
+  if (data.type === "taste" || data.type === "about") {
+    editHistory("readonly",s => s.get(data.key)).then(row => { if (row) (data.type === "about" ? paintAlbumNote : paintTaste)(data.key,row.data); }).catch(() => {});
     return;
   }
   if (data.type === "match") { paintIdentity(data.key,data.result); return; }
@@ -1820,7 +1860,7 @@ async function restoreQueue() {
   wakePrices();
 }
 window.addEventListener("online",() => {
-  changed(); wakeQueue(); wakePrices(); drainTaste().catch(() => {});
+  changed(); wakeQueue(); wakePrices(); drainResearch().catch(() => {});
   if (document.querySelector(".bahtQuote")) { nextRateAttempt = 0; refreshBaht(); }
 });
 window.addEventListener("offline",() => { interruptCover(); changed(); });
