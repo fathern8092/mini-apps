@@ -25,7 +25,7 @@ a{color:#88402f;text-underline-offset:.15em}header button{border:0;padding:.4rem
 #retry{margin:0 0 .65rem}section.panel{padding:.78rem 0;border-top:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 .eyebrow,label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 #profileLine{margin:.22rem 0 0;white-space:pre-line;overflow-wrap:anywhere}.small{border:0;color:var(--red);padding:.4rem;min-width:44px}
-#result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,#genre,#evidence,.releaseYear{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason{font-size:.93rem;line-height:1.45}#result{overflow-wrap:anywhere}
+#result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,.genre,#evidence,.releaseYear{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason{font-size:.93rem;line-height:1.45}#result{overflow-wrap:anywhere}
 dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:#f4f1e7;padding:1.2rem}dialog::backdrop{background:#14231dcc}dialog h2{font:700 1.55rem Georgia,serif}dialog p,dialog li{font-size:.9rem;line-height:1.5}dialog label{display:block;margin:1rem 0 .35rem}input,textarea{width:100%;color:var(--ink);background:#fffcf4;border:1px solid #9caa97;padding:.7rem;border-radius:5px;font-size:1rem}textarea{resize:vertical}dialog .primary{margin-top:.8rem}dialog ol{padding-left:1.25rem}dialog li+li{margin-top:.4rem}summary{cursor:pointer;font-weight:650;padding:.6rem 0}#connectStatus{margin:.5rem 0}#tokenActions{display:flex;gap:.8rem}#tokenActions button{font-size:.85rem}dialog button.close{border:0;font-size:1.2rem} [hidden]{display:none!important}
 .discogs{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .8rem;margin-top:.4rem}.discogs a{font-size:.88rem;padding:.5rem 0}.priceInfo{flex-basis:100%;font-size:.88rem;line-height:1.4}.priceInfo:empty{display:none}
 #historyButton{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:.85rem 0;color:var(--ink)}
@@ -53,7 +53,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <input id="file" type="file" accept="image/*" hidden>
 <p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
 <p id="queueCount" class="eyebrow" hidden></p><ul id="queue" aria-label="Pending sleeve photos" hidden></ul>
-<section id="result" aria-live="polite" hidden><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><p id="genre"></p><div id="resultYear"></div><p class="eyebrow" id="identity"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
+<section id="result" aria-live="polite" hidden><div class="albumHeading"><span id="albumImage" hidden></span><div><h2 id="album"></h2><p id="artist"></p></div></div><p id="original"></p><div id="resultInfo"></div><p class="eyebrow" id="identity"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><div id="discogs"></div></section>
 <button id="historyButton"><span>Scan history</span><span aria-hidden="true">↗</span></button>
 </main>
 <dialog id="cameraDialog" aria-labelledby="cameraTitle"><div class="row"><h2 id="cameraTitle">Frame the sleeve</h2><button class="close" aria-label="Close camera">×</button></div>
@@ -163,15 +163,26 @@ $("connectionForm").onsubmit = async event => {
 };
 function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
 let displayedKey;
+function genreLine(genre) {
+  const line = document.createElement("p");
+  line.className = "genre";
+  const value = (genre || "").trim() || "Unknown";
+  const sentence = value.replace(/\b[A-Z][a-z]+\b/g, word => word.toLowerCase());
+  line.textContent = "Genre: " + sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  return line;
+}
 function display(data,key,thumb) {
   displayedKey = key;
   $("albumImage").replaceChildren(coverSlot(key,thumb,"resultThumb"));
   $("albumImage").hidden = key == null && !thumb;
   renderIdentity($("identity"),data);
   renderNames(data);
-  $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
-  $("resultYear").replaceChildren();
-  if (key != null) { $("resultYear").append(yearSlot(key),collectorSlot(key)); queueYear(key); }
+  $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
+  const info = $("resultInfo");
+  info.replaceChildren();
+  if (key != null) info.append(yearSlot(key));
+  info.append(genreLine(data.genre));
+  if (key != null) { info.append(collectorSlot(key)); queueYear(key); }
   $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
@@ -265,16 +276,10 @@ function marketLinks(data, key, price) {
   const match = releaseID(price?.source) || releaseID(data.source);
   const query = [data.artist || data.artistOriginal, data.album || data.albumOriginal, data.catalogue].filter(Boolean).join(" ");
   if (!match && !query) return box;
-  const link = document.createElement("a"); link.target = "_blank"; link.rel = "noopener noreferrer";
-  const url = new URL("https://www.discogs.com/search/");
-  url.search = new URLSearchParams({ q:query, type:"release", format_exact:"Vinyl" });
-  link.href = match ? "https://www.discogs.com/release/" + match : url.href;
-  link.textContent = match ? "Data provided by Discogs ↗" : "Find vinyl prices on Discogs ↗";
   if (key != null) {
     const note = document.createElement("p"); note.className = "priceInfo"; renderPrice(note,price);
     box.append(note);
   }
-  box.append(link);
   const album = data.album || data.albumOriginal;
   if (album && data.identification !== "unreadable") {
     const rym = document.createElement("a");
@@ -1109,8 +1114,7 @@ function historyItem(key,row) {
     if (text) { const p = document.createElement("p"); p.textContent = text; item.append(p); }
   };
   appendLine([data.artistOriginal,data.albumOriginal].filter(Boolean).join(" · "));
-  appendLine(data.genre);
-  item.append(yearSlot(key,originalRelease),collectorSlot(key,community),identity);
+  item.append(yearSlot(key,originalRelease),genreLine(data.genre),collectorSlot(key,community),identity);
   appendLine(data.catalogue && "Catalogue no. " + data.catalogue);
   appendLine([data.fit,data.reason].filter(Boolean).join(" · "));
   const remove = document.createElement("button");
