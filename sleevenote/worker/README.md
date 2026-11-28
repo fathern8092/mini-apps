@@ -18,3 +18,5 @@ The reveal and scan history link to the matched Discogs album as soon as the bac
 ## Existing checkout
 
 To deploy directly from this directory with Wrangler, run `npx wrangler deploy`, then `npx wrangler secret put OPENAI_API_KEY` and `npx wrangler secret put SCAN_TOKEN`. Enter each value at its prompt. The Worker rejects scans until both secrets are configured.
+
+Sleevenote searches available Japanese and Latin artist/title combinations and ranks tentative catalogue suggestions separately from verified matches. The Worker prompts for both forms when supported by the sleeve or a known album credit.

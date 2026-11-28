@@ -167,9 +167,7 @@ function display(data,key,thumb) {
   $("albumImage").replaceChildren(coverSlot(key,thumb,"resultThumb"));
   $("albumImage").hidden = key == null && !thumb;
   renderIdentity($("identity"),data);
-  $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
-  $("artist").textContent = data.artist || data.artistOriginal || "";
-  $("original").textContent = [data.artistOriginal !== $("artist").textContent && data.artistOriginal, data.albumOriginal !== $("album").textContent && data.albumOriginal].filter(Boolean).join(" · ");
+  renderNames(data);
   $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
   $("resultYear").replaceChildren();
   if (key != null) { $("resultYear").append(yearSlot(key)); queueYear(key); }
@@ -177,11 +175,16 @@ function display(data,key,thumb) {
   $("discogs").replaceChildren(marketLinks(data,key));
   $("result").hidden = false;
 }
+function renderNames(data) {
+  $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
+  $("artist").textContent = data.artist || data.artistOriginal || "";
+  $("original").textContent = [data.artistOriginal !== $("artist").textContent && data.artistOriginal, data.albumOriginal !== $("album").textContent && data.albumOriginal].filter(Boolean).join(" · ");
+}
 function renderIdentity(node,data,price) {
   const album = data.discogsAlbum;
   const release = releaseID(data.source) || (["reference","catalogue"].includes(price?.basis) && releaseID(price?.source));
   if (!album && !release) {
-    node.textContent = ({likely:"Likely identification",uncertain:"Tentative identification",unreadable:"Sleeve unreadable"})[data.identification] || "";
+    node.textContent = ({likely:"Best guess from sleeve",uncertain:"Tentative best guess from sleeve",unreadable:"Sleeve unreadable"})[data.identification] || "";
     return;
   }
   const link = document.createElement("a");
@@ -192,7 +195,7 @@ function renderIdentity(node,data,price) {
   node.replaceChildren(link);
 }
 function paintIdentity(key,data,price) {
-  if (displayedKey === key) renderIdentity($("identity"),data,price);
+  if (displayedKey === key) { renderIdentity($("identity"),data,price); renderNames(data); }
   for (const node of document.querySelectorAll('[data-identity-key="' + key + '"]')) renderIdentity(node,data,price);
 }
 const priceTTL = 6 * 60 * 60 * 1000;
@@ -204,7 +207,7 @@ function priceStatus(price, compact) {
   if (price?.state === "discogsAuth") return "Discogs declined access. Check the token in Discogs pricing or choose a release.";
   if (price?.state === "invalidRelease") return "That release could not be verified as vinyl. Check the Discogs link.";
   if (!freshPrice(price)) return "Checking Discogs price…";
-  return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", albumOnly:"Album found on Discogs. Vinyl price unconfirmed.", unmatched:"No matching vinyl release found." }[price.state];
+  return { none:"No copies currently listed.", noQuote:"Discogs has no listing price for this release.", albumOnly:"Album found on Discogs. Vinyl price unconfirmed.", unmatched:price.suggestions?.length ? "Discogs match unconfirmed." : "No close Discogs match found." }[price.state];
 }
 function renderPrice(node, price, compact = false) {
   if (price?.state !== "listed" || !freshPrice(price)) {
@@ -231,15 +234,18 @@ async function correctSearch(key,details,candidate) {
     const read = store.get(key);
     read.onsuccess = () => {
       const row = read.result;
-      if (!row || (candidate && !row.price?.suggestions?.some(item => item.id === candidate.id))) return;
+      if (!row || (candidate && !row.price?.suggestions?.some(item => item.id === candidate.id && item.type === candidate.type))) return;
       const data = {...row.data,...details,source:null,discogsAlbum:null};
       if (details.artist !== row.data.artist || details.album !== row.data.album) {
         if (details.artist !== row.data.artist) data.artistOriginal = "";
         if (details.album !== row.data.album) data.albumOriginal = "";
         Object.assign(data,{identification:"uncertain",genre:candidate?.styles || "",fit:"Taste fit unclear",reason:"Album details changed after the sleeve was scanned."});
       }
-      if (candidate) data.discogsAlbum = {type:"release",id:candidate.id,title:candidate.title,confirmed:true};
-      updated = {...row,data,priceRelease:candidate ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
+      if (candidate) {
+        data.discogsAlbum = {type:candidate.type || "release",id:candidate.id,title:candidate.title,confirmed:true};
+        fillCatalogueNames(data,candidate.title);
+      }
+      updated = {...row,data,priceRelease:candidate && candidate.type !== "master" ? String(candidate.id) : null,price:null,artHints:{masterId:candidate?.masterId},
         originalRelease:null,cover:"",coverRetryAt:0,needsPrice:1,priceRevision:(row.priceRevision || 0)+1};
       store.put(updated,key);
     };
@@ -286,7 +292,7 @@ function marketLinks(data, key, price) {
   }
   if (key != null && price?.suggestions?.length && !data.discogsAlbum) {
     const options = document.createElement("div");
-    const label = document.createElement("p"); label.textContent = "Is one of these your record?"; options.append(label);
+    const label = document.createElement("p"); label.textContent = "Best Discogs guess · tap to confirm"; options.append(label);
     for (const candidate of price.suggestions) {
       const button = document.createElement("button"); button.type = "button";
       button.textContent = [candidate.title,candidate.catno,candidate.year].filter(Boolean).join(" · ");
@@ -298,6 +304,7 @@ function marketLinks(data, key, price) {
         } catch { button.disabled = false; label.textContent = "Couldn’t save that choice. Try again."; }
       };
       options.append(button);
+      if (candidate.reason) { const why = document.createElement("p"); why.textContent = candidate.reason; options.append(why); }
     }
     box.append(options);
   }
@@ -416,35 +423,83 @@ function nameForms(value,artist) {
   }
   return forms.filter(Boolean);
 }
+const japaneseName = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+function fillCatalogueNames(data,credit) {
+  const [artist,...titles] = (credit || "").split(" - ");
+  if (!titles.length) return data;
+  for (const [field,value] of [["artist",artist],["album",titles.join(" - ")]]) {
+    const original = field + "Original";
+    const parts = searchNames(data[field],data[original]).concat(nameParts(value));
+    const native = parts.find(p => japaneseName.test(p) && !/\p{Script=Latin}/u.test(p)) || parts.find(p => japaneseName.test(p));
+    const latin = parts.find(p => /\p{Script=Latin}/u.test(p) && !japaneseName.test(p));
+    if (native && (!data[original] || !japaneseName.test(data[original]))) data[original] = native;
+    if (latin && (!data[field] || japaneseName.test(data[field]))) data[field] = latin.replace(/\s*\(\d+\)\s*\*?$/,"");
+  }
+  return data;
+}
+function searchNames(primary,original) {
+  const variants = [];
+  for (const value of [primary,original]) {
+    const parts = nameParts(value);
+    for (const part of (parts.length > 1 ? parts.filter(p => !/[()（）]/.test(p)) : parts)) {
+      if (!variants.some(v => normalName(v) === normalName(part))) variants.push(part);
+    }
+  }
+  return variants.slice(0,3);
+}
+// Fuzzy comparisons only nominate records for the listener to confirm.
+function nearName(forms,targets) {
+  for (const a of forms) for (const b of targets) {
+    if (a === b) continue;
+    const n = Math.min(a.length,b.length);
+    if (n < 4 || Math.abs(a.length-b.length) > Math.max(2,n*0.3)) continue;
+    let i = 0;
+    while (i < n && a[i] === b[i]) i++;
+    if (a.length === b.length && (a.slice(i+1) === b.slice(i+1) ||
+        (a[i] === b[i+1] && b[i] === a[i+1] && a.slice(i+2) === b.slice(i+2)))) return true;
+    if (a.length === b.length+1 && a.slice(i+1) === b.slice(i)) return true;
+    if (b.length === a.length+1 && b.slice(i+1) === a.slice(i)) return true;
+    const pairs = new Set();
+    for (let i=1;i<a.length;i++) pairs.add(a.slice(i-1,i+1));
+    let shared = 0;
+    for (let i=1;i<b.length;i++) if (pairs.delete(b.slice(i-1,i+1))) shared++;
+    if ((2*shared)/(a.length+b.length-2) >= 0.62) return true;
+  }
+  return false;
+}
+function nominate(suggestions,item,score,reason) {
+  const masterId = item.type === "master" ? item.id : item.master_id;
+  const index = suggestions.findIndex(s => (s.type === item.type && s.id === item.id) || (masterId > 0 && s.masterId === masterId));
+  if (index >= 0 && suggestions[index].score >= score) return;
+  if (index >= 0) suggestions.splice(index,1);
+  suggestions.push({id:item.id,type:item.type,title:item.title,catno:item.catno,year:item.year,masterId,
+    styles:(item.style || []).join(" · "),score,reason});
+  suggestions.sort((a,b) => b.score - a.score);
+  suggestions.splice(3);
+}
 async function* searchDiscogs(record,suggestions = []) {
-  const artists = [record.artist,record.artistOriginal].filter(Boolean);
-  const albums = [record.album,record.albumOriginal].filter(Boolean);
-  if (!albums.length || (!artists.length && !record.catalogue)) return;
+  const artists = searchNames(record.artist,record.artistOriginal);
+  const albums = searchNames(record.album,record.albumOriginal);
   const names = new Set(artists.flatMap(name => nameForms(name,true)));
   const titles = new Set(albums.flatMap(name => nameForms(name,false)));
   const cat = normalName(record.catalogue);
   const queries = [];
   if (cat) queries.push({catno:record.catalogue});
-  if (artists.length) {
+  if (artists.length && albums.length) {
+    // Try the primary pair, the alternative pair, then both mixed-script directions.
     queries.push({artist:artists[0],release_title:albums[0]});
-    queries.push({artist:record.artistOriginal || artists[0],release_title:record.albumOriginal || albums[0]});
-    const artistPart = nameParts(artists[0]).at(-1), titleParts = nameParts(albums[0]);
-    if (titleParts.length > 1 || artistPart !== artists[0]) {
-      queries.push({artist:artistPart,release_title:titleParts.at(-1)});
-      queries.push({artist:nameParts(artists[0]).find(part => !/[()（）]/.test(part)) || artists[0],
-        release_title:titleParts.find(part => !/[()（）]/.test(part)) || albums[0]});
-    }
-    // A first name plus title can retrieve a different romanisation. Verify the full credit below.
-    for (const word of (record.artist || "").split(/[\s,]+/).filter(word => word.length >= 3).slice(0,2)) {
+    queries.push({artist:artists[1] || artists[0],release_title:albums[1] || albums[0]});
+    for (const artist of artists) for (const release_title of albums) queries.push({artist,release_title});
+    const latin = artists.find(name => /^[\p{Script=Latin}\p{M} .'-]+$/u.test(name)) || "";
+    for (const word of latin.split(/[\s,]+/).filter(word => word.length >= 3).slice(0,2)) {
       queries.push({artist:word,release_title:albums[0]});
     }
   }
+  for (const release_title of albums) queries.push({type:"master",release_title});
+  // Loosen the API query after a miss, then check both names against the results locally.
+  for (const release_title of albums) queries.push({release_title});
+  for (const artist of artists.slice(0,2)) queries.push({artist});
   const searched = new Set();
-  // Search the album catalogue across formats if no priced vinyl edition establishes its identity.
-  if (artists.length) {
-    queries.push({type:"master",release_title:albums[0]});
-    if (albums[1] && albums[1] !== albums[0]) queries.push({type:"master",release_title:albums[1]});
-  }
   for (const fields of queries) {
     const masterSearch = fields.type === "master";
     const query = new URLSearchParams({type:"release",...(masterSearch ? {} : {format:"Vinyl"}),per_page:"25",...fields}).toString();
@@ -468,13 +523,17 @@ async function* searchDiscogs(record,suggestions = []) {
       const sameCatalogue = !!cat && normalName(item.catno) === cat;
       if (fields.catno && !sameCatalogue) continue;
       const [artist,...title] = (item.title || "").split(" - ");
-      const titleMatches = nameForms(title.join(" - "),false).some(name => titles.has(name));
-      const artistMatches = nameForms(artist,true).some(name => names.has(name));
+      const titleForms = nameForms(title.join(" - "),false), artistForms = nameForms(artist,true);
+      const titleMatches = titleForms.some(name => titles.has(name)), artistMatches = artistForms.some(name => names.has(name));
       const shared = credits.get(item.master_id);
-      if (!(titleMatches && (!artists.length || artistMatches)) && !(shared?.artist && shared.title)) {
-        if (sameCatalogue && (titleMatches || artistMatches) && !masterSearch && suggestions.length < 3 &&
-            !suggestions.some(other => other.id === item.id || (item.master_id > 0 && other.masterId === item.master_id))) {
-          suggestions.push({id:item.id,title:item.title,catno:item.catno,year:item.year,masterId:item.master_id,styles:(item.style || []).join(" · ")});
+      if (!(titleMatches && (artistMatches || (sameCatalogue && !artists.length))) && !(shared?.artist && shared.title)) {
+        if (!item.format?.some(f => ["Single","EP","Unofficial Release"].includes(f)) || sameCatalogue) {
+          const closeTitle = nearName(titleForms,titles), closeArtist = nearName(artistForms,names);
+          if (sameCatalogue && (titleMatches || artistMatches)) nominate(suggestions,item,5,"Catalogue number and " + (titleMatches ? "title" : "artist") + " match.");
+          else if (artistMatches && closeTitle) nominate(suggestions,item,4,"Artist matches. The title is a close spelling.");
+          else if (titleMatches && closeArtist) nominate(suggestions,item,4,"Title matches. The artist is a close spelling.");
+          else if (sameCatalogue && cat.length >= 5 && /\d/.test(cat)) nominate(suggestions,item,3,"Catalogue number matches. Check the names.");
+          else if (closeArtist && closeTitle) nominate(suggestions,item,2,"Both names are close spellings.");
         }
         continue;
       }
@@ -487,7 +546,7 @@ async function* searchDiscogs(record,suggestions = []) {
       matches.push({item,sameCatalogue});
     }
     if (masterSearch) {
-      if (matches.length === 1) {
+      if (matches.length === 1 && names.size) {
         const {item} = matches[0];
         yield {albumOnly:true,id:item.id,masterId:item.id,title:item.title};
       }
@@ -517,7 +576,17 @@ async function pressingPrice(id, basis, edition) {
   if (!(price.value > 0) || !Number.isFinite(price.value) || !/^[A-Z]{3}$/.test(price.currency)) throw Object.assign(new Error("Discogs returned incomplete listing data."),meta);
   return {state:"listed",...meta,amount:price.value,currency:price.currency,count};
 }
-async function findPrice(row,hints,reportAlbum = () => {}) {
+async function priceForMaster(masterId,tried) {
+  const master = await catalogueJSON(discogsAPI + "/masters/" + masterId,2500);
+  if (Number.isSafeInteger(master?.main_release) && master.main_release > 0 && !tried.has(String(master.main_release))) {
+    const release = await catalogueJSON(discogsAPI + "/releases/" + master.main_release,2500);
+    if (release?.formats?.some(f => f.name === "Vinyl")) {
+      return pressingPrice(String(master.main_release),"reference",[release.country,release.year].filter(Boolean).join(" · "));
+    }
+  }
+  return {state:"albumOnly"};
+}
+async function findPrice(row,hints,reportAlbum = () => {},suggestions = []) {
   const data = row.data, known = releaseID(row.price?.source);
   const selected = row.priceRelease || known || releaseID(data.source);
   const tried = new Set();
@@ -540,21 +609,15 @@ async function findPrice(row,hints,reportAlbum = () => {}) {
       if (first.state === "listed" || row.priceRelease) return first;
     }
   }
+  if (data.discogsAlbum?.confirmed && data.discogsAlbum.type === "master")
+    return first || priceForMaster(data.discogsAlbum.id,tried);
   let catalogueChecks = first ? 1 : 0;
-  const suggestions = [];
   for await (const candidate of searchDiscogs(data,suggestions)) {
     if (candidate.albumOnly) {
       if (first) break;
       await reportAlbum({type:"master",id:candidate.masterId,title:candidate.title});
       hints.masterId = candidate.masterId;
-      const master = await catalogueJSON(discogsAPI + "/masters/" + candidate.masterId,2500);
-      if (Number.isSafeInteger(master?.main_release) && master.main_release > 0 && !tried.has(String(master.main_release))) {
-        const release = await catalogueJSON(discogsAPI + "/releases/" + master.main_release,2500);
-        if (release?.formats?.some(f => f.name === "Vinyl")) {
-          return pressingPrice(String(master.main_release),"reference",[release.country,release.year].filter(Boolean).join(" · "));
-        }
-      }
-      return {state:"albumOnly"};
+      return priceForMaster(candidate.masterId,tried);
     }
     if (tried.has(candidate.id)) continue;
     if (candidate.basis === "catalogue" && catalogueChecks >= 3) continue;
@@ -828,7 +891,7 @@ async function drainPrices() {
         read.onsuccess = () => {
           const current = read.result;
           if (!current || current.priceRevision !== row.priceRevision || current.priceRelease !== row.priceRelease) return;
-          saved = {...current.data,discogsAlbum:album};
+          saved = fillCatalogueNames({...current.data,discogsAlbum:album},album.title);
           store.put({...current,data:saved},key);
         };
       });
@@ -836,14 +899,15 @@ async function drainPrices() {
       row.data = saved; paintIdentity(key,saved);
       changes?.postMessage({type:"match",key,result:saved});
     };
-    try { price = await findPrice(row,hints,reportAlbum); }
+    const suggestions = [];
+    try { price = await findPrice(row,hints,reportAlbum,suggestions); }
     catch (error) {
       if (!navigator.onLine) return;
       if ([401,403].includes(error.status) && initialToken !== read("discogsToken")) continue;
       const attempts = (row.price?.attempts || 0) + (error.deferred ? 0 : 1);
       const delay = error.retryDelay && attempts < 3 ? Math.max(error.retryDelay,15000*attempts) : 0;
       price = {state:[401,403].includes(error.status) ? "discogsAuth" : "unavailable", reason:error.message, attempts, retryAt:delay ? Date.now()+delay : 0,
-        source:error.source || row.price?.source,basis:error.basis || row.price?.basis,edition:error.edition || row.price?.edition};
+        suggestions:suggestions.length ? suggestions : row.price?.suggestions,source:error.source || row.price?.source,basis:error.basis || row.price?.basis,edition:error.edition || row.price?.edition};
     }
     price.checked = Date.now();
     let applied = false;
@@ -928,7 +992,7 @@ const scanDate = new Intl.DateTimeFormat(undefined, { day:"numeric", month:"shor
 function historyItem(key, { when, data, thumb, price, cover, originalRelease }) {
   const item = document.createElement("details");
   const summary = document.createElement("summary"), meta = document.createElement("span");
-  summary.textContent = data.album || data.albumOriginal;
+  summary.textContent = data.album || data.albumOriginal || data.catalogue || "Album unidentified";
   summary.prepend(coverSlot(key,thumb,"historyThumb",cover));
   meta.className = "historyMeta";
   meta.textContent = [data.artist || data.artistOriginal, scanDate.format(when)].filter(Boolean).join(" · ");
@@ -1115,7 +1179,7 @@ async function processQueue(exclusive) {
       if (!["likely","uncertain","unreadable"].includes(result.identification) || typeof result.fit !== "string") throw new Error("Unexpected scan result.");
       key = await queueTransaction("readwrite",(store,tx) => {
         store.delete(job.id);
-        if (result.identification !== "unreadable" && (result.album || result.albumOriginal)) {
+        if (result.identification !== "unreadable" && (result.album || result.albumOriginal || result.catalogue)) {
           return tx.objectStore("scans").add({ when:job.when, thumb:job.thumb, data:result, needsPrice:1 });
         }
       });
@@ -1268,8 +1332,8 @@ async function restoreQueue() {
     write("pending",null);
   }
   await refreshQueue(); wakeQueue();
-  if (read("directPriceMigration") !== "3") {
-    await retryMissingPrices(false); write("directPriceMigration","3");
+  if (read("directPriceMigration") !== "4") {
+    await retryMissingPrices(false); write("directPriceMigration","4");
   }
   wakePrices();
 }
