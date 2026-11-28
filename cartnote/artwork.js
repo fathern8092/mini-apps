@@ -127,7 +127,7 @@ async function fetchPoints(game,variants){
   const image=await createImageBitmap(await response.blob());
   try{return landmarks(image,true);}finally{image.close();}
 }
-export async function inspectArt(canvas,covers,extra=[]){
+export async function inspectArt(canvas,covers,extra=[],system=""){
   const coarse=visualMatches(canvas,covers);
   let references;
   try{references=await artIndex();}catch{return {coarse};}
@@ -138,7 +138,7 @@ export async function inspectArt(canvas,covers,extra=[]){
     const id=key(g),strength=support(points,photo);
     if(!scores.has(id) || scores.get(id).strength<strength)scores.set(id,{system:g.system,title:g.title,strength});
   }
-  for(const g of references.indexed)consider(g,g.points);
+  for(const g of references.indexed)if(!system || g.system===system)consider(g,g.points);
   const rank=()=>{
     const [best,other]=[...scores.values()].sort((a,b)=>b.strength-a.strength);
     if(best?.strength>=8 && best.strength>=(other?.strength||0)*1.35+2)return best;

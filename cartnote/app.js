@@ -17,11 +17,23 @@ function setPhoto(src){$("preview").hidden=!src;$("hero").hidden=!!src;if(src)$(
 function option(parent,title,subtitle,fn){
   const b=make("button",title,"option");b.type="button";if(subtitle)b.append(make("small",subtitle));b.onclick=fn;parent.append(b);return b;
 }
-const systemOptions=$("platform");systemOptions.add(new Option("All Japanese consoles",""));
-for(const [key,name] of Object.entries(systems))systemOptions.add(new Option(key==="famicom"?"Famicom (Japanese NES)":key==="super-famicom"?"Super Famicom (Japanese SNES)":name,key));
+const prioritySystems=["famicom","super-famicom","jp-nintendo-64","jp-gameboy","famicom-disk-system"];
+const systemName=key=>key==="famicom"?"Famicom (Japanese NES)":key==="super-famicom"?"Super Famicom (Japanese SNES)":systems[key];
+function addSystemOptions(select,allLabel){
+  select.add(new Option(allLabel,""));
+  for(const [label,keys] of [["Priority consoles",prioritySystems],["Other consoles",Object.keys(systems).filter(key=>!prioritySystems.includes(key))]]){
+    const group=document.createElement("optgroup");group.label=label;
+    for(const key of keys)group.append(new Option(systemName(key),key));
+    select.append(group);
+  }
+}
+const scanPlatform=$("scanPlatform"),systemOptions=$("platform");
+addSystemOptions(scanPlatform,"Any Japanese console");addSystemOptions(systemOptions,"All Japanese consoles");
+const storedSystem=get("scanSystem","");scanPlatform.value=Object.hasOwn(systems,storedSystem)?storedSystem:"";
+scanPlatform.onchange=()=>put("scanSystem",scanPlatform.value);
 function openSearch(edit=false){
   $("query").value=edit && active ? active.title : "";
-  systemOptions.value=edit && active ? active.system||"" : "";
+  systemOptions.value=edit && active ? active.system||"" : scanPlatform.value;
   $("suggestions").replaceChildren();$("search").showModal();$("query").focus();
 }
 async function hints(){
@@ -209,8 +221,9 @@ function scanner(){
     if(u.origin===c.url && u.protocol==="https:" && u.hostname.endsWith(".workers.dev") && !u.port && typeof c.token==="string" && c.token.length>=24)return c;
   }catch{}return null;
 }
-async function cloudScan(canvas,config){
+async function cloudScan(canvas,config,system){
   const fd=new FormData();fd.append("photo",await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.78)),"box.jpg");
+  if(system)fd.append("system",system);
   const r=await fetch(config.url+"/game-scan/terra",{method:"POST",body:fd,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
     headers:{Authorization:"Bearer "+config.token},signal:AbortSignal.timeout(95000)});
   if(r.status===404)throw Error("Update your Sleevenote Worker to enable GPT-6.1 Terra for game scans.");
@@ -218,7 +231,7 @@ async function cloudScan(canvas,config){
   if(!r.ok)throw Error("The AI scanner is unavailable.");
   const d=await r.json();
   if(!["likely","uncertain"].includes(d.identification) || !(d.title||d.jp))return null;
-  return {title:d.title||d.jp,jp:d.jp,aliases:[d.romanised,d.international].filter(Boolean),system:Object.hasOwn(systems,d.system)?d.system:"",
+  return {title:d.title||d.jp,jp:d.jp,aliases:[d.romanised,d.international].filter(Boolean),system:system||(Object.hasOwn(systems,d.system)?d.system:""),
     displayTitle:/[a-z]/i.test(d.international||"")?d.international:"",description:d.summary,code:d.code,certain:d.identification==="likely" && d.region==="Japan",region:d.region};
 }
 function scannerNote(text=""){
@@ -233,7 +246,7 @@ function sameGame(a,b){
   return (!a.system || !b.system || a.system===b.system) && [b.title,b.jp,...(b.aliases||[])].some(n=>n && names.includes(norm(n)));
 }
 async function scan(file){
-  const rev=++generation;scannerNote();active=null;photo="";setPhoto("");$("result").hidden=true;status("Reading photo…");
+  const rev=++generation,fixedSystem=scanPlatform.value;scannerNote();active=null;photo="";setPhoto("");$("result").hidden=true;status("Reading photo…");
   let canvas,aiGuess;
   try {
     const u=URL.createObjectURL(file),img=new Image();
@@ -246,7 +259,7 @@ async function scan(file){
         status("Identifying the game with GPT-6.1 Terra…");
         let game;
         try{
-          game=await cloudScan(imageCanvas(canvas,1050),connection);
+          game=await cloudScan(imageCanvas(canvas,1050),connection,fixedSystem);
           reason="AI could not identify this game.";
         }catch(error){
           reason=error.name==="TimeoutError"?"The AI scan timed out.":
@@ -264,14 +277,15 @@ async function scan(file){
         const codes=await new BarcodeDetector({formats:["ean_13","ean_8","upc_a"]}).detect(canvas);
         if(codes.length===1){const code=codes[0].rawValue;const match=await barcodeMatch(code);
           if(!current(rev))return;
-          if(match){begin({...match,code,verified:match},"Matched printed barcode",{keepPhoto:true});return;}}
+          if(match && (!fixedSystem || match.system===fixedSystem)){begin({...match,code,verified:match},"Matched printed barcode",{keepPhoto:true});return;}}
       }catch{}
     }
     if(!current(rev))return;
     status("Comparing Japanese box artwork…");
     const {covers,titles,known}=await catalogue();if(!current(rev))return;
-    const modelCandidates=aiGuess?covers.filter(g=>sameGame(aiGuess,g)):[];
-    const {coarse:art,detail}=await inspectArt(canvas,covers,modelCandidates);
+    const eligibleCovers=fixedSystem?covers.filter(g=>g.system===fixedSystem):covers;
+    const modelCandidates=aiGuess?eligibleCovers.filter(g=>sameGame(aiGuess,g)):[];
+    const {coarse:art,detail}=await inspectArt(canvas,eligibleCovers,modelCandidates,fixedSystem);
     if(!current(rev))return;
     const enrich=a=>{
       const edition=known(a.system,a.title);
@@ -286,7 +300,7 @@ async function scan(file){
     }
     if(aiGuess){
       const corroborated=art.slice(0,1).filter(a=>a.score<23 && art[1]?.score>a.score*1.15+2 && sameGame(aiGuess,enrich(a)));
-      const row=titles.filter(r=>sameGame(aiGuess,decodeTitle(r)));
+      const row=titles.filter(r=>(!fixedSystem || r[0]===fixedSystem) && sameGame(aiGuess,decodeTitle(r)));
       const platforms=new Set(row.map(r=>r[0]));
       const inferred=corroborated[0]?.system || (platforms.size===1?row[0][0]:"");
       aiGuess.system=aiGuess.system||inferred;
@@ -301,7 +315,8 @@ async function scan(file){
     try{words=await readText(canvas,p=>{if(current(rev))status("Reading box lettering · "+p+"%");});}catch{}
     if(!current(rev))return;
     const compact=words.normalize("NFKC").replace(/\s+/g,"");
-    const consoleHint=/super\s*famicom|スーパーファミコン|SHVC-/i.test(compact)?"super-famicom":/GAME\s*BOY\s*COLOR|ゲームボーイカラー/i.test(compact)?"jp-gameboy-color":/GAME\s*BOY\s*ADVANCE|ゲームボーイアドバンス/i.test(compact)?"jp-gameboy-advance":/GAME\s*BOY|ゲームボーイ|DMG-/i.test(compact)?"jp-gameboy":/family\s*computer|ファミリーコンピュータ|HVC-/i.test(compact)?"famicom":"";
+    const printedConsole=/super\s*famicom|スーパーファミコン|SHVC-/i.test(compact)?"super-famicom":/GAME\s*BOY\s*COLOR|ゲームボーイカラー/i.test(compact)?"jp-gameboy-color":/GAME\s*BOY\s*ADVANCE|ゲームボーイアドバンス/i.test(compact)?"jp-gameboy-advance":/GAME\s*BOY|ゲームボーイ|DMG-/i.test(compact)?"jp-gameboy":/family\s*computer|ファミリーコンピュータ|HVC-/i.test(compact)?"famicom":"";
+    const consoleHint=fixedSystem||printedConsole;
     const code=words.normalize("NFKC").match(/\b(?:SHVC|HVC|DMG|CGB|AGB|NUS|SHL|SLPS|SLPM)[-‐‑–]\s*[A-Z0-9]{2,6}\b/i)?.[0]?.replace(/[-‐‑–]\s*/,"-");
     if(code){
       status("Checking the printed product code…");
