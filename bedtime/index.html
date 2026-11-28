@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151725">
+  <title>Bedtime</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./bedtime.css">
+  <script defer src="./bedtime.js"></script>
+</head>
+<body>
+  <main>
+    <header><img src="./icon-192.png" width="42" height="42" alt=""><h1>Bedtime</h1></header>
+    <section class="clock" aria-label="Bedtime timer">
+      <div class="sky" aria-hidden="true"><i></i></div>
+      <p id="label">Time to sleep</p>
+      <div role="timer" id="elapsed">00:00</div>
+      <p class="song">♫ &nbsp; Twinkle, Twinkle, Little Star</p>
+      <button id="action">Start bedtime</button>
+      <button id="resume" class="secondary" hidden>Resume lullaby</button>
+      <p id="notice" role="status"></p>
+    </section>
+    <section class="history">
+      <h2>Bedtime history</h2>
+      <p id="summary">Your first bedtime will appear here.</p>
+      <ol id="sessions"></ol>
+    </section>
+  </main>
+  <audio id="lullaby" src="./twinkle.ogg" preload="auto" loop></audio>
+</body>
+</html>

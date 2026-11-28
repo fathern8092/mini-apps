@@ -1,0 +1,28 @@
+:root { color-scheme: dark; font-family: "DM Sans", system-ui, sans-serif; background: #151725; color: #ece7dc }
+* { box-sizing: border-box }
+body { margin: 0 }
+main { max-width: 31rem; margin: auto; padding: 1.5rem 1rem 3rem }
+header { display: flex; align-items: center; gap: .65rem; padding: 0 .3rem 1.25rem }
+header img { border-radius: .85rem }
+h1, h2 { font-family: "Baskervville", Georgia, serif; font-weight: 400; margin: 0 }
+h1 { font-size: 1.8rem }
+h2 { font-size: 1.5rem }
+.clock { overflow: hidden; border: 1px solid #3e4055; border-radius: 1.6rem; padding: 1.75rem 1.35rem 1.35rem; text-align: center; background: radial-gradient(ellipse at 50% 4%, #32364e, #222538 58%, #1f2232) }
+.sky { position: relative; width: 12rem; height: 3.9rem; margin: 0 auto .8rem; background: radial-gradient(circle at 10% 70%, #cdbf9b 1px, transparent 1.6px), radial-gradient(circle at 25% 33%, #9fa3be 1px, transparent 1.5px), radial-gradient(circle at 82% 20%, #d8c89f 1px, transparent 1.7px), radial-gradient(circle at 95% 80%, #a7a7b8 1px, transparent 1.5px) }
+.sky i { display: block; position: absolute; top: 3px; left: 43%; width: 2.8rem; height: 2.8rem; border-radius: 50%; box-shadow: -.65rem .38rem 0 .06rem #d9c49a; transform: rotate(-14deg) }
+#label, .song, #summary, .when { color: #bab9c9 }
+#label { margin: 0; font-size: .92rem }
+#elapsed { font-size: clamp(3.5rem, 17vw, 5.6rem); line-height: 1.2; font-weight: 350; letter-spacing: -.055em; font-variant-numeric: tabular-nums }
+#elapsed.long { font-size: clamp(2.8rem, 13vw, 4.25rem) }
+.song { font-size: .9rem; margin: .7rem 0 1.7rem }
+button { width: 100%; min-height: 3.4rem; border: none; border-radius: .95rem; background: #d8c49d; color: #242331; font: 650 1.05rem system-ui; cursor: pointer; touch-action: manipulation }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+.secondary { background: transparent; color: #e1cfa8; margin-top: .4rem }
+#notice { font-size: .88rem; color: #ddc9ad; margin: .8rem 0 0 }
+#notice:empty { display: none }
+.history { padding: 1.75rem .4rem 0 }
+#summary { margin: .4rem 0 .9rem; font-size: .9rem }
+ol { list-style: none; padding: 0; margin: 0 }
+li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 0; border-bottom: 1px solid #353746 }
+.when { display: block; font-size: .85rem; margin-top: .2rem }
+li strong { font-variant-numeric: tabular-nums; font-weight: 550; color: #dbcaa8 }
