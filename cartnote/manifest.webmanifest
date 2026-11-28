@@ -1,0 +1,10 @@
+{
+  "name": "Cartnote", "short_name": "Cartnote",
+  "description": "Identify Japanese game boxes, read their history and check complete-in-box prices.",
+  "id": "/mini-apps/cartnote/", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f5f2e8", "theme_color": "#f5f2e8",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
