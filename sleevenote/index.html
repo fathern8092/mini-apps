@@ -260,6 +260,7 @@ async function drainResearch() {
     }
   } finally { researching = false; }
 }
+const albumNoteVersion = 2;
 async function researchScan(key,stage = "taste") {
   const about = stage === "about";
   const lookup = about ? "aboutLookup" : "tasteLookup";
@@ -272,7 +273,10 @@ async function researchScan(key,stage = "taste") {
       const row = read.result;
       if (!row || !(identity = albumIdentity(row.data)) || (!about && row.data.fit !== "Taste fit unclear")) return;
       const previous = row[lookup];
-      if (previous?.identity === identity && (previous.done || previous.retryAt > started)) return;
+      if (previous?.identity === identity) {
+        if (previous.retryAt > started) return;
+        if (previous.done && (!about || previous.version === albumNoteVersion)) return;
+      }
       scan = row.data; savedProfile = row.profile || profile;
       store.put({...row,profile:about ? row.profile : savedProfile,[lookup]:{identity,started,retryAt:started+100000}},key);
     };
@@ -285,7 +289,7 @@ async function researchScan(key,stage = "taste") {
     result = await api(config,"/album-match",new Blob([JSON.stringify({stage,scan:{artist,artistOriginal,album,albumOriginal},discogs:about ? scan.discogsAlbum : undefined,profile:about ? undefined : savedProfile})],{type:"application/json"}));
     if (!Array.isArray(result.sources)) throw new Error("Missing research sources");
     if (about) {
-      if (typeof result.text !== "string" || (result.text && !result.sources.length)) throw new Error("Incomplete album note");
+      if (result.version !== albumNoteVersion || typeof result.text !== "string" || (result.text && !result.sources.length)) throw new Error("Incomplete album note");
     } else if (!result.fit || !result.reason || (result.fit !== "Taste fit unclear" && !result.sources.length)) throw new Error("Incomplete taste lookup");
   } catch {
     done = false;
@@ -297,9 +301,11 @@ async function researchScan(key,stage = "taste") {
     read.onsuccess = () => {
       const row = read.result;
       if (!row || row[lookup]?.started !== started || albumIdentity(row.data) !== identity || (!about && row.data.fit !== "Taste fit unclear")) return;
-      data = about ? {...row.data,albumNote:{identity,...result}}
+      const oldNote = row.data.albumNote;
+      const keepNote = about && !result.text && oldNote?.text && oldNote.identity === identity;
+      data = about ? {...row.data,albumNote:keepNote ? oldNote : {identity,...result}}
         : {...row.data,fit:result.fit,reason:result.reason,tasteSources:result.sources};
-      store.put({...row,data,[lookup]:{identity,done,retryAt:done ? 0 : Date.now()+60000}},key);
+      store.put({...row,data,[lookup]:{identity,done,...(about && done ? {version:albumNoteVersion} : {}),retryAt:done ? 0 : Date.now()+60000}},key);
     };
   });
   if (data) { (about ? paintAlbumNote : paintTaste)(key,data); changes?.postMessage({type:stage,key}); }
