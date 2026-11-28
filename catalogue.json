@@ -3,6 +3,7 @@ layout: null
 ---
 {
   "revision": "{{ site.time | date: '%s' }}",
+  "commit": {{ site.github.build_revision | default: "main" | jsonify }},
   "manifests": [
     {%- assign first_app = true -%}
     {%- for file in site.static_files -%}
