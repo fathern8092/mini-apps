@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e7">
+<meta name="description" content="Identify record sleeves and find albums that fit your taste.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png">
+<title>Sleevenote</title>
+<style>
+:root{font-family:"DM Sans",system-ui,sans-serif;color:#242b24;background:#f4f1e7;font-synthesis:none;--ink:#242b24;--muted:#596052;--line:#c6c7b7;--red:#ab3929}
+*{box-sizing:border-box}body{margin:0}main{width:min(100%,32rem);margin:auto;padding:1rem 1rem max(1.5rem,env(safe-area-inset-bottom))}
+h1,h2,p{margin:0}h1{font-family:Georgia,serif;font-size:clamp(2.25rem,8vw,3rem);letter-spacing:-.075em;line-height:1}h1 i{color:var(--red)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ink);padding:.2rem 0 .85rem}
+button,input,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer;color:var(--ink);min-height:44px;border:1px solid var(--line);background:transparent;border-radius:6px;font-weight:650;padding:.55rem .85rem}button:disabled{opacity:.52;cursor:wait}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #327271;outline-offset:2px}
+a{color:#88402f;text-underline-offset:.15em}header button{border:0;padding:.4rem;font-size:.86rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.stage{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:#26352f;border-radius:8px;aspect-ratio:1.32;margin:1rem 0 .65rem}
+.stage:after{pointer-events:none;position:absolute;inset:12px;content:"";background:linear-gradient(#ddd9bd,#ddd9bd) top left,linear-gradient(#ddd9bd,#ddd9bd) top right,linear-gradient(#ddd9bd,#ddd9bd) bottom left,linear-gradient(#ddd9bd,#ddd9bd) bottom right;background-size:14px 1px;background-repeat:no-repeat;border-inline:1px solid #ddd9bd66;z-index:2}
+.art{position:relative;width:56%;aspect-ratio:1.26;transform:rotate(-8deg)}
+.vinyl{position:absolute;width:77%;aspect-ratio:1;right:-1%;top:2%;border-radius:50%;background:radial-gradient(circle at center,#eec17e 0 15%,transparent 15.6%),repeating-radial-gradient(circle,#26302b 0 3px,#566055 3.8px,#222a26 4.5px)}
+.sleeve{position:absolute;inset:1% 23% 1% 0;background:linear-gradient(90deg,#b34533 0 13%,transparent 13%),linear-gradient(150deg,transparent 0 50%,#728e78 50% 63%,#416953 63% 75%,#345044 75%),radial-gradient(circle at 59% 35%,#bd5540 0 16%,transparent 16.5%),#e8dabc;box-shadow:0 5px 12px #13191280;border:1px solid #d9ceb5}
+video,#preview{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#17231f}
+.actions{display:grid;grid-template-columns:1.55fr 1fr;gap:.5rem}.actions button{padding-inline:.35rem;font-size:.96rem}.primary{background:var(--red);border-color:var(--red);color:white}.wide{width:100%}
+#status{font-size:.91rem;color:var(--muted);line-height:1.45;margin:.62rem 0;min-height:1.3em}
+#retry{margin:0 0 .65rem}section.panel{padding:.78rem 0;border-top:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.eyebrow,label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+#profileLine{margin:.22rem 0 0;white-space:pre-line;overflow-wrap:anywhere}.small{border:0;color:var(--red);padding:.4rem;min-width:44px}
+#result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,#genre,#evidence{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason,#recordLink{font-size:.93rem;line-height:1.45}#recordLink{display:inline-block;padding:.5rem 0}#result{overflow-wrap:anywhere}
+dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:#f4f1e7;padding:1.2rem}dialog::backdrop{background:#14231dcc}dialog h2{font:700 1.55rem Georgia,serif}dialog p,dialog li{font-size:.9rem;line-height:1.5}dialog label{display:block;margin:1rem 0 .35rem}input,textarea{width:100%;color:var(--ink);background:#fffcf4;border:1px solid #9caa97;padding:.7rem;border-radius:5px;font-size:1rem}textarea{resize:vertical}dialog .primary{margin-top:.8rem}dialog ol{padding-left:1.25rem}dialog li+li{margin-top:.4rem}summary{cursor:pointer;font-weight:650;padding:.6rem 0}#connectStatus{margin:.5rem 0}#tokenActions{display:flex;gap:.8rem}#tokenActions button{font-size:.85rem}dialog button.close{border:0;font-size:1.2rem} [hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><h1>Sleeve<i>note</i></h1><button id="connect">Connection</button></header>
+<div class="stage">
+  <div class="art" aria-hidden="true"><div class="vinyl"></div><div class="sleeve"></div></div>
+  <video id="video" muted playsinline autoplay hidden></video><img id="preview" alt="Sleeve ready to scan" hidden>
+</div>
+<div class="actions"><button id="camera" class="primary">Open camera</button><button id="choose">Choose photo</button></div>
+<input id="file" type="file" accept="image/*" hidden><input id="native" type="file" accept="image/*" capture="environment" hidden>
+<p role="status" id="status">Frame a sleeve, obi strip or record label.</p>
+<button id="retry" class="wide" hidden>Scan this photo</button>
+<section id="result" aria-live="polite" hidden><p class="eyebrow" id="identity"></p><h2 id="album"></h2><p id="artist"></p><p id="original"></p><p id="genre"></p><p id="evidence"></p><p id="verdict"></p><p id="reason"></p><a id="recordLink" target="_blank" rel="noopener noreferrer" hidden></a></section>
+<section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit">Edit</button></section>
+</main>
+<dialog id="taste"><form id="tasteForm"><div class="row"><h2>Your taste</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<label for="profile">What do you like listening to?</label><textarea id="profile" rows="4" maxlength="800" required></textarea><button class="primary wide">Save profile</button></form></dialog>
+<dialog id="connection"><div class="row"><h2>Connection</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<details id="guide"><summary>Set up the scanner</summary><ol><li>Create an <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI API key</a> with <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">API billing</a> enabled.</li>
+<li>Generate an access code below and copy it. Use it for <b>SCAN_TOKEN</b> when you <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker" target="_blank" rel="noreferrer">deploy the Worker on Cloudflare</a>. Enter the OpenAI key there as <b>OPENAI_API_KEY</b>.</li>
+<li>Paste the deployed Worker URL below and save. This phone remembers your connection.</li></ol></details>
+<form id="connectionForm"><label for="endpoint">Worker URL</label><input type="url" id="endpoint" placeholder="https://sleevenote.your-name.workers.dev" required autocomplete="off" spellcheck="false">
+<label for="token">Private access code</label><input id="token" type="password" required minlength="24" maxlength="256" autocomplete="off" spellcheck="false">
+<div id="tokenActions"><button type="button" class="small" id="generate">Generate code</button><button type="button" class="small" id="copy">Copy code</button></div>
+<button class="primary wide" id="saveConnection">Check &amp; save connection</button><p id="connectStatus" role="status"></p></form>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const prefix = "sleevenote.";
+function read(key) { try { return localStorage.getItem(prefix + key); } catch { return null; } }
+function write(key, value) {
+  try { if (value === null) localStorage.removeItem(prefix + key); else localStorage.setItem(prefix + key, value); return true; }
+  catch { return false; }
+}
+let config = {};
+try { config = JSON.parse(read("connection") || "{}") || {}; } catch {}
+let profile = read("profile") || "I like city pop.";
+let pending = read("pending"), stream = null, busy = false;
+function status(message) { $("status").textContent = message; }
+function update() {
+  $("camera").disabled = $("choose").disabled = $("retry").disabled = busy;
+  $("camera").textContent = stream ? "Scan sleeve" : "Open camera";
+  $("retry").hidden = !pending;
+  $("profileLine").textContent = profile;
+}
+function showConnection() {
+  $("endpoint").value = config.url || "";
+  if (!$("token").value) $("token").value = config.token || read("draftCode") || "";
+  $("guide").open = !config.url;
+  $("connectStatus").textContent = "";
+  $("connection").showModal();
+}
+$("connect").onclick = showConnection;
+$("edit").onclick = () => { $("profile").value = profile; $("taste").showModal(); };
+document.querySelectorAll(".close").forEach(button => button.onclick = () => button.closest("dialog").close());
+$("tasteForm").onsubmit = event => {
+  event.preventDefault(); const value = $("profile").value.trim();
+  if (!value) { $("profile").focus(); return; }
+  profile = value; if (!write("profile", profile)) status("Profile changed for this session only.");
+  update(); $("taste").close();
+};
+$("generate").onclick = () => {
+  if ($("token").value) { $("connectStatus").textContent = "Clear the existing code first to generate another."; return; }
+  $("token").value = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2,"0")).join("");
+  write("draftCode", $("token").value); $("connectStatus").textContent = "Code ready. Copy it into the Worker’s SCAN_TOKEN field.";
+};
+$("copy").onclick = async () => {
+  if (!$("token").value) { $("connectStatus").textContent = "Generate an access code first."; return; }
+  try { await navigator.clipboard.writeText($("token").value); $("connectStatus").textContent = "Access code copied."; }
+  catch { $("token").focus(); $("token").select(); $("connectStatus").textContent = "Select Copy on your device."; }
+};
+async function api(settings, route, body) {
+  const headers = { Authorization: "Bearer " + settings.token };
+  const options = { method: body ? "POST" : "GET", headers, redirect: "error", credentials: "omit",
+    referrerPolicy: "no-referrer", cache: "no-store", signal: AbortSignal.timeout(body ? 95000 : 12000) };
+  if (body) options.body = body;
+  let response;
+  try { response = await fetch(settings.url + route, options); }
+  catch { throw new Error("Couldn’t reach the Worker. Check the connection and Worker URL."); }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Worker error (" + response.status + ").");
+  return result;
+}
+$("connectionForm").onsubmit = async event => {
+  event.preventDefault();
+  let url;
+  try { url = new URL($("endpoint").value.trim()); } catch {}
+  if (!url || url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") || url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash) {
+    $("connectStatus").textContent = "Enter the HTTPS workers.dev address Cloudflare gave you."; return;
+  }
+  const token = $("token").value.trim();
+  if (token.startsWith("sk-") || token.length < 24) { $("connectStatus").textContent = "Use the private scan code here. Your OpenAI key belongs in Cloudflare."; return; }
+  const next = { url: url.origin, token };
+  $("saveConnection").disabled = true; $("connectStatus").textContent = "Checking Worker…";
+  try {
+    const data = await api(next, "/connection");
+    if (data.ready !== true) throw new Error("This URL didn’t return a Sleevenote connection.");
+    config = next; const saved = write("connection", JSON.stringify(next)); write("draftCode", null);
+    $("connection").close(); status(saved ? (pending ? "Connected. Scan the saved photo when ready." : "Connected. Ready to scan.") : "Connected for this session only.");
+  } catch (e) { $("connectStatus").textContent = e.message; }
+  finally { $("saveConnection").disabled = false; }
+};
+function stopCamera() {
+  stream?.getTracks().forEach(track => track.stop()); stream = null;
+  $("video").srcObject = null; $("video").hidden = true; update();
+}
+function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
+function display(data) {
+  if (!["likely","uncertain","unreadable"].includes(data.identification) || typeof data.fit !== "string") throw new Error("Unexpected scan result. Check the Worker version.");
+  $("identity").textContent = data.source ? "Album matched on Discogs" : ({ likely:"Likely identification", uncertain:"Tentative identification", unreadable:"Sleeve unreadable" })[data.identification];
+  $("album").textContent = data.album || data.albumOriginal || "Album unidentified";
+  $("artist").textContent = data.artist || data.artistOriginal || "";
+  $("original").textContent = [data.artistOriginal !== $("artist").textContent && data.artistOriginal, data.albumOriginal !== $("album").textContent && data.albumOriginal].filter(Boolean).join(" · ");
+  $("genre").textContent = data.genre || "Style unknown"; $("evidence").textContent = data.catalogue ? "Catalogue no. " + data.catalogue : "";
+  $("verdict").textContent = data.fit; $("reason").textContent = data.reason;
+  const query = [data.artist, data.album, data.catalogue].filter(Boolean).join(" ");
+  const source = /^https:\/\/www\.discogs\.com\/release\/\d+$/.test(data.source || "") ? data.source : "";
+  $("recordLink").hidden = !(query || source);
+  $("recordLink").href = source || "https://www.discogs.com/search/?q=" + encodeURIComponent(query) + "&type=release";
+  $("recordLink").textContent = source ? "View Discogs entry ↗" : "Search Discogs ↗"; $("result").hidden = false;
+}
+async function identify() {
+  if (!config.url) { status("Photo ready. Set up Connection to identify it."); showConnection(); return; }
+  if (!navigator.onLine) { status("Offline. Retry when you have a signal. Taking another photo replaces this one."); return; }
+  status("Reading the sleeve…");
+  const form = new FormData();
+  form.set("photo", await (await fetch(pending)).blob(), "sleeve.jpg");
+  form.set("profile", profile);
+  const data = await api(config, "/scan", form);
+  display(data); pending = null; write("pending", null); status(stream ? "Ready for the next sleeve." : "Scan another sleeve or choose a photo.");
+}
+async function run(task) {
+  if (busy) return;
+  busy = true; update();
+  try { await task(); } catch (error) { status(error.message || "Couldn’t read the photo. Try another image."); }
+  finally { busy = false; update(); }
+}
+function compress(source, width, height) {
+  if (!width || !height) throw new Error("Camera is warming up. Try again in a moment.");
+  const canvas = document.createElement("canvas");
+  let scale = Math.min(1, 1440 / Math.max(width,height));
+  for (let i = 0; i < 5; i++) {
+    canvas.width = Math.max(1, Math.round(width*scale)); canvas.height = Math.max(1, Math.round(height*scale));
+    canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
+    const image = canvas.toDataURL("image/jpeg",.78);
+    if (image.length <= 260000) return image;
+    scale *= .80;
+  }
+  throw new Error("Image too large. Try framing just the sleeve.");
+}
+async function capture(source, width, height) {
+  const image = compress(source,width,height); pending = image;
+  const saved = write("pending", image); $("result").hidden = true;
+  if (!stream) showPhoto(image);
+  try { await identify(); } finally { if (!saved && pending) status($("status").textContent + " Keep this page open to retain the photo."); }
+}
+$("camera").onclick = () => run(async () => {
+  if (stream) { await capture($("video"), $("video").videoWidth, $("video").videoHeight); return; }
+  if (!navigator.mediaDevices?.getUserMedia) { $("native").click(); return; }
+  let media;
+  try {
+    media = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:"environment" }, width:{ideal:1600}, height:{ideal:1200} } });
+    if (document.hidden) { media.getTracks().forEach(t => t.stop()); return; }
+    stream = media; $("video").srcObject = stream; $("video").hidden = false; await $("video").play();
+    $("preview").hidden = true; status("Frame the sleeve and tap Scan sleeve.");
+  } catch { stopCamera(); status("Camera unavailable. Choose a photo or use your phone camera."); $("native").click(); }
+});
+$("choose").onclick = () => $("file").click();
+for (const id of ["file","native"]) $(id).onchange = () => {
+  const file = $(id).files[0]; $(id).value = ""; if (!file) return;
+  run(async () => {
+    stopCamera(); const url = URL.createObjectURL(file); const img = new Image();
+    try { img.src = url; await img.decode(); await capture(img,img.naturalWidth,img.naturalHeight); }
+    finally { URL.revokeObjectURL(url); }
+  });
+};
+$("retry").onclick = () => run(identify);
+document.addEventListener("visibilitychange", () => { if (document.hidden && stream) stopCamera(); });
+window.addEventListener("pagehide", stopCamera);
+if (pending) { showPhoto(pending); status("Your last unscanned photo is ready to retry."); }
+update();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script></body></html>
