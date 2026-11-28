@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ec">
+  <title>Mini apps</title>
+  <style>
+    * { box-sizing: border-box }
+    :root { font: 100% "DM Sans", Arial, sans-serif; color: #232622; background: #f5f4ec }
+    body { margin: 0 }
+    main { max-width: 48rem; margin: 0 auto; padding: clamp(2rem, 8vw, 6rem) 1.25rem }
+    h1 { margin: 0 0 1.5rem; font-size: clamp(3rem, 9vw, 5rem); letter-spacing: -.075em; line-height: 1 }
+    h1 span { color: #769334 }
+    a { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: 1.4rem; background: #fcfbf5; border: 1px solid #bcc2b1; border-radius: 14px; color: inherit; text-decoration: none }
+    a:hover { background: #eaf2d8 }
+    a:focus-visible { outline: 3px solid #4a6c27; outline-offset: 3px }
+    svg { width: 2.6rem; height: 3rem }
+    strong { display: block; font-size: 1.35rem; letter-spacing: -.04em; margin-bottom: .25rem }
+    small { display: block; font-size: .95rem; color: #505746; line-height: 1.4 }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Mini apps<span>.</span></h1>
+    <a href="./guitar-tuner/">
+      <svg viewBox="0 0 36 40" aria-hidden="true">
+        <path fill="#272a23" d="M18 2C9 2 2 5 2 12c0 9 11 25 16 26 5-1 16-17 16-26C34 5 27 2 18 2Z"/>
+        <path d="M9 12h18M11 17h14M14 22h8" fill="none" stroke="#c2ed6a" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <span><strong>Picktone guitar tuner</strong><small>Six-string tuning with your microphone or by ear.</small></span>
+    </a>
+  </main>
+</body>
+</html>
