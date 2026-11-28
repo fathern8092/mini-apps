@@ -1,5 +1,6 @@
 import {systems,norm,lookup,barcodeMatch,relatedEditions,productCodeMatch,productURL,searchURL} from "./market.js";
-import {catalogue,decodeTitle,suggest,visualMatches,textMatches,readText} from "./recognition.js";
+import {catalogue,decodeTitle,suggest,textMatches,readText} from "./recognition.js";
+import {inspectArt} from "./artwork.js";
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;};
 function link(label,href){const a=make("a",label);a.href=href;a.target="_blank";a.rel="noreferrer";return a;}
@@ -252,7 +253,6 @@ async function scan(file){
             error instanceof TypeError?"Couldn’t reach the AI scanner.":error.message;
         }
         if(!current(rev))return;
-        if(game?.certain && game.system){begin(game,"Identified by AI",{keepPhoto:true});return;}
         if(game){aiGuess=game;reason="";}
         if(game?.region==="Other"){game.code="";scannerNote("The guide is for the Japanese counterpart of the game in the photo.");}
       }
@@ -270,28 +270,32 @@ async function scan(file){
     if(!current(rev))return;
     status("Comparing Japanese box artwork…");
     const {covers,titles,known}=await catalogue();if(!current(rev))return;
-    const art=visualMatches(canvas,covers),best=art[0],runner=art[1];
+    const modelCandidates=aiGuess?covers.filter(g=>sameGame(aiGuess,g)):[];
+    const {coarse:art,detail}=await inspectArt(canvas,covers,modelCandidates);
+    if(!current(rev))return;
     const enrich=a=>{
       const edition=known(a.system,a.title);
-      if(edition)return {title:edition.title,system:a.system,jp:edition.jp,wiki:edition.wiki,url:edition.url,aliases:[edition.alias]};
+      if(edition)return {title:edition.title,system:a.system,jp:edition.jp,wiki:edition.wiki,url:edition.url,displayTitle:edition.displayTitle,aliases:[edition.alias]};
       const full=titles.find(t=>t[0]===a.system && norm(t[1])===norm(a.title));
       const base=a.title.split(" - ")[0];
       return {...(full?decodeTitle(full):{}),...a,searchTerms:base!==a.title?[base]:[]};};
-    if(best && best.score<17 && runner?.score>best.score*1.32+3){
-      const artwork=enrich(best),agree=aiGuess && sameGame(aiGuess,artwork);
-      const match=agree?{...aiGuess,...artwork,aliases:[...new Set([...(aiGuess.aliases||[]),...(artwork.aliases||[])])]}:artwork;
+    if(detail && aiGuess?.region!=="Other"){
+      const artwork=enrich(detail),agree=aiGuess && sameGame(aiGuess,artwork);
+      const match=agree?{...aiGuess,...artwork,displayTitle:artwork.displayTitle||aiGuess.displayTitle,aliases:[...new Set([...(aiGuess.aliases||[]),...(artwork.aliases||[])])]}:artwork;
       begin(match,agree?"Likely match · AI and cover artwork":"Matched box artwork",{keepPhoto:true});return;
     }
     if(aiGuess){
-      const corroborated=art.filter(a=>a.score<29 && sameGame(aiGuess,enrich(a)));
+      const corroborated=art.slice(0,1).filter(a=>a.score<23 && art[1]?.score>a.score*1.15+2 && sameGame(aiGuess,enrich(a)));
       const row=titles.filter(r=>sameGame(aiGuess,decodeTitle(r)));
       const platforms=new Set(row.map(r=>r[0]));
       const inferred=corroborated[0]?.system || (platforms.size===1?row[0][0]:"");
       aiGuess.system=aiGuess.system||inferred;
       const name=row.find(r=>r[0]===aiGuess.system);
       if(name && !/[a-z]/i.test(aiGuess.title)){aiGuess.jp=aiGuess.jp||aiGuess.title;aiGuess.title=name[1];}
-      const evidence=corroborated.length?"Likely match · AI and cover artwork":"Best guess from AI";
-      begin(aiGuess,aiGuess.region==="Other"?"Likely Japanese counterpart":evidence,{keepPhoto:true});return;
+      const evidence=corroborated.length?"Likely match · AI and cover artwork":"Identified by AI";
+      if(corroborated.length || (aiGuess.certain && aiGuess.system)){
+        begin(aiGuess,aiGuess.region==="Other"?"Likely Japanese counterpart":evidence,{keepPhoto:true});return;
+      }
     }
     status("Reading Japanese and English lettering…");let words="";
     try{words=await readText(canvas,p=>{if(current(rev))status("Reading box lettering · "+p+"%");});}catch{}
@@ -309,18 +313,17 @@ async function scan(file){
     const plausibleArt=art.filter(a=>a.score<29 && (!consoleHint || a.system===consoleHint));
     const agreement=games.find(g=>plausibleArt.some(a=>sameGame(g,enrich(a))));
     if(agreement){begin(agreement,"Likely match · lettering and cover artwork",{keepPhoto:true});return;}
+    if(aiGuess && games.some(g=>sameGame(aiGuess,g))){
+      begin(aiGuess,aiGuess.region==="Other"?"Likely Japanese counterpart":"Likely match · AI and printed title",{keepPhoto:true});return;
+    }
     if(games.length){
       const bestText={...games[0]};
       const tied=games.filter(g=>g.score===bestText.score);
       if(!consoleHint && tied.some(g=>g.system!==bestText.system))bestText.system="";
       begin(bestText,"Best guess from printed title",{keepPhoto:true});return;
     }
-    if(plausibleArt.length){begin(enrich(plausibleArt[0]),"Best guess from cover artwork",{keepPhoto:true});return;}
-    const printed=words.split(/\r?\n/).map(l=>l.trim()).find(l=>l.length>=3 && l.length<=80 && /[\p{L}]/u.test(l) &&
-      !/nintendo|ゲームボーイ|ファミコン|super famicom|game boy|playstation|made in|copyright|©|株式会社/i.test(l));
-    if(printed){begin({title:printed,system:consoleHint},"Possible title from lettering",{keepPhoto:true});return;}
     status("");unreadable("Take a closer photo of the box front, spine or barcode. One game per photo works best.");
-  }catch{if(current(rev)){if(aiGuess){begin(aiGuess,"Best guess from AI",{keepPhoto:true});return;}status("");unreadable("Try another photo of the box front, spine or barcode.");}}
+  }catch{if(current(rev)){if(aiGuess?.certain && aiGuess.system){begin(aiGuess,"Identified by AI",{keepPhoto:true});return;}status("");unreadable("Try another photo of the box front, spine or barcode.");}}
 }
 $("take").onclick=()=>$("camera").click();$("choose").onclick=()=>$("file").click();
 for(const id of ["file","camera"])$(id).onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)void scan(f);};

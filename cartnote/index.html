@@ -27,7 +27,7 @@
 <dialog id="history"><div class="row"><h2>Scan history</h2><button class="close" aria-label="Close">×</button></div><div id="saved"></div></dialog>
 <dialog id="settings"><div class="row"><h2>Settings</h2><button class="close" aria-label="Close">×</button></div>
 <label class="check"><input type="checkbox" id="useAI"> Use AI photo identification</label>
-<p class="sub">Photos go to GPT-4.1 mini through your saved Sleevenote connection. If AI identification is unavailable, Kart Klub tries the barcode, cover artwork and printed title on your device.</p>
+<p class="sub">Photos go to GPT-4.1 mini through your saved Sleevenote connection. Kart Klub also compares details in the illustration with Japanese reference covers. Artwork can identify a box even when the title is obscured.</p>
 <p class="sub"><a href="../sleevenote/">Open Sleevenote</a> to connect the scanner in Settings. Older connections may need the <a href="https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker" target="_blank" rel="noreferrer">updated game-scanning Worker</a>.</p>
 <p class="sub">Prices come from public PriceCharting pages via Jina Reader. Game descriptions come from Wikipedia or your scanner. Cover matching uses Japanese release art indexed from Libretro Thumbnails and PriceCharting. Bilingual titles use Wikidata. Wikipedia excerpts are available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
 <button class="quiet" id="clear">Clear scan history</button><p id="settingsStatus" role="status"></p></dialog>
