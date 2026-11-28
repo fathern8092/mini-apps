@@ -1,5 +1,6 @@
 "use strict";
 
+const catalogueURL = new URL("./catalogue.json", document.currentScript.src);
 const apps = document.getElementById("apps");
 const statusText = document.getElementById("status");
 const retry = document.getElementById("retry");
@@ -21,7 +22,7 @@ function versioned(url, version) {
 }
 
 async function readApp(path, version) {
-  const manifestURL = new URL(path, document.baseURI);
+  const manifestURL = new URL(path, catalogueURL);
   const directory = new URL("./", manifestURL);
   const folder = decodeURIComponent(directory.pathname.split("/").at(-2));
   const fallbackName = folder.replaceAll("-", " ");
@@ -116,7 +117,7 @@ async function refresh() {
   retry.hidden = true;
   if (!apps.childElementCount) statusText.textContent = "Loading apps…";
   try {
-    const catalogue = await readJSON("./catalogue.json", { cache: "no-cache" });
+    const catalogue = await readJSON(catalogueURL, { cache: "no-cache" });
     if (revision !== catalogue.revision) {
       const entries = await Promise.all(catalogue.manifests.map(path => readApp(path, catalogue.revision)));
       entries.sort((a, b) => a.name.localeCompare(b.name));
