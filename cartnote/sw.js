@@ -1,4 +1,4 @@
-const cacheName = "cartnote-shell-v3";
+const cacheName = "cartnote-shell-v4";
 const files = ["./", "./app.js", "./style.css", "./market.js", "./recognition.js", "./titles.json", "./covers.json", "./editions.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const resources = new Set(files.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener("install", event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path, { cache: "reload" })))).then(() => self.skipWaiting())));
