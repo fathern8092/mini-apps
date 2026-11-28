@@ -1,3 +1,6 @@
+---
+layout: none
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,7 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
   <title>Mini apps</title>
-  <script defer src="./catalogue.js"></script>
+  <script defer src="./catalogue.js?v={{ site.time | date: '%s' }}"></script>
   <style>
     * { box-sizing: border-box }
     :root { font: 100% "DM Sans", system-ui, sans-serif; color: #232622; background: #f5f4ec }
