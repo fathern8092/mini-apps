@@ -14,7 +14,9 @@ h2 { font-size: 1.5rem }
 #label { margin: 0; font-size: .92rem }
 #elapsed { font-size: clamp(3.5rem, 17vw, 5.6rem); line-height: 1.2; font-weight: 350; letter-spacing: -.055em; font-variant-numeric: tabular-nums }
 #elapsed.long { font-size: clamp(2.8rem, 13vw, 4.25rem) }
-.song { font-size: .9rem; margin: .7rem 0 1.7rem }
+.song { display: grid; justify-items: center; gap: .3rem; font-size: .82rem; margin: .7rem 0 1.25rem }
+.song select { max-width: 100%; min-height: 2.75rem; border: 1px solid #53566d; border-radius: .65rem; background: #282b3e; color: #e3dfd6; font: inherit; font-size: .95rem; padding: .4rem .55rem }
+.song select:focus-visible { outline: 2px solid #d8c49d; outline-offset: 2px }
 button { width: 100%; min-height: 3.4rem; border: none; border-radius: .95rem; background: #d8c49d; color: #242331; font: 650 1.05rem system-ui; cursor: pointer; touch-action: manipulation }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
 .secondary { background: transparent; color: #e1cfa8; margin-top: .4rem }

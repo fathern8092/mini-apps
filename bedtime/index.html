@@ -7,8 +7,8 @@
   <title>Bedtime</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./bedtime.css">
-  <script defer src="./bedtime.js"></script>
+  <link rel="stylesheet" href="./bedtime.css?v=2">
+  <script defer src="./bedtime.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -17,7 +17,13 @@
       <div class="sky" aria-hidden="true"><i></i></div>
       <p id="label">Time to sleep</p>
       <div role="timer" id="elapsed">00:00</div>
-      <p class="song">♫ &nbsp; Twinkle, Twinkle, Little Star</p>
+      <p class="song"><label for="song">Lullaby</label>
+        <select id="song">
+          <option value="twinkle">Twinkle, Twinkle, Little Star</option>
+          <option value="frere-jacques">Frère Jacques</option>
+          <option value="row-your-boat">Row, Row, Row Your Boat</option>
+        </select>
+      </p>
       <button id="action">Start bedtime</button>
       <button id="resume" class="secondary" hidden>Resume lullaby</button>
       <p id="notice" role="status"></p>
@@ -28,6 +34,6 @@
       <ol id="sessions"></ol>
     </section>
   </main>
-  <audio id="lullaby" src="./twinkle.ogg" preload="auto" loop></audio>
+  <audio id="lullaby" src="./twinkle.ogg" preload="none" loop></audio>
 </body>
 </html>

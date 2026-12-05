@@ -3,6 +3,8 @@
 const key = "bedtime.sessions.v1";
 const byId = id => document.getElementById(id);
 const audio = byId("lullaby");
+const song = byId("song");
+const songKey = "bedtime.song.v1";
 const action = byId("action");
 const resume = byId("resume");
 const notice = byId("notice");
@@ -83,8 +85,8 @@ async function playLullaby() {
   try {
     await audio.play();
     notice.textContent = "";
-  } catch {
-    if (state.start !== null) notice.textContent = "The timer is running. Tap Resume lullaby to play the music.";
+  } catch (error) {
+    if (error.name !== "AbortError" && state.start !== null) notice.textContent = "The timer is running. Tap Resume lullaby to play the music.";
   }
   updateAudio();
 }
@@ -131,6 +133,32 @@ function restore() {
   }
 }
 
+function applySong() {
+  const source = "./" + song.value + ".ogg";
+  if (audio.getAttribute("src") !== source) audio.src = source;
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.selectedOptions[0].textContent,
+      artist: "Bedtime",
+      artwork: [{ src: "./icon-512.png", sizes: "512x512", type: "image/png" }]
+    });
+  }
+}
+
+try {
+  const saved = localStorage.getItem(songKey);
+  if (Array.from(song.options).some(option => option.value === saved)) song.value = saved;
+} catch { /* Use the default when device storage is unavailable. */ }
+applySong();
+
+song.addEventListener("change", () => {
+  const wasPlaying = !audio.paused;
+  applySong();
+  try { localStorage.setItem(songKey, song.value); } catch { /* Keep this session's choice. */ }
+  if (wasPlaying) void playLullaby();
+  else updateAudio();
+});
+
 action.addEventListener("click", toggleSession);
 resume.addEventListener("click", playLullaby);
 audio.addEventListener("play", updateAudio);
@@ -143,11 +171,6 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pageshow", restore);
 if ("mediaSession" in navigator) {
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: "Twinkle, Twinkle, Little Star",
-    artist: "Bedtime",
-    artwork: [{ src: "./icon-512.png", sizes: "512x512", type: "image/png" }]
-  });
   navigator.mediaSession.setActionHandler("play", playLullaby);
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
 }
