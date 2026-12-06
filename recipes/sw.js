@@ -1,8 +1,8 @@
 "use strict";
 
 // Only the application shell is cached. Recipes and saves always use the server.
-const CACHE_NAME = "family-table-v2";
-const CACHE_PREFIX = "family-table-";
+const CACHE_NAME = "kins-cookbook-v2";
+const CACHE_PREFIX = "kins-cookbook-";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./", "./index.html", "./style.css", "./model.js", "./app.js",
@@ -40,7 +40,7 @@ self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
       // This also removes v1's offline recipe cache.
-      if (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME) await caches.delete(name);
+      if (name.startsWith("family-table-") || (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)) await caches.delete(name);
     }
     await self.clients.claim();
   })());

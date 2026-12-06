@@ -1,4 +1,4 @@
-# Family Table
+# Kin's Cookbook
 
 A small family recipe collection with search, optional photos, and collapsible, editable ingredients, steps and notes.
 
@@ -6,7 +6,7 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
 ## Shared cookbook
 
-Recipes and edits are saved online in the Family Table API's D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.
+Kin's Cookbook saves recipes and edits online in its D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.
 
 The GitHub repository contains the app and an initial `recipes.json` fixture. That file is a one-time seed for a new empty database, not the live cookbook or an offline fallback. **Editing the seed file does not add or update a live recipe.** App releases must not overwrite the database with the seed.
 
@@ -14,7 +14,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Adding recipes through ChatGPT
 
-Give ChatGPT the recipe and ask it to add it to Family Table, using the live API and the format below. A dedicated conversion skill can be added later.
+Give ChatGPT the recipe and ask it to add it to Kin's Cookbook, using the live API and the format below. A dedicated conversion skill can be added later.
 
 1. Fetch `GET /api/recipes` and retain its current `revision` and recipes.
 2. Convert the supplied recipe without inventing missing quantities or cooking information. Preserve the ID when changing an existing recipe; choose a new unique ID when adding one.

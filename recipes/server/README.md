@@ -1,6 +1,6 @@
-# Family Table shared service
+# Kin's Cookbook shared service
 
-Family Table remains at https://fathern8092.github.io/mini-apps/recipes/ and is listed in the Mini apps launcher. This service stores its shared cookbook in D1 and uploaded photos in R2.
+Kin's Cookbook remains at https://fathern8092.github.io/mini-apps/recipes/ and is listed in the Mini apps launcher. This service stores its shared cookbook in D1 and uploaded photos in R2.
 
 - Sites project: `appgprj_6b14cb1d0880819185a097911c793652`
 - Public service origin: `https://family-table-recipes-dan.kindheartedscone1.chatgpt.site`
