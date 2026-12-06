@@ -18,6 +18,37 @@ The GitHub repository contains the app and an initial `recipes.json` fixture. Th
 
 Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes>
 
+## Shopping lists
+
+Choose **Shopping list** beside the recipe count, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
+
+The list combines matching ingredient names and adds compatible quantities immediately. For example, `2 onions` and `2 onions` become `Onions — 4`. Fractions and quantity ranges are retained, and g/kg, ml/l and oz/lb are converted within their own measurement families. Common spelling variants and synonyms are recognized. Different pack sizes, teaspoons versus tablespoons, and mass versus counts remain explicit rather than being converted by guesswork. Fresh, dried and canned forms, named varieties, sizes and optional ingredients remain distinguishable. Unspecified amounts and alternatives are preserved. Each generated row has an information control showing its original recipe lines.
+
+Tick ingredients you already have to exclude them from export. **Edit list** lets you add, change or remove lines. **Copy list** copies the unticked items as text; if browser clipboard access is unavailable, selectable text is shown instead. On supported phones, **Share** opens the native share menu, where Google Keep can be chosen if it is installed and offered by the device. This shares text; it does not directly create a Keep checklist or confirm that a note was saved. If Keep is absent from Share, paste the copied text into a note. Cancelling Share does not silently copy or send anything.
+
+Selections, edits and ticked items stay in memory for the current page session. Closing and reopening the shopping dialog retains that session's list; reloading the app clears it. Shopping-list edits do not change recipe ingredients, write browser storage, or create another online cookbook. Export any list you want to keep.
+
+### Optional AI matching
+
+The app can ask the existing mini-app AI service to recognize additional ingredient-name equivalents. It reuses the connection saved by **Sleevenote → Settings → Scanner connection** on the same browser and GitHub Pages origin. A connected browser automatically requests matching after creating the basic list. Without that connection, the basic list is fully usable. **Connect AI** opens Sleevenote in another tab so the current list survives while the connection is checked.
+
+The OpenAI API key stays in the Cloudflare Worker's `OPENAI_API_KEY` secret. The browser holds only the existing private scanner access code, sends it to the configured HTTPS `.workers.dev` endpoint, and never receives the OpenAI key. Neither credential belongs in this public repository. A visitor with only the recipe-app link can create and export a basic list; using the owner's paid AI service also requires that private connection.
+
+The new authenticated route is `POST /shopping-list/normalize` on <https://sleevenote.thedosullivan.workers.dev>. It uses `gpt-6-luna`, the Responses API, structured JSON output, no model tools, no reasoning effort and `store: false`. Only ingredient IDs, original ingredient text, parsed names and flags for optional, alternative or unparsed lines are sent. Recipe titles, photos, steps and notes are not included. OpenAI still processes the submitted ingredient text; this setting does not claim zero retention of all API service data.
+
+The model proposes groups of source IDs. Application code performs all arithmetic, checks that every source appears exactly once, preserves separate quantity types, and rejects malformed or incompatible grouping plans. Model output never supplies the quantities. AI matching is limited to 150 ingredient lines, 400 characters per line, 120 characters per parsed name and a 64 KiB request, with one bounded model call. Larger or ambiguous lists keep their deterministic result. Matching can be stopped or retried. Any manual edit, checkbox change or export stops pending matching so a late response cannot replace the list being used. Network, authentication, model and validation failures leave the existing list usable.
+
+### Where each part runs
+
+| Component | Hosting and source | Data and responsibility |
+| --- | --- | --- |
+| Recipe and shopping interface | GitHub Pages; `fathern8092/mini-apps`, `recipes/` | Display, search, editing controls, quantity arithmetic, temporary shopping list and exports. |
+| Shared cookbook API | ChatGPT Sites project below; mirrored source in `recipes/server/` | Online recipes in D1, photos in R2, shared saves and conflict checks. |
+| Optional AI matching | Existing Cloudflare `sleevenote` Worker; deployment source in [`fathern8092/sleevenote`](https://github.com/fathern8092/sleevenote), mirror in `sleevenote/worker/` here | Authenticated OpenAI calls using the existing secret. No shopping-list database. |
+| Independent cookbook backups | GitHub Actions and the `recipe-backups` branch | Weekly portable copies of recipes and photo bytes; see the backup section below. |
+
+The Cloudflare service is deployed from the separate `fathern8092/sleevenote` repository when its `main` branch changes. Updating only the Worker mirror in this repository does not update that live service. Apply the shopping module and its route to both sources while preserving any unrelated scanner differences, then verify the **Workers Builds: sleevenote** check for the deployment commit. Deploy the Worker before publishing a frontend that needs a new route. Existing Workers without the route return a usable basic list with an update message.
+
 ## Adding recipes through ChatGPT
 
 Give ChatGPT the recipe and ask it to add it to Family Table, using the live API and the format below. A dedicated conversion skill can be added later.
@@ -134,7 +165,11 @@ The frontend uses plain HTML, CSS and JavaScript without a build step. `model.js
 
 ```sh
 node --test recipes/model.test.cjs
+node --test recipes/shopping.test.cjs recipes/shopping-ai.test.cjs
+node --test sleevenote/worker/shopping.test.mjs
 ```
+
+Shopping-list changes also need phone-width browser checks with multiple fixture recipes: recipe selection and search, summed amounts, original source details, editing, exclusions, copying and clipboard failure, sharing and cancellation, unavailable AI and stale AI responses. Keep test recipes out of the live shared cookbook. Confirm the live route still requires the private access code and the basic list works without it. Native Keep selection and note creation require a check on the physical phone.
 
 Verify the deployed integration at phone width: search, collapsible sections, cancellation, optional photos, export/import, and save/reload. Use two independent browser sessions to confirm a saved edit appears in the other session and a stale same-section save is rejected. Check that unrelated section changes survive, failed saves retain their draft, and a connection failure does not silently open the old device cookbook. Follow the Sites deployment and browser-verification workflow when working on the API; do not substitute a local preview server for that managed workflow.
 

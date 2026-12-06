@@ -15,6 +15,7 @@
   let legacyRecovery = null;
   let editorContext = null;
   let menuBusy = false;
+  let shoppingUI;
   let toastTimer;
   const sectionStates = new Map();
   const cookingTicks = new Map();
@@ -379,6 +380,7 @@
     renderHome();
     if (id) renderRecipe(currentRecipe());
     else document.title = "Family Table";
+    shoppingUI?.refresh();
   }
 
   function field(labelText, type, value, help) {
@@ -620,6 +622,7 @@
     menuBusy = value;
     for (const id of ["export-recipes", "import-recipes", "close-menu"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
+    shoppingUI?.refresh();
   }
 
   function validatePhotoSize(recipe) {
@@ -778,6 +781,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
+  shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy });
   discoverPreviousDeviceData();
   render();
   void refreshCatalogue();
