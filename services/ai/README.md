@@ -6,6 +6,8 @@ This directory is the canonical backend source for the Mini Apps collection. It 
 
 Configure the existing Worker's Git integration to use `fathern8092/mini-apps`, branch `main`, root directory `services/ai`, and deploy command `npx wrangler deploy`. Build watch paths should include `services/ai/*`. No application build command is needed. Check every route's tests before deploying changes to shared code.
 
+These Git settings were connected in Cloudflare on 6 December 2026 using the existing `sleevenote` build token. Production builds are enabled, preview builds are disabled and build caching is enabled. The former `fathern8092/sleevenote` Git trigger was disconnected. See the [current deployment status](../../docs/SHARED-SERVICES.md#deployment-and-source-of-truth) for the separately verified runtime release.
+
 From an authenticated local checkout:
 
 ```sh

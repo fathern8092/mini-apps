@@ -67,7 +67,7 @@ Provider keys are runtime secrets, not public build variables. Preserve `OPENAI_
 
 ## Deployment and source of truth
 
-**Cutover status: prepared; Cloudflare build-source change has not yet been verified.** Until the connection is changed and a successful build is observed, the existing Worker remains attached to `fathern8092/sleevenote`. A GitHub Pages release alone does not deploy the AI backend. Update this status only after checking the actual Cloudflare build and live runtime marker; record connection and paid-request verification separately.
+**Cutover status: Git source connected on 6 December 2026; first deployment from the new source awaits verification.** The existing Worker is now connected to `fathern8092/mini-apps`, branch `main`, root `services/ai`. The old `fathern8092/sleevenote` Git trigger has been disconnected. A GitHub Pages release alone does not deploy the AI backend. Mark the runtime migration complete only after checking the actual Cloudflare build and live runtime marker; record connection and paid-request verification separately.
 
 The intended authoritative source is this repository's `services/ai/` directory. There must be no independently maintained backend mirror. The old `sleevenote/worker/` path is a documentation pointer; the historical separate repository must be retired as a deployment source after cutover is verified.
 
@@ -82,6 +82,8 @@ Configure the **existing Worker**, preserving its URL and secrets:
 | Build command | No additional build step unless required by the checked-in backend package. |
 | Deploy command | `npx wrangler deploy` |
 | Included build watch paths | `services/ai/*` |
+| Preview builds | Disabled during this production migration. |
+| Build cache | Enabled; existing build token retained. |
 
 The service's checked-in Wrangler configuration must retain `name: "sleevenote"`. Creating a differently named Worker would not automatically transfer the runtime secrets or update saved browser connections. A repository connection change may require the owner's Cloudflare/GitHub authorisation; prepare and test the source before that final step.
 
