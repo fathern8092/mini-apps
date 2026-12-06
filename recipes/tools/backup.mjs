@@ -202,7 +202,7 @@ export async function snapshot({ outputDir, previousDir, api = DEFAULT_API, fetc
   const capturedAt = new Date(now).toISOString();
   const { bytes: received } = await download(api, LIMITS.catalogue, fetchImpl, false);
   const incoming = JSON.parse(received.toString("utf8"));
-  const cookbook = Model.normalizeCatalogue(incoming);
+  const cookbook = Model.normalizeCatalogue(incoming, { shared: true });
   check(Number.isSafeInteger(incoming.revision) && incoming.revision > 0, "The source API did not return a valid revision.");
   check(cookbook.recipes.length > 0, "An empty source cookbook will not replace the last good backup.");
   check(cookbook.recipes.reduce((total, recipe) => total + size(recipe), 0) <= LIMITS.recipeTotal, "The source cookbook exceeds the size limit.");

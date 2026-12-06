@@ -20,7 +20,7 @@ function setup(handler, initial = catalogue()) {
   const calls = [], accepted = [];
   const onlineCatalogue = value => {
     if (!Number.isSafeInteger(value?.revision) || value.revision < 0) throw new Error("Invalid online revision");
-    return { ...model.normalizeCatalogue(value), revision: value.revision };
+    return { ...model.normalizeCatalogue(value, { shared: true }), revision: value.revision };
   };
   function commit(body) {
     if (body.baseRevision !== current.revision) throw Object.assign(new Error("Revision conflict"), { status: 409, catalogue: copy(current) });
@@ -111,8 +111,10 @@ test("a lost POST response is confirmed by one read without repeating the write 
     state.commit(call.body);
     throw new Error("Couldn’t confirm the save; try again");
   });
-  const draft = recipe(undefined, { photo: { src: PNG, alt: "Our soup" } });
+  const draft = recipe(undefined, { photo: { src: PNG, alt: "Our soup" }, totalTime: "1 hr 10 min" });
   const saved = await state.save(draft);
+  assert.equal(saved.totalTime, draft.totalTime);
+  assert.deepEqual(saved.tags, draft.tags);
   const expectedHash = createHash("sha256").update(Buffer.from(PNG.split(",")[1], "base64")).digest("hex");
   assert.deepEqual(saved.photo, { src: API_BASE + "/api/photos/" + expectedHash + ".png", alt: "Our soup" });
   assert.deepEqual(draft.photo, { src: PNG, alt: "Our soup" });

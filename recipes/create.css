@@ -19,7 +19,7 @@
 .create-section > .field-help { margin: 4px 0 8px }
 .create-section > .text-button { margin-left: -8px; padding-inline: 8px }
 .create-details-row { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 2fr); gap: 12px }
-.create-details-row .field { margin-top: 0 }
+.create-details-row .field { margin: 0 }
 .create-photo-options { border-top: 1px solid var(--line) }
 .create-photo-options summary { color: var(--basil) }
 .create-photo-options summary .field-help { margin-left: 8px }

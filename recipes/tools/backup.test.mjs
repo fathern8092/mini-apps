@@ -58,12 +58,15 @@ test("captures real photo bytes with checksums, then restores self-contained app
   const f = await fixture(t);
   const source = new URL("/api/photos/" + hash(PNG) + ".png", DEFAULT_API).href;
   f.state.source.recipes[0].photo = { src: source, alt: "Flatbreads ready to serve" };
+  f.state.source.recipes[0].tags.push("⏱ Total time: 35–45 minutes");
   f.state.photos.set(source, PNG);
   const manifest = await snapshot({ outputDir: f.output, fetchImpl: f.fetchImpl, now: "2026-12-06T01:02:03.000Z", toolCommit: "a".repeat(40) });
   assert.equal(manifest.capturedAt, "2026-12-06T01:02:03.000Z");
   assert.equal(manifest.source.toolCommit, "a".repeat(40));
   assert.equal(manifest.photos[0].sha256, hash(PNG));
   const portable = JSON.parse(await fs.readFile(path.join(f.output, "cookbook.json")));
+  assert.equal(portable.recipes[0].totalTime, "35–45 minutes");
+  assert.deepEqual(portable.recipes[0].tags, ["Vegetarian"]);
   assert.equal(portable.recipes[0].photo.src, "photos/" + hash(PNG) + ".png");
   assert.deepEqual(await fs.readFile(path.join(f.output, portable.recipes[0].photo.src)), PNG);
   assert.deepEqual(manifest.photos[0].sources[0], { recipeId: "family-flatbreads", url: source, finalUrl: source });
@@ -71,6 +74,7 @@ test("captures real photo bytes with checksums, then restores self-contained app
   const restored = await restore({ inputDir: f.output, outputDir: destination });
   assert.deepEqual(restored.files, ["import-001.json"]);
   const imported = JSON.parse(await fs.readFile(path.join(destination, restored.files[0])));
+  assert.equal(imported.recipes[0].totalTime, portable.recipes[0].totalTime);
   assert.deepEqual(Buffer.from(imported.recipes[0].photo.src.split(",")[1], "base64"), PNG);
   assert.equal(imported.recipes[0].photo.alt, "Flatbreads ready to serve");
   assert.deepEqual(imported.recipes[0].ingredients, f.state.source.recipes[0].ingredients);

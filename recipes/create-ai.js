@@ -32,6 +32,16 @@
     return text;
   }
 
+  function statedTotalTime(source) {
+    // Recipe sites often put the label and the amount on adjacent lines.
+    const match = /(?:^|[|•])[ \t]*total[ \t]+time\b[ \t]*[:–—-]?[ \t]*(?:\r?\n[ \t]*)?([^\r\n|•]+)/im.exec(source);
+    const time = match?.[1].trim();
+    if (!time || time.length > 100) return "";
+    const startsWithAmount = /^(?:(?:about|around|approx\.?|approximately|up to|at least)\s+)?(?:\d|[¼½¾⅓⅔]|overnight\b|half\b|one\b)/i;
+    const hasTimeUnit = /(?:\d\s*[dhms]|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|overnight)\b/i;
+    return startsWithAmount.test(time) && hasTimeUnit.test(time) ? time : "";
+  }
+
   function validateResult(value) {
     const invalid = () => failure("AI_RESULT", "AI returned an incomplete or unreadable recipe. Your original text is still here; try again or use a blank recipe.");
     const objectWith = (object, fields) => object && typeof object === "object" && !Array.isArray(object) &&
@@ -92,7 +102,10 @@
       try { value = await response.json(); }
       catch { throw failure("AI_RESULT", "AI returned an unreadable recipe. Your original text is still here; try again or use a blank recipe."); }
       if (options.signal?.aborted) throw cancelled();
-      return validateResult(value);
+      const draft = validateResult(value);
+      const total = statedTotalTime(input);
+      if (total) draft.recipe.totalTime = total;
+      return draft;
     } catch (error) {
       if (options.signal?.aborted) throw cancelled();
       if (typeof error?.code === "string") throw error;

@@ -53,6 +53,20 @@ test("soft line breaks and page breaks in a paste reach the parser as newlines",
   assert.deepEqual(bodies, [{ text: "Lemon pasta\nServes 2–3\n180\u00a0g spaghetti\n½ lemon\nBoil for 8–10 minutes.\n" }]);
 });
 
+test("paste review copies a labelled total and leaves it open when only individual timings are supplied", async () => {
+  const ai = withResult(result());
+  for (const [source, expected] of [
+    ["Total time: 35–45 minutes", "35–45 minutes"],
+    ["Serves 4 | Total time: 1hr 20mins", "1hr 20mins"],
+    ["TOTAL TIME\v1 hour 15 minutes\nCook for 45 minutes.", "1 hour 15 minutes"],
+    ["Prep time: 15 minutes\nCook for 45 minutes.", undefined],
+    ["Total time:\nPrep time: 15 minutes", undefined],
+    ["Total time:\nBake for 25 minutes.", undefined]
+  ]) {
+    assert.equal((await ai.parse(source)).recipe.totalTime, expected);
+  }
+});
+
 test("missing or rejected connection settings never send the recipe", async () => {
   const missing = createAI({});
   assert.equal(missing.available(), false);

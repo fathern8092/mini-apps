@@ -108,6 +108,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
       "id": "stable-lowercase-hyphenated-id",
       "title": "Recipe title",
       "servings": "2–3",
+      "totalTime": "45 minutes",
       "tags": ["Vegetarian"],
       "photo": null,
       "ingredients": [
@@ -127,6 +128,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
 ### Format conventions
 
 - Give each recipe a unique, stable, lowercase, hyphenated `id`.
+- `totalTime` is optional. Use the stated start-to-finish duration, including a range when supplied. The cookbook displays it alongside servings.
 - Preserve quantities, ranges, units, oven settings and serving information as text. Do not infer scaling rules or invent preparation time, cooking time, total time, nutrition or missing quantities.
 - Preserve ingredient groups in order. Each group has a `title` and an `items` array of strings. Use an empty group title when the recipe has no ingredient headings.
 - Store method steps as separate strings in their intended order. Do not include step numbers in the strings; the app supplies them.
@@ -193,6 +195,8 @@ All paths below use `https://family-table-recipes-dan.kindheartedscone1.chatgpt.
 | `POST /api/recipes/import` | `{"baseRevision": currentRevision, "schemaVersion": 1, "recipes": [...]}` | Add or replace the supplied recipes atomically while retaining recipes absent from the import. |
 
 For `details`, `base` and `value` contain `{title, servings, tags, photo}`. For other sections they contain the corresponding recipe field: an ingredient-group array, a step-string array, or the notes string. `RecipeModel.getSection()` creates the normalized section snapshot.
+
+App exports and recovery files use the optional `totalTime` field. For direct API writes, pass each portable recipe or replacement details object through `RecipeModel.forSharedApi()`. It puts the duration in a reserved `⏱ Total time: …` tag understood by the published v1 service. Read API responses with `RecipeModel.normalizeCatalogue(response, { shared: true })` and retain the original API section for the patch base.
 
 A stale write returns HTTP `409` with `{"error":"...","code":"CONFLICT","catalogue":{...}}`. Validate and review `catalogue`; do not report the rejected change as saved. On other network or validation failures, keep the draft and report the error without creating a local saved version.
 

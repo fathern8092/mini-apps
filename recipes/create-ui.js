@@ -198,6 +198,7 @@
       draftId();
       $("create-title").value = recipe.title;
       $("create-servings").value = recipe.servings;
+      $("create-total-time").value = recipe.totalTime || "";
       $("create-tags").value = recipe.tags.join(", ");
       $("create-notes").value = recipe.notes;
       $("create-groups").replaceChildren();
@@ -327,6 +328,7 @@
       const steps = [...$("create-steps").querySelectorAll("textarea")].map(input => input.value.trim()).filter(Boolean);
       return root.RecipeModel.normalizeRecipe({
         id: draftId(), title: $("create-title").value, servings: $("create-servings").value,
+        totalTime: $("create-total-time").value,
         tags: $("create-tags").value.split(",").map(tag => tag.trim()).filter(Boolean),
         ingredients, steps, notes: $("create-notes").value,
         photo: photo ? { src: photo.src, alt: "" } : null

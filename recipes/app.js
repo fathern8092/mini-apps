@@ -8,6 +8,7 @@
   const MAX_PHOTO_LENGTH = 1000000;
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
   let catalogue = { schemaVersion: 1, revision: -1, recipes: [] };
+  let sharedRecipes = [];
   let loaded = false;
   let loadFailed = false;
   let refreshPromise = null;
@@ -37,6 +38,7 @@
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
+      clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
       tag: '<path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="7.5" r="1"/>',
       sprig: '<path d="M12 22V10M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 11c0-6 3-9 9-9 0 6-3 9-9 9"/>'
     };
@@ -99,7 +101,7 @@
     if (!Number.isSafeInteger(value?.revision) || value.revision < 0) {
       throw new Error("The cookbook returned an invalid revision. Try loading it again.");
     }
-    return { ...M.normalizeCatalogue(value), revision: value.revision };
+    return { ...M.normalizeCatalogue(value, { shared: true }), revision: value.revision };
   }
 
   function acceptCatalogue(value) {
@@ -110,6 +112,7 @@
     const changed = next.revision !== catalogue.revision;
     const before = recipes();
     catalogue = next;
+    sharedRecipes = value.recipes;
     successfulReadGeneration++;
     loaded = true;
     loadFailed = false;
@@ -227,6 +230,11 @@
       const servings = el("span", "servings", "Serves " + recipe.servings);
       servings.prepend(icon("servings"));
       items.push(servings);
+    }
+    if (recipe.totalTime) {
+      const time = el("span", "total-time", recipe.totalTime);
+      time.prepend(icon("clock"), el("span", "sr-only", "Total time: "));
+      items.push(time);
     }
     if (tags.length) {
       const labels = el("span", "tags", tags.join(" · "));
@@ -498,6 +506,10 @@
     title.input.required = true;
     const servings = field("Serves", "text", recipe.servings, "Keep ranges as written, such as 2–3.");
     servings.input.id = "edit-servings";
+    const totalTime = field("Total time", "text", recipe.totalTime);
+    totalTime.input.id = "edit-total-time";
+    totalTime.input.maxLength = 100;
+    totalTime.input.placeholder = "e.g. 45 minutes";
     const tags = field("Tags", "text", recipe.tags.join(", "), "Separate tags with commas.");
     tags.input.id = "edit-tags";
     const photoActions = el("div", "photo-actions");
@@ -527,7 +539,7 @@
     const feedback = el("p", "field-help");
     feedback.id = "photo-feedback";
     feedback.textContent = recipe.photo ? "This recipe has a photo." : "No photo added yet.";
-    fields.append(title.label, servings.label, tags.label, photoActions, photoHelp, feedback, remove);
+    fields.append(title.label, servings.label, totalTime.label, tags.label, photoActions, photoHelp, feedback, remove);
   }
 
   async function preparePhoto(file) {
@@ -622,7 +634,7 @@
     const recipe = recipes().find(item => item.id === id);
     if (!recipe || !canEdit()) { toast("Connect to the internet to edit the shared cookbook."); return; }
     editorContext = {
-      id, section: name, originalSection: M.getSection(recipe, name),
+      id, section: name, originalSection: sharedSection(id, name),
       dirty: false, photo: recipe.photo, photoGeneration: 0,
       photoBusy: false, saving: false, conflict: false, reviewedSection: null
     };
@@ -637,11 +649,16 @@
     if (focusPhoto) $("edit-photo-file").focus();
   }
 
+  // Compare the exact stored section, including tag order from older clients.
+  function sharedSection(id, name) {
+    return M.getSection(sharedRecipes.find(recipe => recipe.id === id), name);
+  }
+
   function sectionPreview(name, value) {
     if (name === "notes") return value || "No notes.";
     if (name === "steps") return value.map((text, index) => (index + 1) + ". " + text).join("\n\n");
     if (name === "ingredients") return value.map(group => [group.title, ...group.items.map(text => "• " + text)].filter(Boolean).join("\n")).join("\n\n");
-    return [value.title, "Serves: " + (value.servings || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
+    return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
   }
 
   function showConflict(context, latest) {
@@ -653,6 +670,7 @@
     }
     context.conflict = true;
     context.reviewedSection = M.getSection(current, context.section);
+    context.reviewedBase = sharedSection(context.id, context.section);
     $("conflict-latest").textContent = sectionPreview(context.section, context.reviewedSection);
     const photo = context.section === "details" && context.reviewedSection.photo;
     $("conflict-photo").hidden = !photo;
@@ -668,6 +686,7 @@
       return {
         title: $("edit-title").value,
         servings: $("edit-servings").value,
+        totalTime: $("edit-total-time").value,
         tags: $("edit-tags").value.split(",").map(value => value.trim()).filter(Boolean),
         photo: editorContext.photo ? { ...editorContext.photo } : null
       };
@@ -736,7 +755,7 @@
       message("editor-error", "");
       const next = await apiRequest("/api/recipes/" + encodeURIComponent(context.id) + "/sections/" + context.section, {
         method: "PATCH",
-        body: JSON.stringify({ base: context.originalSection, value })
+        body: JSON.stringify({ base: context.originalSection, value: context.section === "details" ? M.forSharedApi(value) : value })
       });
       acceptCatalogue(next);
       context.saving = false;
@@ -761,10 +780,8 @@
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
     if (context.dirty && !confirm("Discard this draft and load the latest online section shown above?")) return;
-    const recipe = { ...catalogue.recipes.find(item => item.id === context.id) };
-    if (context.section === "details") Object.assign(recipe, context.reviewedSection);
-    else recipe[context.section] = context.reviewedSection;
-    context.originalSection = context.reviewedSection;
+    const recipe = context.section === "details" ? context.reviewedSection : { [context.section]: context.reviewedSection };
+    context.originalSection = context.reviewedBase;
     context.conflict = false;
     context.dirty = false;
     populateEditor(recipe);
@@ -776,7 +793,7 @@
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
     // An explicit review accepts the shown base, but does not publish the draft.
-    context.originalSection = context.reviewedSection;
+    context.originalSection = context.reviewedBase;
     context.conflict = false;
     $("editor-conflict").hidden = true;
     message("editor-error", "Your draft is still below. Review your changes, then Save changes to update the online section.");
@@ -817,7 +834,7 @@
       message("menu-message", "Saving recipes online…");
       acceptCatalogue(await apiRequest("/api/recipes/import", {
         method: "POST",
-        body: JSON.stringify({ baseRevision, ...incoming })
+        body: JSON.stringify({ baseRevision, ...incoming, recipes: incoming.recipes.map(M.forSharedApi) })
       }));
       cookingTicks.clear();
       $("options-dialog").close();

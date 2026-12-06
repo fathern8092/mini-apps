@@ -108,6 +108,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 :is(.card-meta, .recipe-tags) > span { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; overflow-wrap: anywhere }
 :is(.card-meta, .recipe-tags) svg { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px }
 .servings svg { color: var(--tomato) }
+.total-time svg { color: var(--honey) }
 .tags svg { color: var(--basil) }
 .card-arrow { justify-self: center; width: 14px; color: var(--muted) }
 .empty-state { margin: 16px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: .9375rem }

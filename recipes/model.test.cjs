@@ -54,7 +54,25 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection"]);
+  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection"]);
+});
+
+test("optional total time survives shared storage and portable imports independently of ordinary tags", () => {
+  const tags = ["Weeknight", "30 minutes", "⏱ Total time: Slow", "⏱ Tag: Family"];
+  const timed = model.normalizeRecipe({ ...recipe, tags, totalTime: "  1–1½ hours  " });
+  assert.equal(timed.totalTime, "1–1½ hours");
+  const stored = model.forSharedApi(timed);
+  stored.tags.push("Added on an older client");
+  const online = model.normalizeCatalogue({ schemaVersion: 1, recipes: [stored] }, { shared: true });
+  assert.deepEqual(online.recipes[0], { ...timed, tags: [...tags, "Added on an older client"] });
+  assert.deepEqual(model.normalizeCatalogue(JSON.parse(JSON.stringify(online))), online);
+  assert.equal(model.filterRecipes(online.recipes, "1½ hours").length, 1);
+  const cleared = model.normalizeRecipe({ ...timed, totalTime: " " });
+  assert.equal(Object.hasOwn(cleared, "totalTime"), false);
+  assert.deepEqual(model.normalizeCatalogue({ schemaVersion: 1, recipes: [model.forSharedApi(cleared)] }, { shared: true }).recipes[0], cleared);
+  for (const totalTime of [3, "x".repeat(101), "40\nminutes"]) {
+    assert.throws(() => model.normalizeRecipe({ ...recipe, totalTime }), /Total time|total time/);
+  }
 });
 
 test("section values are independent snapshots, including intentionally empty notes", () => {

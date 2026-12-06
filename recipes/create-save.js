@@ -30,7 +30,7 @@
 
     function accept(value) {
       const next = onlineCatalogue(value);
-      acceptCatalogue(next);
+      acceptCatalogue(value);
       return next;
     }
 
@@ -57,7 +57,7 @@
         try {
           const result = accept(await apiRequest("/api/recipes/import", {
             method: "POST",
-            body: JSON.stringify({ schemaVersion: 1, baseRevision: latest.revision, recipes: [recipe] })
+            body: JSON.stringify({ schemaVersion: 1, baseRevision: latest.revision, recipes: [model.forSharedApi(recipe)] })
           }));
           const saved = result.recipes.find(item => item.id === recipe.id);
           if (!saved) throw new Error("Couldn’t confirm this recipe was saved. Your draft is still here; try again.");

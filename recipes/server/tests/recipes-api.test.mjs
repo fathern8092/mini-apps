@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { handleRecipesRequest, LIMITS } from "../lib/recipes-api.mjs";
 import { getSection } from "../lib/recipe-model.mjs";
+import browserModel from "../../model.js";
 
 const SCHEMA = `
 CREATE TABLE cookbook_meta (
@@ -112,6 +113,27 @@ test("anonymous GET seeds once and concurrent visits do not duplicate or reset o
   assert.equal(saved.body.revision, 2);
   for (let count = 0; count < 3; count++) assert.equal((await request()).body.recipes[0].notes, "Family-wide tip");
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS total FROM recipes").get().total, 1);
+});
+
+test("total time survives v1 writes and retries, conflicts with a concurrent details edit, and can be cleared", async t => {
+  const { request } = fixture(t);
+  const { body: initial } = await request();
+  const original = initial.recipes[0];
+  const base = getSection(original, "details");
+  const path = sectionPath(original.id, "details");
+  const value = browserModel.forSharedApi({ ...base, totalTime: "1 hr 15 min" });
+  const save = await request(path, "PATCH", { base, value });
+  assert.equal(save.response.status, 200);
+  const retry = await request(path, "PATCH", { base, value });
+  assert.equal(retry.body.revision, save.body.revision);
+  const stale = await request(path, "PATCH", { base, value: { ...base, servings: "6" } });
+  assert.equal(stale.response.status, 409);
+  const latest = browserModel.normalizeCatalogue(stale.body.catalogue, { shared: true }).recipes[0];
+  assert.equal(latest.totalTime, "1 hr 15 min");
+  assert.deepEqual(latest.tags, original.tags);
+  const clear = await request(path, "PATCH", { base: value, value: base });
+  assert.equal(clear.response.status, 200);
+  assert.deepEqual(getSection((await request()).body.recipes[0], "details"), base);
 });
 
 test("different sections edited from the same original commit independently", async t => {
