@@ -56,7 +56,9 @@
 
   function toast(text) {
     clearTimeout(toastTimer);
-    message("toast", text);
+    const notice = $("toast");
+    notice.hidden = false;
+    notice.replaceChildren(el("span", "toast-message", text));
     toastTimer = setTimeout(() => message("toast", ""), 4200);
   }
 
@@ -441,6 +443,7 @@
 
   function render() {
     const id = activeId();
+    if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;

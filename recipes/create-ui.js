@@ -53,6 +53,7 @@
     }
 
     function setPhase(next, focusId) {
+      dialog.toggleAttribute("data-phase-change", dialog.open);
       if (next !== "choice") draftPhase = next;
       $("create-choice").hidden = next !== "choice";
       $("create-paste").hidden = next !== "paste";

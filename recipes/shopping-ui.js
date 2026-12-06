@@ -15,6 +15,9 @@
   function init(options) {
     if (!$("shopping-dialog") || !root.RecipeShopping) return null;
     const dialog = $("shopping-dialog");
+    const cleanup = $("shopping-ai-retry");
+    const stop = $("shopping-ai-stop");
+    const sparkle = cleanup.querySelector("svg");
     const selected = new Set();
     let phase = "picker";
     let recipeCount = 0;
@@ -48,6 +51,7 @@
     }
 
     function setPhase(next) {
+      dialog.toggleAttribute("data-phase-change", dialog.open);
       phase = next;
       $("shopping-picker").hidden = next !== "picker";
       $("shopping-result").hidden = next !== "result";
@@ -129,12 +133,17 @@
         stopped: aiMessage,
         failed: aiMessage
       };
+      const actionHadFocus = document.activeElement === stop || document.activeElement === cleanup;
       $("shopping-matching").hidden = !eligible;
       $("shopping-ai-status").textContent = eligible ? messages[aiStatus] || messages.basic : "";
-      $("shopping-ai-stop").hidden = !eligible || aiStatus !== "busy";
-      $("shopping-ai-retry").hidden = !eligible || aiStatus === "busy" || aiStatus === "done";
-      $("shopping-ai-retry").disabled = !connected;
-      $("shopping-ai-stop").textContent = "Stop AI";
+      stop.hidden = !eligible || aiStatus !== "busy";
+      cleanup.hidden = !eligible || aiStatus === "busy" || aiStatus === "done";
+      cleanup.disabled = !connected;
+      const action = stop.hidden ? cleanup : stop;
+      if (sparkle.parentNode !== action) action.prepend(sparkle);
+      if (actionHadFocus && dialog.open) {
+        (action.hidden || action.disabled ? $("shopping-edit") : action).focus({ preventScroll: true });
+      }
       $("shopping-connect-ai").hidden = !eligible || connected || aiStatus === "busy";
       $("shopping-matching").setAttribute("aria-busy", String(eligible && aiStatus === "busy"));
     }

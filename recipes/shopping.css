@@ -28,7 +28,7 @@
   font-size: .9375rem; font-weight: 620;
 }
 .shopping-ai-button:hover:enabled { background: linear-gradient(110deg, #304f90, #573a85) }
-.shopping-ai-button svg { width: 18px; height: 18px; fill: currentColor; stroke: none }
+.shopping-matching svg { width: 18px; height: 18px; fill: currentColor; stroke: none }
 .shopping-ai-feedback { display: flex; align-items: center; gap: 4px 8px; margin: 4px 0 16px }
 .shopping-ai-feedback:has(#shopping-ai-status:empty) { margin: 0 }
 .shopping-ai-feedback .text-button { flex: none; padding-inline: 4px }
