@@ -271,7 +271,6 @@
     const query = $("search").value;
     const matches = M.filterRecipes(all, query);
     $("clear-search").hidden = !query;
-    $("recipe-count").textContent = !loaded && !all.length ? (loadFailed ? "Unavailable" : "Loading…") : query.trim() ? `${matches.length} of ${all.length}` : `${all.length} recipe${all.length === 1 ? "" : "s"}`;
     const list = $("recipe-list");
     if (cardListRevision !== catalogue.revision) {
       syncRecipeCards(list, all);

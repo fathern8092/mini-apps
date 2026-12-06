@@ -20,7 +20,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Add a recipe in the app
 
-Choose **Add recipe** beside the Cookbook heading, or **Add recipe** in the cookbook menu. There are two starting points:
+On phones, **Add recipe** floats at the bottom right of the recipe list. On wider screens it sits beside the search and selection controls. You can also choose **Add recipe** from the cookbook menu.
 
 - **Paste a recipe:** paste one recipe's text in any order and choose **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
 - **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.

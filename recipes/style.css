@@ -69,10 +69,8 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .shopping-entry { white-space: nowrap; padding-inline: 8px; color: var(--ink); font-weight: 550 }
 .shopping-entry svg { color: var(--basil) }
 
-.home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 32px 0 20px }
-#recipe-count { margin-top: 4px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums }
 #add-recipe { flex: none; padding-inline: 16px }
-.cookbook-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 16px }
+.cookbook-tools { display: flex; align-items: center; gap: 8px; padding-block: 16px }
 .search-box {
   display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
   min-height: 46px; padding: 0 4px 0 12px; border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--paper);
@@ -113,9 +111,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .tags svg { color: var(--basil) }
 .card-arrow { justify-self: center; width: 14px; color: var(--muted) }
 .empty-state { margin: 16px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: .9375rem }
-.app-footer { margin-top: 16px; color: var(--muted); font-size: .875rem }
-.app-footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none }
-.app-footer a:hover { text-decoration: underline }
 
 /* Contextual selection always leaves its primary action within thumb reach. */
 #selection-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--line); background: var(--canvas) }
@@ -224,9 +219,23 @@ body:has(dialog[open]) { overflow: hidden }
 .toast { position: fixed; z-index: 10; inset: auto 0 max(12px, env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 32px); margin: auto; padding: 12px 16px; border-radius: 8px; background: #294e38; color: white; font-size: .9375rem; text-align: center; overflow-wrap: anywhere }
 
 @media (max-width: 599px) {
+  :root {
+    --fab-height: max(56px, 3.5rem);
+    --fab-bottom: calc(16px + env(safe-area-inset-bottom));
+    --fab-clearance: calc(var(--fab-bottom) + var(--fab-height) + 12px);
+  }
   .app-header { gap: 0 }
   .recipe-list { margin-inline: calc(0px - var(--gutter)) }
-  .home-heading { margin: 24px 0 16px }
+  #add-recipe {
+    position: fixed; z-index: 2;
+    right: calc(16px + env(safe-area-inset-right)); bottom: var(--fab-bottom);
+    min-height: var(--fab-height); padding-inline: 16px 20px;
+    border-radius: 16px; box-shadow: 0 2px 6px rgb(37 39 35 / 20%);
+  }
+  #add-recipe svg { width: 24px; height: 24px }
+  .app-shell:not(.selecting-recipes):has(#home-view:not([hidden])) { padding-bottom: var(--fab-clearance) }
+  .app-shell:not(.selecting-recipes):has(#home-view:not([hidden])) ~ .toast { bottom: var(--fab-clearance) }
+  .recipe-card:not([role="checkbox"]) { scroll-margin-bottom: var(--fab-clearance) }
   .card-meta { font-size: .8125rem }
 }
 @media (max-width: 359px) {
@@ -234,9 +243,6 @@ body:has(dialog[open]) { overflow: hidden }
   .brand img { width: 28px; height: 28px }
   .shopping-entry { padding-inline: 6px; font-size: .875rem }
   .shopping-entry svg { display: none }
-  .home-heading { gap: 8px }
-  #add-recipe { padding-inline: 10px; gap: 4px; font-size: .875rem }
-  #add-recipe svg { width: 16px }
   .card-image { width: 68px; height: 68px }
   .recipe-card { gap: 8px }
   .cookbook-tools { gap: 4px }
@@ -249,7 +255,7 @@ body:has(dialog[open]) { overflow: hidden }
   .card-image { width: 112px; height: 88px }
   .recipe-card { gap: 16px }
   .card-title { font-size: 1.125rem }
-  #recipe-view, .app-shell:has(#recipe-view:not([hidden])) > :is(main, .app-footer) { max-width: 760px; margin-inline: auto }
+  .app-shell:has(#recipe-view:not([hidden])) > main { max-width: 760px; margin-inline: auto }
   .recipe-overview:has(.recipe-photo:not([hidden])) { grid-template-columns: 1.2fr 1fr; align-items: center; gap: 24px }
   .recipe-photo { height: 200px }
 }
