@@ -4,6 +4,10 @@ A small family recipe collection with search, optional photos, and collapsible, 
 
 Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
+## Design
+
+The current design is a compact white recipe index with charcoal sans-serif headings, small thumbnails, a wide shallow photo when available, and flat Ingredients, Steps and Notes accordions. Blue is the main action colour; small coral badges and lightly tinted section markers add colour without filling the page. Keep decorative spacing small while retaining comfortable touch targets. The blue-fork and coral-knife icon is the app's home-screen mark; illustrative recipes and photos in design mockups are not cookbook content.
+
 ## Shared cookbook
 
 Recipes and edits are saved online in the Family Table API's D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.

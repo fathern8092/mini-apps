@@ -213,8 +213,8 @@
       }
       const copy = el("div", "card-copy");
       const meta = el("div", "card-meta");
-      if (recipe.servings) meta.append(el("span", "", "Serves " + recipe.servings));
-      for (const tag of recipe.tags.slice(0, 2)) meta.append(el("span", "", tag));
+      if (recipe.servings) meta.append(el("span", "card-servings", "Serves " + recipe.servings));
+      for (const tag of recipe.tags.slice(0, 2)) meta.append(el("span", "card-tag", tag));
       copy.append(el("h3", "card-title", recipe.title), meta);
       const arrow = icon("right");
       arrow.classList.add("card-arrow");
@@ -232,25 +232,31 @@
   }
 
   function section(recipe, name, count, content) {
+    const wrapper = el("section", "recipe-section-wrap section-" + name);
     const node = el("details", "recipe-section");
     node.dataset.section = name;
     const key = recipe.id + ":" + name;
     node.open = sectionStates.has(key) ? sectionStates.get(key) : name === "ingredients";
     const summary = el("summary");
+    summary.id = "section-heading-" + name;
+    wrapper.setAttribute("aria-labelledby", summary.id);
     const chevron = icon("chevron");
     chevron.classList.add("chevron");
-    summary.append(el("span", "section-title", SECTION_NAMES[name]), el("span", "section-count", count), chevron);
+    const marker = el("span", "section-marker");
+    marker.append(chevron);
+    summary.append(marker, el("span", "section-title", SECTION_NAMES[name]), el("span", "section-count", count));
     const body = el("div", "section-body");
-    const tools = el("div", "section-tools");
-    const hint = el("p", "section-hint", name === "ingredients" ? "Tap ingredients to tick them off" : name === "steps" ? "Tap a step as you go" : "Tips, tweaks and family notes");
-    const edit = el("button", "text-button", "Edit");
+    const hint = el("p", "section-hint sr-only", name === "ingredients" ? "Tap ingredients to tick them off" : name === "steps" ? "Tap a step as you go" : "Tips, tweaks and family notes");
+    const edit = el("button", "section-edit icon-button");
+    edit.type = "button";
     edit.setAttribute("aria-label", "Edit " + name);
-    edit.prepend(icon("edit"));
+    edit.title = "Edit " + name;
+    edit.append(icon("edit"));
+    edit.dataset.editSection = name;
     edit.dataset.onlineEdit = "";
     edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, name));
-    tools.append(hint, edit);
-    body.append(tools, content);
+    body.append(hint, content);
     if (name !== "notes" && tickSet(recipe.id, name).size) {
       const clear = el("button", "text-button clear-ticks", "Clear ticks");
       clear.addEventListener("click", () => { tickSet(recipe.id, name).clear(); renderRecipe(recipe); });
@@ -258,7 +264,10 @@
     }
     node.append(summary, body);
     node.addEventListener("toggle", () => sectionStates.set(key, node.open));
-    return node;
+    // A sibling button stays available when collapsed and is separate from
+    // the summary's disclosure action for keyboard and touch users.
+    wrapper.append(node, edit);
+    return wrapper;
   }
 
   function ingredientsContent(recipe) {
@@ -318,30 +327,22 @@
   function renderRecipe(recipe) {
     const view = $("recipe-view");
     view.replaceChildren();
-    const nav = el("div", "recipe-nav");
-    const back = el("a", "back-link", "Recipes");
-    back.href = "#";
-    back.prepend(icon("back"));
-    nav.append(back);
-    view.append(nav);
     if (!recipe) {
       view.append(el("h1", "recipe-title", loaded ? "Recipe not found" : loadFailed ? "Recipe unavailable" : "Loading recipe…"), el("p", "intro", loaded ? "This recipe isn’t in your cookbook. Head back to the collection." : loadFailed ? "Connect to the internet to load the shared cookbook." : "We’re opening your cookbook."));
       return;
     }
-    const edit = el("button", "text-button", "Edit details");
+    const heading = el("div", "recipe-heading");
+    const edit = el("button", "recipe-details-edit icon-button");
+    edit.type = "button";
+    edit.setAttribute("aria-label", "Edit details");
+    edit.title = "Edit recipe details";
+    edit.append(icon("edit"));
+    edit.dataset.editSection = "details";
     edit.dataset.onlineEdit = "";
     edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, "details"));
-    nav.append(edit);
-    if (recipe.photo) {
-      const photo = new Image();
-      photo.className = "recipe-photo";
-      photo.alt = recipe.photo.alt || recipe.title;
-      photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
-      photo.src = recipe.photo.src;
-      view.append(photo);
-    }
-    view.append(el("p", "eyebrow", "From our cookbook"), el("h1", "recipe-title", recipe.title));
+    heading.append(el("h1", "recipe-title", recipe.title), edit);
+    view.append(heading);
     const tags = el("div", "recipe-tags");
     if (recipe.servings) tags.append(el("span", "pill servings", "Serves " + recipe.servings));
     for (const tag of recipe.tags) tags.append(el("span", "pill", tag));
@@ -353,6 +354,14 @@
       tags.append(addPhoto);
     }
     view.append(tags);
+    if (recipe.photo) {
+      const photo = new Image();
+      photo.className = "recipe-photo";
+      photo.alt = recipe.photo.alt || recipe.title;
+      photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
+      photo.src = recipe.photo.src;
+      view.append(photo);
+    }
     const ingredientsCount = recipe.ingredients.reduce((total, group) => total + group.items.length, 0);
     view.append(section(recipe, "ingredients", String(ingredientsCount), ingredientsContent(recipe)));
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
@@ -363,6 +372,8 @@
 
   function render() {
     const id = activeId();
+    $("back-home").hidden = !id;
+    document.querySelector(".app-header").classList.toggle("has-back", !!id);
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
     renderHome();
@@ -548,6 +559,7 @@
       photoBusy: false, saving: false, conflict: false, reviewedSection: null
     };
     $("editor-title").textContent = "Edit " + SECTION_NAMES[name].toLowerCase();
+    $("editor").dataset.section = name;
     message("editor-error", "");
     $("editor-conflict").hidden = true;
     populateEditor(recipe);
