@@ -53,8 +53,10 @@ h1{font-size:1.4rem;letter-spacing:-.025em}
 .recipe-list{border-top:1px solid var(--line)}
 .recipe-card{display:grid;grid-template-columns:78px minmax(0,1fr) 14px;gap:12px;align-items:center;min-height:110px;padding:13px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .recipe-card:hover .card-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-.card-image{display:grid;place-items:center;overflow:hidden;width:78px;height:84px;border-radius:8px;background:var(--cobalt-soft);color:var(--cobalt)}
-.card-image img{display:block;width:100%;height:100%;object-fit:cover}
+.card-image{position:relative;display:grid;place-items:center;overflow:hidden;width:78px;height:84px;border-radius:8px;background:var(--cobalt-soft);color:var(--cobalt)}
+.card-image img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0}
+.card-image.has-photo img{opacity:1}
+.card-image.has-photo svg{visibility:hidden}
 .card-image svg{width:30px;height:30px;stroke-width:1.5}
 .card-copy{min-width:0}
 .card-title{font-size:1.04rem;line-height:1.27;font-weight:720;letter-spacing:-.025em;margin:0 0 7px}

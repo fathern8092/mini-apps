@@ -11,6 +11,7 @@
   let loaded = false;
   let loadFailed = false;
   let refreshPromise = null;
+  let cardListRevision;
   let successfulReadGeneration = 0;
   let legacyRecovery = null;
   let editorContext = null;
@@ -195,35 +196,73 @@
     return refreshPromise;
   }
 
+  function updateThumbnail(thumbnail, photo) {
+    const current = thumbnail.querySelector("img");
+    if (current?.getAttribute("src") === photo?.src) return;
+    current?.remove();
+    thumbnail.classList.remove("has-photo");
+    if (!photo) return;
+
+    const img = new Image();
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("load", () => thumbnail.classList.add("has-photo"), { once: true });
+    img.addEventListener("error", () => {
+      // Retry a transient failure once. Keep the sprig if the photo stays unavailable.
+      setTimeout(() => {
+        if (img.isConnected && navigator.onLine) img.src = photo.src;
+      }, 1200);
+    }, { once: true });
+    thumbnail.append(img);
+    img.src = photo.src;
+  }
+
+  function syncRecipeCards(list, all) {
+    const previous = new Map(Array.from(list.children, card => [card.dataset.id, card]));
+    let position = list.firstElementChild;
+    for (const recipe of all) {
+      let card = previous.get(recipe.id);
+      if (!card) {
+        card = el("a", "recipe-card");
+        card.dataset.id = recipe.id;
+        card.href = "#recipe/" + encodeURIComponent(recipe.id);
+        const thumbnail = el("span", "card-image");
+        thumbnail.setAttribute("aria-hidden", "true");
+        thumbnail.append(icon("sprig"));
+        const copy = el("div", "card-copy");
+        copy.append(el("h3", "card-title"), el("div", "card-meta"));
+        const arrow = icon("right");
+        arrow.classList.add("card-arrow");
+        card.append(thumbnail, copy, arrow);
+      }
+      previous.delete(recipe.id);
+      updateThumbnail(card.querySelector(".card-image"), recipe.photo);
+      card.querySelector(".card-title").textContent = recipe.title;
+      const meta = card.querySelector(".card-meta");
+      meta.replaceChildren();
+      if (recipe.servings) meta.append(el("span", "card-servings", "Serves " + recipe.servings));
+      for (const tag of recipe.tags.slice(0, 2)) meta.append(el("span", "card-tag", tag));
+
+      if (card !== position) list.insertBefore(card, position);
+      position = card.nextElementSibling;
+    }
+    for (const obsolete of previous.values()) obsolete.remove();
+  }
+
   function renderHome() {
     const all = recipes();
     const query = $("search").value;
     const matches = M.filterRecipes(all, query);
     $("clear-search").hidden = !query;
     $("recipe-count").textContent = !loaded && !all.length ? (loadFailed ? "Unavailable" : "Loading…") : query.trim() ? `${matches.length} of ${all.length}` : `${all.length} recipe${all.length === 1 ? "" : "s"}`;
-    $("recipe-list").replaceChildren(...matches.map(recipe => {
-      const link = el("a", "recipe-card");
-      link.href = "#recipe/" + encodeURIComponent(recipe.id);
-      const thumbnail = el("span", "card-image");
-      thumbnail.setAttribute("aria-hidden", "true");
-      thumbnail.append(icon("sprig"));
-      if (recipe.photo) {
-        const img = new Image();
-        img.alt = "";
-        img.loading = "lazy";
-        img.addEventListener("load", () => thumbnail.replaceChildren(img), { once: true });
-        img.src = recipe.photo.src;
-      }
-      const copy = el("div", "card-copy");
-      const meta = el("div", "card-meta");
-      if (recipe.servings) meta.append(el("span", "card-servings", "Serves " + recipe.servings));
-      for (const tag of recipe.tags.slice(0, 2)) meta.append(el("span", "card-tag", tag));
-      copy.append(el("h3", "card-title", recipe.title), meta);
-      const arrow = icon("right");
-      arrow.classList.add("card-arrow");
-      link.append(thumbnail, copy, arrow);
-      return link;
-    }));
+    const list = $("recipe-list");
+    if (cardListRevision !== catalogue.revision) {
+      syncRecipeCards(list, all);
+      cardListRevision = catalogue.revision;
+    }
+    const matchingIds = new Set(matches.map(recipe => recipe.id));
+    for (const card of list.children) card.hidden = !matchingIds.has(card.dataset.id);
     $("empty-state").hidden = !!matches.length;
     $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
   }
@@ -773,7 +812,12 @@
   window.addEventListener("beforeunload", event => {
     if (editorContext?.dirty || editorContext?.saving || menuBusy) { event.preventDefault(); event.returnValue = ""; }
   });
-  window.addEventListener("online", () => { void refreshCatalogue(); });
+  window.addEventListener("online", () => {
+    for (const img of $("recipe-list").querySelectorAll("img")) {
+      if (img.complete && !img.naturalWidth) img.src = img.getAttribute("src");
+    }
+    void refreshCatalogue();
+  });
   window.addEventListener("offline", () => {
     loadFailed = true;
     message("connection-status", "You’re offline. Reconnect to load the cookbook and save changes.");
