@@ -2,17 +2,19 @@ import { ApiError, logMetadata } from "./shared/http.mjs";
 import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
 import { scanGame } from "./tasks/kart-klub.mjs";
 import { normalizeShoppingList } from "./tasks/family-table.mjs";
+import { parseRecipe } from "./tasks/recipe-parse.mjs";
 
 const origin = "https://fathern8092.github.io";
 const capabilities = Object.freeze([
-  "sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list"
+  "sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list", "recipes.parse"
 ]);
 const routes = Object.freeze({
   "/scan": { task: "sleevenote.scan", run: scanSleeve },
   "/album-match": { task: "sleevenote.album-match", run: albumMatch },
   "/game-scan": { task: "kart-klub.scan", run: scanGame },
   "/game-scan/terra": { task: "kart-klub.scan", run: scanGame },
-  "/shopping-list/normalize": { task: "recipes.shopping-list", run: normalizeShoppingList }
+  "/shopping-list/normalize": { task: "recipes.shopping-list", run: normalizeShoppingList },
+  "/recipes/parse": { task: "recipes.parse", run: parseRecipe }
 });
 
 export default {

@@ -29,12 +29,23 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `POST /album-match` | `tasks/sleevenote.mjs` | Separate `plan`, `choose`, `taste` and `about` stages, with the existing schemas and cited research. |
 | `POST /game-scan` and `/game-scan/terra` | `tasks/kart-klub.mjs` | Terra game identification with optional console constraint. Both paths use the same task. |
 | `POST /shopping-list/normalize` | `tasks/family-table.mjs` | Bounded ingredient grouping and shopping categories in one model call. The browser computes quantities and retains its basic list on failure. |
+| `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
 
 All task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
 
 Family Table's response groups contain `name`, `sourceIds` and `category`. Supported categories, in shopping order, are `produce`, `meat`, `dairy`, `bread_eggs`, `cupboard`, `alcohol`, `frozen`. The server validates every category and returns groups sorted by that fixed order, then their earliest input source. The model uses original ingredient text to distinguish fresh, dried, canned and frozen forms; frozen takes precedence over the underlying food type. Category metadata cannot change quantities, ingredient names or source coverage. Optional, alternative and unparsed ingredient lines retain the existing singleton rules. Older app versions can ignore the added field and still receive the ordered groups.
 
-`task-models.mjs` keeps each task's settings independent. The refactor retains existing model choices: Terra for sleeve identification, research and taste verdicts; 4.1 mini for album-search planning; Sol for album-candidate comparison; Terra with medium reasoning and an 80-second timeout for game identification; Luna with no reasoning for shopping normalization. Model lifecycle changes should be deliberate task changes with regression checks, rather than a global model replacement.
+`task-models.mjs` keeps each task's settings independent. The refactor retains existing model choices: Terra for sleeve identification, research and taste verdicts; 4.1 mini for album-search planning; Sol for album-candidate comparison; Terra with medium reasoning and an 80-second timeout for game identification; Luna with no reasoning for shopping normalization. Recipe parsing has its own Luna configuration: no reasoning, at most 10,000 output tokens and a 45-second provider deadline. Model lifecycle changes should be deliberate task changes with regression checks, rather than a global model replacement.
+
+### Recipe draft contract
+
+`POST /recipes/parse` accepts exactly `{ "text": "pasted recipe text" }`, up to 30,000 characters within a streamed 128 KiB JSON request. It advertises capability `recipes.parse`. The server selects the model; browser-supplied model names, tools and other request fields are rejected. There is no URL-import or image-reading mode in this task.
+
+The response is `{ "recipe": { "title", "servings", "tags", "ingredients", "steps", "notes" }, "warnings": [] }`. Ingredient groups contain a `title` and `items` array. The draft has no ID, timestamp or photo; the app supplies those when the user explicitly saves to the existing shared cookbook. This service does not write or store recipes.
+
+Source text is treated as untrusted data. The prompt preserves supplied quantities, fractions, ranges, temperatures, timings, optional choices, group headings and method order. Missing values remain empty for the user to fill in. It does not infer dietary tags, add ingredients mentioned only in a method, invent missing amounts, or silently merge several recipes. Ambiguities and missing content appear in review warnings. A human check is still required: structural validation cannot prove that a model copied every detail correctly.
+
+Validation limits are 240 characters for the title or ingredient-group heading, 100 for servings, 12 tags of 40 characters, 40 groups with at most 100 ingredient lines each and 300 lines total (500 characters per line), 100 steps of 2,000 characters, 8,000 characters of notes, and 8 warnings of 300 characters. Empty title/servings/ingredients/steps are permitted in a draft. Existing groups and list entries cannot be empty. Unexpected fields, invalid text, truncation, refusals, malformed output and provider responses over 512 KiB are rejected. Failed calls are not automatically retried; the browser retains the pasted text for retry or manual entry.
 
 ## Shared transport and limits
 
@@ -56,4 +67,4 @@ Speech-to-text and text-to-speech can be added later as separate task modules wi
 
 ## Migration validation
 
-The 6 December 2026 migration passes 22 focused Node tests across all capabilities: authentication and legacy routes, public runtime health, per-task model settings, input/output bounds, schema rejection, safe errors, Discogs matching and fallback, cited album research, shopping grouping, and the optional rate-limit contract. Provider responses are mocked; these tests do not perform paid OpenAI calls or establish live model/billing access. Deployment and live service verification are separate release steps.
+The focused Node suites cover authentication and legacy routes, public runtime health, per-task model settings, input/output bounds, schema rejection, safe errors, Discogs matching and fallback, cited album research, shopping grouping, recipe-draft parsing and the optional rate-limit contract. Provider responses are mocked; these tests do not perform paid OpenAI calls or establish live model/billing access. Deployment and live service verification are separate release steps.
