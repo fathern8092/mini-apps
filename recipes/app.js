@@ -17,6 +17,7 @@
   let editorContext = null;
   let menuBusy = false;
   let shoppingUI;
+  let homeSelection;
   let createUI;
   let toastTimer;
   const sectionStates = new Map();
@@ -263,6 +264,7 @@
     }
     const matchingIds = new Set(matches.map(recipe => recipe.id));
     for (const card of list.children) card.hidden = !matchingIds.has(card.dataset.id);
+    homeSelection?.refresh();
     $("empty-state").hidden = !!matches.length;
     $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
   }
@@ -828,6 +830,7 @@
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
   shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy });
+  if (shoppingUI) homeSelection = window.RecipeHomeSelection?.init(shoppingUI, toast);
   createUI = window.RecipeCreateUI?.create({
     preparePhoto,
     saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),

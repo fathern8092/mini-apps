@@ -35,7 +35,9 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 ## Shopping lists
 
-Choose **Shopping list** beside the recipe count, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
+On the homepage, hold a recipe or tap **Select**, choose up to 20 recipes, then tap **Make shopping list**. Search keeps your selections. Cancel or Back exits selection. Replacing an edited list asks for confirmation.
+
+You can also choose **Shopping list** beside the recipe count, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
 The list combines matching ingredient names and adds compatible quantities immediately. Shopping lines use the ingredient first and the quantity afterwards. Use `x` only for whole-item counts, such as `Onions x4`; fractions and measured quantities read `Cucumber ½`, `Feta 200 g`, `Garlic 2 cloves` or `Tomatoes 2 tins (400 g each)`. Fractions and quantity ranges are retained, and g/kg, ml/l and oz/lb are converted within their own measurement families. Common spelling variants and synonyms are recognized. Different pack sizes, teaspoons versus tablespoons, and mass versus counts remain explicit rather than being converted by guesswork. Fresh, dried and canned forms, named varieties, sizes, alternatives and optional ingredients remain distinguishable. When no amount is supplied, show just the ingredient without an amount placeholder or missing-quantity warning. An actual supplied amount that cannot be parsed stays visible with a specific explanation. Each generated row has an information control showing its exact original recipe lines.
 

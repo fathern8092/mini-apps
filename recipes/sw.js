@@ -1,11 +1,11 @@
 "use strict";
 
 // Only the application shell is cached. Recipes and saves always use the server.
-const CACHE_NAME = "family-table-v13";
+const CACHE_NAME = "family-table-v14";
 const CACHE_PREFIX = "family-table-";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./model.js", "./app.js", "../shared/connection.js",
+  "./", "./index.html", "./style.css", "./model.js", "./home-selection.js", "./app.js", "../shared/connection.js",
   "./shopping.css", "./shopping.js", "./shopping-ai.js", "./shopping-ui.js",
   "./create.css", "./create-ai.js", "./create-save.js", "./create-ui.js",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",

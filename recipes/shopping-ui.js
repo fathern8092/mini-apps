@@ -277,25 +277,35 @@
       }
     }
 
+    function buildList(ids) {
+      const recipes = availableRecipes().filter(recipe => ids.has(recipe.id));
+      if (!ready() || !recipes.length || recipes.length !== ids.size || ids.size > MAX_RECIPES) {
+        throw new Error("Choose up to " + MAX_RECIPES + " available recipes.");
+      }
+      // Finish the new list before replacing any edits or stopping a previous request.
+      const snapshot = JSON.parse(JSON.stringify(recipes));
+      const list = root.RecipeShopping.buildForShopping(snapshot);
+      cancelMatching();
+      selected.clear();
+      for (const recipe of recipes) selected.add(recipe.id);
+      selectedRecipes = snapshot;
+      acceptList(list);
+      hasManualChanges = false;
+      aiStatus = "basic";
+      aiMessage = "";
+      renderResult();
+      setPhase("result");
+      if (!dialog.open) dialog.showModal();
+      $("shopping-change-recipes").focus({ preventScroll: true });
+      if (eligibleSourceCount && aiAvailable()) void refine();
+    }
+
     function build() {
       say("shopping-picker-error", "");
-      const recipes = availableRecipes().filter(recipe => selected.has(recipe.id));
-      if (!recipes.length) return;
-      cancelMatching();
       try {
-        const snapshot = JSON.parse(JSON.stringify(recipes));
-        const list = root.RecipeShopping.buildForShopping(snapshot);
-        selectedRecipes = snapshot;
-        acceptList(list);
-        hasManualChanges = false;
-        aiStatus = "basic";
-        aiMessage = "";
-        renderResult();
-        setPhase("result");
-        $("shopping-change-recipes").focus({ preventScroll: true });
-        if (eligibleSourceCount && aiAvailable()) void refine();
+        buildList(selected);
       } catch (error) {
-        say("shopping-picker-error", error?.message || "This list could not be created. Choose your recipes again.");
+        say("shopping-picker-error", error.message || "This list could not be created. Choose your recipes again.");
       }
     }
 
@@ -431,7 +441,7 @@
       refresh();
     });
     refresh();
-    return { refresh, open };
+    return { refresh, open, buildList, hasEditedList: () => hasManualChanges, maxRecipes: MAX_RECIPES };
   }
 
   root.RecipeShoppingUI = { init };

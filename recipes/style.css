@@ -58,6 +58,19 @@ h1{font-size:1.4rem;letter-spacing:-.025em}
 .card-image.has-photo img{opacity:1}
 .card-image.has-photo svg{visibility:hidden}
 .card-image svg{width:30px;height:30px;stroke-width:1.5}
+#selection-bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;min-height:66px;padding:8px 0;background:var(--paper);border-bottom:1px solid var(--line)}
+#selection-count{flex:1;font-size:.88rem;font-weight:650}
+#build-selection{max-width:48%}
+.selecting-recipes .app-header,.selecting-recipes #add-recipe{display:none}
+.selecting-recipes #open-shopping,.selecting-recipes #start-selection{visibility:hidden}
+.recipe-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.recipe-card img{-webkit-user-drag:none}
+.recipe-card[role="checkbox"]{grid-template-columns:auto minmax(0,1fr) 24px;cursor:pointer}
+.recipe-card[role="checkbox"] .card-arrow{display:none}
+.recipe-card[role="checkbox"]::after{content:"";width:18px;height:18px;box-sizing:border-box;justify-self:center;border:2px solid var(--muted);border-radius:4px}
+.recipe-card[aria-checked="true"]{background:var(--cobalt-soft)}
+.recipe-card[aria-checked="true"]::after{content:"✓";color:white;background:var(--cobalt);border-color:var(--cobalt);font:bold 14px/15px system-ui;text-align:center}
+.recipe-card[aria-disabled="true"]{cursor:default}
 .card-copy{min-width:0}
 .card-title{font-size:1.04rem;line-height:1.27;font-weight:720;letter-spacing:-.025em;margin:0 0 7px}
 .card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 6px;font-size:.74rem;line-height:1.3;color:#454c56}
