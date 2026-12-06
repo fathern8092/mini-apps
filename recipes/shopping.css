@@ -27,6 +27,9 @@
 .shopping-matching-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .shopping-matching-actions:has(>:not([hidden])){margin-top:3px}
 .shopping-matching-actions .text-button{min-height:44px;font-size:.77rem;padding-left:0;padding-right:10px}
+.shopping-ai-button{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:3px;padding:9px 16px;border-radius:9px;color:#fff;background:linear-gradient(110deg,#245cc6,#5144b6 56%,#7340a7);font-size:.86rem;font-weight:700}
+.shopping-ai-button:hover{filter:brightness(1.08)}
+.shopping-ai-button svg{width:18px;height:18px;fill:currentColor;stroke:none}
 .shopping-warnings{border-left:3px solid #d7a342;background:#fff9ed;padding:0 10px;border-radius:0 6px 6px 0;margin:10px 0}
 .shopping-warnings summary{min-height:44px;padding:11px 0;font-size:.8rem;font-weight:650;cursor:pointer;color:#795518}
 .shopping-warnings ul{padding-left:18px;margin:0 0 10px;font-size:.8rem;color:#684d1c;line-height:1.5}

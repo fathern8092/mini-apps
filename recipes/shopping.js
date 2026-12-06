@@ -389,7 +389,9 @@
       if (!proposal || typeof proposal !== "object" || typeof proposal.sourceId !== "string" || !byId.has(proposal.sourceId) || seen.has(proposal.sourceId)) throw new Error("The ingredient cleanup duplicated or changed an ingredient.");
       seen.add(proposal.sourceId);
       if (typeof proposal.text !== "string" || !proposal.text.trim() || proposal.text.length > 400 || /[\u0000-\u001f<>]/.test(proposal.text)) throw new Error("The ingredient cleanup contained invalid shopping wording.");
-      const source = byId.get(proposal.sourceId), parsed = parseIngredient(proposal.text), problem = cleanupProblem(source, proposal.text, parsed);
+      const source = byId.get(proposal.sourceId);
+      const parsed = source.recipeId ? parseIngredient(proposal.text) : parseShoppingEdit(proposal.text);
+      const problem = cleanupProblem(source, proposal.text, parsed);
       if (problem) { warnings.push(sourceLabel(source) + ": the suggested cleanup was not used because " + problem + "; the original wording was kept."); continue; }
       if (clean(proposal.text) === clean(source.text)) continue;
       byId.set(source.id, { ...source, ...parsed, text: source.text, originalText: source.originalText, shoppingText: parsed.shoppingText || clean(proposal.text), cleaned: true });
@@ -542,7 +544,12 @@
   }
 
   function build(recipes, plan, options = {}) {
-    const prepared = options.omitStaples ? prepareForShopping(recipes) : prepare(recipes), warnings = [], diagnostics = {};
+    const prepared = options.omitStaples ? prepareForShopping(recipes) : prepare(recipes);
+    return buildPrepared(prepared, plan, options);
+  }
+
+  function buildPrepared(prepared, plan, options) {
+    const warnings = [], diagnostics = {};
     if (!prepared.sources.length) return { items: [], warnings: [], recipeTitles: prepared.recipeTitles, sourceCount: 0, omittedSourceCount: prepared.omittedSourceCount || 0, planApplied: false, categoriesApplied: false, aiCategoriesApplied: false, recoveredGroups: false, cleanedCount: 0, uncategorizedCount: 0 };
     let groups = [];
     if (plan !== undefined && plan !== null) {
@@ -610,11 +617,35 @@
     return (options?.title ? options.title + "\n\n" : "") + lines.join("\n");
   }
 
-  function buildForShopping(recipes, plan) {
-    return build(recipes, plan, { recoverUnsafe: true, shoppingOrder: true, omitStaples: true });
+  function parseShoppingEdit(text) {
+    const line = parseIngredient(text);
+    // Keep handwritten amounts such as “a few” or “to taste” on the list.
+    if (line.notes.length) line.opaque = true;
+    return line;
   }
 
-  const api = { prepare, prepareForShopping, build, buildForShopping, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
+  function prepareListCleanup(items) {
+    const sources = [];
+    for (const item of items) {
+      if (item.have) continue;
+      // Generated rows retain exact recipe quantities. A changed or added row
+      // has no recipe sources, so its edited text is authoritative.
+      const lines = item.sources?.length ? item.sources : [parseShoppingEdit(item.text)];
+      for (const line of lines) sources.push({ ...line, id: "s" + (sources.length + 1) });
+    }
+    const recipeTitles = [...new Set(sources.map(line => line.recipeTitle).filter(Boolean))];
+    return { sources, recipeTitles };
+  }
+
+  function buildShoppingItems(prepared, plan) {
+    return buildPrepared(prepared, plan, { recoverUnsafe: true, shoppingOrder: true });
+  }
+
+  function buildForShopping(recipes, plan) {
+    return buildShoppingItems(prepareForShopping(recipes), plan);
+  }
+
+  const api = { prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

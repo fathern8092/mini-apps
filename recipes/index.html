@@ -107,7 +107,17 @@
     </section>
     <section id="shopping-result" aria-label="Your shopping list" hidden>
       <div class="shopping-result-heading"><p id="shopping-recipe-summary"></p><button id="shopping-change-recipes" class="text-button" type="button">Change recipes</button></div>
-      <div id="shopping-matching" class="shopping-matching"><p id="shopping-ai-status" role="status"></p><div class="shopping-matching-actions"><button id="shopping-ai-retry" class="text-button" type="button" hidden>Try AI matching</button><button id="shopping-ai-stop" class="text-button" type="button" hidden>Stop matching</button><a id="shopping-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a></div></div>
+      <div id="shopping-matching" class="shopping-matching">
+        <p id="shopping-ai-status" role="status"></p>
+        <div class="shopping-matching-actions">
+          <button id="shopping-ai-retry" class="shopping-ai-button" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/></svg>
+            AI cleanup
+          </button>
+          <button id="shopping-ai-stop" class="text-button" type="button" hidden>Stop AI</button>
+          <a id="shopping-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a>
+        </div>
+      </div>
       <details id="shopping-warnings" class="shopping-warnings" hidden><summary>Check these ingredients</summary><ul id="shopping-warning-list"></ul></details>
       <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p><button id="shopping-edit" class="text-button" type="button">Edit list</button></div>
       <p class="shopping-help">Tick anything you already have. Only unticked items are copied or shared.</p>

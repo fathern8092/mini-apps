@@ -705,3 +705,29 @@ test("all-staples lists are explicitly empty without claiming AI matching or cat
   assert.deepEqual(recipes, before);
   assert.equal(S.prepare(recipes).sources.length, 4);
 });
+
+test("cleanup uses the current unticked list and keeps source quantities and manual staples", () => {
+  const original = S.buildForShopping([
+    recipe("soup", ["1 onion", "2 carrots", "salt"]),
+    recipe("stew", ["2 onions", "100 g mushrooms"])
+  ]);
+  const rows = original.items.filter(item => !item.text.toLowerCase().includes("mushroom"));
+  rows.find(item => item.text.toLowerCase().includes("carrot")).have = true;
+  rows.push({ text: "5 leeks", sources: [] }, { text: "salt", sources: [] }, { text: "a few bananas", sources: [] });
+  const before = structuredClone(rows);
+  const prepared = S.prepareListCleanup(rows);
+  assert.deepEqual(prepared.sources.map(source => source.text), ["1 onion", "2 onions", "5 leeks", "salt", "a few bananas"]);
+  const [onion, otherOnion, leek, salt, bananas] = prepared.sources;
+  const list = S.buildShoppingItems(prepared, {
+    groups: [[onion, otherOnion], [leek], [bananas], [salt]].map(group => ({
+      name: group[0].name, sourceIds: group.map(source => source.id),
+      category: group[0] === salt ? "cupboard" : "produce", categoryReason: ""
+    })),
+    cleanedSources: []
+  });
+  assert.deepEqual(list.items.map(item => item.quantity), ["3", "5", "", ""]);
+  assert.deepEqual(list.items[0].sources.map(source => source.recipeId), ["soup", "stew"]);
+  assert.equal(list.items[2].text, "a few bananas");
+  assert.equal(list.items[3].text.toLowerCase(), "salt");
+  assert.deepEqual(rows, before);
+});

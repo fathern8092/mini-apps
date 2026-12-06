@@ -17,7 +17,7 @@
     const dialog = $("shopping-dialog");
     const selected = new Set();
     let phase = "picker";
-    let selectedRecipes = [];
+    let recipeCount = 0;
     let items = null;
     let warnings = [];
     let aiWarning = "";
@@ -25,7 +25,6 @@
     let recoveredGroups = false;
     let cleanedCount = 0;
     let uncategorizedCount = 0;
-    let eligibleSourceCount = 0;
     let omittedSourceCount = 0;
     let aiStatus = "basic";
     let aiMessage = "";
@@ -120,9 +119,9 @@
 
     function renderMatching() {
       const connected = aiAvailable();
-      const eligible = eligibleSourceCount > 0;
+      const eligible = remainingItems().length > 0;
       const messages = {
-        basic: connected ? "Basic shopping order applied. Matching names and quantities combined." : "Basic shopping order applied. Connect AI to tidy ingredient wording, match names and refine categories.",
+        basic: connected ? "Tidy and group the ingredients you still need." : "Connect AI to tidy and group the ingredients you still need.",
         busy: "AI is tidying ingredient wording, matching names and checking shopping order… Your list is already usable.",
         done: "Ready. " + (cleanedCount ? "Ingredient wording tidied. " : "") +
           (aiCategoriesApplied ? "Shopping order applied, with frozen items last." : "Basic shopping order applied.") +
@@ -133,8 +132,8 @@
       $("shopping-matching").hidden = !eligible;
       $("shopping-ai-status").textContent = eligible ? messages[aiStatus] || messages.basic : "";
       $("shopping-ai-stop").hidden = !eligible || aiStatus !== "busy";
-      $("shopping-ai-retry").hidden = !eligible || !connected || !items || aiStatus === "busy" || aiStatus === "done" || hasManualChanges;
-      $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI cleanup & matching" : "Try AI cleanup & matching";
+      $("shopping-ai-retry").hidden = !eligible || aiStatus === "busy" || aiStatus === "done";
+      $("shopping-ai-retry").disabled = !connected;
       $("shopping-ai-stop").textContent = "Stop AI";
       $("shopping-connect-ai").hidden = !eligible || connected || aiStatus === "busy";
       $("shopping-matching").setAttribute("aria-busy", String(eligible && aiStatus === "busy"));
@@ -166,7 +165,10 @@
 
     function markManualChange() {
       hasManualChanges = true;
-      cancelMatching("AI stopped to keep your changes. Your list is ready to use.");
+      aiStatus = "basic";
+      aiWarning = "";
+      cancelMatching();
+      renderWarnings();
     }
 
     function renderItems() {
@@ -188,10 +190,10 @@
         li.append(label);
         if (item.sources?.length) {
           const source = element("details", "shopping-source");
-          const recipeCount = new Set(item.sources.map(line => line.recipeId)).size;
+          const recipeCount = new Set(item.sources.map(line => line.recipeId).filter(Boolean)).size;
           const summary = element("summary");
           summary.setAttribute("aria-label", "Ingredient sources for " + item.text);
-          summary.title = "From " + recipeCount + " recipe" + (recipeCount === 1 ? "" : "s");
+          summary.title = recipeCount ? "From " + recipeCount + " recipe" + (recipeCount === 1 ? "" : "s") : "Shopping list edit";
           const info = element("span", "shopping-info-mark", "i");
           info.setAttribute("aria-hidden", "true");
           summary.append(info);
@@ -199,7 +201,7 @@
           const list = element("ul");
           for (const line of item.sources) {
             const row = element("li");
-            row.append(element("strong", "", line.recipeTitle || "Recipe"), document.createTextNode(line.originalText || line.text || ""));
+            row.append(element("strong", "", line.recipeTitle || "Shopping list edit"), document.createTextNode(line.originalText || line.text || ""));
             list.append(row);
           }
           source.append(list);
@@ -219,7 +221,7 @@
     }
 
     function renderResult() {
-      $("shopping-recipe-summary").textContent = "Ingredients from " + selectedRecipes.length + " recipe" + (selectedRecipes.length === 1 ? "" : "s");
+      $("shopping-recipe-summary").textContent = "Ingredients from " + recipeCount + " recipe" + (recipeCount === 1 ? "" : "s");
       renderMatching();
       renderWarnings();
       renderItems();
@@ -233,12 +235,10 @@
       recoveredGroups = list.recoveredGroups === true;
       cleanedCount = Number.isSafeInteger(list.cleanedCount) ? list.cleanedCount : 0;
       uncategorizedCount = Number.isSafeInteger(list.uncategorizedCount) ? list.uncategorizedCount : 0;
-      eligibleSourceCount = Number.isSafeInteger(list.sourceCount) ? list.sourceCount : 0;
-      omittedSourceCount = Number.isSafeInteger(list.omittedSourceCount) ? list.omittedSourceCount : 0;
     }
 
     async function refine() {
-      if (!items || !eligibleSourceCount || !aiAvailable() || hasManualChanges) return;
+      if (phase !== "result" || !dialog.open || !remainingItems().length || !aiAvailable() || aiStatus === "busy" || aiStatus === "done") return;
       cancelMatching();
       const ownGeneration = ++generation;
       const ownController = new AbortController();
@@ -249,20 +249,13 @@
       renderMatching();
       renderWarnings();
       try {
-        const prepared = root.RecipeShopping.prepareForShopping(selectedRecipes);
-        if (!prepared.sources.length) {
-          eligibleSourceCount = 0;
-          omittedSourceCount = prepared.omittedSourceCount || 0;
-          controller = null;
-          aiStatus = "basic";
-          renderResult();
-          return;
-        }
+        const prepared = root.RecipeShopping.prepareListCleanup(items);
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
-        if (ownGeneration !== generation || ownController.signal.aborted || hasManualChanges) return;
-        const list = root.RecipeShopping.buildForShopping(selectedRecipes, plan);
-        if (ownGeneration !== generation) return;
-        acceptList(list);
+        if (ownGeneration !== generation || ownController.signal.aborted) return;
+        const cleaned = root.RecipeShopping.buildShoppingItems(prepared, plan);
+        const checked = items.filter(item => item.have);
+        acceptList(cleaned);
+        items.push(...checked);
         aiStatus = "done";
         controller = null;
         renderResult();
@@ -270,7 +263,7 @@
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         aiStatus = "failed";
         aiWarning = error?.message || "AI cleanup and matching couldn’t finish. Your current list is still available; try again when you’re connected.";
-        aiMessage = "Your list is still usable in basic shopping order. See the details under Check these ingredients.";
+        aiMessage = "Cleanup couldn’t finish. See Check these ingredients for details.";
         controller = null;
         renderMatching();
         renderWarnings();
@@ -283,12 +276,12 @@
         throw new Error("Choose up to " + MAX_RECIPES + " available recipes.");
       }
       // Finish the new list before replacing any edits or stopping a previous request.
-      const snapshot = JSON.parse(JSON.stringify(recipes));
-      const list = root.RecipeShopping.buildForShopping(snapshot);
+      const list = root.RecipeShopping.buildForShopping(recipes);
       cancelMatching();
       selected.clear();
       for (const recipe of recipes) selected.add(recipe.id);
-      selectedRecipes = snapshot;
+      recipeCount = recipes.length;
+      omittedSourceCount = list.omittedSourceCount;
       acceptList(list);
       hasManualChanges = false;
       aiStatus = "basic";
@@ -297,7 +290,6 @@
       setPhase("result");
       if (!dialog.open) dialog.showModal();
       $("shopping-change-recipes").focus({ preventScroll: true });
-      if (eligibleSourceCount && aiAvailable()) void refine();
     }
 
     function build() {
