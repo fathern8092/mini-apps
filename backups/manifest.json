@@ -1,0 +1,17 @@
+{
+  "backupVersion": 1,
+  "capturedAt": "2026-12-06T03:36:13.761Z",
+  "source": {
+    "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
+    "revision": 5,
+    "recipeCount": 1,
+    "catalogueSha256": "de4b3c5972221c898f7314ee92b3a3a4b4e0981cc9785834b624deb2ae86df0e"
+  },
+  "cookbook": {
+    "path": "cookbook.json",
+    "sha256": "2c5211722dbb8fc7bd431177fd611179ce7ffaed26af6816a8584f3fa105c6a2",
+    "bytes": 3277
+  },
+  "photos": [],
+  "contentDigest": "8fca6c10959ab69dcafb1de0661bf40cea00223b1ca98ea4f58f2fd475b11c6a"
+}
