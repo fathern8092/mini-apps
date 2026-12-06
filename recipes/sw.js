@@ -1,12 +1,13 @@
 "use strict";
 
 // Only the application shell is cached. Recipes and saves always use the server.
-const CACHE_NAME = "family-table-v3";
+const CACHE_NAME = "family-table-v4";
 const CACHE_PREFIX = "family-table-";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./", "./index.html", "./style.css", "./model.js", "./app.js",
-  "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"
+  "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",
+  "./icon-maskable-512.png?v=tomato-1"
 ].map(path => new URL(path, SCOPE).href);
 const SHELL_URLS = new Set(SHELL);
 
@@ -64,7 +65,7 @@ self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== SCOPE.origin) return;
-  const key = url.origin + url.pathname;
+  const key = SHELL_URLS.has(url.href) ? url.href : url.origin + url.pathname;
   // The allowlist deliberately excludes recipe JSON, photos and every API URL.
   if (SHELL_URLS.has(key)) event.respondWith(shellResponse(event.request, key));
 });

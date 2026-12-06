@@ -28,7 +28,7 @@ h1{font-size:1.4rem;letter-spacing:-.025em}
 .app-header{display:flex;align-items:center;gap:8px;min-height:66px;padding:10px 0 9px;border-bottom:1px solid var(--line)}
 .brand{display:inline-flex;align-items:center;gap:9px;min-width:0;min-height:44px;margin-right:auto;text-decoration:none;font-weight:760;font-size:1.25rem;letter-spacing:-.035em}
 .brand span{min-width:0;overflow-wrap:anywhere}
-.brand img{width:29px;height:29px;object-fit:contain;flex-shrink:0}
+.brand img{width:29px;height:29px;object-fit:contain;flex-shrink:0;border-radius:7px}
 .app-header.has-back .brand img{display:none}
 .brand-mark{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;flex-shrink:0}
 .brand-mark svg{width:29px;height:29px}

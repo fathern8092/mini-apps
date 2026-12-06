@@ -6,7 +6,9 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
 ## Design
 
-The current design is a compact white recipe index with charcoal sans-serif headings, small thumbnails, a wide shallow photo when available, and flat Ingredients, Steps and Notes accordions. Blue is the main action colour; small coral badges and lightly tinted section markers add colour without filling the page. Keep decorative spacing small while retaining comfortable touch targets. The blue-fork and coral-knife icon is the app's home-screen mark; illustrative recipes and photos in design mockups are not cookbook content.
+The current design is a compact white recipe index with charcoal sans-serif headings, small thumbnails, a wide shallow photo when available, and flat Ingredients, Steps and Notes accordions. Blue is the main action colour; small coral badges and lightly tinted section markers add colour without filling the page. Keep decorative spacing small while retaining comfortable touch targets. The app's mark is a vermilion tomato with forest-green leaves on buttery yellow, in a simple cut-paper style. Illustrative recipes and photos in design mockups are not cookbook content.
+
+The standard tomato icons are `icon-192.png` and `icon-512.png`; `icon-maskable-512.png` adds space around the same artwork for Android icon masks. Keep their versioned URLs aligned in the manifest, page and service-worker shell list. Icon updates must preserve the app's manifest ID, start URL and scope.
 
 ## Shared cookbook
 
