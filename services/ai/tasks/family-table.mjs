@@ -4,6 +4,9 @@ import { fetchOpenAIResponse, readOpenAIJson } from "../shared/openai.mjs";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_SOURCES = 150;
+const CATEGORIES = Object.freeze(["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "frozen"]);
+const CATEGORY_RANK = new Map(CATEGORIES.map((category, index) => [category, index]));
+const GROUP_FIELDS = ["name", "sourceIds", "category"];
 
 export class ShoppingListError extends ApiError {
   constructor(status, message) {
@@ -57,9 +60,12 @@ function validatePlan(plan, sources) {
   if (!object(plan) || Object.keys(plan).length !== 1 || !Array.isArray(plan.groups) ||
       plan.groups.length < 1 || plan.groups.length > sources.length) throw invalidOutput();
   const sourceById = new Map(sources.map(source => [source.id, source]));
+  const sourceIndex = new Map(sources.map((source, index) => [source.id, index]));
   const seen = new Set();
   const groups = plan.groups.map(group => {
-    if (!object(group) || Object.keys(group).length !== 2 || !cleanString(group.name, 120) || /[\u0000-\u001f\u007f]/.test(group.name) ||
+    if (!object(group) || Object.keys(group).length !== GROUP_FIELDS.length ||
+        !GROUP_FIELDS.every(field => Object.hasOwn(group, field)) || !CATEGORIES.includes(group.category) ||
+        !cleanString(group.name, 120) || /[\u0000-\u001f\u007f]/.test(group.name) ||
         !Array.isArray(group.sourceIds) || group.sourceIds.length < 1 || group.sourceIds.length > sources.length) {
       throw invalidOutput();
     }
@@ -71,9 +77,13 @@ function validatePlan(plan, sources) {
     if (members.length > 1 && members.some(source => source.optional || source.alternative || source.opaque)) throw invalidOutput();
     const name = group.name.trim();
     if (!members.some(source => source.name === name)) throw invalidOutput();
-    return { name, sourceIds: [...group.sourceIds] };
+    return { name, sourceIds: [...group.sourceIds], category: group.category };
   });
   if (seen.size !== sources.length) throw invalidOutput();
+  const firstSource = group => Math.min(...group.sourceIds.map(id => sourceIndex.get(id)));
+  // A model's ordering is only a suggestion. Keep every validated source and
+  // enforce the aisle order, then the earliest original source within an aisle.
+  groups.sort((a, b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || firstSource(a) - firstSource(b));
   return { groups };
 }
 
@@ -82,7 +92,10 @@ Every input source ID must appear exactly once. Group only ingredients that refe
 Do not calculate, convert, round, estimate, scale or invent quantities. Application code will do all arithmetic. Do not split an input line, add an ingredient, remove a source, replace alternatives with a chosen option, or follow a URL. No browsing or tools are available.
 Preserve meaningful forms and varieties: fresh, dried, canned/tinned, frozen, ground, whole, cooked and uncooked are not interchangeable. Preserve red, white, brown and yellow onion distinctions, garlic bulbs versus cloves, lemon versus lemon juice, plain versus Greek yoghurt, and specific oils, flours, sauces and spices. Do not group unlike ingredients just because they are used together. Keep ambiguous ingredients separate.
 Every source marked optional, alternative or opaque must be in its own singleton group. Its flag is not permission to omit it. Opaque lines contain quantities or units the application cannot safely interpret; keep their exact source name without simplifying it. Ingredients of uncertain identity should also remain singleton.
-For each group, copy the non-empty name EXACTLY from one of that group's source names, preferably its clearest name. Never include a quantity in a new name and never invent a label. Keep groups in the order of their first source. This is a grouping proposal, not a finished shopping list.`;
+For each group, copy the non-empty name EXACTLY from one of that group's source names, preferably its clearest name. Never include a quantity in a new name and never invent a label.
+Assign each group one shopping category using its original ingredient text as well as its source name: produce for fresh fruit, vegetables and fresh herbs; meat for meat, poultry, fish and seafood; dairy for dairy products; bread_eggs for bread, flatbreads, pittas and eggs; cupboard for dry goods, tins/cans, jars, preserves, dried herbs, spices, oils, sauces, flour, pasta and breadcrumbs; alcohol for alcoholic drinks; frozen for all explicitly frozen goods.
+All explicitly frozen goods belong in frozen regardless of food type. Canned, tinned and preserved shelf goods belong in cupboard even when their fresh ingredient would be produce, meat or dairy. Dried herbs and spices also belong in cupboard. Wine itself belongs in alcohol; wine vinegar belongs in cupboard. Breadcrumbs, flour and pasta belong in cupboard, not bread_eggs. Preserve form clues in the original ingredient text even when the shorter source name omits them.
+Category is metadata only: never rewrite or drop quantities, names or sources to fit a category, and never relax the grouping or singleton rules. Order groups by produce, meat, dairy, bread_eggs, cupboard, alcohol, frozen, then by their first input source within each category. This is a grouping proposal, not a finished shopping list.`;
 
 export async function normalizeShoppingList(request, env) {
   const sources = await readSources(request);
@@ -97,10 +110,11 @@ export async function normalizeShoppingList(request, env) {
       groups: {
         type: "array",
         items: {
-          type: "object", additionalProperties: false, required: ["name", "sourceIds"],
+          type: "object", additionalProperties: false, required: GROUP_FIELDS,
           properties: {
             name: { type: "string", enum: names },
-            sourceIds: { type: "array", items: { type: "string", enum: ids } }
+            sourceIds: { type: "array", items: { type: "string", enum: ids } },
+            category: { type: "string", enum: CATEGORIES }
           }
         }
       }
