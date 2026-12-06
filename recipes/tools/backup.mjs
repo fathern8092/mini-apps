@@ -193,6 +193,7 @@ export async function snapshot({ outputDir, previousDir, api = DEFAULT_API, fetc
   const previousPath = previousDir ? path.resolve(previousDir) : output;
   check(previousPath === output || (!previousPath.startsWith(output + path.sep) && !output.startsWith(previousPath + path.sep)), "The previous snapshot and staging directory must not contain each other.");
   const previous = await previousSnapshot(previousPath);
+  if (previousDir) check(previous, "The explicitly supplied previous backup is missing or empty. Restore that baseline before running the scheduled backup.");
   if (previousPath !== output && await directoryExists(output)) {
     check((await fs.readdir(output)).length === 0, "The staging output directory must be empty.");
   }

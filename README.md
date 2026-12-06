@@ -46,7 +46,7 @@ After extracting the backup ZIP, install Node.js 24 or newer if it is not alread
 node recipes/tools/backup.mjs restore --input backups --output restored
 ```
 
-This verifies the snapshot and writes one or more files such as `restored/import-001.json`. Import them one at a time using the destination app's **Recipe options → Import recipes** command. The files contain the actual photo bytes and are divided to fit the API's request-size limit. The tool does not contact or modify a live service. If verification fails, stop and use a different verified backup rather than bypassing the check.
+This verifies the snapshot and writes one or more files such as `restored/import-001.json`. Use a new or empty output folder. Import the files one at a time using the destination app's **Recipe options → Import recipes** command. The files contain the actual photo bytes and are divided to fit the API's request-size limit. The tool does not contact or modify a live service. If verification fails, stop and use a different verified backup rather than bypassing the check.
 
 To capture an additional backup manually from the current service, use the tooling in the main branch:
 
@@ -60,6 +60,8 @@ The live app's import merges the supplied IDs and replaces matching recipes. **I
 
 The backup supports uploaded photos served by the current Family Table service and image files hosted beside the GitHub Pages app, including relative app image paths. It rechecks the allowed origin and path after redirects. An imported photo from another website causes the backup to fail safely: upload that image through the app, or deliberately extend and review the backup tool's allowed sources before relying on it. It never quietly omits an unsupported photo.
 
-The backup preserves the original image files. If a future photo is larger than the app's import limits, keep the original file and upload it to the replacement host or deliberately make a smaller copy for the app. Do not silently discard the photo or substitute an inaccessible link.
+The backup preserves the original image files. Recovery must fit three separate API limits: 1,000,000 characters for an embedded photo source, 1,500,000 UTF-8 bytes for one normalized recipe, and 8,000,000 bytes for a complete import request. The tool splits requests below the last limit. A recipe that fitted online with a short photo URL can still exceed the individual recipe limit when the photo bytes are embedded for recovery. If either photo or recipe limit is exceeded, recovery stops before creating import files and leaves the backup intact.
+
+For a combined recipe-and-photo size failure, make a separate working copy of the affected recipe with `photo` set to `null`, import its text, then add the archived image through **Edit details → Choose a photo**. Alternatively, host the preserved image on the replacement host and use its HTTPS address. If the image itself exceeds the upload limit, retain the original and deliberately create a smaller copy or host the original separately. Make these adjustments in working copies; keep the downloaded backup and its checksums unchanged.
 
 The frontend source and the service handlers/schema are versioned in the main repository. The current service was deployed through ChatGPT Sites; moving the editable app elsewhere requires deploying an equivalent backend and updating the frontend's API address. The backup protects the content and images; it does not automatically replace a failed hosting service.
