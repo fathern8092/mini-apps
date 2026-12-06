@@ -1,18 +1,45 @@
 {
   "backupVersion": 1,
-  "capturedAt": "2026-12-06T03:40:33.653Z",
+  "capturedAt": "2026-12-06T11:26:58.266Z",
   "source": {
     "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
-    "revision": 5,
-    "recipeCount": 1,
-    "catalogueSha256": "de4b3c5972221c898f7314ee92b3a3a4b4e0981cc9785834b624deb2ae86df0e",
-    "toolCommit": "72dedbbd448bb7f7d80ffc0e7a5e952159354fb0"
+    "revision": 10,
+    "recipeCount": 3,
+    "catalogueSha256": "85e8cd66621edd7e65fed8336cf975f98bfbe3beb88a8c6c97c15544828bf30f",
+    "toolCommit": "5f39d1b7daa1bd33252e8af0bae50bbb83bc54d5"
   },
   "cookbook": {
     "path": "cookbook.json",
-    "sha256": "7f9920b5bfa44b6a535ed9cac658ce29725eb326f131aabbb509b98de7daec1a",
-    "bytes": 2627
+    "sha256": "1d681f145ac660d4fb7f822d0a10d03c6e768123d9355a350c79bb6354700295",
+    "bytes": 7500
   },
-  "photos": [],
-  "contentDigest": "dd0e6c0c705b7383bef398a657589bc501a393b1bdca3ee6f278cf9582219a08"
+  "photos": [
+    {
+      "path": "photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp",
+      "sha256": "26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86",
+      "bytes": 124554,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "adams-tomato-soup",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa.webp",
+      "sha256": "6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa",
+      "bytes": 365450,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-52368a91-7ff9-4977-b41a-ed47fbb78a92",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa.webp"
+        }
+      ]
+    }
+  ],
+  "contentDigest": "e86988850ece08135d05e9157c8fbcaeeba67acaed29d1790db577367e73e420"
 }
