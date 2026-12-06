@@ -185,10 +185,10 @@
       try {
         safe = /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(src) ||
           (() => { const url = new URL(src); return url.protocol === "https:" && !url.username && !url.password && !/[\u0000-\u001f\u007f]/.test(src); })();
-      } catch { /* Incomplete addresses remain editable without being loaded. */ }
+      } catch { /* Invalid photo sources are never loaded. */ }
       preview.hidden = !safe;
       if (safe) {
-        preview.alt = $("create-photo-alt").value || "Recipe photo preview";
+        preview.alt = $("create-title").value.trim() || "Recipe photo preview";
         preview.src = src;
       } else preview.removeAttribute("src");
       $("create-photo-remove").hidden = !src && !$("create-photo-file").value;
@@ -295,8 +295,7 @@
       try {
         const prepared = await options.preparePhoto(file);
         if (requestGeneration !== photoGeneration) return;
-        photo = { src: prepared.src, alt: $("create-photo-alt").value };
-        $("create-photo-url").value = "";
+        photo = { src: prepared.src, alt: "" };
         markEdited();
         showPhoto();
         say("create-photo-status", "Photo ready. It will be saved when you add the recipe.");
@@ -323,7 +322,7 @@
         id: draftId(), title: $("create-title").value, servings: $("create-servings").value,
         tags: $("create-tags").value.split(",").map(tag => tag.trim()).filter(Boolean),
         ingredients, steps, notes: $("create-notes").value,
-        photo: photo ? { src: photo.src, alt: $("create-photo-alt").value } : null
+        photo: photo ? { src: photo.src, alt: "" } : null
       });
     }
 
@@ -379,28 +378,16 @@
     $("create-form").addEventListener("input", markEdited);
     $("create-form").addEventListener("submit", save);
     $("create-photo-file").addEventListener("change", choosePhoto);
-    $("create-photo-url").addEventListener("input", () => {
-      photoGeneration++;
-      photoBusy = false;
-      $("create-photo-file").value = "";
-      const src = $("create-photo-url").value.trim();
-      photo = src ? { src, alt: $("create-photo-alt").value } : null;
-      say("create-photo-status", "");
-      showPhoto();
-      updateAvailability();
-    });
-    $("create-photo-alt").addEventListener("input", showPhoto);
+    $("create-title").addEventListener("input", showPhoto);
     $("create-photo-preview").addEventListener("error", () => {
       $("create-photo-preview").hidden = true;
-      say("create-photo-status", "This photo could not be previewed. Check its address or choose a photo file.");
+      say("create-photo-status", "This photo could not be previewed. Try choosing another photo file.");
     });
     $("create-photo-remove").addEventListener("click", () => {
       photoGeneration++;
       photo = null;
       photoBusy = false;
-      $("create-photo-url").value = "";
       $("create-photo-file").value = "";
-      $("create-photo-alt").value = "";
       say("create-photo-status", "");
       showPhoto();
       markEdited();

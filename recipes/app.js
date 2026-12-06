@@ -441,21 +441,10 @@
     servings.input.id = "edit-servings";
     const tags = field("Tags", "text", recipe.tags.join(", "), "Separate tags with commas.");
     tags.input.id = "edit-tags";
-    const photo = field("Photo address", "text", recipe.photo && !recipe.photo.src.startsWith("data:") ? recipe.photo.src : "", "Optional. Paste an https image address, or choose a photo below.");
-    photo.input.id = "edit-photo-url";
-    photo.input.addEventListener("input", () => {
-      editorContext.photoGeneration++;
-      editorContext.photoBusy = false;
-      updateEditorAvailability();
-      editorContext.photo = photo.input.value.trim() ? { src: photo.input.value.trim(), alt: $("edit-photo-alt").value } : null;
-      message("photo-feedback", photo.input.value.trim() ? "Photo address updated. Save changes to keep it." : "No photo selected.");
-    });
     const upload = field("Choose a photo", "file", undefined, "A smaller copy is saved online with the recipe.");
     upload.input.id = "edit-photo-file";
     upload.input.accept = "image/jpeg,image/png,image/webp";
     upload.input.addEventListener("change", uploadPhoto);
-    const alt = field("Photo description", "text", recipe.photo?.alt || "");
-    alt.input.id = "edit-photo-alt";
     const remove = el("button", "text-button", "Remove photo");
     remove.type = "button";
     remove.addEventListener("click", () => {
@@ -464,14 +453,13 @@
       editorContext.photoBusy = false;
       updateEditorAvailability();
       editorContext.dirty = true;
-      photo.input.value = "";
       upload.input.value = "";
       message("photo-feedback", "Photo removed. Save changes to keep this change.");
     });
     const feedback = el("p", "field-help");
     feedback.id = "photo-feedback";
     feedback.textContent = recipe.photo ? "This recipe has a photo." : "No photo added yet.";
-    fields.append(title.label, servings.label, tags.label, photo.label, upload.label, feedback, alt.label, remove);
+    fields.append(title.label, servings.label, tags.label, upload.label, feedback, remove);
   }
 
   async function preparePhoto(file) {
@@ -508,9 +496,8 @@
     try {
       const photo = await preparePhoto(file);
       if (editorContext !== context || generation !== context.photoGeneration) return;
-      context.photo = { ...photo, alt: $("edit-photo-alt").value };
+      context.photo = photo;
       context.dirty = true;
-      $("edit-photo-url").value = "";
       message("editor-error", "");
       message("photo-feedback", "Photo ready. Save changes to add it to the shared recipe.");
     } catch (error) {
@@ -612,7 +599,7 @@
         title: $("edit-title").value,
         servings: $("edit-servings").value,
         tags: $("edit-tags").value.split(",").map(value => value.trim()).filter(Boolean),
-        photo: editorContext.photo ? { ...editorContext.photo, alt: $("edit-photo-alt").value } : null
+        photo: editorContext.photo ? { ...editorContext.photo } : null
       };
     }
     if (editorContext.section === "ingredients") return [...document.querySelectorAll(".ingredient-editor")].map(group => ({ title: group.querySelector(".group-title").value, items: group.querySelector(".group-items").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) }));
@@ -635,7 +622,7 @@
   }
 
   function validatePhotoSize(recipe) {
-    if (recipe.photo && recipe.photo.src.length > MAX_PHOTO_LENGTH) throw new Error("Choose a smaller photo, or use its https address.");
+    if (recipe.photo && recipe.photo.src.length > MAX_PHOTO_LENGTH) throw new Error("Choose a smaller photo.");
   }
 
   function download(content, filename) {
