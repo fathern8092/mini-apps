@@ -4,7 +4,7 @@ Open [Sleevenote](https://fathern8092.github.io/mini-apps/sleevenote/) to photog
 
 ## Shared AI connection
 
-Use [Mini Apps connection settings](../launcher/settings.html) to connect this browser to the existing service. A valid older Sleevenote connection migrates automatically. The same connection works for Kart Klub and Family Table; each task retains its own model, prompt and result schema. The settings page stores the private service access code, not the OpenAI API key.
+Use [Mini Apps connection settings](../launcher/settings.html) to connect this browser to the existing service. A valid older Sleevenote connection migrates automatically. The same connection works for Kart Klub and Kin's Cookbook; each task retains its own model, prompt and result schema. The settings page stores the private service access code, not the OpenAI API key.
 
 The canonical backend source is [`services/ai/`](../services/ai/). Read [Shared services and deployment](../docs/SHARED-SERVICES.md) for the actual Cloudflare cutover status, source of truth, runtime secret bindings and recovery procedure. Preserve the existing Worker address and credentials. Updating GitHub Pages alone does not deploy the backend.
 

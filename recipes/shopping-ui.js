@@ -329,7 +329,7 @@
       if (!remainingItems().length) return;
       if (aiStatus === "busy") cancelMatching();
       const ownGeneration = generation;
-      const data = { title: "Family Table shopping list", text: exportText() };
+      const data = { title: "Kin's Cookbook shopping list", text: exportText() };
       try {
         if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) throw new Error("Share unavailable");
         await navigator.share(data);

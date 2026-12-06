@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "./worker.mjs";
-import { normalizeShoppingList, ShoppingListError } from "./tasks/family-table.mjs";
+import { normalizeShoppingList, ShoppingListError } from "./tasks/kins-cookbook.mjs";
 
 const env = { OPENAI_API_KEY: "unit-test-key", SCAN_TOKEN: "unit-test-private-access-code" };
 const origin = "https://fathern8092.github.io";

@@ -1,7 +1,7 @@
 {
   "id": "/mini-apps/recipes/",
-  "name": "Family Table",
-  "short_name": "Family Table",
+  "name": "Kin's Cookbook",
+  "short_name": "Kin's Cookbook",
   "description": "Your family favourites, with searchable recipes and editable cooking notes.",
   "lang": "en-GB",
   "start_url": "./",

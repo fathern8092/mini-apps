@@ -24,7 +24,7 @@ function check(condition, message) { if (!condition) throw new BackupError(messa
 function sourceURL(value) {
   let url;
   try { url = new URL(value); } catch { throw new BackupError("The source API address is invalid."); }
-  check(url.href === DEFAULT_API, "Only the configured Family Table API can be backed up by this tool.");
+  check(url.href === DEFAULT_API, "Only the configured Kin's Cookbook API can be backed up by this tool.");
   return url;
 }
 
@@ -47,7 +47,7 @@ export function photoURL(value) {
     }
     check(/\.(?:jpe?g|png|webp)$/i.test(suffix), "Repository photos must be JPEG, PNG or WebP files.");
   } else {
-    throw new BackupError("A photo is hosted outside the supported Sites and recipe-repository locations. Upload it through Family Table or store it with the app before backing up.");
+    throw new BackupError("A photo is hosted outside the supported Sites and recipe-repository locations. Upload it through Kin's Cookbook or store it with the app before backing up.");
   }
   return url;
 }
@@ -178,7 +178,7 @@ async function replaceDirectory(stage, output) {
   // previous directory; a process interruption also leaves its recovery copy.
   let previous;
   if (await directoryExists(output)) {
-    previous = path.join(path.dirname(output), ".family-table-previous-" + randomUUID());
+    previous = path.join(path.dirname(output), ".kins-cookbook-previous-" + randomUUID());
     await fs.rename(output, previous);
   }
   try { await fs.rename(stage, output); }
@@ -216,7 +216,7 @@ export async function snapshot({ outputDir, previousDir, api = DEFAULT_API, fetc
     }
   }
   await fs.mkdir(path.dirname(output), { recursive: true });
-  const stage = await fs.mkdtemp(path.join(path.dirname(output), ".family-table-stage-"));
+  const stage = await fs.mkdtemp(path.join(path.dirname(output), ".kins-cookbook-stage-"));
   try {
     await fs.mkdir(path.join(stage, "photos"));
     if (previous) await retainPhotos(previousPath, stage);
@@ -297,7 +297,7 @@ export async function restore({ inputDir, outputDir } = {}) {
   }
   if (current.length) parts.push(current);
   await fs.mkdir(path.dirname(output), { recursive: true });
-  const stage = await fs.mkdtemp(path.join(path.dirname(output), ".family-table-restore-"));
+  const stage = await fs.mkdtemp(path.join(path.dirname(output), ".kins-cookbook-restore-"));
   try {
     const filenames = [];
     for (let index = 0; index < parts.length; index++) {
@@ -306,9 +306,9 @@ export async function restore({ inputDir, outputDir } = {}) {
       filenames.push(filename);
     }
     await fs.writeFile(path.join(stage, "RESTORE.txt"), [
-      "Family Table recovery files", "", "Backup captured: " + manifest.capturedAt,
+      "Kin's Cookbook recovery files", "", "Backup captured: " + manifest.capturedAt,
       "Source revision: " + manifest.source.revision, "",
-      "Import the numbered JSON files in order using Family Table's Import recipes control.",
+      "Import the numbered JSON files in order using Import recipes in Kin's Cookbook.",
       "Each file contains the actual photo bytes and needs no access to the former image host.",
       "Imports add or replace matching recipe IDs; they do not delete unrelated recipes.",
       "This tool has not contacted or changed any online cookbook.", "",

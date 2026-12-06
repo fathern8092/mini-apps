@@ -28,12 +28,12 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `POST /scan` | `tasks/sleevenote.mjs` | Record image identification, catalogue hints and optional Discogs matching. |
 | `POST /album-match` | `tasks/sleevenote.mjs` | Separate `plan`, `choose`, `taste` and `about` stages, with the existing schemas and cited research. |
 | `POST /game-scan` and `/game-scan/terra` | `tasks/kart-klub.mjs` | Terra game identification with optional console constraint. Both paths use the same task. |
-| `POST /shopping-list/normalize` | `tasks/family-table.mjs` | Bounded ingredient grouping and shopping categories in one model call. The browser computes quantities and retains its basic list on failure. |
+| `POST /shopping-list/normalize` | `tasks/kins-cookbook.mjs` | Bounded ingredient grouping and shopping categories in one model call. The browser computes quantities and retains its basic list on failure. |
 | `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
 
 All task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
 
-Family Table's legacy response groups contain `name`, `sourceIds` and `category`. Supported legacy categories, in shopping order, are `produce`, `meat`, `dairy`, `bread_eggs`, `cupboard`, `alcohol`, `frozen`. The server validates every category and returns groups sorted by that fixed order, then their earliest input source. The model uses original ingredient text to distinguish fresh, dried, canned and frozen forms; frozen takes precedence over the underlying food type. Category metadata cannot change quantities, ingredient names or source coverage. Optional, alternative and unparsed ingredient lines retain the existing singleton rules.
+The legacy shopping-list response groups contain `name`, `sourceIds` and `category`. Supported legacy categories, in shopping order, are `produce`, `meat`, `dairy`, `bread_eggs`, `cupboard`, `alcohol`, `frozen`. The server validates every category and returns groups sorted by that fixed order, then their earliest input source. The model uses original ingredient text to distinguish fresh, dried, canned and frozen forms; frozen takes precedence over the underlying food type. Category metadata cannot change quantities, ingredient names or source coverage. Optional, alternative and unparsed ingredient lines retain the existing singleton rules.
 
 ### Shopping presentation contract
 

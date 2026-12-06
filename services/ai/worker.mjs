@@ -1,7 +1,7 @@
 import { ApiError, logMetadata } from "./shared/http.mjs";
 import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
 import { scanGame } from "./tasks/kart-klub.mjs";
-import { normalizeShoppingList } from "./tasks/family-table.mjs";
+import { normalizeShoppingList } from "./tasks/kins-cookbook.mjs";
 import { parseRecipe } from "./tasks/recipe-parse.mjs";
 
 const origin = "https://fathern8092.github.io";

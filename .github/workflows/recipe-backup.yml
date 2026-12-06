@@ -1,4 +1,4 @@
-name: Family Table weekly backup
+name: Kin's Cookbook weekly backup
 
 on:
   schedule:
@@ -16,7 +16,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: family-table-recipe-backup
+  group: kins-cookbook-recipe-backup
   cancel-in-progress: false
 
 jobs:
@@ -79,11 +79,11 @@ jobs:
             printf '%s\n' 'The snapshot did not update its success timestamp; no fresh backup was recorded.' >&2
             exit 1
           fi
-          git -C backup-repo commit -m "Back up Family Table recipes and photos"
+          git -C backup-repo commit -m "Back up Kin's Cookbook recipes and photos"
           # A concurrent external branch update causes a safe failure, never a force-push.
           git -C backup-repo push origin HEAD:refs/heads/recipe-backups
 
       - name: Record the backup location
         run: |
-          printf '## Family Table backup\n\nA complete snapshot and recovery tools were committed to [recipe-backups](%s/%s/tree/recipe-backups). The manifest records the successful snapshot time and checksums.\n' \
+          printf "## Kin's Cookbook backup\n\nA complete snapshot and recovery tools were committed to [recipe-backups](%s/%s/tree/recipe-backups). The manifest records the successful snapshot time and checksums.\n" \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"

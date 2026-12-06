@@ -1,4 +1,4 @@
-# Family Table
+# Kin's Cookbook
 
 A small family recipe collection with search, optional photos, and collapsible, editable ingredients, steps and notes.
 
@@ -12,7 +12,7 @@ The standard tomato icons are `icon-192.png` and `icon-512.png`; `icon-maskable-
 
 ## Shared cookbook
 
-Recipes and edits are saved online in the Family Table API's D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.
+Kin's Cookbook saves recipes and edits online in its D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.
 
 The GitHub repository contains the app and an initial `recipes.json` fixture. That file is a one-time seed for a new empty database, not the live cookbook or an offline fallback. **Editing the seed file does not add or update a live recipe.** App releases must not overwrite the database with the seed.
 
@@ -90,7 +90,7 @@ See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authori
 
 ## Adding recipes through ChatGPT
 
-Give ChatGPT the recipe and ask it to add it to Family Table, using the live API and the format below. A dedicated conversion skill can be added later.
+Give ChatGPT the recipe and ask it to add it to Kin's Cookbook, using the live API and the format below. A dedicated conversion skill can be added later.
 
 1. Fetch `GET /api/recipes` and retain its current `revision` and recipes.
 2. Convert the supplied recipe without inventing missing quantities or cooking information. Preserve the ID when changing an existing recipe; choose a new unique ID when adding one.
@@ -160,7 +160,7 @@ Exports contain the current shared recipes in the same schema. Importing a file 
 
 ### Independent weekly backup
 
-The **Family Table weekly backup** GitHub Actions workflow copies the live cookbook and the actual photo files to the [`recipe-backups` branch](https://github.com/fathern8092/mini-apps/tree/recipe-backups) of this repository. It is scheduled for Sundays at 02:23 UTC (09:23 in Bangkok), and can also be run from GitHub's **Actions → Family Table weekly backup → Run workflow** page. The schedule is hosted by GitHub; the backup job does not depend on this ChatGPT conversation or a ChatGPT scheduled task.
+The **Kin's Cookbook weekly backup** GitHub Actions workflow copies the live cookbook and the actual photo files to the [`recipe-backups` branch](https://github.com/fathern8092/mini-apps/tree/recipe-backups) of this repository. It is scheduled for Sundays at 02:23 UTC (09:23 in Bangkok), and can also be run from GitHub's **Actions → Kin's Cookbook weekly backup → Run workflow** page. The schedule is hosted by GitHub; the backup job does not depend on this ChatGPT conversation or a ChatGPT scheduled task.
 
 The branch stores a complete portable snapshot, checksums and the time of the last successful capture. Each successful run records a new commit, including when the recipe content is unchanged. Previous versions remain in Git history; these are repository files, not expiring Actions artifacts. Photo backups contain the image bytes, not just links to the original service.
 

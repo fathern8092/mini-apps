@@ -238,11 +238,13 @@ body:has(dialog[open]) { overflow: hidden }
   .recipe-card:not([role="checkbox"]) { scroll-margin-bottom: var(--fab-clearance) }
   .card-meta { font-size: .8125rem }
 }
-@media (max-width: 359px) {
+@media (max-width: 379px) {
   .brand { font-size: 1rem; gap: 5px }
   .brand img { width: 28px; height: 28px }
   .shopping-entry { padding-inline: 6px; font-size: .875rem }
   .shopping-entry svg { display: none }
+}
+@media (max-width: 359px) {
   .card-image { width: 68px; height: 68px }
   .recipe-card { gap: 8px }
   .cookbook-tools { gap: 4px }

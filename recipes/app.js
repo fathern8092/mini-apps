@@ -428,7 +428,7 @@
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
     const notes = el("p", "notes-copy" + (recipe.notes ? "" : " empty"), recipe.notes || "No notes yet. Add your tips or tweaks here.");
     view.append(section(recipe, "notes", "", notes));
-    document.title = recipe.title + " · Family Table";
+    document.title = recipe.title + " · Kin's Cookbook";
   }
 
   function render() {
@@ -438,7 +438,7 @@
     $("recipe-view").hidden = !id;
     renderHome();
     if (id) renderRecipe(currentRecipe());
-    else document.title = "Family Table";
+    else document.title = "Kin's Cookbook";
     shoppingUI?.refresh();
   }
 
@@ -788,14 +788,14 @@
     message("menu-message", "Loading the latest online recipes…");
     try {
       acceptCatalogue(await apiRequest("/api/recipes"));
-      download(JSON.stringify({ schemaVersion: 1, recipes: recipes() }, null, 2) + "\n", "family-table-" + new Date().toISOString().slice(0, 10) + ".json");
+      download(JSON.stringify({ schemaVersion: 1, recipes: recipes() }, null, 2) + "\n", "kins-cookbook-" + new Date().toISOString().slice(0, 10) + ".json");
       $("options-dialog").close();
       toast("Latest online recipes exported");
     } catch (error) { message("menu-message", error.message); }
     finally { setMenuBusy(false); }
   });
   $("export-recovery").addEventListener("click", () => {
-    if (legacyRecovery) download(JSON.stringify(legacyRecovery, null, 2), "family-table-previous-device-data.json");
+    if (legacyRecovery) download(JSON.stringify(legacyRecovery, null, 2), "kins-cookbook-previous-device-data.json");
   });
   $("import-recipes").addEventListener("click", () => { if (!menuBusy) $("import-file").click(); });
   $("import-file").addEventListener("change", async event => {

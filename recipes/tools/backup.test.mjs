@@ -20,7 +20,7 @@ const recipe = (id = "family-flatbreads", photo = null) => ({
 });
 
 async function fixture(t) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "family-table-backup-test-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "kins-cookbook-backup-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const calls = [];
   const state = { source: { schemaVersion: 1, revision: 1, recipes: [recipe()] }, photos: new Map(), override: null };

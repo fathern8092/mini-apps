@@ -1,6 +1,6 @@
 # Mini Apps shared services
 
-Mini Apps has one connection for its paid AI capabilities. Family Table, Kart Klub and Sleevenote use the same small browser helper and Cloudflare service. Each task retains its own model configuration, prompt, validation and workflow. The launcher does not need to remain open.
+Mini Apps has one connection for its paid AI capabilities. Kin's Cookbook, Kart Klub and Sleevenote use the same small browser helper and Cloudflare service. Each task retains its own model configuration, prompt, validation and workflow. The launcher does not need to remain open.
 
 ## Connect a browser
 
@@ -21,7 +21,7 @@ The public recipe-app link continues to allow the intended shared cookbook acces
 | App interfaces and local workflows | `recipes/`, `cartnote/`, `sleevenote/` | GitHub Pages / the browser. |
 | Canonical AI backend | `services/ai/` | The existing Cloudflare Worker named `sleevenote`. |
 | Provider credentials | Cloudflare runtime secrets | Worker environment only. |
-| Family Table cookbook and photos | Its existing Sites API; recovery documentation in `recipes/` | D1 and R2, with independent weekly GitHub backups. |
+| Kin's Cookbook recipes and photos | Its existing Sites API; recovery documentation in `recipes/` | D1 and R2, with independent weekly GitHub backups. |
 | Record/game histories and queues | Their existing app-specific storage | The browser/device that created them. |
 
 The shared service does not become a common database for recipe or scan data. Future speech capabilities can be added as separate task modules when needed; they are not implemented by this refactor.
@@ -100,7 +100,7 @@ GitHub Pages continues to publish the frontend from the repository root. Shared 
 
 ## Release checks
 
-Run the common connection tests and every backend task's regression tests. Verify that each configured operation uses its own intended model and schema, rejected authentication makes no provider call, and legacy routes remain compatible. Check Family Table's shopping-list tests as well as its online-editing behavior when changing its integration.
+Run the common connection tests and every backend task's regression tests. Verify that each configured operation uses its own intended model and schema, rejected authentication makes no provider call, and legacy routes remain compatible. Check the shopping-list tests for Kin's Cookbook as well as its online-editing behavior when changing its integration.
 
 At phone width, check the launcher settings, a migrated connection, invalid-code handling, disconnect/reconnect, and all three apps opening the common settings. Use mocked photo/model responses for repeatable UI tests; never add dummy recipes to the public cookbook or overwrite saved histories. Test background connection changes and interrupted requests so work is not lost or incorrectly reported as saved.
 

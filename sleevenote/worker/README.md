@@ -1,6 +1,6 @@
 # The backend has moved
 
-The canonical Mini Apps AI backend is now in [`services/ai/`](../../services/ai/), shared by Sleevenote, Kart Klub and Family Table. Keep each task's models, prompts and validation in that service; do not recreate a Worker copy here.
+The canonical Mini Apps AI backend is now in [`services/ai/`](../../services/ai/), shared by Sleevenote, Kart Klub and Kin's Cookbook. Keep each task's models, prompts and validation in that service; do not recreate a Worker copy here.
 
 Use [Mini Apps connection settings](../../launcher/settings.html) to connect a browser. Existing valid Sleevenote connections migrate automatically. The service keeps the existing Worker name, URL and runtime secrets.
 

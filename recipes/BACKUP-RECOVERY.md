@@ -1,6 +1,6 @@
-# Family Table backup and recovery
+# Kin's Cookbook backup and recovery
 
-These backups belong to the `fathern8092/mini-apps` GitHub repository. They remain accessible through GitHub if the Family Table service at `chatgpt.site` stops working. They do not require access to ChatGPT or to the original service to read or download.
+These backups belong to the `fathern8092/mini-apps` GitHub repository. They remain accessible through GitHub if the Kin's Cookbook service at `chatgpt.site` stops working. They do not require access to ChatGPT or to the original service to read or download.
 
 ## Where to find your copies
 
@@ -37,7 +37,7 @@ Backups remain as files and Git history in the repository; no automatic retentio
 2. Verify the checksums before using the copy for restoration.
 3. Read `backups/cookbook.json` and inspect the photos to confirm the version is the one you want.
 4. Prepare import files with the included recovery tool. It embeds the backed-up photo bytes so imports do not depend on the failed original photo URLs.
-5. Import into an available Family Table service, or use the structured recipe files and images to rebuild on a different host.
+5. Import into an available Kin's Cookbook service, or use the structured recipe files and images to rebuild on a different host.
 6. Read the restored recipes back and verify the content and images before relying on the replacement service.
 
 After extracting the backup ZIP, install Node.js 24 or newer if it is not already available. From the extracted folder, run:
@@ -58,7 +58,7 @@ For the first capture only, omit `--previous`. Keep subsequent backups connected
 
 The live app's import merges the supplied IDs and replaces matching recipes. **It does not delete additional recipes already in the destination.** For an exact restoration of a snapshot, restore into a new empty cookbook or review any additional destination recipes separately. Do not overwrite a working cookbook without checking newer changes first.
 
-The backup supports uploaded photos served by the current Family Table service and image files hosted beside the GitHub Pages app, including relative app image paths. It rechecks the allowed origin and path after redirects. An imported photo from another website causes the backup to fail safely: upload that image through the app, or deliberately extend and review the backup tool's allowed sources before relying on it. It never quietly omits an unsupported photo.
+The backup supports uploaded photos served by the current Kin's Cookbook service and image files hosted beside the GitHub Pages app, including relative app image paths. It rechecks the allowed origin and path after redirects. An imported photo from another website causes the backup to fail safely: upload that image through the app, or deliberately extend and review the backup tool's allowed sources before relying on it. It never quietly omits an unsupported photo.
 
 The backup preserves the original image files. Recovery must fit three separate API limits: 1,000,000 characters for an embedded photo source, 1,500,000 UTF-8 bytes for one normalized recipe, and 8,000,000 bytes for a complete import request. The tool splits requests below the last limit. A recipe that fitted online with a short photo URL can still exceed the individual recipe limit when the photo bytes are embedded for recovery. If either photo or recipe limit is exceeded, recovery stops before creating import files and leaves the backup intact.
 
