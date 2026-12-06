@@ -18,15 +18,18 @@
   }
 
   function inputText(value) {
-    if (typeof value !== "string" || !value.trim() || INVALID_CONTROLS.test(value)) {
+    if (typeof value !== "string" || !value.trim()) {
       throw failure("AI_INPUT", "Paste the recipe text, including its ingredients and steps, before organising it.");
     }
     if (value.length > MAX_TEXT_LENGTH) {
       throw failure("AI_TEXT_LIMIT", "Paste one recipe at a time, up to 30,000 characters. Your text is still here to shorten or copy into a blank recipe.");
     }
-    // Keep the source text intact. The service arranges it; the browser does not
-    // rewrite quantities, units, temperatures, headings or instructions.
-    return value;
+    // Word processors and PDFs can put soft line breaks and page breaks on the clipboard.
+    const text = value.replace(/[\v\f]/g, "\n");
+    if (INVALID_CONTROLS.test(text)) {
+      throw failure("AI_INPUT", "The pasted recipe contains an unsupported control character. Try copying it as plain text, or choose Fill in myself.");
+    }
+    return text;
   }
 
   function validateResult(value) {

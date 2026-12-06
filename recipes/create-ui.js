@@ -255,7 +255,8 @@
     }
 
     async function organise() {
-      if (parsing || root.navigator.onLine === false || !aiAvailable() || !$("create-source").value.trim() || $("create-source").value.length > 30000) return;
+      const source = $("create-source").value;
+      if (parsing || root.navigator.onLine === false || !aiAvailable() || !source.trim() || source.length > 30000) return;
       if (formExists && formEdited && !root.confirm("Organising this text again will replace the recipe fields you edited. Continue?")) return;
       stopParsing();
       const requestGeneration = ++generation;
@@ -267,7 +268,7 @@
       say("create-ai-status", "Organising ingredients, steps and notes…");
       updateAvailability();
       try {
-        const result = await root.RecipeCreateAI.parse($("create-source").value, { signal });
+        const result = await root.RecipeCreateAI.parse(source, { signal });
         if (signal.aborted || requestGeneration !== generation) return;
         parsing = false;
         controller = null;
@@ -382,7 +383,11 @@
       $("create-original").hidden = !$("create-source").value.trim();
       setPhase("form", "create-title");
     });
-    $("create-source").addEventListener("input", () => { dirty = !!$("create-source").value || formExists || formEdited; updateAvailability(); });
+    $("create-source").addEventListener("input", () => {
+      dirty = !!$("create-source").value || formExists || formEdited;
+      say("create-paste-error", "");
+      updateAvailability();
+    });
     $("create-organise").addEventListener("click", organise);
     $("create-stop").addEventListener("click", () => stopParsing());
     $("create-add-group").addEventListener("click", () => { addGroup(undefined, true); markEdited(); });

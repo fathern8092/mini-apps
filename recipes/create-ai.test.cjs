@@ -42,6 +42,17 @@ test("organises the original source through one shared authenticated request and
   assert.equal(request.body.includes(settings.token), false);
 });
 
+test("soft line breaks and page breaks in a paste reach the parser as newlines", async () => {
+  const bodies = [];
+  const ai = createAI(environment(async (_url, request) => {
+    bodies.push(JSON.parse(request.body));
+    return Response.json(result());
+  }));
+  const pasted = "Lemon pasta\vServes 2–3\n180\u00a0g spaghetti\v½ lemon\fBoil for 8–10 minutes.\n";
+  assert.deepEqual(await ai.parse(pasted), result());
+  assert.deepEqual(bodies, [{ text: "Lemon pasta\nServes 2–3\n180\u00a0g spaghetti\n½ lemon\nBoil for 8–10 minutes.\n" }]);
+});
+
 test("missing or rejected connection settings never send the recipe", async () => {
   const missing = createAI({});
   assert.equal(missing.available(), false);
@@ -59,8 +70,10 @@ test("missing or rejected connection settings never send the recipe", async () =
 test("blank, non-text, unsupported controls and excessive source input fail before a paid request", async () => {
   let calls = 0;
   const ai = createAI(environment(async () => { calls++; return Response.json(result()); }));
-  for (const text of [undefined, null, 7, {}, "", "  \n\t ", "Recipe\u0000text", "Recipe\u007ftext"])
-    await assert.rejects(ai.parse(text), error => error.code === "AI_INPUT");
+  for (const text of [undefined, null, 7, {}, "", "  \n\t\v\f "])
+    await assert.rejects(ai.parse(text), error => error.code === "AI_INPUT" && /Paste the recipe text/.test(error.message));
+  for (const text of ["Recipe\u0000text", "Recipe\u007ftext"])
+    await assert.rejects(ai.parse(text), error => error.code === "AI_INPUT" && /control character/.test(error.message));
   await assert.rejects(ai.parse("x".repeat(30001)), error => error.code === "AI_TEXT_LIMIT");
   assert.equal(calls, 0);
   await ai.parse("x".repeat(30000));
