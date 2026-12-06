@@ -18,7 +18,6 @@ const recipe = {
   updatedAt: "2026-12-06"
 };
 const catalogue = { schemaVersion: 1, recipes: [recipe] };
-const now = "2026-12-06T12:00:00.000Z";
 const clone = value => JSON.parse(JSON.stringify(value));
 
 test("recipe normalization preserves ranges, quantities and temperatures", () => {
@@ -30,100 +29,6 @@ test("recipe normalization preserves ranges, quantities and temperatures", () =>
   assert.equal(result.recipes[0].servings, "2–3");
   assert.equal(result.recipes[0].ingredients[0].items[1], "1–1½ tbsp pomegranate molasses");
   assert.equal(incoming.recipes[0].ingredients[0].items.length, 3, "input remains untouched");
-});
-
-test("local ingredient edits survive shared updates while unedited sections receive updates", () => {
-  const original = model.emptyState();
-  const editedIngredients = [{ title: "To roast", items: ["3 aubergines", "1 tbsp pomegranate molasses"] }];
-  const saved = model.updateSection(catalogue, original, recipe.id, "ingredients", editedIngredients, now);
-  assert.equal(Object.keys(original.overrides).length, 0);
-  const updated = clone(catalogue);
-  updated.recipes[0].notes = "Updated family tip.";
-  let merged = model.mergeRecipes(updated, saved)[0];
-  assert.deepEqual(merged.ingredients, editedIngredients);
-  assert.equal(merged.notes, "Updated family tip.");
-  assert.equal(model.sectionConflict(updated.recipes[0], saved, recipe.id, "ingredients"), false);
-
-  updated.recipes[0].ingredients[0].items[0] = "4 aubergines";
-  assert.equal(model.sectionConflict(updated.recipes[0], saved, recipe.id, "ingredients"), true);
-  merged = model.mergeRecipes(updated, saved)[0];
-  assert.deepEqual(merged.ingredients, editedIngredients, "a changed original never silently replaces local edits");
-  const reset = model.resetSection(saved, recipe.id, "ingredients");
-  assert.equal(model.mergeRecipes(updated, reset)[0].ingredients[0].items[0], "4 aubergines");
-  assert.deepEqual(model.mergeRecipes(updated, saved)[0].ingredients, editedIngredients, "reset is staged, not mutating");
-});
-
-test("returning a section to the current original removes only that override", () => {
-  let saved = model.updateSection(catalogue, model.emptyState(), recipe.id, "notes", "Family note", now);
-  saved = model.updateSection(catalogue, saved, recipe.id, "steps", ["Do it differently."], now);
-  const reset = model.updateSection(catalogue, saved, recipe.id, "notes", recipe.notes, now);
-  assert.equal(Object.hasOwn(reset.overrides[recipe.id], "notes"), false);
-  assert.deepEqual(model.mergeRecipes(catalogue, reset)[0].steps, ["Do it differently."]);
-  assert.equal(model.mergeRecipes(catalogue, saved)[0].notes, "Family note");
-});
-
-test("shared changes that match a local edit are not reported as conflicts", () => {
-  const saved = model.updateSection(catalogue, model.emptyState(), recipe.id, "notes", "Agreed family tip", now);
-  const updated = clone(catalogue);
-  updated.recipes[0].notes = "Agreed family tip";
-  assert.equal(model.sectionConflict(updated.recipes[0], saved, recipe.id, "notes"), false);
-});
-
-test("export/import moves edits and new recipes without dropping unrelated favourites", () => {
-  const second = { ...clone(recipe), id: "lemon-flatbreads", title: "Lemon flatbreads" };
-  let firstPhone = model.updateSection(catalogue, model.emptyState(), recipe.id, "notes", "", now);
-  firstPhone = model.importRecipes(catalogue, firstPhone, { schemaVersion: 1, recipes: [second] }, now);
-  firstPhone = model.updateSection(catalogue, firstPhone, second.id, "notes", "New local note", now);
-  const exported = { schemaVersion: 1, recipes: model.mergeRecipes(catalogue, firstPhone) };
-  const third = { ...clone(recipe), id: "roasted-tomatoes", title: "Roasted tomatoes" };
-  let secondPhone = model.importRecipes(catalogue, model.emptyState(), { schemaVersion: 1, recipes: [third] }, now);
-  secondPhone = model.importRecipes(catalogue, secondPhone, exported, now);
-  const restored = model.mergeRecipes(catalogue, secondPhone);
-  assert.equal(restored.length, 3);
-  assert.equal(restored.find(item => item.id === recipe.id).notes, "", "explicitly empty notes remain empty");
-  assert.equal(restored.find(item => item.id === second.id).notes, "New local note");
-  assert.equal(restored.find(item => item.id === third.id).title, third.title);
-});
-
-test("a failed save can keep the last good state, then accept a later retry", () => {
-  let committed = model.updateSection(catalogue, model.emptyState(), recipe.id, "notes", "Last good note", now);
-  const lastGood = JSON.stringify(committed);
-  const candidate = model.updateSection(catalogue, committed, recipe.id, "notes", "New note", now);
-  const failingStorage = { setItem() { throw new Error("Quota exceeded"); } };
-  assert.throws(() => {
-    failingStorage.setItem("family-table.edits.v1", JSON.stringify(candidate));
-    committed = candidate;
-  }, /Quota/);
-  assert.equal(JSON.stringify(committed), lastGood);
-  assert.equal(model.mergeRecipes(catalogue, committed)[0].notes, "Last good note");
-  const recoveredStorage = new Map();
-  recoveredStorage.set("family-table.edits.v1", JSON.stringify(candidate));
-  committed = model.normalizeState(JSON.parse(recoveredStorage.get("family-table.edits.v1")));
-  assert.equal(model.mergeRecipes(catalogue, committed)[0].notes, "New note");
-});
-
-test("invalid imports and saved state fail before modifying previous edits", () => {
-  const saved = model.updateSection(catalogue, model.emptyState(), recipe.id, "notes", "Keep this", now);
-  const before = JSON.stringify(saved);
-  for (const invalid of [
-    { schemaVersion: 2, recipes: [recipe] },
-    { schemaVersion: 1, recipes: [recipe, recipe] },
-    { schemaVersion: 1, recipes: [{ ...recipe, steps: [] }] },
-    { schemaVersion: 1, recipes: [{ ...recipe, ingredients: [{ title: "Empty", items: [] }] }] },
-    { schemaVersion: 1, recipes: [{ ...recipe, id: "constructor" }] },
-    { schemaVersion: 1, recipes: [{ ...recipe, photo: { src: "javascript:alert(1)", alt: "" } }] }
-  ]) {
-    assert.throws(() => model.importRecipes(catalogue, saved, invalid, now));
-    assert.equal(JSON.stringify(saved), before);
-  }
-  assert.throws(() => model.normalizeState({ schemaVersion: 99, overrides: {} }));
-  assert.throws(() => model.normalizeState(JSON.parse('{"schemaVersion":1,"overrides":{"__proto__":{}}}')));
-  for (const missing of ["value", "base"]) {
-    const corrupted = clone(saved);
-    delete corrupted.overrides[recipe.id].notes[missing];
-    assert.throws(() => model.normalizeState(corrupted), /missing/, "a damaged note must not silently become empty");
-  }
-  assert.equal({}.polluted, undefined);
 });
 
 test("photo fields accept local, secure remote and uploaded images and reject executable formats", () => {
@@ -144,9 +49,72 @@ test("search finds title, ingredients, notes and tags with accent-insensitive wo
   assert.equal(model.filterRecipes(recipes, "  ").length, 1);
 });
 
-test("the same validator loads without a document in a service worker context", () => {
-  const worker = vm.createContext({ URL });
+test("the validator loads without a document or browser storage", () => {
+  const worker = vm.createContext({ URL, TextEncoder });
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
+  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection"]);
+});
+
+test("section values are independent snapshots, including intentionally empty notes", () => {
+  const details = model.getSection(recipe, "details");
+  assert.deepEqual(details, { title: recipe.title, servings: "2–3", tags: ["Vegetarian"], photo: null });
+  details.tags.push("Changed in editor");
+  const ingredients = model.getSection(recipe, "ingredients");
+  ingredients[0].items[0] = "3 aubergines";
+  assert.deepEqual(recipe.tags, ["Vegetarian"]);
+  assert.equal(recipe.ingredients[0].items[0], "2 aubergines");
+  assert.equal(model.normalizeSection("notes", "  "), "");
+  assert.equal(model.normalizeRecipe({ ...recipe, notes: "" }).notes, "");
+  assert.throws(() => model.getSection(recipe, "unknown"), /Unknown recipe section/);
+});
+
+test("malformed imports are rejected before changing the supplied collection", () => {
+  const before = JSON.stringify(catalogue);
+  for (const invalid of [
+    { schemaVersion: 2, recipes: [recipe] },
+    { schemaVersion: 1, recipes: [recipe, recipe] },
+    { schemaVersion: 1, recipes: [{ ...recipe, title: " " }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, steps: [] }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, ingredients: [{ title: "Empty", items: [] }] }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, id: "constructor" }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, id: "../outside" }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, tags: "Vegetarian" }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, updatedAt: "not-a-date" }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, photo: { src: "javascript:alert(1)", alt: "" } }] }
+  ]) {
+    assert.throws(() => model.normalizeCatalogue(invalid));
+    assert.equal(JSON.stringify(catalogue), before);
+  }
+});
+
+test("photo sources match the shared API limit of one million characters", () => {
+  const prefix = "https://example.com/";
+  const src = prefix + "a".repeat(1000000 - prefix.length);
+  assert.equal(model.normalizeRecipe({ ...recipe, photo: { src, alt: "" } }).photo.src.length, 1000000);
+  assert.throws(() => model.normalizeRecipe({ ...recipe, photo: { src: src + "a", alt: "" } }), /smaller photo/);
+});
+
+test("recipe size is capped at 1.5 million UTF-8 bytes, including non-ASCII text", () => {
+  const boundary = clone(recipe);
+  boundary.ingredients = [{ title: "", items: [...Array(14).fill("x".repeat(100000)), "x"] }];
+  const normalized = model.normalizeRecipe(boundary);
+  const remaining = 1500000 - Buffer.byteLength(JSON.stringify(normalized), "utf8");
+  boundary.ingredients[0].items[14] += "x".repeat(remaining);
+  assert.equal(Buffer.byteLength(JSON.stringify(model.normalizeRecipe(boundary)), "utf8"), 1500000);
+  boundary.ingredients[0].items[14] += "x";
+  assert.throws(() => model.normalizeRecipe(boundary), /too large/);
+
+  const unicode = clone(recipe);
+  unicode.ingredients = [{ title: "", items: Array(7).fill("ก".repeat(100000)) }];
+  assert(JSON.stringify(unicode).length < 1500000, "character count alone would accept this recipe");
+  assert.throws(() => model.normalizeRecipe(unicode), /too large/);
+});
+
+test("API catalogue content normalizes while revision stays separate transport metadata", () => {
+  const response = { ...clone(catalogue), revision: 8 };
+  assert.deepEqual(model.normalizeCatalogue(response), catalogue);
+  assert.equal(response.revision, 8);
+  assert.equal(model.normalizeRecipe({ ...recipe, updatedAt: "2026-12-06T12:00:00.000Z" }).updatedAt, "2026-12-06T12:00:00.000Z");
 });

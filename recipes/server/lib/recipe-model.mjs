@@ -1,0 +1,166 @@
+// Canonical schema validation for online writes. Keep in sync with recipes/model.js.
+const SECTIONS = ["details", "ingredients", "steps", "notes"];
+const RESERVED_IDS = new Set(["constructor", "prototype", "__proto__"]);
+const MAX_PHOTO_CHARACTERS = 1000000;
+const MAX_RECIPE_BYTES = 1500000;
+
+function record(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(label + " must be an object.");
+  }
+  return value;
+}
+
+function text(value, label, fallback) {
+  if (value === undefined && fallback !== undefined) return fallback;
+  if (typeof value !== "string" || value.length > 100000) {
+    throw new Error(label + " must be text.");
+  }
+  return value.trim();
+}
+
+function nonempty(value, label) {
+  const result = text(value, label);
+  if (!result) throw new Error(label + " cannot be empty.");
+  return result;
+}
+
+function recipeId(value) {
+  if (typeof value !== "string" || value.length > 180 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || RESERVED_IDS.has(value)) {
+    throw new Error("Recipe IDs must be stable lowercase names separated by hyphens.");
+  }
+  return value;
+}
+
+function timestamp(value, label) {
+  if (value === undefined || value === "") return "";
+  if (typeof value !== "string" || value.length > 40 ||
+      !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value) ||
+      !Number.isFinite(Date.parse(value))) {
+    throw new Error(label + " must be an ISO date or timestamp.");
+  }
+  return value;
+}
+
+function photo(value) {
+  if (value === undefined || value === null) return null;
+  record(value, "Photo");
+  if (typeof value.src !== "string" || value.src.length > MAX_PHOTO_CHARACTERS) {
+    throw new Error("Choose a smaller photo.");
+  }
+  const src = value.src.trim();
+  if (!src || /[\u0000-\u001f\u007f\\]/.test(src)) {
+    throw new Error("The photo address is not valid.");
+  }
+  if (/^data:/i.test(src)) {
+    if (!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(src)) {
+      throw new Error("Photos must be JPEG, PNG or WebP images.");
+    }
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(src)) {
+    let parsed;
+    try { parsed = new URL(src); } catch { /* Report the useful message below. */ }
+    if (!parsed || parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+      throw new Error("Use an https photo address or a local photo file.");
+    }
+  } else if (src.startsWith("//") || src.startsWith("#") || src.startsWith("?")) {
+    throw new Error("Use an https photo address or a local photo file.");
+  }
+  return { src, alt: text(value.alt, "Photo description", "") };
+}
+
+function list(value, label, fallback) {
+  if (value === undefined && fallback) return [];
+  if (!Array.isArray(value) || value.length > 1000) throw new Error(label + " must be a list.");
+  return value.map(item => text(item, label)).filter(Boolean);
+}
+
+function normalizeSection(section, value) {
+  if (section === "details") {
+    record(value, "Recipe details");
+    return {
+      title: nonempty(value.title, "Recipe title"),
+      servings: text(value.servings, "Servings", ""),
+      tags: [...new Set(list(value.tags, "Tags", true))],
+      photo: photo(value.photo)
+    };
+  }
+  if (section === "ingredients") {
+    if (!Array.isArray(value) || !value.length || value.length > 100) {
+      throw new Error("Add at least one ingredient group.");
+    }
+    return value.map(group => {
+      record(group, "Ingredient group");
+      const items = list(group.items, "Ingredients");
+      if (!items.length) throw new Error("Each ingredient group needs at least one ingredient.");
+      return { title: text(group.title, "Ingredient group title", ""), items };
+    });
+  }
+  if (section === "steps") {
+    const steps = list(value, "Steps");
+    if (!steps.length) throw new Error("Add at least one step.");
+    return steps;
+  }
+  if (section === "notes") return text(value, "Notes", "");
+  throw new Error("Unknown recipe section.");
+}
+
+function normalizeRecipe(value) {
+  record(value, "Recipe");
+  const recipe = {
+    id: recipeId(value.id),
+    ...normalizeSection("details", value),
+    ingredients: normalizeSection("ingredients", value.ingredients),
+    steps: normalizeSection("steps", value.steps),
+    notes: normalizeSection("notes", value.notes),
+    updatedAt: timestamp(value.updatedAt, "Recipe update date")
+  };
+  if (new TextEncoder().encode(JSON.stringify(recipe)).length > MAX_RECIPE_BYTES) {
+    throw new Error("This recipe is too large to save. Use a smaller photo or shorten its contents.");
+  }
+  return recipe;
+}
+
+function normalizeCatalogue(value) {
+  record(value, "Recipe collection");
+  if (value.schemaVersion !== 1) throw new Error("This recipe format is not supported. Expected schemaVersion 1.");
+  if (!Array.isArray(value.recipes) || value.recipes.length > 1000) {
+    throw new Error("The recipe collection must contain a recipes list.");
+  }
+  const seen = new Set();
+  const recipes = value.recipes.map(item => {
+    const recipe = normalizeRecipe(item);
+    if (seen.has(recipe.id)) throw new Error("Duplicate recipe ID: " + recipe.id);
+    seen.add(recipe.id);
+    return recipe;
+  });
+  return { schemaVersion: 1, recipes };
+}
+
+function getSection(recipe, section) {
+  if (section === "details") {
+    return normalizeSection(section, recipe);
+  }
+  if (!SECTIONS.includes(section)) throw new Error("Unknown recipe section.");
+  return normalizeSection(section, recipe[section]);
+}
+
+function fold(value) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+}
+
+function filterRecipes(recipes, query) {
+  const words = fold(String(query || "")).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...recipes];
+  return recipes.filter(recipe => {
+    const haystack = fold([
+      recipe.title, recipe.servings, ...recipe.tags,
+      ...recipe.ingredients.flatMap(group => [group.title, ...group.items]),
+      ...recipe.steps, recipe.notes
+    ].join(" "));
+    return words.every(word => haystack.includes(word));
+  });
+}
+
+
+export { SECTIONS, MAX_PHOTO_CHARACTERS, MAX_RECIPE_BYTES, recipeId, normalizeSection, normalizeRecipe, normalizeCatalogue, getSection, filterRecipes };

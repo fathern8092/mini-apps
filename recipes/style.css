@@ -86,7 +86,7 @@ h1 span{color:var(--terra)}
 .step-line:focus-within .step-number{outline:2px solid #ab693d;outline-offset:3px}
 .notes-copy{font-size:.94rem;line-height:1.7;white-space:pre-wrap;margin:0;background:#efeddf;padding:17px 19px;border-left:3px solid #c5ac76;border-radius:0 9px 9px 0}
 .notes-copy.empty{color:var(--muted);font-style:italic}
-.local-note{font-size:.7rem;line-height:1.5;color:var(--muted);margin:23px 0 0}
+.shared-status{font-size:.68rem;line-height:1.5;color:var(--muted);margin:13px 0 -8px}
 .notice{padding:12px 14px;border-radius:8px;background:var(--soft);font-size:.78rem;line-height:1.5;margin:16px 0}
 .warning{background:#f5e7d5;color:#74502a}
 .notice button{background:transparent;text-decoration:underline;font-size:inherit;margin-left:8px;color:inherit;min-height:32px}
@@ -111,7 +111,12 @@ dialog::backdrop{background:#1f2c2580;backdrop-filter:blur(3px)}
 .editor-row-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.75rem;font-weight:750;margin:0 0 7px}
 .remove-item{background:transparent;text-decoration:underline;text-underline-offset:3px;font-size:.72rem;color:#94533e;min-height:36px;padding:6px 0}
 .dialog-actions{position:sticky;bottom:-23px;background:var(--paper);display:flex;justify-content:flex-end;gap:10px;padding:16px 0 20px;border-top:1px solid var(--line);margin-top:23px}
-.restore-button{color:#94533e;margin-top:9px}
+.conflict-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.conflict-actions button{font-size:.75rem;padding:9px 12px;margin-left:0;text-decoration:none}
+#editor-conflict p{margin:0 0 12px}
+#editor-conflict summary{cursor:pointer;font-weight:650;padding:5px 0}
+#conflict-latest{font-family:inherit;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;padding:12px;background:#fffbf3;border-radius:7px}
+.conflict-photo{display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:7px;margin-top:9px}
 .form-error{font-size:.78rem;line-height:1.5;color:#9b3f2d;margin:14px 0}
 .options-dialog{max-width:430px}
 .options-dialog>p{font-size:.87rem;line-height:1.6}

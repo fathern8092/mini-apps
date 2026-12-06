@@ -1,50 +1,36 @@
 "use strict";
 
-// Bump this version whenever a release changes the application shell.
-const CACHE_NAME = "family-table-v1";
+// Only the application shell is cached. Recipes and saves always use the server.
+const CACHE_NAME = "family-table-v2";
 const CACHE_PREFIX = "family-table-";
 const SCOPE = new URL(self.registration.scope);
-const RECIPE_URL = new URL("./recipes.json", SCOPE).href;
 const SHELL = [
   "./", "./index.html", "./style.css", "./model.js", "./app.js",
-  "./recipes.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"
+  "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"
 ].map(path => new URL(path, SCOPE).href);
 const SHELL_URLS = new Set(SHELL);
 
-// The app and offline cache accept exactly the same recipe format.
-importScripts("./model.js");
-
-async function fetchWithTimeout(request) {
+async function fetchShell(request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    return await fetch(request, { signal: controller.signal, cache: "no-cache" });
+    const response = await fetch(request, { signal: controller.signal, cache: "no-cache" });
+    if (!response.ok) throw new Error("Could not load the application shell.");
+    return response;
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchValid(request, key) {
-  const response = await fetchWithTimeout(request);
-  if (!response.ok) throw new Error("Could not load " + key);
-  if (key === RECIPE_URL) {
-    RecipeModel.normalizeCatalogue(await response.clone().json());
-  }
-  return response;
-}
-
 async function putQuietly(cache, key, response) {
-  try { await cache.put(key, response); } catch { /* The live response still works if storage is full. */ }
+  try { await cache.put(key, response); } catch { /* The online response remains usable. */ }
 }
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Photos are optional and are cached only when viewed; a missing photo can
-    // never prevent the complete, usable application shell from installing.
     await Promise.all(SHELL.map(async key => {
-      const response = await fetchValid(new Request(key), key);
-      await cache.put(key, response);
+      await cache.put(key, await fetchShell(new Request(key)));
     }));
     await self.skipWaiting();
   })());
@@ -53,54 +39,32 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
+      // This also removes v1's offline recipe cache.
       if (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME) await caches.delete(name);
     }
     await self.clients.claim();
   })());
 });
 
-async function recipeResponse(request) {
+async function shellResponse(request, key) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const response = await fetchValid(request, RECIPE_URL);
-    await putQuietly(cache, RECIPE_URL, response.clone());
+    // New navigation receives the current client; only the shell falls back.
+    const response = await fetchShell(request);
+    await putQuietly(cache, key, response.clone());
     return response;
   } catch (error) {
-    const cached = await cache.match(RECIPE_URL);
-    if (!cached) throw error;
-    const headers = new Headers(cached.headers);
-    headers.set("X-Family-Table-Cache", "1");
-    return new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers });
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    throw error;
   }
-}
-
-async function shellResponse(request, key, event) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(key);
-  if (cached) {
-    // Serve immediately offline; refresh the cache for the next opening.
-    event.waitUntil(fetchValid(request, key)
-      .then(response => putQuietly(cache, key, response))
-      .catch(() => {}));
-    return cached;
-  }
-  const response = await fetchValid(request, key);
-  await putQuietly(cache, key, response.clone());
-  return response;
 }
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
-  // Ignore cache-busting query strings when choosing the stored resource.
+  if (url.origin !== SCOPE.origin) return;
   const key = url.origin + url.pathname;
-  if (key === RECIPE_URL) {
-    event.respondWith(recipeResponse(event.request));
-    return;
-  }
-  const ownPhoto = event.request.destination === "image";
-  if (SHELL_URLS.has(key) || ownPhoto) {
-    event.respondWith(shellResponse(event.request, key, event));
-  }
+  // The allowlist deliberately excludes recipe JSON, photos and every API URL.
+  if (SHELL_URLS.has(key)) event.respondWith(shellResponse(event.request, key));
 });

@@ -4,11 +4,25 @@ A small family recipe collection with search, optional photos, and collapsible, 
 
 Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
+## Shared cookbook
+
+Recipes and edits are saved online in the Family Table API's D1 database. Uploaded photos are stored in its R2 bucket. Everyone opening the app sees the same cookbook. There is deliberately no sign-in, write token or per-user copy: anyone with the app link can read and edit the shared recipes.
+
+The GitHub repository contains the app and an initial `recipes.json` fixture. That file is a one-time seed for a new empty database, not the live cookbook or an offline fallback. **Editing the seed file does not add or update a live recipe.** App releases must not overwrite the database with the seed.
+
+Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes>
+
 ## Adding recipes through ChatGPT
 
-The shared recipe collection lives in `recipes.json`. To add a recipe, give ChatGPT the recipe and ask it to add it to Family Table in `fathern8092/mini-apps`, following the repository's `AGENTS.md` and this format. A dedicated conversion skill can be added later; none is required to maintain this file now.
+Give ChatGPT the recipe and ask it to add it to Family Table, using the live API and the format below. A dedicated conversion skill can be added later.
 
-Add a recipe object to the existing `recipes` array, preserving all other recipes. Keep the document's `schemaVersion` at `1` unless the app gains an explicit migration. An existing recipe's `id` must stay unchanged when its title or contents change: bookmarks and saved edits use that identity.
+1. Fetch `GET /api/recipes` and retain its current `revision` and recipes.
+2. Convert the supplied recipe without inventing missing quantities or cooking information. Preserve the ID when changing an existing recipe; choose a new unique ID when adding one.
+3. Submit only the recipes being added or updated to `POST /api/recipes/import`, with `baseRevision` set to the revision just fetched. The import adds new IDs and replaces matching IDs while retaining unrelated recipes.
+4. Check the successful response and fetch the live cookbook again to verify the intended result. If a request times out, fetch the cookbook before retrying; the save may already have succeeded.
+5. If the API returns `409 CONFLICT`, compare the latest cookbook with the version used to prepare the import. Preserve intervening changes and resolve differences before submitting again. Never just substitute a newer revision and overwrite an unseen edit.
+
+Do not update `recipes.json` as a substitute for publishing through the API. Keep the document's `schemaVersion` at `1` unless the app gains an explicit migration. Stable IDs support shared updates and bookmarks even when a recipe's title changes.
 
 ```json
 {
@@ -28,7 +42,7 @@ Add a recipe object to the existing `recipes` array, preserving all other recipe
       ],
       "steps": ["One complete method step."],
       "notes": "Tips, substitutions or family notes, if supplied.",
-      "updatedAt": "2026-12-06"
+      "updatedAt": "2026-12-06T12:00:00.000Z"
     }
   ]
 }
@@ -42,43 +56,73 @@ Add a recipe object to the existing `recipes` array, preserving all other recipe
 - Store method steps as separate strings in their intended order. Do not include step numbers in the strings; the app supplies them.
 - Store notes as a string, using newline characters for paragraphs if needed. Use an empty string when there are no notes.
 - Use `tags` for useful, supported labels; leave the array empty if none are needed.
-- Set `updatedAt` to the date the published recipe is added or changed, in `YYYY-MM-DD` format. It is maintenance metadata, not the recipe's original creation date.
+- The server sets `updatedAt` when a recipe is saved. Preserve it in exports; it may be omitted from newly prepared recipes. It is maintenance metadata, not the recipe's original creation date.
 - Use `photo: null` when no photo is available. Do not substitute an unrelated photo.
 
-For a supplied photo, put the asset alongside the app, for example in `photos/`, and use a relative source and descriptive alternative text:
+For a supplied photo, use the app's photo chooser or include a JPEG, PNG or WebP data URL in the import's `photo.src`. The API stores the image once and returns a stable HTTPS address with descriptive alternative text:
 
 ```json
 "photo": {
-  "src": "./photos/roasted-aubergine-flatbreads.webp",
+  "src": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/IMAGE_HASH.webp",
   "alt": "Flatbreads topped with roasted aubergine, chickpeas, feta and herbs"
 }
 ```
 
-A local asset keeps the recipe independent of another site's image hosting. The app must remain usable if a photo is absent or cannot load.
+`IMAGE_HASH` above is illustrative: use the actual photo address returned by the API. The app must remain usable if a photo is absent or cannot load. An existing HTTPS image address or a relative image asset committed alongside the app is also accepted.
 
-The in-app photo chooser accepts JPEG, PNG and WebP images, resizes them, and saves the result with the local edit. Exports include that photo as a data URL. An `https` image address is also supported; externally hosted photos require a connection unless the browser has cached them.
+The photo chooser resizes uploaded images before sending them with the shared edit. Photos are shared across devices. The returned recipe and subsequent exports contain the stored HTTPS photo URL, so repeatedly opening the cookbook does not download embedded image data as part of every recipe response. These exports back up recipe content and photo references; they do not embed a separate copy of the photo bytes.
 
 ## Edits, backups and shared updates
 
-Editing a section in the app saves an override for that recipe and section on the current device. It does not commit to GitHub or automatically change another family member's copy. The shared published recipe remains in `recipes.json`.
+Editing a section sends a shared update to the API. A save is successful only when the server acknowledges it. An internet connection is required to read the current cookbook and save changes. There is no local edit mode, offline save queue or fallback to a device-specific recipe collection.
 
-Overrides apply only to the sections edited locally. New recipes and shared updates to other sections remain visible. For example, a local notes edit must not hide a later ingredient correction published through ChatGPT. An intentionally empty notes section remains empty. Restoring a section's published version removes its local override.
+Each section save includes the original section as `base` and the proposed replacement as `value`. If another person changes that same section first, the API rejects the stale save and supplies the current cookbook. The editor keeps the unsaved draft so it can be reviewed against the latest version. Changes to unrelated sections are preserved. An intentionally empty notes string is a valid shared edit.
 
-Use the app's export and import controls to back up or move recipe data. To make local changes part of the shared collection, give the exported file to ChatGPT and ask it to update the matching recipes in `recipes.json`, keeping their IDs. Review same-section changes when reconciling a newer published recipe with a local edit; do not silently discard either version.
+Exports contain the current shared recipes in the same schema. Importing a file writes to the shared cookbook for everyone; it is not a private import. An import uses the collection revision to avoid replacing recipes based on an outdated view. Retain exports when a separate backup is useful.
 
-The app caches the last valid shared collection and its shell for offline use after the first successful visit. Failed or malformed refreshes preserve the last valid recipes and local changes. Edits use the `family-table.edits.v1` browser-storage key; the optional recipe cache uses `family-table.catalogue.v1`. Do not change these keys without a migration. Browser data can be cleared or evicted, so exports are the portable backup.
+The original device-only version used `family-table.edits.v1` and `family-table.catalogue.v1` in browser storage. These old keys are left untouched but are never loaded as current recipes, merged into server data or written by the shared app. A recovery download can preserve the old raw data. Publishing recovered edits requires an explicit import after checking them against the current shared cookbook; recovery must never automatically overwrite online recipes.
+
+After upgrading from the original version, refresh an already-open app page to enter the shared version. The service-worker upgrade removes the old offline recipe cache, but it does not force-reload a page and discard an unsaved draft.
+
+## API contract
+
+All paths below use `https://family-table-recipes-dan.kindheartedscone1.chatgpt.site`. JSON requests use `Content-Type: application/json`; no authentication header is needed. Successful operations return the complete cookbook:
+
+```json
+{
+  "schemaVersion": 1,
+  "revision": 12,
+  "recipes": []
+}
+```
+
+`revision` is server metadata for concurrency checks. Export files keep `schemaVersion` and `recipes`; a later import must fetch a fresh revision.
+
+| Method and path | Request | Behaviour |
+| --- | --- | --- |
+| `GET /api/recipes` | None | Read the current shared cookbook and revision. |
+| `PATCH /api/recipes/:id/sections/:section` | `{"base": originalSection, "value": replacementSection}` | Save one section if its original value still matches the server. Valid sections are `details`, `ingredients`, `steps` and `notes`. |
+| `POST /api/recipes/import` | `{"baseRevision": currentRevision, "schemaVersion": 1, "recipes": [...]}` | Add or replace the supplied recipes atomically while retaining recipes absent from the import. |
+
+For `details`, `base` and `value` contain `{title, servings, tags, photo}`. For other sections they contain the corresponding recipe field: an ingredient-group array, a step-string array, or the notes string. `RecipeModel.getSection()` creates the normalized section snapshot.
+
+A stale write returns HTTP `409` with `{"error":"...","code":"CONFLICT","catalogue":{...}}`. Validate and review `catalogue`; do not report the rejected change as saved. On other network or validation failures, keep the draft and report the error without creating a local saved version.
+
+The API validates recipe shape, stable IDs, image sources and sizes. A photo source is limited to 1,000,000 characters; a normalized recipe is limited to 1,500,000 UTF-8 bytes; an incoming request is limited to 8,000,000 bytes. Do not bypass these checks by splitting an oversized recipe into misleading fragments.
 
 ## Maintenance and checks
 
-The app uses plain HTML, CSS and JavaScript without a build step. `model.js` contains schema validation, searching and per-section merge behavior. Run its regression checks from the repository root:
+The API is hosted by Sites project `appgprj_6b14cb1d0880819185a097911c793652`. Its complete deployment checkout is maintained through that Site’s source repository. The service handlers, schema, migrations and regression tests are also mirrored in [`server/`](./server/) here for review and future maintenance; keep that mirror aligned when deploying service changes. API changes must be deployed through Sites, not GitHub Pages.
+
+The frontend uses plain HTML, CSS and JavaScript without a build step. `model.js` contains schema validation, searching and section snapshots; it has no persistence or device-override helpers. Run its regression checks from the repository root:
 
 ```sh
 node --test recipes/model.test.cjs
 ```
 
-Serve the repository over HTTP for browser testing. Exercise search, section editors, save/reload, cancellation, optional photos, import/export, failed storage writes and offline reopening at phone width. Check that updates to an unedited shared section remain visible and that changes to an edited section retain the local version with a restore option. Also verify edits in separate tabs do not overwrite unrelated changes.
+Verify the deployed integration at phone width: search, collapsible sections, cancellation, optional photos, export/import, and save/reload. Use two independent browser sessions to confirm a saved edit appears in the other session and a stale same-section save is rejected. Check that unrelated section changes survive, failed saves retain their draft, and a connection failure does not silently open the old device cookbook. Follow the Sites deployment and browser-verification workflow when working on the API; do not substitute a local preview server for that managed workflow.
 
-Bump the cache version in `sw.js` when changing the application shell. Keep the manifest identity `/mini-apps/recipes/` stable. The collection discovers this app from its manifest automatically; do not manually add it to the launcher.
+Keep the service-worker migration consistent with online-only recipe loading; never cache API cookbook responses as a substitute for reading the shared source. Keep the manifest identity `/mini-apps/recipes/` stable. The collection discovers this app from its manifest automatically; do not manually add it to the launcher.
 
 ## First recipe transcription
 

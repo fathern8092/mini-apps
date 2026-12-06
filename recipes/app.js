@@ -3,17 +3,18 @@
 
   const M = window.RecipeModel;
   const $ = id => document.getElementById(id);
-  const KEYS = { edits: "family-table.edits.v1", catalogue: "family-table.catalogue.v1" };
+  const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
+  const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
+  const MAX_PHOTO_LENGTH = 1000000;
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
-  let catalogue = { schemaVersion: 1, recipes: [] };
-  let state = M.emptyState();
+  let catalogue = { schemaVersion: 1, revision: -1, recipes: [] };
   let loaded = false;
   let loadFailed = false;
-  let refreshing = false;
-  let lastRefresh = 0;
-  let unreadableEdits = null;
+  let refreshPromise = null;
+  let successfulReadGeneration = 0;
+  let legacyRecovery = null;
   let editorContext = null;
-  let deferredStorageSync = false;
+  let menuBusy = false;
   let toastTimer;
   const sectionStates = new Map();
   const cookingTicks = new Map();
@@ -52,7 +53,7 @@
   }
 
   function recipes() {
-    return M.mergeRecipes(catalogue, state).sort((a, b) => a.title.localeCompare(b.title, "en"));
+    return [...catalogue.recipes].sort((a, b) => a.title.localeCompare(b.title, "en"));
   }
 
   function clearChangedTicks(before, after) {
@@ -74,106 +75,121 @@
     return recipes().find(recipe => recipe.id === activeId());
   }
 
-  function initialiseStorage() {
-    try {
-      const raw = localStorage.getItem(KEYS.edits);
-      try { state = M.normalizeState(raw ? JSON.parse(raw) : null); }
-      catch {
-        unreadableEdits = raw;
-        message("storage-status", "Your saved edits couldn’t be read. They’ve been kept, and you can download them from Recipe options. Saving is paused to protect them.");
-        $("export-recovery").hidden = false;
-      }
-      const cached = localStorage.getItem(KEYS.catalogue);
-      if (cached) {
-        try { catalogue = M.normalizeCatalogue(JSON.parse(cached)); loaded = true; }
-        catch { /* A fresh, validated download can replace only the recipe cache. */ }
-      }
-    } catch {
-      message("storage-status", "This browser is blocking saved data. You can read recipes, but changes may not save.");
-    }
+  function canEdit() {
+    return loaded && !loadFailed && navigator.onLine;
   }
 
-  function latestSavedState() {
-    let raw;
-    try { raw = localStorage.getItem(KEYS.edits); }
-    catch { throw new Error("Saved data couldn’t be read on this device. Keep this editor open and try again when browser storage is available."); }
-    let latest;
-    try { latest = M.normalizeState(raw === null ? null : JSON.parse(raw)); }
-    catch {
-      unreadableEdits = raw;
+  function discoverPreviousDeviceData() {
+    // Keep earlier device-only data untouched. It is never applied or published.
+    try {
+      const edits = localStorage.getItem(LEGACY_KEYS[0]);
+      if (edits === null) return;
+      legacyRecovery = Object.fromEntries(LEGACY_KEYS.map(key => [key, localStorage.getItem(key)]));
       $("export-recovery").hidden = false;
-      message("storage-status", "Your saved edits couldn’t be read. They’ve been kept, and you can download them from Recipe options. Saving is paused to protect them.");
-      throw new Error("Saving is paused because the saved edits could not be read. Your draft is still here. Download the saved data from Recipe options so it can be recovered.");
+    } catch { /* This online cookbook does not require browser storage. */ }
+  }
+
+  function onlineCatalogue(value) {
+    if (!Number.isSafeInteger(value?.revision) || value.revision < 0) {
+      throw new Error("The cookbook returned an invalid revision. Try loading it again.");
     }
-    unreadableEdits = null;
-    $("export-recovery").hidden = true;
-    return latest;
+    return { ...M.normalizeCatalogue(value), revision: value.revision };
   }
 
-  function syncSavedState() {
-    try {
-      const latest = latestSavedState();
-      const before = recipes();
-      state = latest;
-      clearChangedTicks(before, recipes());
-      message("storage-status", "");
-      render();
-    } catch (error) { message("storage-status", error.message); }
-  }
-
-  function checkEditorVersion(latest) {
-    const latestRecipe = M.mergeRecipes(catalogue, latest).find(recipe => recipe.id === editorContext.id);
-    const latestSection = latestRecipe ? M.getSection(latestRecipe, editorContext.section) : null;
-    if (JSON.stringify(latestSection) !== JSON.stringify(editorContext.originalSection)) {
-      throw new Error("This section changed in another tab, so it hasn’t been overwritten. Your draft is still here. Copy any changes you want to keep, then Cancel and reopen this section to review the latest version.");
-    }
-  }
-
-  function persist(change) {
-    // Apply edits to the latest saved cookbook, including other tabs' changes.
-    // Neither the on-screen state nor earlier stored data changes if this fails.
-    const latest = latestSavedState();
-    const next = change(latest);
+  function acceptCatalogue(value) {
+    const next = onlineCatalogue(value);
+    // A slower read must never roll back a successful save or a newer read.
+    if (next.revision < catalogue.revision) return false;
+    const wasUnavailable = !loaded || loadFailed;
+    const changed = next.revision !== catalogue.revision;
     const before = recipes();
-    try { localStorage.setItem(KEYS.edits, JSON.stringify(next)); }
-    catch { throw new Error("Your changes couldn’t be saved on this device. Storage may be full or blocked. Your earlier saved version is safe; keep this editor open and try again."); }
-    state = next;
+    catalogue = next;
+    successfulReadGeneration++;
+    loaded = true;
+    loadFailed = false;
     clearChangedTicks(before, recipes());
-    message("storage-status", "");
+    message("connection-status", navigator.onLine ? "" : "You’re offline. Reconnect to load the cookbook and save changes.");
+    $("retry-load").hidden = navigator.onLine;
+    if (changed || wasUnavailable) render();
+    updateEditorAvailability();
+    return true;
+  }
+
+  async function apiRequest(path, options = {}) {
+    const writing = options.method && options.method !== "GET";
+    if (!navigator.onLine) throw new Error(writing ? "Connect to the internet to save changes online." : "Connect to the internet to load the shared cookbook.");
+    if (options.body && new TextEncoder().encode(options.body).length > 8000000) throw new Error("This upload is too large. Import fewer recipes at a time, or use smaller photos.");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(API_BASE + path, {
+        ...options,
+        cache: "no-store",
+        credentials: "omit",
+        signal: controller.signal,
+        headers: options.body ? { "Content-Type": "application/json" } : undefined
+      });
+      let data;
+      try { data = await response.json(); }
+      catch {
+        const error = new Error(writing ? "Couldn’t confirm the save; try again" : "The shared cookbook could not be read. Try again.");
+        error.responseReceived = true;
+        throw error;
+      }
+      if (!response.ok) {
+        const error = new Error(typeof data.error === "string" ? data.error : "The shared cookbook could not complete that request.");
+        error.status = response.status;
+        error.catalogue = data.catalogue;
+        error.responseReceived = true;
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      if (error.responseReceived) throw error;
+      throw new Error(writing ? "Couldn’t confirm the save; try again" : "Couldn’t load the shared cookbook. Check your connection and try again.");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function updateEditorAvailability() {
+    const unavailable = !canEdit();
+    document.querySelectorAll("[data-online-edit]").forEach(button => { button.disabled = unavailable; });
+    if (!editorContext) return;
+    const busy = editorContext.saving;
+    $("editor-fields").querySelectorAll("input, textarea, button").forEach(input => { input.disabled = busy || unavailable; });
+    $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
+    $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
+    $("close-editor").disabled = busy;
+    $("cancel-editor").disabled = busy;
+    $("reload-latest-section").disabled = busy || unavailable;
+    $("keep-draft").disabled = busy || unavailable;
+    $("editor-form").setAttribute("aria-busy", String(busy));
+    message("editor-connection", unavailable ? "Connect to the internet to edit and save. This draft stays here while the page is open." : "");
   }
 
   async function refreshCatalogue() {
-    if (refreshing || document.hidden || editorContext) return;
-    refreshing = true;
-    lastRefresh = Date.now();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    try {
-      const response = await fetch("./recipes.json", { cache: "no-cache", signal: controller.signal });
-      if (!response.ok) throw new Error("Recipes could not be loaded.");
-      const next = M.normalizeCatalogue(await response.json());
-      // Do not change the source underneath an editor opened during the fetch.
-      if (editorContext) return;
-      const changed = JSON.stringify(next) !== JSON.stringify(catalogue);
-      const before = recipes();
-      catalogue = next;
-      clearChangedTicks(before, recipes());
-      loaded = true;
-      loadFailed = false;
-      try { localStorage.setItem(KEYS.catalogue, JSON.stringify(next)); } catch { /* This optional cache is separate from saved edits. */ }
-      const fromCache = response.headers.get("X-Family-Table-Cache") === "1";
-      message("connection-status", fromCache ? "Showing saved recipes. We’ll check for updates when you’re back online." : "");
-      $("retry-load").hidden = true;
-      if (changed || !$("recipe-list").childElementCount) render();
-    } catch {
-      loadFailed = true;
-      message("connection-status", loaded ? "Couldn’t check for updates. Your saved recipes and edits are still here." : "Couldn’t load the recipe collection. Check your connection and try again.");
-      $("retry-load").hidden = false;
-      render();
-    } finally {
-      clearTimeout(timer);
-      refreshing = false;
-    }
+    if (refreshPromise) return refreshPromise;
+    const startingGeneration = successfulReadGeneration;
+    refreshPromise = (async () => {
+      try {
+        acceptCatalogue(await apiRequest("/api/recipes"));
+        return true;
+      } catch (error) {
+        // A confirmed save or read after this request began is better evidence
+        // of availability than an earlier request's delayed failure.
+        if (successfulReadGeneration !== startingGeneration) return true;
+        loadFailed = true;
+        message("connection-status", loaded ? "Couldn’t refresh the shared cookbook. The last view is read-only until you reconnect." : error.message);
+        $("retry-load").hidden = false;
+        render();
+        updateEditorAvailability();
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+    return refreshPromise;
   }
 
   function renderHome() {
@@ -230,6 +246,8 @@
     const edit = el("button", "text-button", "Edit");
     edit.setAttribute("aria-label", "Edit " + name);
     edit.prepend(icon("edit"));
+    edit.dataset.onlineEdit = "";
+    edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, name));
     tools.append(hint, edit);
     body.append(tools, content);
@@ -237,9 +255,6 @@
       const clear = el("button", "text-button clear-ticks", "Clear ticks");
       clear.addEventListener("click", () => { tickSet(recipe.id, name).clear(); renderRecipe(recipe); });
       body.append(clear);
-    }
-    if (M.sectionConflict(catalogue.recipes.find(item => item.id === recipe.id), state, recipe.id, name)) {
-      body.append(el("p", "notice warning", "The shared version of this section has changed. Your edit is kept. Open Edit to review or restore it."));
     }
     node.append(summary, body);
     node.addEventListener("toggle", () => sectionStates.set(key, node.open));
@@ -310,10 +325,12 @@
     nav.append(back);
     view.append(nav);
     if (!recipe) {
-      view.append(el("h1", "recipe-title", loaded ? "Recipe not found" : loadFailed ? "Recipe unavailable" : "Loading recipe…"), el("p", "intro", loaded ? "This recipe isn’t in your cookbook. Head back to the collection." : loadFailed ? "Connect to the internet to load this recipe for the first time." : "We’re opening your cookbook."));
+      view.append(el("h1", "recipe-title", loaded ? "Recipe not found" : loadFailed ? "Recipe unavailable" : "Loading recipe…"), el("p", "intro", loaded ? "This recipe isn’t in your cookbook. Head back to the collection." : loadFailed ? "Connect to the internet to load the shared cookbook." : "We’re opening your cookbook."));
       return;
     }
     const edit = el("button", "text-button", "Edit details");
+    edit.dataset.onlineEdit = "";
+    edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, "details"));
     nav.append(edit);
     if (recipe.photo) {
@@ -330,6 +347,8 @@
     for (const tag of recipe.tags) tags.append(el("span", "pill", tag));
     if (!recipe.photo) {
       const addPhoto = el("button", "text-button", "+ Add photo");
+      addPhoto.dataset.onlineEdit = "";
+      addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
       tags.append(addPhoto);
     }
@@ -339,7 +358,6 @@
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
     const notes = el("p", "notes-copy" + (recipe.notes ? "" : " empty"), recipe.notes || "No notes yet. Add your tips or tweaks here.");
     view.append(section(recipe, "notes", "", notes));
-    if (state.overrides[recipe.id] || state.customRecipes[recipe.id]) view.append(el("p", "local-note", "Includes changes saved on this device. Export your cookbook to keep a backup."));
     document.title = recipe.title + " · Family Table";
   }
 
@@ -413,11 +431,11 @@
     photo.input.addEventListener("input", () => {
       editorContext.photoGeneration++;
       editorContext.photoBusy = false;
-      $("save-editor").disabled = false;
+      updateEditorAvailability();
       editorContext.photo = photo.input.value.trim() ? { src: photo.input.value.trim(), alt: $("edit-photo-alt").value } : null;
       message("photo-feedback", photo.input.value.trim() ? "Photo address updated. Save changes to keep it." : "No photo selected.");
     });
-    const upload = field("Choose a photo", "file", undefined, "A smaller copy is saved on this device and included in exports.");
+    const upload = field("Choose a photo", "file", undefined, "A smaller copy is saved online with the recipe.");
     upload.input.id = "edit-photo-file";
     upload.input.accept = "image/jpeg,image/png,image/webp";
     upload.input.addEventListener("change", uploadPhoto);
@@ -429,7 +447,7 @@
       editorContext.photo = null;
       editorContext.photoGeneration++;
       editorContext.photoBusy = false;
-      $("save-editor").disabled = false;
+      updateEditorAvailability();
       editorContext.dirty = true;
       photo.input.value = "";
       upload.input.value = "";
@@ -443,49 +461,55 @@
 
   async function uploadPhoto(event) {
     const file = event.target.files[0];
-    if (!file || !editorContext) return;
+    if (!file || !editorContext || editorContext.saving) return;
     const context = editorContext;
     const generation = ++context.photoGeneration;
     context.photoBusy = false;
-    $("save-editor").disabled = false;
+    updateEditorAvailability();
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { message("editor-error", "Choose a JPEG, PNG or WebP photo."); return; }
     if (file.size > 20000000) { message("editor-error", "Choose a photo smaller than 20 MB."); return; }
     context.photoBusy = true;
-    $("save-editor").disabled = true;
+    updateEditorAvailability();
     message("photo-feedback", "Preparing photo…");
+    let bitmap;
     try {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+      bitmap = await createImageBitmap(file);
       const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      const src = canvas.toDataURL("image/webp", .82);
+      let size = 1400;
+      let src = "";
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        src = canvas.toDataURL("image/webp", Math.max(.58, .82 - attempt * .04));
+        if (src.length <= MAX_PHOTO_LENGTH) break;
+        size *= .8;
+      }
+      if (src.length > MAX_PHOTO_LENGTH) throw new Error("That photo is still too large. Choose a smaller image.");
       if (editorContext !== context || generation !== context.photoGeneration) return;
       context.photo = { src, alt: $("edit-photo-alt").value };
       context.dirty = true;
       $("edit-photo-url").value = "";
       message("editor-error", "");
-      message("photo-feedback", "Photo ready. Save changes to keep it.");
-    } catch { if (editorContext === context && generation === context.photoGeneration) message("editor-error", "That photo couldn’t be opened. Try another JPEG, PNG or WebP image."); }
-    finally {
-      if (editorContext === context && generation === context.photoGeneration) { context.photoBusy = false; $("save-editor").disabled = false; }
+      message("photo-feedback", "Photo ready. Save changes to add it to the shared recipe.");
+    } catch (error) {
+      if (editorContext === context && generation === context.photoGeneration) message("editor-error", error.message || "That photo couldn’t be opened. Try another JPEG, PNG or WebP image.");
+    } finally {
+      if (bitmap) bitmap.close();
+      if (editorContext === context && generation === context.photoGeneration) {
+        context.photoBusy = false;
+        updateEditorAvailability();
+      }
     }
   }
 
-  function openEditor(id, name, focusPhoto = false) {
-    const recipe = recipes().find(item => item.id === id);
-    if (!recipe) return;
-    editorContext = { id, section: name, originalSection: M.getSection(recipe, name), dirty: false, photo: recipe.photo, photoGeneration: 0, photoBusy: false };
-    $("editor-title").textContent = "Edit " + SECTION_NAMES[name].toLowerCase();
+  function populateEditor(recipe) {
+    const name = editorContext.section;
+    editorContext.photoGeneration++;
+    editorContext.photoBusy = false;
+    editorContext.photo = recipe.photo;
     $("editor-fields").replaceChildren();
-    $("save-editor").disabled = false;
-    message("editor-error", "");
-    $("restore-section").hidden = !state.overrides[id]?.[name];
-    $("restore-section").textContent = state.customRecipes[id] && !catalogue.recipes.some(item => item.id === id) ? "Restore imported version" : "Restore shared version";
-    const base = catalogue.recipes.find(item => item.id === id);
-    $("editor-conflict").hidden = !M.sectionConflict(base, state, id, name);
     if (name === "details") detailsFields(recipe);
     if (name === "ingredients") {
       const groups = el("div");
@@ -513,9 +537,50 @@
       notes.input.rows = 9;
       $("editor-fields").append(notes.label);
     }
+  }
+
+  function openEditor(id, name, focusPhoto = false) {
+    const recipe = recipes().find(item => item.id === id);
+    if (!recipe || !canEdit()) { toast("Connect to the internet to edit the shared cookbook."); return; }
+    editorContext = {
+      id, section: name, originalSection: M.getSection(recipe, name),
+      dirty: false, photo: recipe.photo, photoGeneration: 0,
+      photoBusy: false, saving: false, conflict: false, reviewedSection: null
+    };
+    $("editor-title").textContent = "Edit " + SECTION_NAMES[name].toLowerCase();
+    message("editor-error", "");
+    $("editor-conflict").hidden = true;
+    populateEditor(recipe);
+    updateEditorAvailability();
     $("editor").showModal();
     $("editor").scrollTop = 0;
     if (focusPhoto) $("edit-photo-file").focus();
+  }
+
+  function sectionPreview(name, value) {
+    if (name === "notes") return value || "No notes.";
+    if (name === "steps") return value.map((text, index) => (index + 1) + ". " + text).join("\n\n");
+    if (name === "ingredients") return value.map(group => [group.title, ...group.items.map(text => "• " + text)].filter(Boolean).join("\n")).join("\n\n");
+    return [value.title, "Serves: " + (value.servings || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
+  }
+
+  function showConflict(context, latest) {
+    if (latest) acceptCatalogue(latest);
+    const current = catalogue.recipes.find(recipe => recipe.id === context.id);
+    if (!current) {
+      message("editor-error", "This recipe is no longer available online. Your draft is still here to copy.");
+      return;
+    }
+    context.conflict = true;
+    context.reviewedSection = M.getSection(current, context.section);
+    $("conflict-latest").textContent = sectionPreview(context.section, context.reviewedSection);
+    const photo = context.section === "details" && context.reviewedSection.photo;
+    $("conflict-photo").hidden = !photo;
+    if (photo) { $("conflict-photo").src = photo.src; $("conflict-photo").alt = photo.alt || "Latest recipe photo"; }
+    else $("conflict-photo").removeAttribute("src");
+    $("editor-conflict").hidden = false;
+    message("editor-error", "");
+    $("editor-conflict").scrollIntoView({ block: "nearest" });
   }
 
   function editorValue() {
@@ -533,14 +598,20 @@
   }
 
   function closeEditor(discard = false) {
-    if (!editorContext) return;
+    if (!editorContext || editorContext.saving) return;
     if (!discard && editorContext.dirty && !confirm("Discard your unsaved changes?")) return;
     editorContext = null;
     $("editor").close();
-    if (deferredStorageSync) {
-      deferredStorageSync = false;
-      syncSavedState();
-    }
+  }
+
+  function setMenuBusy(value) {
+    menuBusy = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu"]) $(id).disabled = value;
+    $("options-dialog").setAttribute("aria-busy", String(value));
+  }
+
+  function validatePhotoSize(recipe) {
+    if (recipe.photo && recipe.photo.src.length > MAX_PHOTO_LENGTH) throw new Error("Choose a smaller photo, or use its https address.");
   }
 
   function download(content, filename) {
@@ -565,87 +636,138 @@
   $("cancel-editor").addEventListener("click", () => closeEditor());
   $("editor").addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
   $("editor-form").addEventListener("input", () => { if (editorContext) editorContext.dirty = true; });
-  $("editor-form").addEventListener("submit", event => {
+  $("editor-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!editorContext || editorContext.photoBusy) return;
+    const context = editorContext;
+    if (!context || context.photoBusy || context.saving || context.conflict) return;
+    if (!canEdit()) { message("editor-error", "Connect to the internet to save changes online."); return; }
     try {
-      const { id, section: name } = editorContext;
-      const value = editorValue();
-      persist(latest => {
-        checkEditorVersion(latest);
-        return M.updateSection(catalogue, latest, id, name, value);
+      const value = M.normalizeSection(context.section, editorValue());
+      if (context.section === "details") validatePhotoSize(value);
+      context.saving = true;
+      updateEditorAvailability();
+      message("editor-error", "");
+      const next = await apiRequest("/api/recipes/" + encodeURIComponent(context.id) + "/sections/" + context.section, {
+        method: "PATCH",
+        body: JSON.stringify({ base: context.originalSection, value })
       });
-      cookingTicks.delete(id + ":" + name);
+      acceptCatalogue(next);
+      context.saving = false;
+      if (editorContext !== context) return;
+      cookingTicks.delete(context.id + ":" + context.section);
       closeEditor(true);
       render();
-      toast("Changes saved on this device");
-    } catch (error) { message("editor-error", error.message); }
+      toast("Saved online for everyone");
+    } catch (error) {
+      if (editorContext === context) {
+        if (error.status === 409 && error.catalogue) {
+          try { showConflict(context, error.catalogue); }
+          catch { message("editor-error", "This section changed online. Your draft is still here. Try saving again to load the latest version."); }
+        } else message("editor-error", error.message);
+      }
+    } finally {
+      context.saving = false;
+      if (editorContext === context) updateEditorAvailability();
+    }
   });
-  $("restore-section").addEventListener("click", () => {
-    if (!editorContext || !confirm("Replace your edit of this section with the original version?")) return;
+  $("reload-latest-section").addEventListener("click", () => {
+    const context = editorContext;
+    if (!context?.conflict || context.saving) return;
+    if (context.dirty && !confirm("Discard this draft and load the latest online section shown above?")) return;
+    const recipe = { ...catalogue.recipes.find(item => item.id === context.id) };
+    if (context.section === "details") Object.assign(recipe, context.reviewedSection);
+    else recipe[context.section] = context.reviewedSection;
+    context.originalSection = context.reviewedSection;
+    context.conflict = false;
+    context.dirty = false;
+    populateEditor(recipe);
+    $("editor-conflict").hidden = true;
+    message("editor-error", "");
+    updateEditorAvailability();
+  });
+  $("keep-draft").addEventListener("click", () => {
+    const context = editorContext;
+    if (!context?.conflict || context.saving) return;
+    // An explicit review accepts the shown base, but does not publish the draft.
+    context.originalSection = context.reviewedSection;
+    context.conflict = false;
+    $("editor-conflict").hidden = true;
+    message("editor-error", "Your draft is still below. Review your changes, then Save changes to update the online section.");
+    updateEditorAvailability();
+  });
+  $("export-recipes").addEventListener("click", async () => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    message("menu-message", "Loading the latest online recipes…");
     try {
-      const { id, section: name } = editorContext;
-      persist(latest => {
-        checkEditorVersion(latest);
-        return M.resetSection(latest, id, name);
-      });
-      cookingTicks.delete(id + ":" + name);
-      closeEditor(true);
-      render();
-      toast("Original section restored");
-    } catch (error) { message("editor-error", error.message); }
+      acceptCatalogue(await apiRequest("/api/recipes"));
+      download(JSON.stringify({ schemaVersion: 1, recipes: recipes() }, null, 2) + "\n", "family-table-" + new Date().toISOString().slice(0, 10) + ".json");
+      $("options-dialog").close();
+      toast("Latest online recipes exported");
+    } catch (error) { message("menu-message", error.message); }
+    finally { setMenuBusy(false); }
   });
-  $("export-recipes").addEventListener("click", () => {
-    if (!loaded && !recipes().length) { message("menu-message", "Load your cookbook before exporting it."); return; }
-    download(JSON.stringify({ schemaVersion: 1, recipes: recipes() }, null, 2) + "\n", "family-table-" + new Date().toISOString().slice(0, 10) + ".json");
-    $("options-dialog").close();
-    toast("Recipe export prepared");
+  $("export-recovery").addEventListener("click", () => {
+    if (legacyRecovery) download(JSON.stringify(legacyRecovery, null, 2), "family-table-previous-device-data.json");
   });
-  $("export-recovery").addEventListener("click", () => download(unreadableEdits || "", "family-table-saved-data.json"));
-  $("import-recipes").addEventListener("click", () => $("import-file").click());
+  $("import-recipes").addEventListener("click", () => { if (!menuBusy) $("import-file").click(); });
   $("import-file").addEventListener("change", async event => {
     const file = event.target.files[0];
-    if (!file) return;
+    if (!file || menuBusy) return;
+    setMenuBusy(true);
+    message("menu-message", "Reading recipe file…");
     try {
-      if (file.size > 15000000) throw new Error("Choose a recipe file smaller than 15 MB.");
+      if (file.size > 8000000) throw new Error("Choose a recipe file smaller than 8 MB.");
       const incoming = M.normalizeCatalogue(JSON.parse(await file.text()));
       if (!incoming.recipes.length) throw new Error("This file has no recipes to import.");
-      const beforeImport = M.mergeRecipes(catalogue, latestSavedState());
-      const existing = new Set(beforeImport.map(recipe => recipe.id));
+      incoming.recipes.forEach(validatePhotoSize);
+      acceptCatalogue(await apiRequest("/api/recipes"));
+      const baseRevision = catalogue.revision;
+      const existing = new Set(catalogue.recipes.map(recipe => recipe.id));
       const replacements = incoming.recipes.filter(recipe => existing.has(recipe.id)).length;
-      const prompt = `Import ${incoming.recipes.length} recipe${incoming.recipes.length === 1 ? "" : "s"} on this device?` + (replacements ? ` This will replace your local version of ${replacements} matching recipe${replacements === 1 ? "" : "s"}. Export first if you want to keep the current versions.` : "");
-      if (!confirm(prompt)) return;
-      persist(latest => {
-        const latestRecipes = M.mergeRecipes(catalogue, latest);
-        for (const recipe of incoming.recipes) {
-          const before = beforeImport.find(item => item.id === recipe.id) || null;
-          const after = latestRecipes.find(item => item.id === recipe.id) || null;
-          if (JSON.stringify(before) !== JSON.stringify(after)) {
-            throw new Error("A matching recipe changed in another tab while you were importing. Nothing has been replaced. Choose the file again to review the latest versions.");
-          }
-        }
-        return M.importRecipes(catalogue, latest, incoming);
-      });
+      const prompt = `Import ${incoming.recipes.length} recipe${incoming.recipes.length === 1 ? "" : "s"} into the shared cookbook?` + (replacements ? ` This updates ${replacements} existing recipe${replacements === 1 ? "" : "s"} for everyone.` : " They will be available to everyone with the link.");
+      if (!confirm(prompt)) { message("menu-message", ""); return; }
+      message("menu-message", "Saving recipes online…");
+      acceptCatalogue(await apiRequest("/api/recipes/import", {
+        method: "POST",
+        body: JSON.stringify({ baseRevision, ...incoming })
+      }));
       cookingTicks.clear();
       $("options-dialog").close();
       render();
-      toast("Recipes imported on this device");
-    } catch (error) { message("menu-message", "Couldn’t import: " + error.message); }
-    finally { event.target.value = ""; }
+      toast("Recipes saved online for everyone");
+    } catch (error) {
+      if (error.status === 409) {
+        if (error.catalogue) { try { acceptCatalogue(error.catalogue); } catch { /* Retain the previous valid view. */ } }
+        message("menu-message", "The cookbook changed during the import. Choose the file again to review the latest versions before saving.");
+      } else message("menu-message", error.message);
+    } finally {
+      event.target.value = "";
+      setMenuBusy(false);
+    }
   });
-  window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); });
-  window.addEventListener("beforeunload", event => { if (editorContext?.dirty) { event.preventDefault(); event.returnValue = ""; } });
-  window.addEventListener("online", refreshCatalogue);
-  window.addEventListener("offline", () => message("connection-status", "You’re offline. Saved recipes and edits still work on this device."));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastRefresh > 60000) void refreshCatalogue(); });
-  window.addEventListener("storage", event => {
-    if (event.key !== KEYS.edits && event.key !== null) return;
-    if (editorContext) { deferredStorageSync = true; return; }
-    syncSavedState();
+  $("options-dialog").addEventListener("cancel", event => { if (menuBusy) event.preventDefault(); });
+  window.addEventListener("hashchange", () => {
+    render();
+    window.scrollTo(0, 0);
+    $("main").focus({ preventScroll: true });
+    if (!activeId()) void refreshCatalogue();
   });
+  window.addEventListener("beforeunload", event => {
+    if (editorContext?.dirty || editorContext?.saving || menuBusy) { event.preventDefault(); event.returnValue = ""; }
+  });
+  window.addEventListener("online", () => { void refreshCatalogue(); });
+  window.addEventListener("offline", () => {
+    loadFailed = true;
+    message("connection-status", "You’re offline. Reconnect to load the cookbook and save changes.");
+    $("retry-load").hidden = false;
+    updateEditorAvailability();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
+  setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  initialiseStorage();
+  discoverPreviousDeviceData();
   render();
   void refreshCatalogue();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { /* Reading and editing still work without offline installation. */ });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { /* The online app still works without a cached shell. */ });
 })();
