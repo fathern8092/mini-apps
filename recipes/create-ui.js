@@ -13,7 +13,7 @@
   function create(options) {
     const dialog = $("create-dialog");
     if (!dialog || !root.RecipeModel) return null;
-    let phase = "choice";
+    let draftPhase = "paste";
     let id = "";
     let dirty = false;
     let formExists = false;
@@ -53,10 +53,10 @@
     }
 
     function setPhase(next, focusId) {
-      phase = next;
-      $("create-choice").hidden = phase !== "choice";
-      $("create-paste").hidden = phase !== "paste";
-      $("create-form").hidden = phase !== "form";
+      if (next !== "choice") draftPhase = next;
+      $("create-choice").hidden = next !== "choice";
+      $("create-paste").hidden = next !== "paste";
+      $("create-form").hidden = next !== "form";
       const titles = { choice: "Add recipe", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
       dialog.scrollTop = 0;
@@ -76,8 +76,7 @@
       $("create-stop").hidden = !parsing;
       $("create-manual").disabled = parsing;
       $("create-resume-form").hidden = !formExists;
-      $("create-blank-choice").querySelector("strong").textContent = formExists ? "Continue draft" : "Blank recipe";
-      $("create-blank-choice").querySelector("small").textContent = formExists ? "Return to the recipe you’re working on." : "Fill in the details yourself.";
+      $("create-continue-draft").hidden = !dirty;
       $("create-resume-form").disabled = parsing;
       $("create-ai-connection").hidden = connected && online;
       $("create-ai-connection-copy").textContent = !online ? "Connect to the internet to organise this recipe. You can still fill it in yourself." : "Connect AI once in Mini Apps settings, or fill in the recipe yourself.";
@@ -237,11 +236,16 @@
     }
 
     function open() {
-      if (!dialog.open) dialog.showModal();
-      updateAvailability();
-      if (phase === "choice") $("create-paste-choice").focus();
-      else if (phase === "paste") $("create-source").focus();
-      else $("create-title").focus();
+      if (dialog.open) return;
+      setPhase("choice");
+      dialog.showModal();
+      $("create-paste-choice").focus();
+    }
+
+    function startOver() {
+      if (dirty && !root.confirm("Discard this unsaved recipe and start over?")) return false;
+      reset();
+      return true;
     }
 
     function close() {
@@ -357,11 +361,17 @@
       options.onSaved?.(saved);
     }
 
-    $("create-paste-choice").addEventListener("click", () => { sourceMode = true; setPhase("paste", "create-source"); });
+    $("create-paste-choice").addEventListener("click", () => {
+      if (!startOver()) return;
+      sourceMode = true;
+      setPhase("paste", "create-source");
+    });
     $("create-blank-choice").addEventListener("click", () => {
-      if (!formExists) { sourceMode = false; populate(blank()); }
+      if (!startOver()) return;
+      populate(blank());
       setPhase("form", "create-title");
     });
+    $("create-continue-draft").addEventListener("click", () => setPhase(draftPhase, draftPhase === "form" ? "create-title" : "create-source"));
     $("create-paste-back").addEventListener("click", () => { stopParsing(); setPhase("choice", "create-paste-choice"); });
     $("create-edit-source").addEventListener("click", () => setPhase(sourceMode ? "paste" : "choice", sourceMode ? "create-source" : "create-blank-choice"));
     $("create-resume-form").addEventListener("click", () => setPhase("form", "create-title"));
@@ -396,9 +406,7 @@
       updateAvailability();
     });
     $("create-start-over").addEventListener("click", () => {
-      if (dirty && !root.confirm("Discard this unsaved recipe and start over?")) return;
-      reset();
-      $("create-paste-choice").focus();
+      if (startOver()) $("create-paste-choice").focus();
     });
     $("create-close").addEventListener("click", close);
     $("create-form-close").addEventListener("click", close);
