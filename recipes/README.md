@@ -18,6 +18,21 @@ The GitHub repository contains the app and an initial `recipes.json` fixture. Th
 
 Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes>
 
+## Add a recipe in the app
+
+Choose the **Add recipe** floating button on the recipe index, or **Add recipe** in the cookbook menu. There are two starting points:
+
+- **Paste a recipe:** paste one recipe's text in any order and choose **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
+- **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.
+
+Both paths lead to the same editable form. Review the name, servings, ingredients, numbered steps and notes; add tags and an optional photo or HTTPS photo address. Ingredient groups and steps can be added or removed. The original pasted text remains available beside the AI draft for comparison, and missing or ambiguous details are flagged for review. AI is instructed to preserve amounts, units, temperatures and optional choices, and leave absent details blank; check its transcription before saving. It does not fetch recipe URLs or import a photo from the pasted text.
+
+Only **Add recipe** in the review form writes to the shared online cookbook. Title, ingredients and at least one step are required. The app assigns a stable random ID, reads the latest online revision, and adds only that new recipe. It never uses this form to replace an existing recipe. Concurrent cookbook changes leave the draft available for a fresh save; an interrupted save is checked against the online cookbook before another write, including uploaded photo hashes, to avoid duplicates and false success. The server controls the saved timestamp and stores uploaded photo bytes in R2. Existing recipes and independent weekly backups use the same storage and recovery path as before.
+
+Closing the dialog retains the unfinished draft only while that page remains open. Reopening Add recipe resumes it; there is an explicit discard action to start again. Drafts are not written to browser storage and are not online recipes until saved. Offline or failed saves leave the form intact. Pending AI requests can be stopped, and closing, switching away or changing the shared connection cancels them so a late result cannot overwrite the current draft.
+
+The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canonical Cloudflare backend. It sends only the pasted text and accepts at most 30,000 characters / 128 KiB of JSON. Its independent task configuration uses `gpt-6-luna`, no reasoning effort, structured JSON, no tools, a 10,000-token output ceiling and `store: false`. There is one request per Organise action and no paid automatic retry. Output is validated on both server and browser before preview; empty source fields remain editable drafts, while malformed output is rejected without losing the source. OpenAI processes the submitted text; `store: false` is not a claim of zero service retention.
+
 ## Shopping lists
 
 Choose **Shopping list** beside the recipe count, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
@@ -54,9 +69,9 @@ The model proposes groups of source IDs and a category for each group. Applicati
 
 | Component | Hosting and source | Data and responsibility |
 | --- | --- | --- |
-| Recipe and shopping interface | GitHub Pages; `fathern8092/mini-apps`, `recipes/` | Display, search, editing controls, quantity arithmetic, temporary shopping list and exports. |
+| Recipe and shopping interface | GitHub Pages; `fathern8092/mini-apps`, `recipes/` | Display, search, recipe creation and editing, quantity arithmetic, temporary shopping list and exports. |
 | Shared cookbook API | ChatGPT Sites project below; mirrored source in `recipes/server/` | Online recipes in D1, photos in R2, shared saves and conflict checks. |
-| Optional AI matching | Existing Cloudflare `sleevenote` Worker; canonical source in [`services/ai/`](../services/ai/) | Authenticated OpenAI calls using the existing secret. No shopping-list database. |
+| Optional AI recipe parsing and matching | Existing Cloudflare `sleevenote` Worker; canonical source in [`services/ai/`](../services/ai/) | Independent authenticated OpenAI tasks using the existing secret. No cookbook or shopping-list database. |
 | Independent cookbook backups | GitHub Actions and the `recipe-backups` branch | Weekly portable copies of recipes and photo bytes; see the backup section below. |
 
 See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authoritative source, current Cloudflare cutover status and connection migration. There is no independently maintained app-specific Worker mirror. A GitHub Pages release alone does not deploy the backend: verify the **Workers Builds: sleevenote** check for the actual deployment commit. Deploy the Worker before publishing a frontend that requires a new route. Existing Workers without shopping matching return a usable basic list with an update message.
@@ -178,11 +193,14 @@ The frontend uses plain HTML, CSS and JavaScript without a build step. `model.js
 ```sh
 node --test recipes/model.test.cjs
 node --test recipes/shopping.test.cjs recipes/shopping-ai.test.cjs
+node --test recipes/create-ai.test.cjs recipes/create-save.test.cjs
 node --test shared/connection.test.cjs
 node --test services/ai/*.test.mjs
 ```
 
 Shopping-list changes also need phone-width browser checks with multiple fixture recipes: recipe selection and search, summed amounts, original source details, editing, exclusions, copying and clipboard failure, sharing and cancellation, unavailable AI and stale AI responses. Keep test recipes out of the live shared cookbook. Confirm the live route still requires the private access code and the basic list works without it. Native Keep selection and note creation require a check on the physical phone.
+
+Recipe creation changes need phone-width checks for both entry paths, editing the AI preview, missing content, tags, upload/URL photos, draft close/reopen, cancellation and late AI responses, no-connection/manual entry, failed saves, revision conflicts, lost save responses and duplicate clicks. Use a mock cookbook for write scenarios and verify the deployed form without adding test recipes to production. Check the new authenticated Worker route separately from the Pages frontend, preserving the shared connection migration and each other app's independent model selection.
 
 Verify the deployed integration at phone width: search, collapsible sections, cancellation, optional photos, export/import, and save/reload. Use two independent browser sessions to confirm a saved edit appears in the other session and a stale same-section save is rejected. Check that unrelated section changes survive, failed saves retain their draft, and a connection failure does not silently open the old device cookbook. Follow the Sites deployment and browser-verification workflow when working on the API; do not substitute a local preview server for that managed workflow.
 

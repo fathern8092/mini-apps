@@ -126,6 +126,22 @@ test("transport retains FormData and Blob content types for existing photo and r
   assert.equal(calls[1][1].headers["Content-Type"], undefined);
 });
 
+test("recipe parsing reuses the migrated connection without broadening the route allowlist or touching app data", async () => {
+  const { client, calls, values } = setup({ [LEGACY]: JSON.stringify(config), "family-table.session": "existing work" }, async () => Response.json({ recipe: {}, warnings: [] }));
+  const source = "Soup\n2 onions\nCook for 20 minutes.";
+  const response = await client.request("/recipes/parse", { method: "POST", body: { text: source }, timeoutMs: 55000 });
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], config.url + "/recipes/parse");
+  assert.equal(calls[0][1].headers.Authorization, "Bearer " + config.token);
+  assert.deepEqual(JSON.parse(calls[0][1].body), { text: source });
+  assert.deepEqual(JSON.parse(values.get(KEY)), { version: 1, ...config });
+  assert.equal(values.get("family-table.session"), "existing work");
+  for (const path of ["/recipes", "/recipes/parse?model=custom", "/recipes/parse/", "/recipes/save"])
+    await assert.rejects(client.request(path, { body: {} }), error => error.code === "AI_INPUT");
+  assert.equal(calls.length, 1);
+});
+
 test("invalid operations, configurations, methods and oversized bodies are rejected before any request", async () => {
   const { client, calls } = setup({ [KEY]: saved(config) });
   for (const [path, options] of [

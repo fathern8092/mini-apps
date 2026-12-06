@@ -1,4 +1,4 @@
-const cacheName = "sleevenote-shell-v29";
+const cacheName = "sleevenote-shell-v30";
 const files = ["./", "../shared/connection.js", "./manifest.webmanifest", "./icon-192.png?art=vinyl", "./icon-512.png?art=vinyl"];
 const resources = new Set(files.map(path => new URL(path, self.registration.scope).href));
 const connectionURL = new URL("../shared/connection.js", self.registration.scope).href;

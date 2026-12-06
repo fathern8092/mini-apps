@@ -16,6 +16,7 @@
   let editorContext = null;
   let menuBusy = false;
   let shoppingUI;
+  let createUI;
   let toastTimer;
   const sectionStates = new Map();
   const cookingTicks = new Map();
@@ -156,6 +157,7 @@
   function updateEditorAvailability() {
     const unavailable = !canEdit();
     document.querySelectorAll("[data-online-edit]").forEach(button => { button.disabled = unavailable; });
+    createUI?.updateAvailability();
     if (!editorContext) return;
     const busy = editorContext.saving;
     $("editor-fields").querySelectorAll("input, textarea, button").forEach(input => { input.disabled = busy || unavailable; });
@@ -223,7 +225,7 @@
       return link;
     }));
     $("empty-state").hidden = !!matches.length;
-    $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Add one through ChatGPT or import a recipe file.";
+    $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
   }
 
   function tickSet(id, section) {
@@ -472,18 +474,9 @@
     fields.append(title.label, servings.label, tags.label, photo.label, upload.label, feedback, alt.label, remove);
   }
 
-  async function uploadPhoto(event) {
-    const file = event.target.files[0];
-    if (!file || !editorContext || editorContext.saving) return;
-    const context = editorContext;
-    const generation = ++context.photoGeneration;
-    context.photoBusy = false;
-    updateEditorAvailability();
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { message("editor-error", "Choose a JPEG, PNG or WebP photo."); return; }
-    if (file.size > 20000000) { message("editor-error", "Choose a photo smaller than 20 MB."); return; }
-    context.photoBusy = true;
-    updateEditorAvailability();
-    message("photo-feedback", "Preparing photo…");
+  async function preparePhoto(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Choose a JPEG, PNG or WebP photo.");
+    if (file.size > 20000000) throw new Error("Choose a photo smaller than 20 MB.");
     let bitmap;
     try {
       bitmap = await createImageBitmap(file);
@@ -500,16 +493,32 @@
         size *= .8;
       }
       if (src.length > MAX_PHOTO_LENGTH) throw new Error("That photo is still too large. Choose a smaller image.");
+      return { src, alt: "" };
+    } finally { if (bitmap) bitmap.close(); }
+  }
+
+  async function uploadPhoto(event) {
+    const file = event.target.files[0];
+    if (!file || !editorContext || editorContext.saving) return;
+    const context = editorContext;
+    const generation = ++context.photoGeneration;
+    context.photoBusy = true;
+    updateEditorAvailability();
+    message("photo-feedback", "Preparing photo…");
+    try {
+      const photo = await preparePhoto(file);
       if (editorContext !== context || generation !== context.photoGeneration) return;
-      context.photo = { src, alt: $("edit-photo-alt").value };
+      context.photo = { ...photo, alt: $("edit-photo-alt").value };
       context.dirty = true;
       $("edit-photo-url").value = "";
       message("editor-error", "");
       message("photo-feedback", "Photo ready. Save changes to add it to the shared recipe.");
     } catch (error) {
-      if (editorContext === context && generation === context.photoGeneration) message("editor-error", error.message || "That photo couldn’t be opened. Try another JPEG, PNG or WebP image.");
+      if (editorContext === context && generation === context.photoGeneration) {
+        message("editor-error", error.message || "That photo couldn’t be opened. Try another JPEG, PNG or WebP image.");
+        message("photo-feedback", context.photo ? "Current photo kept." : "No photo selected.");
+      }
     } finally {
-      if (bitmap) bitmap.close();
       if (editorContext === context && generation === context.photoGeneration) {
         context.photoBusy = false;
         updateEditorAvailability();
@@ -620,7 +629,7 @@
 
   function setMenuBusy(value) {
     menuBusy = value;
-    for (const id of ["export-recipes", "import-recipes", "close-menu"]) $(id).disabled = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
     shoppingUI?.refresh();
   }
@@ -645,6 +654,12 @@
   $("search").addEventListener("input", renderHome);
   $("clear-search").addEventListener("click", () => { $("search").value = ""; renderHome(); $("search").focus(); });
   $("retry-load").addEventListener("click", refreshCatalogue);
+  $("add-recipe").addEventListener("click", () => createUI?.open());
+  $("menu-add-recipe").addEventListener("click", () => {
+    if (menuBusy) return;
+    $("options-dialog").close();
+    createUI?.open();
+  });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
   $("close-menu").addEventListener("click", () => $("options-dialog").close());
   $("close-editor").addEventListener("click", () => closeEditor());
@@ -782,6 +797,16 @@
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
   shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy });
+  createUI = window.RecipeCreateUI?.create({
+    preparePhoto,
+    saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),
+    onSaved: recipe => {
+      $("search").value = "";
+      location.hash = "#recipe/" + encodeURIComponent(recipe.id);
+      render();
+      toast("Recipe added online for everyone");
+    }
+  });
   discoverPreviousDeviceData();
   render();
   void refreshCatalogue();

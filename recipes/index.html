@@ -10,11 +10,15 @@
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./shopping.css">
+  <link rel="stylesheet" href="./create.css">
   <script defer src="../shared/connection.js"></script>
   <script defer src="./model.js"></script>
+  <script defer src="./create-save.js"></script>
   <script defer src="./shopping.js"></script>
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./shopping-ui.js"></script>
+  <script defer src="./create-ai.js"></script>
+  <script defer src="./create-ui.js"></script>
   <script defer src="./app.js"></script>
   <title>Family Table</title>
 </head>
@@ -40,6 +44,7 @@
         <div id="recipe-list" class="recipe-list"></div>
         <div id="empty-state" class="empty-state" hidden></div>
         <button id="retry-load" class="secondary-button" hidden>Try loading again</button>
+        <button id="add-recipe" class="add-recipe-fab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add recipe</span></button>
       </section>
       <article id="recipe-view" hidden></article>
     </main>
@@ -62,8 +67,9 @@
   </dialog>
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title">Your cookbook</h2><button id="close-menu" class="icon-button" aria-label="Close options">×</button></div>
-    <p class="menu-intro">Send your next recipe to ChatGPT and ask to add it to Family Table.</p>
+    <p class="menu-intro">Keep your family favourites together. Add a recipe here or send one to ChatGPT.</p>
     <div class="menu-actions">
+      <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="menu-item-copy"><span>Add recipe</span><small>Paste a recipe or start with a blank form</small></span></button>
       <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span class="menu-item-copy"><span>Shopping list</span><small>Combine ingredients from your recipes</small></span></button>
       <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span class="menu-item-copy"><span>Export recipes</span><small>Download the latest online cookbook</small></span></button>
       <button id="import-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></span><span class="menu-item-copy"><span>Import recipes</span><small>Add or update recipes for everyone</small></span></button>
@@ -104,6 +110,56 @@
       <p id="shopping-edit-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="shopping-edit-cancel" class="secondary-button" type="button">Cancel</button><button id="shopping-edit-save" class="primary-button" type="button">Update list</button></div>
     </section>
+  </dialog>
+  <dialog id="create-dialog" class="create-dialog" aria-labelledby="create-dialog-title">
+    <div class="dialog-heading"><h2 id="create-dialog-title">Add recipe</h2><button id="create-close" class="icon-button" type="button" aria-label="Close add recipe">×</button></div>
+    <section id="create-choice" aria-label="Choose how to add a recipe">
+      <p class="create-intro">A new favourite for the family table.</p>
+      <div class="create-choices">
+        <button id="create-paste-choice" class="create-choice" type="button"><span class="create-choice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8M8 16h6"/></svg></span><span><strong>Paste a recipe</strong><small>Let AI organise the ingredients and steps, then check and edit.</small></span><span aria-hidden="true">→</span></button>
+        <button id="create-blank-choice" class="create-choice" type="button"><span class="create-choice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg></span><span><strong>Blank recipe</strong><small>Fill in the details yourself.</small></span><span aria-hidden="true">→</span></button>
+      </div>
+      <p class="save-explanation">You’ll review everything before adding it to the shared cookbook.</p>
+    </section>
+    <section id="create-paste" aria-label="Paste a recipe" hidden>
+      <div class="create-top-actions"><button id="create-paste-back" class="text-button" type="button">← Back</button><button id="create-resume-form" class="text-button" type="button" hidden>Return to draft</button></div>
+      <label class="field" for="create-source">Recipe text<textarea id="create-source" rows="11" aria-describedby="create-source-limit" placeholder="Paste one recipe here — ingredients, method and any notes, in whatever order you have them."></textarea></label>
+      <p id="create-source-limit" class="notice warning" role="status" hidden></p>
+      <div class="create-source-meta"><span class="field-help">Paste the recipe text, rather than just a link.</span><span id="create-source-count" class="field-help">0 / 30,000</span></div>
+      <p class="save-explanation">AI uses your Mini Apps connection to organise this text. Nothing is added until you review and save.</p>
+      <div id="create-ai-connection" class="notice"><p id="create-ai-connection-copy"></p><a id="create-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener">Connect AI</a></div>
+      <p id="create-ai-status" class="notice" role="status" hidden></p>
+      <p id="create-paste-error" class="form-error" role="alert" tabindex="-1" hidden></p>
+      <div class="dialog-actions create-paste-actions"><button id="create-manual" class="secondary-button" type="button">Fill in myself</button><button id="create-organise" class="primary-button" type="button">Organise recipe</button><button id="create-stop" class="secondary-button" type="button" hidden>Stop</button></div>
+    </section>
+    <form id="create-form" hidden>
+      <div class="create-top-actions"><button id="create-edit-source" class="text-button" type="button">← Recipe text</button><button id="create-start-over" class="text-button create-discard" type="button">Start over</button></div>
+      <p id="create-review-help" class="create-review-help">Check the details, add a photo or tags, then save your recipe.</p>
+      <section id="create-warnings" class="notice warning" aria-label="Things to check" hidden><strong>Things to check</strong><ul id="create-warning-list"></ul></section>
+      <details id="create-original" class="create-original" hidden><summary>Compare with original text</summary><pre id="create-original-text"></pre></details>
+      <p id="create-online-notice" class="notice warning" role="status" hidden></p>
+      <fieldset id="create-fields">
+        <section class="create-section" aria-labelledby="create-details-heading">
+          <h3 id="create-details-heading"><span class="create-section-dot" aria-hidden="true"></span>Recipe details</h3>
+          <label class="field" for="create-title">Recipe name<input id="create-title" type="text" required maxlength="240" autocomplete="off"></label>
+          <div class="create-details-row"><label class="field" for="create-servings">Serves<input id="create-servings" type="text" maxlength="100" placeholder="e.g. 2–3"></label><label class="field" for="create-tags">Tags<input id="create-tags" type="text" placeholder="e.g. Weeknight, Favourite"><span class="field-help">Separate tags with commas.</span></label></div>
+          <details id="create-photo-options" class="create-photo-options"><summary>Add a photo <span class="field-help">Optional</span></summary>
+            <img id="create-photo-preview" class="create-photo-preview" alt="Recipe photo preview" hidden>
+            <label class="field" for="create-photo-file">Choose a photo<input id="create-photo-file" type="file" accept="image/jpeg,image/png,image/webp"><span class="field-help">A smaller copy will be saved online with the recipe.</span></label>
+            <label class="field" for="create-photo-url">Or use a photo address<input id="create-photo-url" type="url" placeholder="https://…" inputmode="url"></label>
+            <label class="field" for="create-photo-alt">Photo description<input id="create-photo-alt" type="text" maxlength="500"></label>
+            <p id="create-photo-status" class="field-help" role="status" hidden></p>
+            <button id="create-photo-remove" class="text-button" type="button" hidden>Remove photo</button>
+          </details>
+        </section>
+        <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading"><span class="create-section-dot" aria-hidden="true"></span>Ingredients</h3><p class="field-help">One ingredient per line, including its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="text-button" type="button">+ Add ingredient group</button></section>
+        <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading"><span class="create-section-dot" aria-hidden="true"></span>Steps</h3><div id="create-steps"></div><button id="create-add-step" class="text-button" type="button">+ Add step</button></section>
+        <section class="create-section create-note-section" aria-labelledby="create-notes-heading"><h3 id="create-notes-heading"><span class="create-section-dot" aria-hidden="true"></span>Notes</h3><label class="field" for="create-notes"><span class="sr-only">Notes</span><textarea id="create-notes" rows="3" placeholder="Tips, substitutions or family notes (optional)"></textarea></label></section>
+      </fieldset>
+      <p class="save-explanation">Adding a recipe saves it online for everyone with the link. Until then, this draft stays only in this open page.</p>
+      <p id="create-save-error" class="form-error" role="alert" tabindex="-1" hidden></p>
+      <div class="dialog-actions create-save-actions"><button id="create-form-close" class="secondary-button" type="button">Close</button><button id="create-save" class="primary-button" type="submit">Add recipe</button></div>
+    </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <noscript><p class="notice">Enable JavaScript to search and edit your recipes.</p></noscript>

@@ -7,7 +7,7 @@
 
   const KEY = "mini-apps.connection.v1";
   const LEGACY_KEY = "sleevenote.connection";
-  const PATHS = new Set(["/connection", "/v1/capabilities", "/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize"]);
+  const PATHS = new Set(["/connection", "/v1/capabilities", "/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize", "/recipes/parse"]);
   const MAX_RESPONSE_BYTES = 1024 * 1024;
   const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
   const subscribers = new Set();
