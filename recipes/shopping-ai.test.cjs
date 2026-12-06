@@ -28,6 +28,28 @@ test("uses the shared authenticated connection and sends no model or arithmetic 
   assert.deepEqual(JSON.parse(request.options.body), { sources: sources.map(s => ({ ...s, optional: false, alternative: false, opaque: false })) });
 });
 
+test("preserves every supported shopping category from a complete plan", async () => {
+  const categories = ["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "frozen"];
+  const names = ["onion", "chicken", "feta", "egg", "rice", "wine", "frozen peas"];
+  const input = names.map((name, index) => ({ id: "s" + (index + 1), name, text: "100g " + name }));
+  const categorized = { groups: input.map((source, index) => ({ name: source.name, sourceIds: [source.id], category: categories[index] })).reverse() };
+  const ai = createAI(environment(async () => Response.json(categorized)));
+  assert.deepEqual(await ai.normalize(input), categorized);
+});
+
+test("accepts fully category-less legacy plans but rejects invalid or partial category plans", async () => {
+  const groups = sources.map(source => ({ name: source.name, sourceIds: [source.id] }));
+  assert.deepEqual(await createAI(environment(async () => Response.json({ groups }))).normalize(sources), { groups });
+  for (const category of [null, "", "vegetables", "Produce", "produce ", 0, {}, ["produce"]]) {
+    const invalid = { groups: groups.map(group => ({ ...group, category })) };
+    await assert.rejects(createAI(environment(async () => Response.json(invalid))).normalize(sources), error => error.code === "AI_RESULT");
+  }
+  for (const partial of [
+    [{ ...groups[0], category: "produce" }, groups[1]],
+    [groups[0], { ...groups[1], category: "produce" }]
+  ]) await assert.rejects(createAI(environment(async () => Response.json({ groups: partial }))).normalize(sources), error => error.code === "AI_RESULT");
+});
+
 test("missing or unsafe connections never send any request", async () => {
   const missingHelper = createAI({});
   assert.equal(missingHelper.available(), false);
@@ -48,10 +70,12 @@ test("rejects missing, repeated, invented IDs, renamed sources and unsafe groupi
     { groups: [{ name: "Onion\n4 carrots", sourceIds: ["s1", "s2"] }] },
     { groups: [{ name: "carrot", sourceIds: ["s1", "s2"] }] }
   ];
-  for (const value of invalid) await assert.rejects(createAI(environment(async () => Response.json(value))).normalize(sources), error => error.code === "AI_RESULT");
-  await assert.rejects(createAI(environment(async () => Response.json(plan))).normalize([{ ...sources[0], optional: true }, sources[1]]), error => error.code === "AI_RESULT");
-  await assert.rejects(createAI(environment(async () => Response.json(plan))).normalize([{ ...sources[0], alternative: true }, sources[1]]), error => error.code === "AI_RESULT");
-  await assert.rejects(createAI(environment(async () => Response.json(plan))).normalize([{ ...sources[0], opaque: true }, sources[1]]), error => error.code === "AI_RESULT");
+  for (const fields of [{}, { category: "produce" }]) {
+    const withFields = value => ({ groups: value.groups.map(group => ({ ...group, ...fields })) });
+    for (const value of invalid) await assert.rejects(createAI(environment(async () => Response.json(withFields(value)))).normalize(sources), error => error.code === "AI_RESULT");
+    for (const flag of ["optional", "alternative", "opaque"])
+      await assert.rejects(createAI(environment(async () => Response.json(withFields(plan)))).normalize([{ ...sources[0], [flag]: true }, sources[1]]), error => error.code === "AI_RESULT");
+  }
 });
 
 test("keeps clear failures for old workers, rejected access and temporary limits", async () => {

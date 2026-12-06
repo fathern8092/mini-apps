@@ -1,8 +1,9 @@
-/* DOM-free shopping-list parsing and arithmetic. An AI may group source IDs,
-   but it never supplies quantities or removes an ingredient. */
+/* DOM-free shopping-list parsing and arithmetic. An AI may group and categorize
+   source IDs, but it never supplies quantities or removes an ingredient. */
 (function (root) {
   "use strict";
 
+  const CATEGORY_RANK = new Map(["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "frozen"].map((category, index) => [category, index]));
   const FRACTIONS = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅐": "1/7", "⅑": "1/9", "⅒": "1/10", "⅓": "1/3", "⅔": "2/3", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5", "⅘": "4/5", "⅙": "1/6", "⅚": "5/6", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
   const WORD_NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: .5, quarter: .25 };
   const UNIT_WORDS = {
@@ -251,8 +252,10 @@
   function validatePlan(prepared, plan) {
     if (!plan || typeof plan !== "object" || !Array.isArray(plan.groups) || !plan.groups.length || plan.groups.length > prepared.sources.length) throw new Error("The ingredient grouping was incomplete. Please try again.");
     const byId = new Map(prepared.sources.map(source => [source.id, source])), seen = new Set();
+    const categoriesApplied = plan.groups.some(group => group && Object.hasOwn(group, "category"));
     const groups = plan.groups.map(group => {
       if (!group || typeof group !== "object" || !Array.isArray(group.sourceIds) || !group.sourceIds.length || group.sourceIds.length > prepared.sources.length) throw new Error("The ingredient grouping contained an invalid group.");
+      if (categoriesApplied && (!Object.hasOwn(group, "category") || !CATEGORY_RANK.has(group.category))) throw new Error("The ingredient grouping contained an invalid or missing shopping category.");
       const sources = group.sourceIds.map(id => {
         if (typeof id !== "string" || !byId.has(id) || seen.has(id)) throw new Error("The ingredient grouping duplicated or changed an ingredient.");
         seen.add(id); return byId.get(id);
@@ -266,7 +269,7 @@
       // cannot introduce an ingredient, quantity, instruction or arbitrary text.
       const nameKey = canonicalName(proposed);
       if (nameKey && !sources.some(source => source.canonicalName === nameKey)) throw new Error("The ingredient grouping introduced an unrecognised ingredient name.");
-      return { name: proposed.trim() || first.name, sources };
+      return { name: proposed.trim() || first.name, sources, ...(categoriesApplied ? { category: group.category } : {}) };
     });
     if (seen.size !== prepared.sources.length) throw new Error("The ingredient grouping left out an ingredient.");
     return groups;
@@ -323,12 +326,19 @@
       const name = displayName(first.opaque ? first.name : group.name), quantity = parts.join(" + ");
       const qualifiers = [first.constraints.size, first.constraints.usage, first.optional ? "optional" : ""].filter(Boolean);
       const text = first.opaque ? first.text : name + (quantity ? " — " + quantity : "") + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "");
-      return { id: "item-" + (index + 1), name, quantity, text, sourceIds, sources: group.sources, optional: first.optional, alternative: first.alternative, notes: [...notes], amounts: [...amounts.values()] };
+      return { id: "item-" + (index + 1), name, quantity, text, sourceIds, sources: group.sources, optional: first.optional, alternative: first.alternative, notes: [...notes], amounts: [...amounts.values()], ...(group.category ? { category: group.category } : {}) };
     });
+    const categoriesApplied = groups.every(group => Object.hasOwn(group, "category"));
+    if (categoriesApplied) {
+      const positions = new Map(prepared.sources.map((source, index) => [source.id, index]));
+      const firstPosition = item => Math.min(...item.sourceIds.map(id => positions.get(id)));
+      // Sort the finished items so their IDs, amounts and provenance stay intact.
+      items.sort((a, b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || firstPosition(a) - firstPosition(b));
+    }
     if (items.some(item => item.amounts.length > 1)) warnings.push("Different units or pack sizes are shown separately; no weight-to-count or pack-size guesses are made.");
     if (items.some(item => item.sources.some(source => !source.quantity))) warnings.push("Unspecified amounts are kept instead of guessed.");
     if (items.some(item => item.sources.some(source => source.opaque))) warnings.push("Some ingredient lines could not be safely combined and are shown unchanged.");
-    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null };
+    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied };
   }
 
   function formatText(list, options) {

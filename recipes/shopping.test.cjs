@@ -130,6 +130,59 @@ test("valid AI grouping combines semantic synonyms but computes its own total", 
   assert.deepEqual(list.items[0].sourceIds, ["s1", "s2"]);
 });
 
+test("sorts all seven shopping categories without changing item IDs, quantities or provenance", () => {
+  const recipes = [recipe("a", ["200g frozen peas", "1 bottle wine", "500g pasta", "6 eggs", "250ml milk", "400g chicken", "2 carrots", "4 slices bread", "3 tomatoes", "150g cheddar"])];
+  const categories = ["frozen", "alcohol", "cupboard", "bread_eggs", "dairy", "meat", "produce", "bread_eggs", "produce", "dairy"];
+  const plan = { groups: S.prepare(recipes).sources.map((source, index) => ({ name: source.name, sourceIds: [source.id], category: categories[index] })).reverse() };
+  const originalRecipes = structuredClone(recipes), originalPlan = structuredClone(plan);
+  const legacy = S.build(recipes, { groups: plan.groups.map(({ category, ...group }) => group) });
+  const list = S.build(recipes, plan);
+  assert.equal(list.categoriesApplied, true);
+  assert.equal(list.planApplied, true);
+  assert.deepEqual(list.items.map(item => item.category), ["produce", "produce", "meat", "dairy", "dairy", "bread_eggs", "bread_eggs", "cupboard", "alcohol", "frozen"]);
+  assert.deepEqual(list.items.map(item => item.sourceIds), [["s7"], ["s9"], ["s6"], ["s5"], ["s10"], ["s4"], ["s8"], ["s3"], ["s2"], ["s1"]]);
+  for (const { category, ...item } of list.items) assert.deepEqual(item, legacy.items.find(previous => previous.id === item.id));
+  assert.deepEqual(list.warnings, legacy.warnings);
+  assert.equal(list.sourceCount, legacy.sourceCount);
+  assert.deepEqual(recipes, originalRecipes);
+  assert.deepEqual(plan, originalPlan);
+});
+
+test("orders groups within a category by their earliest source even when the plan reverses source IDs", () => {
+  const recipes = [recipe("a", ["2 onions, diced", "1 tomato"]), recipe("b", ["3 onions, sliced", "2 tomatoes", "1 carrot"])];
+  const list = S.build(recipes, { groups: [
+    { name: "tomatoes", sourceIds: ["s4", "s2"], category: "produce" },
+    { name: "carrot", sourceIds: ["s5"], category: "produce" },
+    { name: "onions", sourceIds: ["s3", "s1"], category: "produce" }
+  ] });
+  assert.deepEqual(list.items.map(item => item.text), ["Onions — 5", "Tomatoes — 3", "Carrot — 1"]);
+  assert.deepEqual(list.items.map(item => item.id), ["item-3", "item-1", "item-2"]);
+  assert.deepEqual(list.items[0].sourceIds, ["s3", "s1"]);
+  assert.deepEqual(list.items[0].sources.map(source => [source.recipeId, source.originalText]), [["b", "3 onions, sliced"], ["a", "2 onions, diced"]]);
+});
+
+test("legacy and no-AI lists keep their original order without claiming that categories were applied", () => {
+  const recipes = [recipe("a", ["200g frozen peas", "2 onions", "100g feta"])];
+  const basic = S.build(recipes);
+  assert.equal(basic.categoriesApplied, false);
+  assert.deepEqual(basic.items.map(item => item.sourceIds), [["s1"], ["s2"], ["s3"]]);
+  const legacy = S.build(recipes, { groups: S.prepare(recipes).sources.reverse().map(source => ({ name: source.name, sourceIds: [source.id] })) });
+  assert.equal(legacy.categoriesApplied, false);
+  assert.equal(legacy.planApplied, true);
+  assert.deepEqual(legacy.items.map(item => item.sourceIds), [["s3"], ["s2"], ["s1"]]);
+  assert(legacy.items.every(item => !Object.hasOwn(item, "category")));
+});
+
+test("rejects invalid categories and partial category plans instead of silently dropping ordering", () => {
+  const recipes = [recipe("a", ["2 onions", "1 lemon"])];
+  const groups = S.prepare(recipes).sources.map(source => ({ name: source.name, sourceIds: [source.id] }));
+  for (const category of [undefined, null, "", "vegetables", "Produce", "produce ", 0, {}, ["produce"]]) {
+    assert.throws(() => S.build(recipes, { groups: groups.map(group => ({ ...group, category })) }), /category/);
+  }
+  assert.throws(() => S.build(recipes, { groups: [{ ...groups[0], category: "produce" }, groups[1]] }), /category/);
+  assert.throws(() => S.build(recipes, { groups: [groups[0], { ...groups[1], category: "produce" }] }), /category/);
+});
+
 test("AI names must come from a source or known spelling synonym", () => {
   const recipes = [recipe("a", ["2 eggplants"])];
   assert.equal(S.build(recipes, { groups: [{ name: "aubergines", sourceIds: ["s1"] }] }).items[0].quantity, "2");
@@ -140,9 +193,11 @@ test("AI names must come from a source or known spelling synonym", () => {
 
 test("AI plan validation rejects invented, repeated and missing sources", () => {
   const recipes = [recipe("a", ["2 onions", "1 lemon"])];
-  assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s99"] }] }), /changed/);
-  assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s1", "s1"] }] }), /duplicated/);
-  assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s1"] }] }), /left out/);
+  for (const fields of [{}, { category: "produce" }]) {
+    assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s99"], ...fields }] }), /changed/);
+    assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s1", "s1"], ...fields }] }), /duplicated/);
+    assert.throws(() => S.build(recipes, { groups: [{ name: "onions", sourceIds: ["s1"], ...fields }] }), /left out/);
+  }
   assert.throws(() => S.build(recipes, { groups: [] }), /incomplete/);
 });
 
@@ -156,6 +211,8 @@ test("unsafe AI merges are rejected, including opposite variants and unrelated f
   ]) {
     const recipes = [recipe("a", ingredients)];
     assert.throws(() => S.build(recipes, mergedPlan(recipes, "")), /separate/, ingredients.join(" / "));
+    const categorized = mergedPlan(recipes, ""); categorized.groups[0].category = "produce";
+    assert.throws(() => S.build(recipes, categorized), /separate/, ingredients.join(" / "));
     assert.equal(S.build(recipes).sourceCount, ingredients.length);
   }
 });
@@ -233,6 +290,15 @@ test("exports one editable item line each and can omit checked rows", () => {
   const list = make(["2 onions", "1 lemon"]);
   assert.equal(S.formatText(list), "Onions — 2\nLemon — 1");
   assert.equal(S.formatText(list, { title: "Shopping list", omitIds: [list.items[0].id] }), "Shopping list\n\nLemon — 1");
+});
+
+test("exports categorized items in shopping order and omits checked IDs after sorting", () => {
+  const recipes = [recipe("a", ["300g frozen peas", "1 bottle wine", "100g rice", "6 eggs", "250g feta", "500g chicken", "2 onions"])];
+  const categories = ["frozen", "alcohol", "cupboard", "bread_eggs", "dairy", "meat", "produce"];
+  const list = S.build(recipes, { groups: S.prepare(recipes).sources.map((source, index) => ({ name: source.name, sourceIds: [source.id], category: categories[index] })) });
+  assert.deepEqual(list.items.map(item => item.id), ["item-7", "item-6", "item-5", "item-4", "item-3", "item-2", "item-1"]);
+  assert.equal(S.formatText(list), "Onions — 2\nChicken — 500 g\nFeta — 250 g\nEggs — 6\nRice — 100 g\nWine — 1 bottle\nFrozen peas — 300 g");
+  assert.equal(S.formatText(list, { title: "Shopping list", omitIds: ["item-6", "item-2"] }), "Shopping list\n\nOnions — 2\nFeta — 250 g\nEggs — 6\nRice — 100 g\nFrozen peas — 300 g");
 });
 
 test("module loads without document, storage or network and validates recipe selection", () => {

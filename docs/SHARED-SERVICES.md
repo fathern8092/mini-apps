@@ -57,7 +57,7 @@ The backend preserves the existing HTTP paths so installed apps and older cached
 | `POST /scan` | Identify a record sleeve. | `sleevenote.scan` |
 | `POST /album-match` | Plan/compare catalogue searches and research album context or taste fit. | `sleevenote.album-match` |
 | `POST /game-scan` and `/game-scan/terra` | Identify a game using Terra and the selected console constraint. | `kart-klub.scan` |
-| `POST /shopping-list/normalize` | Propose equivalent ingredient groups, with arithmetic retained in the frontend. | `recipes.shopping-list` |
+| `POST /shopping-list/normalize` | Propose equivalent ingredient groups and shopping categories, with arithmetic retained in the frontend. | `recipes.shopping-list` |
 
 Keep each task's model, output limits, reasoning, permitted tools, schema and prompt in its own server configuration or task module. Browser input must not select arbitrary models, prompts, tools or limits. The current intended game recognition behavior is the Terra implementation with console constraints; the old separate deployment copy had drifted and must not be restored wholesale.
 

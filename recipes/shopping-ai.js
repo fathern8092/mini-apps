@@ -7,6 +7,7 @@
 
   const MAX_SOURCES = 150;
   const TIMEOUT_MS = 35000;
+  const CATEGORIES = new Set(["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "frozen"]);
 
   function failure(code, message) {
     return Object.assign(new Error(message), { code });
@@ -40,9 +41,11 @@
     if (!value || !Array.isArray(value.groups) || !value.groups.length || value.groups.length > sources.length) throw invalid();
     const allowed = new Map(sources.map(source => [source.id, source]));
     const seen = new Set();
+    const categoriesApplied = value.groups.some(group => group && Object.hasOwn(group, "category"));
     const groups = value.groups.map(group => {
       if (!group || typeof group.name !== "string" || !group.name.trim() || group.name.length > 120 ||
           /[\u0000-\u001f\u007f]/.test(group.name) || !Array.isArray(group.sourceIds) || !group.sourceIds.length) throw invalid();
+      if (categoriesApplied && (!Object.hasOwn(group, "category") || !CATEGORIES.has(group.category))) throw invalid();
       const sourceIds = group.sourceIds.map(id => {
         if (typeof id !== "string" || !allowed.has(id) || seen.has(id)) throw invalid();
         if (group.sourceIds.length > 1 && (allowed.get(id).optional || allowed.get(id).alternative || allowed.get(id).opaque)) throw invalid();
@@ -51,7 +54,7 @@
       });
       const name = group.name.trim();
       if (!sourceIds.some(id => allowed.get(id).name.trim() === name)) throw invalid();
-      return { name, sourceIds };
+      return { name, sourceIds, ...(categoriesApplied ? { category: group.category } : {}) };
     });
     if (seen.size !== allowed.size) throw invalid();
     return { groups };

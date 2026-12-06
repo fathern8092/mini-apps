@@ -20,6 +20,7 @@
     let selectedRecipes = [];
     let items = null;
     let warnings = [];
+    let categoriesApplied = false;
     let aiStatus = "basic";
     let aiMessage = "";
     let generation = 0;
@@ -56,7 +57,7 @@
       controller = null;
       if (aiStatus === "busy") {
         aiStatus = "stopped";
-        aiMessage = reason || "Matching stopped. Your current list is ready to use.";
+        aiMessage = reason || "AI matching and ordering stopped. Your current list is ready to use.";
       }
       renderMatching();
     }
@@ -114,16 +115,17 @@
     function renderMatching() {
       const connected = aiAvailable();
       const messages = {
-        basic: connected ? "Ready. Matching names and compatible quantities have been combined." : "Matching names and compatible quantities combined. Connect AI for extra ingredient matching.",
-        busy: "Checking for equivalent ingredient names… Your list is already usable.",
-        done: "Ready. Equivalent ingredient names and compatible quantities combined.",
+        basic: connected ? "Ready. Matching names and compatible quantities have been combined." : "Matching names and compatible quantities combined. Connect AI to match equivalent ingredients and arrange shopping order.",
+        busy: "AI is matching ingredients and arranging shopping order… Your list is already usable.",
+        done: categoriesApplied ? "Ready. Ingredients combined and arranged in shopping order, with frozen items last." : "Ready. Equivalent ingredient names and compatible quantities combined.",
         stopped: aiMessage,
         failed: aiMessage
       };
       $("shopping-ai-status").textContent = messages[aiStatus] || messages.basic;
       $("shopping-ai-stop").hidden = aiStatus !== "busy";
       $("shopping-ai-retry").hidden = !connected || !items || aiStatus === "busy" || aiStatus === "done" || hasManualChanges;
-      $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI matching" : "Try AI matching";
+      $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI matching & ordering" : "Try AI matching & ordering";
+      $("shopping-ai-stop").textContent = "Stop AI";
       $("shopping-connect-ai").hidden = connected || aiStatus === "busy";
       $("shopping-matching")?.setAttribute("aria-busy", String(aiStatus === "busy"));
     }
@@ -149,7 +151,7 @@
 
     function markManualChange() {
       hasManualChanges = true;
-      cancelMatching("Matching stopped to keep your changes. Your list is ready to use.");
+      cancelMatching("AI stopped to keep your changes. Your list is ready to use.");
     }
 
     function renderItems() {
@@ -209,6 +211,7 @@
     function acceptList(list) {
       items = list.items.map(item => ({ ...item, text: String(item.text), have: false }));
       warnings = list.warnings || [];
+      categoriesApplied = list.categoriesApplied === true;
     }
 
     async function refine() {
@@ -233,7 +236,7 @@
       } catch (error) {
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         aiStatus = "failed";
-        aiMessage = "Your current list is ready to use. " + (error?.message || "AI matching couldn’t finish. Try again when you’re connected.");
+        aiMessage = "Your current list is ready to use. " + (error?.message || "AI matching and ordering couldn’t finish. Try again when you’re connected.");
         controller = null;
         renderMatching();
       }
@@ -300,7 +303,7 @@
     }
 
     function editList() {
-      cancelMatching("Matching stopped while you edit. Your list is ready to use.");
+      cancelMatching("AI stopped while you edit. Your list is ready to use.");
       $("shopping-edit-text").value = (items || []).map(item => item.text).join("\n");
       say("shopping-edit-error", "");
       setPhase("edit");
