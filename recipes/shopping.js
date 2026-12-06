@@ -198,7 +198,10 @@
     }
     // Unknown or malformed amounts retain their whole ingredient line.
     const amountPrep = prep.replace(/\broughly\s+(?=(?:chopped|diced|sliced|cut|grated|crushed)\b)/gi, "");
-    if (!value || (!parsed && /^\d/.test(value)) || unresolvedAmount(value) || unresolvedAmount(amountPrep) || quantity && (extra || unit.key === "count" && !confidentCountName(value))) opaque = true;
+    // A quantity shared by several ingredients cannot be reassigned to one
+    // component. Likewise, product mixtures keep their complete description.
+    const composite = /\band\b(?!\/or)|\bwith\b|[&+,]/i.test(value);
+    if (!value || (!parsed && /^\d/.test(value)) || unresolvedAmount(value) || unresolvedAmount(amountPrep) || composite || quantity && (extra || unit.key === "count" && !confidentCountName(value))) opaque = true;
     if (opaque) {
       value = original; quantity = null; unit = { kind: "unknown", key: "unknown", label: "" };
       notes = []; usage = ""; size = ""; prep = "";

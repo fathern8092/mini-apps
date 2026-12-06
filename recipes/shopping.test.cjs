@@ -204,6 +204,20 @@ test("fraction articles parse and trailing size qualifiers cannot be erased by A
   assert.throws(() => S.build(recipes, mergedPlan(recipes, "onions")), /separate/);
 });
 
+test("shared quantities and ingredient mixtures cannot be reassigned to a component", () => {
+  for (const [line, component] of [
+    ["1 tbsp mint and parsley", "1 tbsp parsley"],
+    ["100g flour and sugar", "100g flour"],
+    ["100g canned tomatoes with basil", "100g canned tomatoes"],
+    ["Salt, coriander", "Salt"]
+  ]) {
+    const recipes = [recipe("a", [line, component])];
+    assert.equal(S.parseIngredient(line).opaque, true, line);
+    assert.equal(S.build(recipes).items[0].text, line);
+    assert.throws(() => S.build(recipes, mergedPlan(recipes, S.parseIngredient(component).name)), /separate/);
+  }
+});
+
 test("the starter recipe preserves every ingredient and its exact provenance", () => {
   const catalogue = require("./recipes.json"), list = S.build(catalogue.recipes);
   const originals = catalogue.recipes[0].ingredients.flatMap(group => group.items);
