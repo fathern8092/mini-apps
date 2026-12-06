@@ -268,6 +268,51 @@
     return { sources, recipeTitles };
   }
 
+  function stapleCore(text) {
+    let value = shoppingCore(text, true).replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, "").trim(), previous;
+    do {
+      previous = value;
+      // These describe using the staple, not an additional product to buy.
+      value = value.replace(/\s*\((?:to taste|as needed|for (?:frying|cooking|greasing|drizzling|roasting|sauteing|sautéing|boiling))\)\s*$/i, "")
+        .replace(/(?:[,;]\s*|\s+)(?:to taste|as needed|plus (?:more|extra)(?: as needed)?|for (?:frying|cooking|greasing|drizzling|roasting|sauteing|sautéing|boiling))\s*[.!]?$/i, "").trim();
+    } while (value !== previous);
+    return value;
+  }
+
+  function pureStaple(text) {
+    const name = cleanupParts(text).words.join(" ");
+    if (/^(?:(?:sea|table|kosher|rock|flaky|flake|fine|finely|coarse|coarsely|ground|pink|himalayan|maldon|smoked|celery|garlic|onion|iodised|iodized|non-iodised|non-iodized) )*salt(?: (?:flakes?|crystals?))?$/.test(name) || /^(?:fleur de sel|sel gris)$/.test(name)) return true;
+    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed|black|white|pink|mixed|rainbow|whole) )*peppercorns?$/.test(name)) return true;
+    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed) )*(?:black|white) pepper(?: (?:freshly |finely |coarsely )?(?:ground|cracked|crushed))?$/.test(name)) return true;
+    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed) )*pepper$/.test(name)) {
+      const parsed = parseIngredient(text);
+      // Unqualified counted peppers and plural "peppers" are vegetables.
+      // A singular mass of pepper is ambiguous, so retain that too.
+      if (/\bpeppers\b/i.test(text) || parsed.quantity && ["count", "mass", "pack"].includes(parsed.unit.kind) && !/\b(?:ground|cracked|crushed)\b/i.test(text)) return false;
+      return true;
+    }
+    if (/^(?:(?:plain|cold|ice|ice-cold|iced|hot|warm|lukewarm|boiling|boiled|room|temperature|tap|filtered|drinking|fresh|still|mineral|sparkling) )*water$/.test(name)) return true;
+    // Exact oil identities, never a substring match on "oil". This keeps
+    // oil-packed fish, onions in oil, flavoured waters and other foods intact.
+    return /^(?:(?:cooking|neutral|flavoured|flavored|olive|extra|virgin|light|mild|pure|refined|unrefined|cold|pressed|cold-pressed|rapeseed|canola|sunflower|vegetable|coconut|avocado|sesame|toasted|peanut|groundnut|corn|maize|grapeseed|grape|seed|safflower|soybean|soya|soy|rice|bran|walnut|almond|hazelnut|flaxseed|linseed|mustard|palm|kernel|cottonseed|chilli|garlic|truffle|lemon) )*oils?$/.test(name);
+  }
+
+  function isOmittedStaple(source) {
+    const text = stapleCore(source.text);
+    // A composite/alternative may be omitted only when every component is a
+    // staple. In particular, "garlic, oil" is not the product "garlic oil".
+    const parts = text.split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
+    return parts.every(part => part.trim() && pureStaple(part));
+  }
+
+  function prepareForShopping(recipes) {
+    const prepared = prepare(recipes);
+    const sources = prepared.sources.filter(source => !isOmittedStaple(source));
+    // Filter after assigning IDs so AI plans, provenance and later rebuilding
+    // all refer to the same original sources, including gaps such as s2/s5.
+    return { ...prepared, sources, omittedSourceCount: prepared.sources.length - sources.length };
+  }
+
   function safetyKey(source) {
     return JSON.stringify([source.optional, source.opaque, source.constraints.form, source.constraints.variant, source.constraints.size, source.constraints.usage]);
   }
@@ -460,7 +505,13 @@
 
   function shoppingAmountText(amount, unit) {
     if (unit.package) return range(amount) + " " + (amount.max === 1 ? unit.label : plural(unit.label)) + " (" + formatNumber(unit.package.amount) + " " + unit.package.unit + " each)";
-    return amountText(amount, unit);
+    const wholeCount = unit.kind === "count" && unit.key === "count" && !amount.approximate && Number.isInteger(amount.min) && Number.isInteger(amount.max);
+    return (wholeCount ? "x" : "") + amountText(amount, unit);
+  }
+
+  function hasSuppliedAmount(source) {
+    const text = normalizeNumbers(source.text);
+    return /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|dozen)\b/i.test(text) || /^\s*(?:a|an)\s+(?!(?:little|few|splash|drizzle)\b)/i.test(text);
   }
 
   function opaqueProblem(source) {
@@ -491,7 +542,8 @@
   }
 
   function build(recipes, plan, options = {}) {
-    const prepared = prepare(recipes), warnings = [], diagnostics = {};
+    const prepared = options.omitStaples ? prepareForShopping(recipes) : prepare(recipes), warnings = [], diagnostics = {};
+    if (!prepared.sources.length) return { items: [], warnings: [], recipeTitles: prepared.recipeTitles, sourceCount: 0, omittedSourceCount: prepared.omittedSourceCount || 0, planApplied: false, categoriesApplied: false, aiCategoriesApplied: false, recoveredGroups: false, cleanedCount: 0, uncategorizedCount: 0 };
     let groups = [];
     if (plan !== undefined && plan !== null) {
       groups.push(...validatePlan(prepared, plan, { ...options, diagnostics }));
@@ -526,19 +578,17 @@
         const amount = amounts.get(key).quantity;
         amount.min += source.quantity.min; amount.max += source.quantity.max; amount.approximate ||= source.quantity.approximate;
       }
-      const parts = [...amounts.values()].map(amount => amountText(amount.quantity, amount.unit));
-      if (group.sources.some(source => !source.quantity && !source.notes.length) && amounts.size) parts.push("an unspecified amount");
-      for (const note of notes) if (/^(?:extra|a little|some|a few|a splash|a drizzle|to taste|plus (?:more|extra))/.test(note)) parts.push(note.replace(/^plus /, ""));
-      const name = displayName(first.opaque ? first.name : group.name), quantity = parts.join(" + ");
+      // An incomplete subtotal must not appear to be the complete shopping
+      // quantity. Keep all known arithmetic in amounts and exact provenance.
+      const completeAmount = group.sources.every(source => source.quantity) && ![...notes].some(note => /^(?:extra|a little|some|a few|a splash|a drizzle|to taste|plus (?:more|extra))/.test(note));
+      const quantity = completeAmount ? [...amounts.values()].map(amount => amountText(amount.quantity, amount.unit)).join(" + ") : "";
+      const name = displayName(first.opaque ? first.name : group.name);
       const qualifiers = [first.constraints.size, first.constraints.usage, first.optional ? "optional" : ""].filter(Boolean);
       const shoppingParts = [...amounts.values()].map(amount => shoppingAmountText(amount.quantity, amount.unit));
-      shoppingParts.push(...parts.slice(amounts.size));
-      if (!amounts.size) qualifiers.push(...(parts.length ? parts : ["amount not specified"]));
-      const text = first.opaque ? first.shoppingText || first.text : name + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "") + (amounts.size ? " x" + shoppingParts.join(" + ") : "");
+      const text = first.opaque ? first.shoppingText || first.text : name + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "") + (completeAmount && amounts.size ? " " + shoppingParts.join(" + ") : "");
       if (amounts.size > 1) warnings.push(name + ": different units or pack sizes (" + shoppingParts.join(" + ") + ") were kept separate because converting them into one total would require a guess.");
       for (const source of group.sources) {
-        if (source.opaque) warnings.push(sourceLabel(source) + ": " + opaqueProblem(source) + "; the amount wording was retained as written and was not combined.");
-        else if (!source.quantity && !source.notes.length) warnings.push(name + ": no amount was supplied in " + source.recipeTitle + "; it was kept without guessing a quantity.");
+        if (source.opaque && hasSuppliedAmount(source)) warnings.push(sourceLabel(source) + ": " + opaqueProblem(source) + "; the amount wording was retained as written and was not combined.");
       }
       if (group.category === "other") warnings.push(name + ": " + (group.categoryReason ? group.categoryReason.replace(/[.!?]+$/, "") : "its shopping category could not be identified") + "; placed near the end, before frozen products.");
       return { id: "item-" + (index + 1), name, quantity, text, sourceIds, sources: group.sources, optional: first.optional, alternative: first.alternative, notes: [...notes], amounts: [...amounts.values()], ...(group.category ? { category: group.category } : {}) };
@@ -552,7 +602,7 @@
     }
     const cleanedCount = groups.flatMap(group => group.sources).filter(source => source.cleaned).length;
     const uncategorizedCount = items.filter(item => item.category === "other").length;
-    return { items, warnings: [...new Set(warnings)], recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied, aiCategoriesApplied, recoveredGroups, cleanedCount, uncategorizedCount };
+    return { items, warnings: [...new Set(warnings)], recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, omittedSourceCount: prepared.omittedSourceCount || 0, planApplied: plan !== undefined && plan !== null, categoriesApplied, aiCategoriesApplied, recoveredGroups, cleanedCount, uncategorizedCount };
   }
 
   function formatText(list, options) {
@@ -561,10 +611,10 @@
   }
 
   function buildForShopping(recipes, plan) {
-    return build(recipes, plan, { recoverUnsafe: true, shoppingOrder: true });
+    return build(recipes, plan, { recoverUnsafe: true, shoppingOrder: true, omitStaples: true });
   }
 
-  const api = { prepare, build, buildForShopping, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
+  const api = { prepare, prepareForShopping, build, buildForShopping, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

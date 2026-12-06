@@ -25,6 +25,8 @@
     let recoveredGroups = false;
     let cleanedCount = 0;
     let uncategorizedCount = 0;
+    let eligibleSourceCount = 0;
+    let omittedSourceCount = 0;
     let aiStatus = "basic";
     let aiMessage = "";
     let generation = 0;
@@ -118,6 +120,7 @@
 
     function renderMatching() {
       const connected = aiAvailable();
+      const eligible = eligibleSourceCount > 0;
       const messages = {
         basic: connected ? "Basic shopping order applied. Matching names and quantities combined." : "Basic shopping order applied. Connect AI to tidy ingredient wording, match names and refine categories.",
         busy: "AI is tidying ingredient wording, matching names and checking shopping order… Your list is already usable.",
@@ -127,13 +130,14 @@
         stopped: aiMessage,
         failed: aiMessage
       };
-      $("shopping-ai-status").textContent = messages[aiStatus] || messages.basic;
-      $("shopping-ai-stop").hidden = aiStatus !== "busy";
-      $("shopping-ai-retry").hidden = !connected || !items || aiStatus === "busy" || aiStatus === "done" || hasManualChanges;
+      $("shopping-matching").hidden = !eligible;
+      $("shopping-ai-status").textContent = eligible ? messages[aiStatus] || messages.basic : "";
+      $("shopping-ai-stop").hidden = !eligible || aiStatus !== "busy";
+      $("shopping-ai-retry").hidden = !eligible || !connected || !items || aiStatus === "busy" || aiStatus === "done" || hasManualChanges;
       $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI cleanup & matching" : "Try AI cleanup & matching";
       $("shopping-ai-stop").textContent = "Stop AI";
-      $("shopping-connect-ai").hidden = connected || aiStatus === "busy";
-      $("shopping-matching")?.setAttribute("aria-busy", String(aiStatus === "busy"));
+      $("shopping-connect-ai").hidden = !eligible || connected || aiStatus === "busy";
+      $("shopping-matching").setAttribute("aria-busy", String(eligible && aiStatus === "busy"));
     }
 
     function remainingItems() {
@@ -151,6 +155,11 @@
       $("shopping-copy").className = shareSupported ? "secondary-button" : "primary-button";
       $("shopping-share-help").textContent = shareSupported ? "For Google Keep, choose it from Share or paste a copy." : "Paste the copied list into Google Keep or another notes app.";
       $("shopping-no-items").hidden = !!items?.length;
+      const help = $("shopping-result").querySelector(".shopping-help");
+      const tickingHelp = "Tick anything you already have. Only unticked items are copied or shared.";
+      const omissionHelp = "Generated lists omit salt, seasoning pepper, water and cooking oils.";
+      help.textContent = [items?.length ? tickingHelp : "", omittedSourceCount ? omissionHelp : ""].filter(Boolean).join(" ");
+      help.hidden = !help.textContent;
       $("shopping-manual-copy").hidden = true;
       say("shopping-export-status", "");
     }
@@ -224,10 +233,12 @@
       recoveredGroups = list.recoveredGroups === true;
       cleanedCount = Number.isSafeInteger(list.cleanedCount) ? list.cleanedCount : 0;
       uncategorizedCount = Number.isSafeInteger(list.uncategorizedCount) ? list.uncategorizedCount : 0;
+      eligibleSourceCount = Number.isSafeInteger(list.sourceCount) ? list.sourceCount : 0;
+      omittedSourceCount = Number.isSafeInteger(list.omittedSourceCount) ? list.omittedSourceCount : 0;
     }
 
     async function refine() {
-      if (!items || !aiAvailable() || hasManualChanges) return;
+      if (!items || !eligibleSourceCount || !aiAvailable() || hasManualChanges) return;
       cancelMatching();
       const ownGeneration = ++generation;
       const ownController = new AbortController();
@@ -238,7 +249,15 @@
       renderMatching();
       renderWarnings();
       try {
-        const prepared = root.RecipeShopping.prepare(selectedRecipes);
+        const prepared = root.RecipeShopping.prepareForShopping(selectedRecipes);
+        if (!prepared.sources.length) {
+          eligibleSourceCount = 0;
+          omittedSourceCount = prepared.omittedSourceCount || 0;
+          controller = null;
+          aiStatus = "basic";
+          renderResult();
+          return;
+        }
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
         if (ownGeneration !== generation || ownController.signal.aborted || hasManualChanges) return;
         const list = root.RecipeShopping.buildForShopping(selectedRecipes, plan);
@@ -274,7 +293,7 @@
         renderResult();
         setPhase("result");
         $("shopping-change-recipes").focus({ preventScroll: true });
-        if (aiAvailable()) void refine();
+        if (eligibleSourceCount && aiAvailable()) void refine();
       } catch (error) {
         say("shopping-picker-error", error?.message || "This list could not be created. Choose your recipes again.");
       }
