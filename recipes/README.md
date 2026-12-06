@@ -35,7 +35,9 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 ## Shopping lists
 
-On the homepage, hold a recipe or tap **Select**, choose up to 20 recipes, then tap **Make shopping list**. Search keeps your selections. Cancel or Back exits selection. Replacing an edited list asks for confirmation.
+On the homepage, **Filter** sorts recipes by name or date added in either direction. This device remembers the chosen order. Older recipes without a recorded date follow the dated recipes alphabetically.
+
+Hold a recipe or open **Cookbook options → Select recipes**, choose up to 20 recipes, then tap **Make shopping list**. Search keeps your selections. Cancel or Back exits selection. Replacing an edited list asks for confirmation.
 
 You can also choose **Shopping list** in the app header, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
@@ -128,6 +130,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
 ### Format conventions
 
 - Give each recipe a unique, stable, lowercase, hyphenated `id`.
+- `createdAt` records when a recipe was added. The app sets it on the first save or import and preserves it on edits and replacements. Older exports may omit it.
 - `totalTime` is optional. Use the stated start-to-finish duration, including a range when supplied. The cookbook displays it alongside servings.
 - Preserve quantities, ranges, units, oven settings and serving information as text. Do not infer scaling rules or invent preparation time, cooking time, total time, nutrition or missing quantities.
 - Preserve ingredient groups in order. Each group has a `title` and an `items` array of strings. Use an empty group title when the recipe has no ingredient headings.
@@ -196,7 +199,7 @@ All paths below use `https://family-table-recipes-dan.kindheartedscone1.chatgpt.
 
 For `details`, `base` and `value` contain `{title, servings, tags, photo}`. For other sections they contain the corresponding recipe field: an ingredient-group array, a step-string array, or the notes string. `RecipeModel.getSection()` creates the normalized section snapshot.
 
-App exports and recovery files use the optional `totalTime` field. For direct API writes, pass each portable recipe or replacement details object through `RecipeModel.forSharedApi()`. It puts the duration in a reserved `⏱ Total time: …` tag understood by the published v1 service. Read API responses with `RecipeModel.normalizeCatalogue(response, { shared: true })` and retain the original API section for the patch base.
+App exports and recovery files use optional `totalTime` and `createdAt` fields. For direct API writes, set `createdAt` on a new recipe and retain the existing value when editing details or replacing a recipe. Pass the portable recipe or replacement details with these fields through `RecipeModel.forSharedApi()`. It encodes them as reserved tags for the published v1 service. Read responses with `RecipeModel.normalizeCatalogue(response, { shared: true })` and retain the original API section for the patch base.
 
 A stale write returns HTTP `409` with `{"error":"...","code":"CONFLICT","catalogue":{...}}`. Validate and review `catalogue`; do not report the rejected change as saved. On other network or validation failures, keep the draft and report the error without creating a local saved version.
 

@@ -5,6 +5,7 @@
   const $ = id => document.getElementById(id);
   const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
+  const SORT_KEY = "kins-cookbook.home-sort.v1";
   const MAX_PHOTO_LENGTH = 1000000;
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
   let catalogue = { schemaVersion: 1, revision: -1, recipes: [] };
@@ -13,6 +14,7 @@
   let loadFailed = false;
   let refreshPromise = null;
   let cardListRevision;
+  let cardListOrder;
   let successfulReadGeneration = 0;
   let legacyRecovery = null;
   let editorContext = null;
@@ -63,7 +65,7 @@
   }
 
   function recipes() {
-    return [...catalogue.recipes].sort((a, b) => a.title.localeCompare(b.title, "en"));
+    return M.sortRecipes(catalogue.recipes);
   }
 
   function clearChangedTicks(before, after) {
@@ -270,24 +272,37 @@
       const meta = card.querySelector(".card-meta");
       meta.replaceChildren(...recipeMetadata(recipe, recipe.tags.slice(0, 2)));
 
-      if (card !== position) list.insertBefore(card, position);
+      if (card !== position) {
+        if (card.parentNode === list && list.moveBefore) list.moveBefore(card, position);
+        else list.insertBefore(card, position);
+      }
       position = card.nextElementSibling;
     }
     for (const obsolete of previous.values()) obsolete.remove();
   }
 
   function renderHome() {
-    const all = recipes();
+    const all = catalogue.recipes;
+    const order = $("home-sort").value;
     const query = $("search").value;
     const matches = M.filterRecipes(all, query);
     $("clear-search").hidden = !query;
     const list = $("recipe-list");
-    if (cardListRevision !== catalogue.revision) {
-      syncRecipeCards(list, all);
+    if (cardListRevision !== catalogue.revision || cardListOrder !== order) {
+      syncRecipeCards(list, M.sortRecipes(all, order));
       cardListRevision = catalogue.revision;
+      cardListOrder = order;
     }
     const matchingIds = new Set(matches.map(recipe => recipe.id));
     for (const card of list.children) card.hidden = !matchingIds.has(card.dataset.id);
+    const byDate = order === "newest" || order === "oldest";
+    let sortNote = "";
+    if (byDate && matches.some(recipe => !recipe.createdAt)) {
+      sortNote = matches.some(recipe => recipe.createdAt)
+        ? "Recipes without a date added appear last, in A–Z order."
+        : "These recipes have no recorded date added. Showing them A–Z.";
+    }
+    message("sort-note", sortNote);
     homeSelection?.refresh();
     $("empty-state").hidden = !!matches.length;
     $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
@@ -443,6 +458,7 @@
 
   function render() {
     const id = activeId();
+    $("start-selection").hidden = !!id;
     if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
     $("home-view").hidden = !!id;
@@ -710,6 +726,7 @@
     menuBusy = value;
     for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
+    homeSelection?.refresh();
     shoppingUI?.refresh();
   }
 
@@ -731,6 +748,15 @@
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
   $("search-form").addEventListener("submit", event => event.preventDefault());
   $("search").addEventListener("input", renderHome);
+  const sortControl = $("home-sort");
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    if ([...sortControl.options].some(option => option.value === saved)) sortControl.value = saved;
+  } catch { /* Sorting also works for the current page without storage. */ }
+  sortControl.addEventListener("change", () => {
+    try { localStorage.setItem(SORT_KEY, sortControl.value); } catch { /* Keep the in-page choice. */ }
+    renderHome();
+  });
   $("clear-search").addEventListener("click", () => { $("search").value = ""; renderHome(); $("search").focus(); });
   $("retry-load").addEventListener("click", refreshCatalogue);
   $("add-recipe").addEventListener("click", () => createUI?.open());
@@ -758,7 +784,9 @@
       message("editor-error", "");
       const next = await apiRequest("/api/recipes/" + encodeURIComponent(context.id) + "/sections/" + context.section, {
         method: "PATCH",
-        body: JSON.stringify({ base: context.originalSection, value: context.section === "details" ? M.forSharedApi(value) : value })
+        body: JSON.stringify({ base: context.originalSection, value: context.section === "details"
+          ? M.forSharedApi({ ...value, createdAt: catalogue.recipes.find(recipe => recipe.id === context.id)?.createdAt })
+          : value })
       });
       acceptCatalogue(next);
       context.saving = false;
@@ -830,14 +858,20 @@
       incoming.recipes.forEach(validatePhotoSize);
       acceptCatalogue(await apiRequest("/api/recipes"));
       const baseRevision = catalogue.revision;
-      const existing = new Set(catalogue.recipes.map(recipe => recipe.id));
+      const existing = new Map(catalogue.recipes.map(recipe => [recipe.id, recipe]));
       const replacements = incoming.recipes.filter(recipe => existing.has(recipe.id)).length;
       const prompt = `Import ${incoming.recipes.length} recipe${incoming.recipes.length === 1 ? "" : "s"} into the shared cookbook?` + (replacements ? ` This updates ${replacements} existing recipe${replacements === 1 ? "" : "s"} for everyone.` : " They will be available to everyone with the link.");
       if (!confirm(prompt)) { message("menu-message", ""); return; }
       message("menu-message", "Saving recipes online…");
+      const importedAt = new Date().toISOString();
+      const recipesForApi = incoming.recipes.map(recipe => {
+        const previous = existing.get(recipe.id);
+        const createdAt = previous?.createdAt || recipe.createdAt || (previous ? undefined : importedAt);
+        return M.forSharedApi({ ...recipe, createdAt });
+      });
       acceptCatalogue(await apiRequest("/api/recipes/import", {
         method: "POST",
-        body: JSON.stringify({ baseRevision, ...incoming, recipes: incoming.recipes.map(M.forSharedApi) })
+        body: JSON.stringify({ baseRevision, ...incoming, recipes: recipesForApi })
       }));
       cookingTicks.clear();
       $("options-dialog").close();

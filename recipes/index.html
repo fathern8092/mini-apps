@@ -49,10 +49,22 @@
             <input id="search" type="search" placeholder="Recipes or ingredients" autocomplete="off" spellcheck="false">
             <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
           </form>
-          <button id="start-selection" class="text-button" type="button" aria-label="Select recipes" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg>Select</button>
+          <label class="home-filter text-button" for="home-sort">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            Filter
+            <select id="home-sort" aria-label="Filter recipes, sort by">
+              <optgroup label="Sort by">
+                <option value="name-asc">Name (A–Z)</option>
+                <option value="name-desc">Name (Z–A)</option>
+                <option value="newest">Date added (newest first)</option>
+                <option value="oldest">Date added (oldest first)</option>
+              </optgroup>
+            </select>
+          </label>
           <button id="add-recipe" class="primary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
         </div>
         <div id="cookbook-results">
+          <p id="sort-note" class="field-help" hidden></p>
           <div id="recipe-list" class="recipe-list"></div>
           <div id="empty-state" class="empty-state" role="status" hidden></div>
           <button id="retry-load" class="secondary-button" hidden>Try loading again</button>
@@ -80,6 +92,7 @@
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title">Cookbook options</h2><button id="close-menu" class="icon-button" aria-label="Close options">×</button></div>
     <div class="menu-actions">
+      <button id="start-selection" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></span><span>Select recipes</span></button>
       <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="menu-item-copy"><span>Add recipe</span><small>Paste a recipe or start with a blank form</small></span></button>
       <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span class="menu-item-copy"><span>Shopping list</span><small>Combine ingredients from your recipes</small></span></button>
       <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span class="menu-item-copy"><span>Export recipes</span><small>Download the latest online cookbook</small></span></button>

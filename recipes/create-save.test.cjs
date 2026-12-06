@@ -67,7 +67,8 @@ test("adds only the new recipe against a fresh revision and preserves the rest o
   assert.deepEqual(draft, originalDraft, "Saving must not mutate the editable draft");
   assert.equal(gets(state).length, 1);
   assert.equal(posts(state).length, 1);
-  assert.deepEqual(posts(state)[0].body, { schemaVersion: 1, baseRevision: 5, recipes: [{ ...model.normalizeRecipe(draft), updatedAt: "" }] });
+  assert.equal(new Date(saved.createdAt).toISOString(), saved.createdAt);
+  assert.deepEqual(posts(state)[0].body, { schemaVersion: 1, baseRevision: 5, recipes: [model.forSharedApi({ ...model.normalizeRecipe(draft), createdAt: saved.createdAt, updatedAt: "" })] });
   assert.deepEqual(state.getSnapshot().recipes.find(item => item.id === existing.id), existing);
   assert.equal(state.getSnapshot().recipes.length, 2);
   assert.equal(state.accepted.at(-1).revision, 6);

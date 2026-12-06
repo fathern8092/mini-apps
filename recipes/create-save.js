@@ -49,8 +49,10 @@
       try {
         const recipe = model.normalizeRecipe(value);
         recipe.updatedAt = ""; // The server owns the saved timestamp.
-        const expected = await fingerprint(recipe);
         const latest = accept(await apiRequest("/api/recipes"));
+        // On an uncertain retry the original write may already be online.
+        recipe.createdAt = latest.recipes.find(item => item.id === recipe.id)?.createdAt || new Date().toISOString();
+        const expected = await fingerprint(recipe);
         const previous = await confirmedExisting(latest, recipe, expected);
         if (previous) return previous;
         attempts.set(recipe.id, expected);

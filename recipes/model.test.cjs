@@ -54,7 +54,35 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection"]);
+  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "sortRecipes"]);
+});
+
+test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
+  const source = [
+    { id: "o", title: "Olives", createdAt: "2026-01-03T00:00:00+02:00" },
+    { id: "p", title: "Pasta", updatedAt: "2099-01-01" },
+    { id: "s", title: "Soup", createdAt: "2026-01-02T22:00:00Z" },
+    { id: "a", title: "Avocado", updatedAt: "2001-01-01" },
+    { id: "b", title: "Beans", createdAt: "2026-01-02T23:00:00Z" }
+  ];
+  const ids = list => list.map(item => item.id).join("");
+  assert.equal(ids(model.sortRecipes(source)), "abops");
+  assert.equal(ids(model.sortRecipes(source, "name-desc")), "spoba");
+  assert.equal(ids(model.sortRecipes(source, "newest")), "bosap");
+  assert.equal(ids(model.sortRecipes(source, "oldest")), "osbap");
+  assert.equal(ids(source), "opsab");
+});
+
+test("date added survives shared storage alongside time and literal tags, with no date inferred for older recipes", () => {
+  const createdAt = "2026-01-03T10:20:30.000Z";
+  const timed = model.normalizeRecipe({ ...recipe, createdAt, totalTime: "45 min", tags: ["Lunch", "📅 Added: 2001-01-01", "⏱ Tag: Mine"] });
+  const read = item => model.normalizeCatalogue({ schemaVersion: 1, recipes: [item] }, { shared: true }).recipes[0];
+  assert.deepEqual(read(model.forSharedApi(timed)), timed);
+  const full = { ...timed, tags: Array.from({ length: 999 }, (_, i) => "Family · " + i) };
+  assert.deepEqual(read(model.forSharedApi(full)), full);
+  assert.deepEqual(read(recipe), recipe);
+  assert.deepEqual(read({ ...recipe, tags: ["📅 Added: a family favourite"] }).tags, ["📅 Added: a family favourite"]);
+  assert.throws(() => model.normalizeRecipe({ ...recipe, createdAt: "yesterday" }), /Date added/);
 });
 
 test("optional total time survives shared storage and portable imports independently of ordinary tags", () => {

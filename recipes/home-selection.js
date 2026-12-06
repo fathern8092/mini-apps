@@ -5,6 +5,8 @@
     const $ = id => document.getElementById(id);
     const list = $("recipe-list");
     const start = $("start-selection");
+    const optionsDialog = $("options-dialog");
+    const menu = $("open-menu");
     if (!start || !shopping.buildList) return;
 
     const shell = list.closest(".app-shell");
@@ -12,13 +14,13 @@
     const selected = new Set();
     let active = false;
     let leaving = false;
-    let returnFocus = start;
+    let returnFocus = menu;
     let scrollRestoration;
     let press = null;
     let consumedPress = false;
 
     function refresh() {
-      start.disabled = !list.childElementCount;
+      start.disabled = !list.childElementCount || optionsDialog.getAttribute("aria-busy") === "true";
       if (!active) return;
       const available = new Set();
       for (const card of list.children) available.add(card.dataset.id);
@@ -40,7 +42,7 @@
     function enter(card) {
       if (active || leaving || start.disabled) return;
       active = true;
-      returnFocus = card || start;
+      returnFocus = card || menu;
       if (card) selected.add(card.dataset.id);
       // A same-URL entry lets the phone's Back button dismiss selection in place.
       scrollRestoration = history.scrollRestoration;
@@ -66,7 +68,7 @@
     }
 
     function restoreFocus() {
-      const target = returnFocus.isConnected && !returnFocus.hidden ? returnFocus : start;
+      const target = returnFocus.isConnected && !returnFocus.hidden ? returnFocus : menu;
       target.focus({ preventScroll: true });
     }
 
@@ -175,7 +177,10 @@
       leave();
     }
 
-    start.addEventListener("click", () => enter());
+    start.addEventListener("click", () => {
+      optionsDialog.close();
+      enter();
+    });
     $("cancel-selection").addEventListener("click", leave);
     $("build-selection").addEventListener("click", () => {
       if (shopping.hasEditedList()) confirmReplace.showModal();

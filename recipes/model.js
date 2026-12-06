@@ -7,27 +7,53 @@
   const MAX_PHOTO_CHARACTERS = 1000000;
   const MAX_RECIPE_BYTES = 1500000;
   const TIME_TAG = "⏱ Total time: ";
+  const ADDED_TAG = "📅 Added: ";
+  const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
-  const isReservedTag = tag => tag.startsWith(TIME_TAG) || tag.startsWith(LITERAL_TAG);
+  const isReservedTag = tag => tag.startsWith(TIME_TAG) || tag.startsWith(ADDED_TAG) || tag.startsWith(LITERAL_TAG);
 
   // The shared v1 API only stores title, servings, tags and photo in details.
-  // Keep its time tag at the boundary. Portable recipes use a separate field.
-  function forSharedApi({ totalTime, tags, ...fields }) {
+  // Encode optional metadata at the boundary. Exports keep separate fields.
+  function forSharedApi({ totalTime, createdAt, tags, ...fields }) {
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
+    if (createdAt) {
+      const stamp = ADDED_TAG + createdAt;
+      if (stored.length === 1000) {
+        // The date is automatic. Keep every existing tag even at the v1 limit.
+        const index = stored.findIndex(tag => stamp.length + TAG_SEPARATOR.length + tag.length <= 100000);
+        if (index < 0) throw new Error("This recipe is too large to save.");
+        stored[index] = stamp + TAG_SEPARATOR + stored[index];
+      } else stored.push(stamp);
+    }
     return { ...fields, tags: stored };
+  }
+
+  function takeAddedDate(tags) {
+    for (const [index, tag] of tags.entries()) {
+      if (!tag.startsWith(ADDED_TAG)) continue;
+      const payload = tag.slice(ADDED_TAG.length);
+      const [date] = payload.split(TAG_SEPARATOR, 1);
+      if (!validTimestamp(date)) continue;
+      if (payload === date) tags.splice(index, 1);
+      else tags[index] = payload.slice(date.length + TAG_SEPARATOR.length);
+      return date;
+    }
+    return "";
   }
 
   function fromSharedApi(value) {
     record(value, "Recipe");
     const tags = list(value.tags, "Tags", true);
+    const createdAt = takeAddedDate(tags);
     // Earlier clients can append more tags after the duration.
     const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
     return {
       ...value,
       ...(totalTime && { totalTime }),
+      ...(createdAt && { createdAt }),
       tags: tags.map(tag => tag.startsWith(LITERAL_TAG) && isReservedTag(tag.slice(LITERAL_TAG.length)) ? tag.slice(LITERAL_TAG.length) : tag)
     };
   }
@@ -61,11 +87,15 @@
     return value;
   }
 
+  function validTimestamp(value) {
+    return typeof value === "string" && value.length <= 40 &&
+      /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value) &&
+      Number.isFinite(Date.parse(value));
+  }
+
   function timestamp(value, label) {
     if (value === undefined || value === "") return "";
-    if (typeof value !== "string" || value.length > 40 ||
-        !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value) ||
-        !Number.isFinite(Date.parse(value))) {
+    if (!validTimestamp(value)) {
       throw new Error(label + " must be an ISO date or timestamp.");
     }
     return value;
@@ -138,12 +168,14 @@
 
   function normalizeRecipe(value) {
     record(value, "Recipe");
+    const createdAt = timestamp(value.createdAt, "Date added");
     const recipe = {
       id: recipeId(value.id),
       ...normalizeSection("details", value),
       ingredients: normalizeSection("ingredients", value.ingredients),
       steps: normalizeSection("steps", value.steps),
       notes: normalizeSection("notes", value.notes),
+      ...(createdAt && { createdAt }),
       updatedAt: timestamp(value.updatedAt, "Recipe update date")
     };
     if (new TextEncoder().encode(JSON.stringify(recipe)).length > MAX_RECIPE_BYTES) {
@@ -193,7 +225,22 @@
     });
   }
 
-  const api = { normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, forSharedApi };
+  function sortRecipes(recipes, order = "name-asc") {
+    const byDate = order === "newest" || order === "oldest";
+    return [...recipes].sort((a, b) => {
+      if (byDate) {
+        if (Boolean(a.createdAt) !== Boolean(b.createdAt)) return a.createdAt ? -1 : 1;
+        if (a.createdAt) {
+          const delta = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+          if (delta) return order === "newest" ? -delta : delta;
+        }
+      }
+      const byName = a.title.localeCompare(b.title, "en");
+      return (order === "name-desc" ? -byName : byName) || a.id.localeCompare(b.id, "en");
+    });
+  }
+
+  const api = { normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
