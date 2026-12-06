@@ -20,8 +20,11 @@
     let selectedRecipes = [];
     let items = null;
     let warnings = [];
+    let aiWarning = "";
     let aiCategoriesApplied = false;
     let recoveredGroups = false;
+    let cleanedCount = 0;
+    let uncategorizedCount = 0;
     let aiStatus = "basic";
     let aiMessage = "";
     let generation = 0;
@@ -58,7 +61,7 @@
       controller = null;
       if (aiStatus === "busy") {
         aiStatus = "stopped";
-        aiMessage = reason || "AI matching and ordering stopped. Your current list is ready to use.";
+        aiMessage = reason || "AI cleanup and matching stopped. Your current list is ready to use.";
       }
       renderMatching();
     }
@@ -116,16 +119,18 @@
     function renderMatching() {
       const connected = aiAvailable();
       const messages = {
-        basic: connected ? "Basic shopping order applied. Matching names and quantities combined." : "Basic shopping order applied. Connect AI for more accurate matching and categorisation.",
-        busy: "AI is refining ingredient matches and shopping order… Your sorted list is already usable.",
-        done: recoveredGroups ? "Ready. Shopping order applied; incompatible ingredient matches kept separate." : aiCategoriesApplied ? "Ready. Ingredients combined and arranged in shopping order, with frozen items last." : "Ready. Ingredients matched and arranged using basic shopping order.",
+        basic: connected ? "Basic shopping order applied. Matching names and quantities combined." : "Basic shopping order applied. Connect AI to tidy ingredient wording, match names and refine categories.",
+        busy: "AI is tidying ingredient wording, matching names and checking shopping order… Your list is already usable.",
+        done: "Ready. " + (cleanedCount ? "Ingredient wording tidied. " : "") +
+          (aiCategoriesApplied ? "Shopping order applied, with frozen items last." : "Basic shopping order applied.") +
+          (warnings.length || recoveredGroups || uncategorizedCount ? " See the item-specific checks below." : ""),
         stopped: aiMessage,
         failed: aiMessage
       };
       $("shopping-ai-status").textContent = messages[aiStatus] || messages.basic;
       $("shopping-ai-stop").hidden = aiStatus !== "busy";
       $("shopping-ai-retry").hidden = !connected || !items || aiStatus === "busy" || aiStatus === "done" || hasManualChanges;
-      $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI matching & ordering" : "Try AI matching & ordering";
+      $("shopping-ai-retry").textContent = aiStatus === "failed" ? "Retry AI cleanup & matching" : "Try AI cleanup & matching";
       $("shopping-ai-stop").textContent = "Stop AI";
       $("shopping-connect-ai").hidden = connected || aiStatus === "busy";
       $("shopping-matching")?.setAttribute("aria-busy", String(aiStatus === "busy"));
@@ -198,8 +203,10 @@
     }
 
     function renderWarnings() {
-      $("shopping-warning-list").replaceChildren(...warnings.map(warning => element("li", "", String(warning))));
-      $("shopping-warnings").hidden = !warnings.length;
+      const checks = [...new Set([...warnings, ...(aiWarning ? [aiWarning] : [])])];
+      $("shopping-warning-list").replaceChildren(...checks.map(warning => element("li", "", String(warning))));
+      $("shopping-warnings").querySelector("summary").textContent = "Check these ingredients" + (checks.length ? " (" + checks.length + ")" : "");
+      $("shopping-warnings").hidden = !checks.length;
     }
 
     function renderResult() {
@@ -212,8 +219,11 @@
     function acceptList(list) {
       items = list.items.map(item => ({ ...item, text: String(item.text), have: false }));
       warnings = list.warnings || [];
+      aiWarning = "";
       aiCategoriesApplied = list.aiCategoriesApplied === true;
       recoveredGroups = list.recoveredGroups === true;
+      cleanedCount = Number.isSafeInteger(list.cleanedCount) ? list.cleanedCount : 0;
+      uncategorizedCount = Number.isSafeInteger(list.uncategorizedCount) ? list.uncategorizedCount : 0;
     }
 
     async function refine() {
@@ -224,7 +234,9 @@
       controller = ownController;
       aiStatus = "busy";
       aiMessage = "";
+      aiWarning = "";
       renderMatching();
+      renderWarnings();
       try {
         const prepared = root.RecipeShopping.prepare(selectedRecipes);
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
@@ -238,9 +250,11 @@
       } catch (error) {
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         aiStatus = "failed";
-        aiMessage = "Your list is sorted using basic shopping order. " + (error?.message || "AI matching and ordering couldn’t finish. Try again when you’re connected.");
+        aiWarning = error?.message || "AI cleanup and matching couldn’t finish. Your current list is still available; try again when you’re connected.";
+        aiMessage = "Your list is still usable in basic shopping order. See the details under Check these ingredients.";
         controller = null;
         renderMatching();
+        renderWarnings();
       }
     }
 
@@ -273,14 +287,15 @@
     async function copy() {
       if (!remainingItems().length) return;
       if (aiStatus === "busy") cancelMatching();
+      const ownGeneration = generation;
       const text = exportText();
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(text);
-        if (!dialog.open || phase !== "result") return;
+        if (ownGeneration !== generation || !dialog.open || phase !== "result") return;
         say("shopping-export-status", "Shopping list copied.");
       } catch {
-        if (!dialog.open || phase !== "result") return;
+        if (ownGeneration !== generation || !dialog.open || phase !== "result") return;
         $("shopping-copy-text").value = text;
         $("shopping-manual-copy").hidden = false;
         say("shopping-export-status", "Automatic copy isn’t available. Select and copy the text below.");
@@ -292,13 +307,14 @@
     async function share() {
       if (!remainingItems().length) return;
       if (aiStatus === "busy") cancelMatching();
+      const ownGeneration = generation;
       const data = { title: "Family Table shopping list", text: exportText() };
       try {
         if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) throw new Error("Share unavailable");
         await navigator.share(data);
-        if (dialog.open && phase === "result") say("shopping-export-status", "List handed to the sharing app.");
+        if (ownGeneration === generation && dialog.open && phase === "result") say("shopping-export-status", "List handed to the sharing app.");
       } catch (error) {
-        if (error?.name !== "AbortError" && dialog.open && phase === "result") {
+        if (error?.name !== "AbortError" && ownGeneration === generation && dialog.open && phase === "result") {
           say("shopping-export-status", "Sharing isn’t available here. Use Copy list instead.");
         }
       }
@@ -328,6 +344,7 @@
       aiStatus = "stopped";
       aiMessage = "Ready. Your shopping-list edits are included.";
       warnings = [];
+      aiWarning = "";
       renderResult();
       setPhase("result");
       $("shopping-edit").focus({ preventScroll: true });
@@ -390,7 +407,10 @@
     $("shopping-copy").addEventListener("click", () => { void copy(); });
     $("shopping-share").addEventListener("click", () => { void share(); });
     window.addEventListener("focus", refresh);
-    root.MiniAppsConnection?.onChange(refresh);
+    root.MiniAppsConnection?.onChange(() => {
+      cancelMatching("The AI connection changed. Your current list is still here; try AI cleanup again when you’re connected.");
+      refresh();
+    });
     refresh();
     return { refresh, open };
   }

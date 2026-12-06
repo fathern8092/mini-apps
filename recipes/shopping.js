@@ -1,9 +1,9 @@
-/* DOM-free shopping-list parsing and arithmetic. An AI may group and categorize
-   source IDs, but it never supplies quantities or removes an ingredient. */
+/* DOM-free shopping-list parsing and arithmetic. AI shopping wording is checked
+   against its source; quantities and totals always come from the local parser. */
 (function (root) {
   "use strict";
 
-  const CATEGORY_RANK = new Map(["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "frozen"].map((category, index) => [category, index]));
+  const CATEGORY_RANK = new Map(["produce", "meat", "dairy", "bread_eggs", "cupboard", "alcohol", "other", "frozen"].map((category, index) => [category, index]));
   const FRACTIONS = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅐": "1/7", "⅑": "1/9", "⅒": "1/10", "⅓": "1/3", "⅔": "2/3", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5", "⅘": "4/5", "⅙": "1/6", "⅚": "5/6", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
   const WORD_NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: .5, quarter: .25 };
   const UNIT_WORDS = {
@@ -17,6 +17,7 @@
     oz: ["imperial-mass", "oz", 1], ounce: ["imperial-mass", "oz", 1], ounces: ["imperial-mass", "oz", 1],
     lb: ["imperial-mass", "oz", 16], lbs: ["imperial-mass", "oz", 16], pound: ["imperial-mass", "oz", 16], pounds: ["imperial-mass", "oz", 16],
     clove: ["count", "clove", 1], cloves: ["count", "clove", 1], head: ["count", "head", 1], heads: ["count", "head", 1],
+    bulb: ["count", "bulb", 1], bulbs: ["count", "bulb", 1],
     bunch: ["count", "bunch", 1], bunches: ["count", "bunch", 1], handful: ["loose", "handful", 1], handfuls: ["loose", "handful", 1],
     pinch: ["loose", "pinch", 1], pinches: ["loose", "pinch", 1], sprig: ["count", "sprig", 1], sprigs: ["count", "sprig", 1],
     stalk: ["count", "stalk", 1], stalks: ["count", "stalk", 1], stick: ["count", "stick", 1], sticks: ["count", "stick", 1],
@@ -29,6 +30,7 @@
   const ALIASES = [
     [/\beggplants?\b/g, "aubergine"], [/\bzucchinis?\b/g, "courgette"],
     [/\b(?:scallions?|green onions?)\b/g, "spring onion"], [/\bcilantro\b/g, "coriander"],
+    [/\bcapsicums?\b/g, "bell pepper"],
     [/\bgarbanzo beans?\b/g, "chickpea"], [/\byogurts?\b/g, "yoghurt"],
     [/\btinned\b/g, "canned"], [/\bchili\b/g, "chilli"], [/\bpitas?\b/g, "pitta"],
     [/\b(?:all[- ]purpose|all purpose) flour\b/g, "plain flour"],
@@ -40,7 +42,7 @@
   // An implicit count has no unit token to validate. Limit that grammar to
   // recognisable countable ingredients and harmless preparation adjectives.
   // Everything else stays as an opaque original line, not a guessed count.
-  const COUNT_NOUNS = ["onion", "aubergine", "courgette", "tomato", "potato", "carrot", "lemon", "lime", "cucumber", "egg", "apple", "banana", "mushroom", "bell pepper", "pepper", "chilli", "pomegranate", "pitta", "flatbread", "capsicum", "shallot", "avocado", "orange", "pear", "peach", "apricot", "plum", "beetroot", "turnip", "parsnip", "radish", "leek", "celeriac", "cauliflower", "broccoli", "cabbage", "garlic", "squash", "sweet potato", "bay leaf", "egg yolk", "egg white", "yolk", "date", "fig", "strawberry", "raspberry", "blueberry", "olive", "asparagus spear"];
+  const COUNT_NOUNS = ["onion", "aubergine", "courgette", "tomato", "potato", "carrot", "lemon", "lime", "cucumber", "egg", "apple", "banana", "mushroom", "bell pepper", "pepper", "chilli", "pomegranate", "pitta", "flatbread", "capsicum", "shallot", "avocado", "orange", "pear", "peach", "apricot", "plum", "beetroot", "turnip", "parsnip", "radish", "leek", "celeriac", "cauliflower", "broccoli", "cabbage", "garlic", "fennel", "squash", "sweet potato", "bay leaf", "egg yolk", "egg white", "yolk", "date", "fig", "strawberry", "raspberry", "blueberry", "olive", "asparagus spear"];
   const COUNT_ADJECTIVES = "(?:(?:red|yellow|white|black|green|brown|spring|sweet|baby|fresh|ripe|unripe|whole|organic|free-range|chopped|diced|sliced|peeled|minced|crushed|grated|finely|roughly|thinly|very) )*";
   const COUNT_NAME = new RegExp("^" + COUNT_ADJECTIVES + "(?:" + COUNT_NOUNS.join("|") + ")s?$");
   const plural = word => ({ leaf: "leaves", bunch: "bunches", pinch: "pinches" }[word] || word + "s");
@@ -92,8 +94,32 @@
   }
 
   function displayName(value) {
-    const name = clean(value);
+    const name = clean(value).toLowerCase();
     return name ? name[0].toUpperCase() + name.slice(1) : "Ingredient";
+  }
+
+  // Only recognised preparation vocabulary is expendable. In particular,
+  // "chopped and garlic" must not hide a second ingredient after the comma.
+  function safePrepClause(value) {
+    return PREP.test(value) && !/[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(value) && folded(value).split(/[^a-z]+/).filter(Boolean).every(word => /^(?:finely|roughly|thinly|thickly|freshly|very|well|coarsely|cut|chopped|diced|sliced|minced|grated|crumbled|crushed|peeled|rinsed|washed|drained|deseeded|seeded|beaten|melted|softened|shredded|halved|quartered|trimmed|dried|patted|dry|and|or|into|in|chunky|chunks|pieces|rounds|cubes|strips|matchsticks|lengthways|lengthwise|crosswise|diagonally|bite|sized|small|medium|large|thoroughly|gently)$/.test(word));
+  }
+
+  function editorialNote(value) {
+    // Explicit quantities and weights, product descriptions and arbitrary
+    // parenthetical text are never removed by this local shortcut.
+    return /^(?:quality matters(?: a lot)?)[.!]?$/i.test(clean(value)) || /^(?:(?:i|we)\s+)?(?:reserve[ds]?|save[ds]?|keep|kept|set aside)\s+(?:(?:the|a|little|bit|of|some|any)\s+)*(?:fronds?|stalks?|stems?|tops?|trimmings?|peels?|leaves)(?:\s+(?:and|or)\s+(?:the\s+)?(?:fronds?|stalks?|stems?|tops?|trimmings?|peels?|leaves))*(?:\s+for\s+(?:(?:the|a)\s+)?(?:soup(?:\s+base)?|stock|garnish|garnishing|serving|later))?[.!]?$/i.test(clean(value));
+  }
+
+  function shoppingCore(value, stripPrep = false) {
+    let text = clean(value), previous;
+    do {
+      previous = text;
+      const parenthesis = text.match(/\s*\(([^()]*)\)\s*$/);
+      if (parenthesis && (editorialNote(parenthesis[1]) || stripPrep && safePrepClause(parenthesis[1]) && !/\b(?:drained|cooked|uncooked|raw)\b/i.test(parenthesis[1]))) text = text.slice(0, parenthesis.index).trim();
+      const comma = text.match(/[,;]\s*([^,;]+)$/);
+      if (comma && (editorialNote(comma[1]) || stripPrep && safePrepClause(comma[1]) || stripPrep && /^(?:for serving|to serve|for garnish)$/i.test(comma[1]))) text = text.slice(0, comma.index).trim();
+    } while (text !== previous);
+    return text;
   }
 
   function confidentCountName(value) {
@@ -117,8 +143,8 @@
   }
 
   function parseIngredient(text) {
-    const original = clean(text);
-    let value = normalizeNumbers(original), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
+    const original = String(text || ""), core = shoppingCore(original);
+    let value = normalizeNumbers(core), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
     value = clean(value.replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
     const usageMatch = value.match(/^(juice|zest)\s+of\s+/i);
     if (usageMatch) { usage = usageMatch[1].toLowerCase(); value = value.slice(usageMatch[0].length); }
@@ -127,7 +153,7 @@
     const extra = value.match(/^(extra|a little|some|a few|a splash|a drizzle|to taste)\s+(?:of\s+)?/i);
     if (extra) { notes.push(extra[1].toLowerCase()); value = value.slice(extra[0].length); }
     const parts = value.split(/,\s*/), last = parts.slice(1);
-    if (last.length && last.every(part => PREP.test(part) || /^(?:to taste|for serving|to serve|for garnish|plus (?:more|extra).*)$/i.test(part))) {
+    if (last.length && last.every(part => safePrepClause(part) || /^(?:to taste|for serving|to serve|for garnish|plus (?:more|extra).*)$/i.test(part))) {
       value = parts[0]; prep = last.filter(part => PREP.test(part)).join(", ");
       notes.push(...last.filter(part => !PREP.test(part)));
     }
@@ -191,6 +217,8 @@
     if (unit.key === "count") {
       const garlic = value.match(/^garlic\s+cloves?\b\s*/i);
       if (garlic) { unit = { kind: "count", key: "clove", label: "clove" }; value = "garlic" + value.slice(garlic[0].length); }
+      const bulb = value.match(/^(garlic|fennel)\s+bulbs?\b\s*/i);
+      if (bulb) { unit = { kind: "count", key: "bulb", label: "bulb" }; value = bulb[1] + value.slice(bulb[0].length); }
     }
     const trailingSize = value.match(/\s*\((small|medium|large)\)\s*$/i);
     if (trailingSize) {
@@ -204,14 +232,14 @@
     const composite = /\band\b(?!\/or)|\bwith\b|[&+,]/i.test(value);
     if (!value || (!parsed && /^\d/.test(value)) || unresolvedAmount(value) || unresolvedAmount(amountPrep) || composite || quantity && (extra || unit.key === "count" && !confidentCountName(value))) opaque = true;
     if (opaque) {
-      value = original; quantity = null; unit = { kind: "unknown", key: "unknown", label: "" };
+      value = core; quantity = null; unit = { kind: "unknown", key: "unknown", label: "" };
       notes = []; usage = ""; size = ""; prep = "";
     }
     if (quantity) quantity.approximate ||= approximate;
     const alternative = /\band\/or\b|\bor\b|[a-z]\s*\/\s*[a-z]/i.test(value);
     const name = clean(value.replace(/[.;]+$/, "")), canonical = canonicalName(name);
     const limits = constraints(name, unit, size, usage, prep);
-    return { text: original, name, canonicalName: canonical, quantity, unit, optional, alternative, opaque, notes: [...new Set(notes)], constraints: limits };
+    return { text: original, name, canonicalName: canonical, quantity, unit, optional, alternative, opaque, notes: [...new Set(notes)], constraints: limits, ...(core !== clean(original) ? { shoppingText: core, cleaned: true } : {}) };
   }
 
   function prepare(recipes) {
@@ -249,8 +277,101 @@
     return ["aubergine", "courgette", "onion", "garlic", "chickpea", "lentil", "cucumber", "lemon", "lime", "tomato", "carrot", "potato", "mushroom", "egg", "feta", "tahini", "cumin", "paprika", "coriander", "parsley", "mint", "basil", "rice", "flour", "yoghurt", "milk", "butter", "sugar", "vinegar", "molasses", "salt", "pepper", "chilli", "oil"].find(word => new RegExp("\\b" + word + "\\b").test(words)) || "";
   }
 
+  // Bounded known corrections, rather than fuzzy similarity: barley/parsley
+  // and beet/beef are close spellings but entirely different shopping items.
+  const SPELLING_CORRECTIONS = {
+    onoin: "onion", oinion: "onion", onon: "onion", onioin: "onion",
+    tomatto: "tomato", tomatoe: "tomato", tomattoe: "tomato", tomatos: "tomato",
+    parmasan: "parmesan", parmesean: "parmesan", parmessan: "parmesan",
+    corriander: "coriander", coriandar: "coriander", coirander: "coriander",
+    garilc: "garlic", garic: "garlic", garllic: "garlic",
+    tumeric: "turmeric", cinnamom: "cinnamon", cinnimon: "cinnamon", cinammon: "cinnamon",
+    yogart: "yoghurt", yougurt: "yoghurt", yoghourt: "yoghurt", aubergene: "aubergine",
+    celary: "celery", chickpee: "chickpea", mozzarela: "mozzarella", mozerella: "mozzarella", morzarella: "mozzarella"
+  };
+  const MEASURE_QUALIFIERS = /^(?:about|approximately|approx|roughly|dozen|pint|pints|gallon|gallons|quart|quarts|dessertspoon|dessertspoons|heaped|heaping|rounded|level|scant|generous|extra|more|some|few|little|splash|drizzle|to-taste)$/;
+
+  function cleanupParts(text) {
+    let core = canonicalName(normalizeNumbers(shoppingCore(text, true)))
+      .replace(/\b(?:(?:very\s+)?optional|if using|if desired)\b/g, "")
+      .replace(/\bto taste\b/g, "to-taste").replace(/\b(?:fl\.?\s*oz|fluid ounces?)\b/g, "fluid-ounce");
+    const tokens = core.match(/\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?|\.\d+|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*|[×~+%\/–—-]|\p{Extended_Pictographic}/gu) || [];
+    const quantities = [], words = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i], number = scalar(token), unit = UNIT_WORDS[token];
+      if (number && number.length === token.length) { quantities.push(token.includes("/") ? "fraction:" + token.replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ") : "n:" + number.value); continue; }
+      if (unit) { quantities.push("u:" + unit.join(":")); continue; }
+      if (token === "fluid-ounce") { quantities.push("u:imperial-volume:fl oz:1"); continue; }
+      if (MEASURE_QUALIFIERS.test(token)) { quantities.push("q:" + (/^(?:about|approximately|approx|roughly)$/.test(token) ? "about" : token)); continue; }
+      if (/^[×~+%\/–—-]$/.test(token) || token === "x" || token === "to" && scalar(tokens[i - 1] || "") && scalar(tokens[i + 1] || "")) {
+        quantities.push(token === "x" || token === "×" ? "multiply" : /^(?:-|–|—|to)$/.test(token) ? "range" : token === "~" ? "q:about" : token); continue;
+      }
+      if (token !== "of") words.push(token);
+    }
+    return { quantities, words };
+  }
+
+  function sameIngredientWord(original, proposed) {
+    if (original === proposed) return true;
+    const variants = [original];
+    if (original.length > 5 && original.endsWith("s")) variants.push(original.slice(0, -1));
+    if (original.length > 6 && original.endsWith("es")) variants.push(original.slice(0, -2));
+    return variants.some(word => Object.hasOwn(SPELLING_CORRECTIONS, word) && SPELLING_CORRECTIONS[word] === proposed);
+  }
+
+  function cleanupProblem(source, text, parsed) {
+    const before = cleanupParts(source.text), after = cleanupParts(text);
+    if (JSON.stringify(before.quantities) !== JSON.stringify(after.quantities)) return "it changed or removed an amount, unit, range, pack size or quantity qualifier";
+    if (source.optional !== parsed.optional) return "it changed whether the ingredient is optional";
+    if (source.alternative !== parsed.alternative) return "it changed an ingredient alternative";
+    if (before.words.length !== after.words.length || before.words.some((word, i) => !sameIngredientWord(word, after.words[i]))) return "it changed the ingredient or removed a buying detail that could not be safely treated as a recipe note";
+    if (!source.opaque) {
+      if (source.quantity && (parsed.opaque || JSON.stringify(source.quantity) !== JSON.stringify(parsed.quantity) || source.unit.kind !== parsed.unit.kind || source.unit.key !== parsed.unit.key)) return "the cleaned amount could not be parsed with the same quantity and unit";
+      if (source.constraints.size !== parsed.constraints.size || source.constraints.usage !== parsed.constraints.usage || source.constraints.form.some(value => !parsed.constraints.form.includes(value)) || source.constraints.variant.some(value => !parsed.constraints.variant.includes(value))) return "it changed the size, variety, product form or required part of the ingredient";
+    }
+    return "";
+  }
+
+  function sourceLabel(source) {
+    const label = displayName(source.name);
+    return label.length > 180 ? label.slice(0, 177) + "…" : label;
+  }
+
+  function cleanedPlanSources(prepared, proposals, warnings) {
+    if (!Array.isArray(proposals) || proposals.length > prepared.sources.length) throw new Error("The ingredient cleanup contained an invalid source list.");
+    const byId = new Map(prepared.sources.map(source => [source.id, source])), seen = new Set();
+    for (const proposal of proposals) {
+      if (!proposal || typeof proposal !== "object" || typeof proposal.sourceId !== "string" || !byId.has(proposal.sourceId) || seen.has(proposal.sourceId)) throw new Error("The ingredient cleanup duplicated or changed an ingredient.");
+      seen.add(proposal.sourceId);
+      if (typeof proposal.text !== "string" || !proposal.text.trim() || proposal.text.length > 400 || /[\u0000-\u001f<>]/.test(proposal.text)) throw new Error("The ingredient cleanup contained invalid shopping wording.");
+      const source = byId.get(proposal.sourceId), parsed = parseIngredient(proposal.text), problem = cleanupProblem(source, proposal.text, parsed);
+      if (problem) { warnings.push(sourceLabel(source) + ": the suggested cleanup was not used because " + problem + "; the original wording was kept."); continue; }
+      if (clean(proposal.text) === clean(source.text)) continue;
+      byId.set(source.id, { ...source, ...parsed, text: source.text, originalText: source.originalText, shoppingText: parsed.shoppingText || clean(proposal.text), cleaned: true });
+    }
+    return byId;
+  }
+
+  function mergeProblem(sources) {
+    const first = sources[0];
+    if (sources.length > 1 && sources.some(source => source.opaque)) return "an amount or a shared ingredient line could not be parsed safely";
+    if (new Set(sources.map(source => family(source.name)).filter(Boolean)).size > 1) return "they are different ingredients";
+    if (sources.some(source => source.optional !== first.optional)) return "some ingredients are optional and others are required";
+    if (sources.some(source => source.constraints.size !== first.constraints.size)) return "their sizes differ";
+    if (sources.some(source => source.constraints.usage !== first.constraints.usage)) return "they require different parts, such as juice or zest";
+    if (sources.some(source => JSON.stringify(source.constraints.form) !== JSON.stringify(first.constraints.form))) return "their product forms differ, such as fresh, dried, canned or frozen";
+    if (sources.some(source => JSON.stringify(source.constraints.variant) !== JSON.stringify(first.constraints.variant))) return "their varieties or product types differ";
+    if (sources.some(source => (source.alternative || first.alternative) && source.canonicalName !== first.canonicalName)) return "an ingredient choice would be lost";
+    // Buying forms have already been compared above; "canned chickpeas" and
+    // "a tin of chickpeas" can still share a row with separate amounts. All
+    // other identity differences require a known alias, not a broad food family.
+    const identity = source => clean(source.canonicalName.replace(/\b(?:fresh|dried|dry|frozen|canned|ground|whole|powder|paste|puree|purée|cooked|uncooked|raw|concentrate)\b/g, ""));
+    if (sources.some(source => identity(source) !== identity(first))) return "their ingredient names could not be confirmed as the same product";
+    return "";
+  }
+
   // Conservative local aisle classification. Used immediately, and for a
-  // rejected AI merge; unknown items default to cupboard rather than vanish.
+  // rejected AI merge; an unknown aisle is explicit and stays before frozen.
   function inferCategory(source) {
     const name = canonicalName(source.name);
     const raw = folded(source.text);
@@ -274,34 +395,40 @@
 
   function validatePlan(prepared, plan, options = {}) {
     if (!plan || typeof plan !== "object" || !Array.isArray(plan.groups) || !plan.groups.length || plan.groups.length > prepared.sources.length) throw new Error("The ingredient grouping was incomplete. Please try again.");
-    const byId = new Map(prepared.sources.map(source => [source.id, source])), seen = new Set();
-    const categoriesApplied = plan.groups.some(group => group && Object.hasOwn(group, "category"));
+    const originalById = new Map(prepared.sources.map(source => [source.id, source])), seen = new Set(), presentation = Object.hasOwn(plan, "cleanedSources");
+    const diagnostics = options.diagnostics || {}, cleanupWarnings = [];
+    const byId = presentation ? cleanedPlanSources(prepared, plan.cleanedSources, cleanupWarnings) : originalById;
+    diagnostics.warnings = cleanupWarnings;
+    diagnostics.cleanedCount = [...byId.values()].filter(source => source.cleaned).length;
+    const categoriesApplied = presentation || plan.groups.some(group => group && Object.hasOwn(group, "category"));
     const groups = plan.groups.flatMap(group => {
       if (!group || typeof group !== "object" || !Array.isArray(group.sourceIds) || !group.sourceIds.length || group.sourceIds.length > prepared.sources.length) throw new Error("The ingredient grouping contained an invalid group.");
-      if (categoriesApplied && (!Object.hasOwn(group, "category") || !CATEGORY_RANK.has(group.category))) throw new Error("The ingredient grouping contained an invalid or missing shopping category.");
+      const validCategory = Object.hasOwn(group, "category") && CATEGORY_RANK.has(group.category) && (presentation || group.category !== "other");
+      if (categoriesApplied && !validCategory && !presentation) throw new Error("The ingredient grouping contained an invalid or missing shopping category.");
+      const category = validCategory ? group.category : "other";
+      const categoryReason = !validCategory ? "The suggested shopping category was missing or unrecognised." : typeof group.categoryReason === "string" && group.categoryReason.length <= 240 && !/[\u0000-\u001f<>]/.test(group.categoryReason) ? group.categoryReason.trim() : "";
       const sources = group.sourceIds.map(id => {
         if (typeof id !== "string" || !byId.has(id) || seen.has(id)) throw new Error("The ingredient grouping duplicated or changed an ingredient.");
         seen.add(id); return byId.get(id);
       });
-      const first = sources[0], key = safetyKey(first), knownFamilies = new Set(sources.map(source => family(source.name)).filter(Boolean));
-      const opaqueMerge = sources.some(source => source.opaque) && sources.length !== 1;
-      const incompatible = knownFamilies.size > 1 || sources.some(source => safetyKey(source) !== key || (source.alternative || first.alternative) && source.canonicalName !== first.canonicalName);
-      if (opaqueMerge || incompatible) {
-        if (!options.recoverUnsafe) throw new Error(opaqueMerge ? "An ingredient amount could not be safely combined. Keep its original line separate." : "The ingredient grouping combined ingredients that need to stay separate.");
+      const originals = group.sourceIds.map(id => originalById.get(id)), first = sources[0];
+      const proposed = group.name === undefined ? "" : group.name;
+      if (typeof proposed !== "string" || proposed.length > (presentation ? 400 : 160) || /[\u0000-\u001f<>]/.test(proposed)) throw new Error("The ingredient grouping contained an invalid name.");
+      const nameKey = canonicalName(proposed);
+      if (presentation ? !originals.some(source => source.name === proposed) : nameKey && !originals.some(source => source.canonicalName === nameKey)) throw new Error("The ingredient grouping introduced an unrecognised ingredient name.");
+      const problem = mergeProblem(sources);
+      if (problem) {
+        if (!options.recoverUnsafe) throw new Error("The ingredient grouping combined ingredients that need to stay separate: " + problem + ".");
         // Keep the safety constraint, but recover this group independently.
         // Global coverage/duplicate checks still run across the entire plan.
-        return sources.map(source => ({
-          name: source.name, sources: [source], recovered: true,
-          ...(categoriesApplied ? { category: inferCategory(source) || group.category } : {})
-        }));
+        diagnostics.warnings.push([...new Set(sources.map(sourceLabel))].join(" / ") + ": the suggested match was kept separate because " + problem + ".");
+        return sources.map(source => ({ name: source.name, sources: [source], recovered: true, ...(categoriesApplied ? { category: inferCategory(source) || "other", categoryReason: "Its shopping category could not be identified after separating an unsafe ingredient match." } : {}) }));
       }
-      const proposed = group.name === undefined ? "" : group.name;
-      if (typeof proposed !== "string" || proposed.length > 160 || /[\u0000-\u001f<>]/.test(proposed)) throw new Error("The ingredient grouping contained an invalid name.");
       // The model may select an existing name or known spelling synonym; it
-      // cannot introduce an ingredient, quantity, instruction or arbitrary text.
-      const nameKey = canonicalName(proposed);
-      if (nameKey && !sources.some(source => source.canonicalName === nameKey)) throw new Error("The ingredient grouping introduced an unrecognised ingredient name.");
-      return [{ name: proposed.trim() || first.name, sources, ...(categoriesApplied ? { category: group.category } : {}) }];
+      // anchors to ORIGINAL sources even when a cleaned source is now used.
+      const anchor = originals.findIndex(source => source.name === proposed || source.canonicalName === nameKey);
+      const name = presentation && anchor >= 0 ? sources[anchor].name : proposed.trim() || first.name;
+      return [{ name, sources, ...(categoriesApplied ? { category, categoryReason } : {}) }];
     });
     if (seen.size !== prepared.sources.length) throw new Error("The ingredient grouping left out an ingredient.");
     return groups;
@@ -331,9 +458,45 @@
     return range(amount) + (label ? " " + label : "");
   }
 
+  function shoppingAmountText(amount, unit) {
+    if (unit.package) return range(amount) + " " + (amount.max === 1 ? unit.label : plural(unit.label)) + " (" + formatNumber(unit.package.amount) + " " + unit.package.unit + " each)";
+    return amountText(amount, unit);
+  }
+
+  function opaqueProblem(source) {
+    const text = normalizeNumbers(source.shoppingText || source.text);
+    if (/\([^)]*\d/.test(text) && /\d/.test(text.replace(/\([^)]*\)/g, ""))) return "both a main amount and an additional amount in brackets were supplied";
+    if (/\b(?:dozen|pints?|gallons?|quarts?|dessertspoons?|heaped|heaping|rounded|level|scant|generous)\b/i.test(text)) return "the measure or its qualifier could not be converted into a reliable total";
+    if (/\band\b(?!\/or)|\bwith\b|[&+,]/i.test(text)) return "the line contains a shared amount, multiple ingredients or wording that could not be safely separated";
+    if (/[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(text)) return "the amount or unit could not be parsed unambiguously";
+    return "the ingredient wording could not be separated into a reliable name and amount";
+  }
+
+  function combineCleanedGroups(groups) {
+    const result = [], byKey = new Map();
+    for (const group of groups) {
+      const first = group.sources[0];
+      const eligible = group.sources.every(source => !source.opaque && !source.optional && !source.alternative && source.canonicalName === first.canonicalName);
+      const key = eligible ? first.canonicalName + "|" + safetyKey(first) + "|" + (group.category || "") : "";
+      const previous = key && byKey.get(key);
+      if (previous && (previous.sources.some(source => source.cleaned) || group.sources.some(source => source.cleaned))) {
+        previous.sources.push(...group.sources);
+        previous.recovered ||= group.recovered;
+      } else {
+        result.push(group);
+        if (key) byKey.set(key, group);
+      }
+    }
+    return result;
+  }
+
   function build(recipes, plan, options = {}) {
-    const prepared = prepare(recipes), warnings = [], groups = [];
-    if (plan !== undefined && plan !== null) groups.push(...validatePlan(prepared, plan, options));
+    const prepared = prepare(recipes), warnings = [], diagnostics = {};
+    let groups = [];
+    if (plan !== undefined && plan !== null) {
+      groups.push(...validatePlan(prepared, plan, { ...options, diagnostics }));
+      warnings.push(...diagnostics.warnings);
+    }
     else {
       const byName = new Map();
       for (const source of prepared.sources) {
@@ -349,10 +512,10 @@
         // The AI owns normal category choices. Local inference provides an
         // immediate fallback and ensures explicitly frozen goods stay last.
         const local = group.sources.map(inferCategory);
-        group.category = local.includes("frozen") ? "frozen" : group.category || local.find(Boolean) || "cupboard";
+        group.category = local.includes("frozen") ? "frozen" : group.category || local.find(Boolean) || "other";
       }
     }
-    if (recoveredGroups) warnings.push("Some ingredient matches were kept separate to preserve their original quantities and forms.");
+    if (plan && Object.hasOwn(plan, "cleanedSources")) groups = combineCleanedGroups(groups);
     const items = groups.map((group, index) => {
       const first = group.sources[0], amounts = new Map(), notes = new Set(), sourceIds = group.sources.map(source => source.id);
       for (const source of group.sources) {
@@ -368,7 +531,16 @@
       for (const note of notes) if (/^(?:extra|a little|some|a few|a splash|a drizzle|to taste|plus (?:more|extra))/.test(note)) parts.push(note.replace(/^plus /, ""));
       const name = displayName(first.opaque ? first.name : group.name), quantity = parts.join(" + ");
       const qualifiers = [first.constraints.size, first.constraints.usage, first.optional ? "optional" : ""].filter(Boolean);
-      const text = first.opaque ? first.text : name + (quantity ? " — " + quantity : "") + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "");
+      const shoppingParts = [...amounts.values()].map(amount => shoppingAmountText(amount.quantity, amount.unit));
+      shoppingParts.push(...parts.slice(amounts.size));
+      if (!amounts.size) qualifiers.push(...(parts.length ? parts : ["amount not specified"]));
+      const text = first.opaque ? first.shoppingText || first.text : name + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "") + (amounts.size ? " x" + shoppingParts.join(" + ") : "");
+      if (amounts.size > 1) warnings.push(name + ": different units or pack sizes (" + shoppingParts.join(" + ") + ") were kept separate because converting them into one total would require a guess.");
+      for (const source of group.sources) {
+        if (source.opaque) warnings.push(sourceLabel(source) + ": " + opaqueProblem(source) + "; the amount wording was retained as written and was not combined.");
+        else if (!source.quantity && !source.notes.length) warnings.push(name + ": no amount was supplied in " + source.recipeTitle + "; it was kept without guessing a quantity.");
+      }
+      if (group.category === "other") warnings.push(name + ": " + (group.categoryReason ? group.categoryReason.replace(/[.!?]+$/, "") : "its shopping category could not be identified") + "; placed near the end, before frozen products.");
       return { id: "item-" + (index + 1), name, quantity, text, sourceIds, sources: group.sources, optional: first.optional, alternative: first.alternative, notes: [...notes], amounts: [...amounts.values()], ...(group.category ? { category: group.category } : {}) };
     });
     const categoriesApplied = groups.every(group => Object.hasOwn(group, "category"));
@@ -378,10 +550,9 @@
       // Sort the finished items so their IDs, amounts and provenance stay intact.
       items.sort((a, b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || firstPosition(a) - firstPosition(b));
     }
-    if (items.some(item => item.amounts.length > 1)) warnings.push("Different units or pack sizes are shown separately; no weight-to-count or pack-size guesses are made.");
-    if (items.some(item => item.sources.some(source => !source.quantity))) warnings.push("Unspecified amounts are kept instead of guessed.");
-    if (items.some(item => item.sources.some(source => source.opaque))) warnings.push("Some ingredient lines could not be safely combined and are shown unchanged.");
-    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied, aiCategoriesApplied, recoveredGroups };
+    const cleanedCount = groups.flatMap(group => group.sources).filter(source => source.cleaned).length;
+    const uncategorizedCount = items.filter(item => item.category === "other").length;
+    return { items, warnings: [...new Set(warnings)], recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied, aiCategoriesApplied, recoveredGroups, cleanedCount, uncategorizedCount };
   }
 
   function formatText(list, options) {

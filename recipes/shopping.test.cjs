@@ -9,6 +9,10 @@ const recipe = (id, items) => ({ id, title: "Recipe " + id, ingredients: [{ titl
 const make = (...lines) => S.build(lines.map((items, i) => recipe("r" + i, typeof items === "string" ? [items] : items)));
 const single = (...lines) => { const result = make(...lines); assert.equal(result.items.length, 1); return result.items[0]; };
 const mergedPlan = (recipes, name) => ({ groups: [{ name, sourceIds: S.prepare(recipes).sources.map(source => source.id) }] });
+const presentationPlan = (recipes, changes = [], categories = []) => ({
+  groups: S.prepare(recipes).sources.map((source, i) => ({ name: source.name, sourceIds: [source.id], category: categories[i] || "produce", categoryReason: "" })),
+  cleanedSources: changes.map(([sourceId, text]) => ({ sourceId, text }))
+});
 
 test("combines two recipes' onions and preserves both recipe sources without mutation", () => {
   const recipes = [recipe("a", ["2 onions, diced"]), recipe("b", ["2 onion, thinly sliced"])], original = structuredClone(recipes);
@@ -107,8 +111,8 @@ test("unquantified salt-and-pepper splits safely while shared handfuls do not", 
 test("lemon juice and zest retain usage instead of assuming an extra whole fruit", () => {
   const list = make(["Juice of ½ lemon", "Zest of 1 lemon", "Lemon wedges"]);
   assert.equal(list.items.length, 3);
-  assert.match(list.items[0].text, /½ \(juice\)/);
-  assert.match(list.items[1].text, /1 \(zest\)/);
+  assert.match(list.items[0].text, /\(juice\) x½/);
+  assert.match(list.items[1].text, /\(zest\) x1/);
   assert.equal(list.items[2].quantity, "");
 });
 
@@ -155,7 +159,7 @@ test("orders groups within a category by their earliest source even when the pla
     { name: "carrot", sourceIds: ["s5"], category: "produce" },
     { name: "onions", sourceIds: ["s3", "s1"], category: "produce" }
   ] });
-  assert.deepEqual(list.items.map(item => item.text), ["Onions — 5", "Tomatoes — 3", "Carrot — 1"]);
+  assert.deepEqual(list.items.map(item => item.text), ["Onions x5", "Tomatoes x3", "Carrot x1"]);
   assert.deepEqual(list.items.map(item => item.id), ["item-3", "item-1", "item-2"]);
   assert.deepEqual(list.items[0].sourceIds, ["s3", "s1"]);
   assert.deepEqual(list.items[0].sources.map(source => [source.recipeId, source.originalText]), [["b", "3 onions, sliced"], ["a", "2 onions, diced"]]);
@@ -282,14 +286,14 @@ test("the starter recipe preserves every ingredient and its exact provenance", (
   for (const text of originals) assert(sources.some(source => source.originalText === text), text);
   assert.equal(new Set(sources.map(source => source.id)).size, list.sourceCount);
   assert.equal(list.sourceCount, originals.length + 1); // Salt and pepper only.
-  assert(list.items.some(item => item.text === "Feta — 100–150 g"));
-  assert(list.items.some(item => item.text === "Pomegranate molasses — 1–1½ tbsp + extra"));
+  assert(list.items.some(item => item.text === "Feta x100–150 g"));
+  assert(list.items.some(item => item.text === "Pomegranate molasses x1–1½ tbsp + extra"));
 });
 
 test("exports one editable item line each and can omit checked rows", () => {
   const list = make(["2 onions", "1 lemon"]);
-  assert.equal(S.formatText(list), "Onions — 2\nLemon — 1");
-  assert.equal(S.formatText(list, { title: "Shopping list", omitIds: [list.items[0].id] }), "Shopping list\n\nLemon — 1");
+  assert.equal(S.formatText(list), "Onions x2\nLemon x1");
+  assert.equal(S.formatText(list, { title: "Shopping list", omitIds: [list.items[0].id] }), "Shopping list\n\nLemon x1");
 });
 
 test("exports categorized items in shopping order and omits checked IDs after sorting", () => {
@@ -297,8 +301,8 @@ test("exports categorized items in shopping order and omits checked IDs after so
   const categories = ["frozen", "alcohol", "cupboard", "bread_eggs", "dairy", "meat", "produce"];
   const list = S.build(recipes, { groups: S.prepare(recipes).sources.map((source, index) => ({ name: source.name, sourceIds: [source.id], category: categories[index] })) });
   assert.deepEqual(list.items.map(item => item.id), ["item-7", "item-6", "item-5", "item-4", "item-3", "item-2", "item-1"]);
-  assert.equal(S.formatText(list), "Onions — 2\nChicken — 500 g\nFeta — 250 g\nEggs — 6\nRice — 100 g\nWine — 1 bottle\nFrozen peas — 300 g");
-  assert.equal(S.formatText(list, { title: "Shopping list", omitIds: ["item-6", "item-2"] }), "Shopping list\n\nOnions — 2\nFeta — 250 g\nEggs — 6\nRice — 100 g\nFrozen peas — 300 g");
+  assert.equal(S.formatText(list), "Onions x2\nChicken x500 g\nFeta x250 g\nEggs x6\nRice x100 g\nWine x1 bottle\nFrozen peas x300 g");
+  assert.equal(S.formatText(list, { title: "Shopping list", omitIds: ["item-6", "item-2"] }), "Shopping list\n\nOnions x2\nFeta x250 g\nEggs x6\nRice x100 g\nFrozen peas x300 g");
 });
 
 test("module loads without document, storage or network and validates recipe selection", () => {
@@ -328,8 +332,8 @@ test("live shopping flow recovers a rejected merge and retains all valid categor
   assert.deepEqual(result.items.flatMap(item => item.sourceIds).sort(), prepared.sources.map(source => source.id).sort());
   assert.equal(result.items.filter(item => item.name.toLowerCase() === "garlic").length, 2);
   assert.deepEqual(result.items.map(item => item.category), ["produce","produce","produce","produce","produce","dairy","dairy","bread_eggs","cupboard","cupboard","alcohol","frozen"]);
-  assert.match(result.items.find(item => /celery seeds/i.test(item.text)).text, /Celery seeds — 1 tsp \(optional\)/);
-  assert.match(S.formatText(result), /Frozen peas — 200 g$/);
+  assert.match(result.items.find(item => /celery seeds/i.test(item.text)).text, /Celery seeds \(optional\) x1 tsp/);
+  assert.match(S.formatText(result), /Frozen peas x200 g$/);
 });
 
 test("basic shopping flow sorts all seven aisles even without AI and preserves quantities", () => {
@@ -356,4 +360,232 @@ test("unsafe cross-aisle groups are split and recategorised locally while safe m
   assert.deepEqual(result.items.map(item => item.category),["produce","dairy","cupboard","frozen"]);
   assert.equal(result.items[0].quantity,"4");
   assert.deepEqual(result.items.flatMap(item=>item.sourceIds).sort(),["s1","s2","s3","s4","s5"]);
+});
+
+test("new shopping labels consistently put the quantity last, including packs and qualifiers", () => {
+  const list = make(["1 ONIONS", "200g FETA", "2 garlic cloves", "2 x 400g tins tomatoes", "1 large onion", "Salt, to taste", "Sugar", "Extra olive oil"]);
+  assert.deepEqual(list.items.map(item => item.text), [
+    "Onions x1", "Feta x200 g", "Garlic x2 cloves", "Tomatoes x2 tins (400 g each)",
+    "Onion (large) x1", "Salt (to taste)", "Sugar (amount not specified)", "Olive oil (extra)"
+  ]);
+  assert.equal(list.items[3].quantity, "2 × 400 g tins");
+  assert.equal(S.formatText(list), list.items.map(item => item.text).join("\n"));
+  assert(list.warnings.some(warning => /Sugar: no amount.*Recipe r0/.test(warning)));
+  assert(!list.warnings.some(warning => /Salt: no amount/.test(warning)));
+});
+
+test("recognised recipe flourishes clean locally while original recipe and source text stay exact", () => {
+  const lines = [
+    "  1 fennel bulb (reserve stalks and fronds)  ",
+    "1 fennel bulb (I saved a little bit of the fronds for the soup base)",
+    "2 × 800g tins tomatoes (quality matters)",
+    "1 garlic bulb"
+  ];
+  const recipes = [recipe("soup", lines)], before = structuredClone(recipes), list = S.buildForShopping(recipes);
+  assert.equal(list.items.find(item => item.name === "Fennel").text, "Fennel x2 bulbs");
+  assert.equal(list.items.find(item => item.name === "Tomatoes").text, "Tomatoes x2 tins (800 g each)");
+  assert.equal(list.items.find(item => item.name === "Garlic").text, "Garlic x1 bulb");
+  assert.equal(list.cleanedCount, 3);
+  for (const source of list.items.flatMap(item => item.sources)) {
+    assert.equal(source.text, lines[Number(source.id.slice(1)) - 1]);
+    assert.equal(source.originalText, source.text);
+  }
+  assert.deepEqual(recipes, before);
+});
+
+test("safe AI spelling and case cleanup reparses and combines equivalent onions without changing provenance", () => {
+  const recipes = [recipe("a", ["2 ONOINS, finely chopped", "1 onion", "100g PARMASAN"])];
+  const before = structuredClone(recipes);
+  const plan = presentationPlan(recipes, [["s1", "2 onions"], ["s3", "100g parmesan"]], ["produce", "produce", "dairy"]);
+  const originalPlan = structuredClone(plan), list = S.buildForShopping(recipes, plan);
+  assert.deepEqual(list.items.map(item => item.text), ["Onions x3", "Parmesan x100 g"]);
+  assert.equal(list.cleanedCount, 2);
+  assert.deepEqual(list.items[0].sourceIds, ["s1", "s2"]);
+  assert.equal(list.items[0].sources[0].text, "2 ONOINS, finely chopped");
+  assert.equal(list.items[0].sources[0].originalText, "2 ONOINS, finely chopped");
+  assert.deepEqual(list.warnings, []);
+  assert.deepEqual(recipes, before);
+  assert.deepEqual(plan, originalPlan);
+});
+
+test("valid cleanup keeps ranges, approximation, pack sizes, optional status and alternatives", () => {
+  const recipes = [recipe("a", [
+    "about 1–2 tbsp OLIVE OIL, for garnish", "2 x 400g tins TOMATTOES, chopped", "½ tsp CHILLI flakes, optional",
+    "Small handful fresh MINT and/or PARSLEY, roughly chopped", "1 large ONOIN"
+  ])];
+  const changes = [
+    ["s1", "about 1–2 tbsp olive oil"], ["s2", "2 x 400g tins tomatoes"], ["s3", "½ tsp chilli flakes, optional"],
+    ["s4", "Small handful fresh mint and/or parsley"], ["s5", "1 large onion"]
+  ];
+  const list = S.buildForShopping(recipes, presentationPlan(recipes, changes, ["cupboard", "cupboard", "cupboard", "produce", "produce"]));
+  assert.equal(list.cleanedCount, 5);
+  assert(list.items.some(item => item.text === "Olive oil xabout 1–2 tbsp"));
+  assert(list.items.some(item => item.text === "Tomatoes x2 tins (400 g each)"));
+  assert(list.items.some(item => item.text === "Chilli flakes (optional) x½ tsp"));
+  assert(list.items.some(item => /Fresh mint and\/or parsley \(small\) x1 handful/.test(item.text)));
+  assert(list.items.some(item => item.text === "Onion (large) x1"));
+  assert.deepEqual(list.warnings, []);
+});
+
+test("unsafe cleanup is rejected per source while other valid cleanups and categories survive", () => {
+  const recipes = [recipe("a", ["2 ONOINS, chopped", "200g frozen peas", "1 red onion", "1 x 400g tin tomatoes"])];
+  const list = S.buildForShopping(recipes, presentationPlan(recipes, [
+    ["s1", "2 onions"], ["s2", "200g peas"], ["s3", "2 red onions"], ["s4", "1 x 800g tin tomatoes"]
+  ], ["produce", "produce", "produce", "cupboard"]));
+  assert.equal(list.cleanedCount, 1);
+  assert.deepEqual(list.items.map(item => item.text), ["Onions x2", "Red onion x1", "Tomatoes x1 tin (400 g each)", "Frozen peas x200 g"]);
+  assert.equal(list.items.at(-1).category, "frozen");
+  assert.equal(list.sourceCount, 4);
+  assert.equal(list.warnings.filter(warning => /suggested cleanup was not used/.test(warning)).length, 3);
+  assert(list.warnings.some(warning => /Frozen peas:.*buying detail/.test(warning)));
+  assert(list.warnings.some(warning => /Red onion:.*amount, unit, range/.test(warning)));
+  assert(list.warnings.some(warning => /Tomatoes:.*pack size/.test(warning)));
+});
+
+test("cleanup cannot discard ingredients, product details, quantities, choices or measurement qualifiers", () => {
+  const cases = [
+    ["100g rice", "100g milk"], ["100g peanut butter", "100g butter"],
+    ["olive oil, chilli flakes and a garlic clove for garnish", "olive oil"],
+    ["100g flour (gluten-free)", "100g flour"], ["1 large onion", "1 onion"],
+    ["1 tsp salt, optional", "1 tsp salt"], ["1 tbsp mint or parsley", "1 tbsp mint"],
+    ["1–2 onions", "1+2 onions"], ["about 2 onions", "2 onions"],
+    ["2 heaped tbsp flour", "2 tbsp flour"], ["1 kg flour", "1000g flour"],
+    ["100g chickpeas, drained", "100g chickpeas"],
+    ["113g butter (1 stick)", "113g butter"], ["30g flour (¼ cup)", "30g flour"],
+    ["237ml white wine (1 cup, very optional)", "237ml white wine, optional"],
+    ["About 60ml olive oil (¼ cup)", "About 60ml olive oil"],
+    ["1 onion, cut into 2cm pieces", "1 onion"],
+    ["1 onion, chopped and parsley", "1 onion"]
+  ];
+  for (const [original, proposed] of cases) {
+    const recipes = [recipe("a", [original])], basic = S.buildForShopping(recipes);
+    const list = S.buildForShopping(recipes, presentationPlan(recipes, [["s1", proposed]]));
+    assert.equal(list.cleanedCount, 0, original + " -> " + proposed);
+    assert.equal(list.items[0].text, basic.items[0].text, original);
+    assert.equal(list.items[0].sources[0].text, original);
+    assert(list.warnings.some(warning => /suggested cleanup was not used/.test(warning)), original);
+  }
+});
+
+test("only conservative shopping notes disappear; meaningful parentheses and composite ingredients survive locally", () => {
+  for (const text of ["113g butter (1 stick)", "30g flour (¼ cup)", "237ml white wine (1 cup, very optional)", "About 60ml olive oil (¼ cup)", "olive oil, chilli flakes and a garlic clove for garnish"]) {
+    const item = single(text);
+    assert.equal(item.text, text);
+    assert.equal(item.sources[0].originalText, text);
+    assert.equal(item.sources[0].opaque, true);
+  }
+  assert.equal(single("100g flour (gluten-free)").text, "Flour (gluten-free) x100 g");
+  assert.equal(single("2 mystery bulbs").sources[0].opaque, true);
+});
+
+test("named warnings explain incompatible units, unknown amounts and ambiguous quantities", () => {
+  const recipes = [recipe("a", ["1 cup milk", "250ml milk", "Sugar", "113g butter (1 stick)"])];
+  const list = S.buildForShopping(recipes);
+  assert(list.warnings.some(warning => /Milk:.*1 cup \+ 250 ml.*guess/.test(warning)));
+  assert(list.warnings.some(warning => /Sugar: no amount was supplied in Recipe a/.test(warning)));
+  assert(list.warnings.some(warning => /113g butter \(1 stick\):.*additional amount in brackets/.test(warning)));
+  assert(!list.warnings.some(warning => /^(?:Some ingredient|Different units|Unspecified amounts)/.test(warning)));
+});
+
+test("unknown categories are explained and placed after alcohol but before frozen products", () => {
+  const recipes = [recipe("a", ["100g frozen peas", "Mystery ingredient", "1 bottle wine", "2 onions"])];
+  const basic = S.buildForShopping(recipes);
+  assert.deepEqual(basic.items.map(item => item.category), ["produce", "alcohol", "other", "frozen"]);
+  assert.equal(basic.uncategorizedCount, 1);
+  assert(basic.warnings.some(warning => /Mystery ingredient:.*category could not be identified.*near the end, before frozen products/.test(warning)));
+  const plan = presentationPlan(recipes, [], ["frozen", "other", "alcohol", "produce"]);
+  plan.groups[1].categoryReason = "The product name does not indicate which aisle it belongs in.";
+  const list = S.buildForShopping(recipes, plan);
+  assert.deepEqual(list.items.map(item => item.category), ["produce", "alcohol", "other", "frozen"]);
+  assert(list.warnings.some(warning => /Mystery ingredient: The product name.*near the end/.test(warning)));
+  assert.equal(S.formatText(list).split("\n").at(-1), "Frozen peas x100 g");
+});
+
+test("new plans recover invalid categories per group while preserving strict legacy behavior", () => {
+  const recipes = [recipe("a", ["2 onions", "100g feta"])];
+  const plan = presentationPlan(recipes, [], ["vegetables", "dairy"]);
+  const list = S.buildForShopping(recipes, plan);
+  assert.deepEqual(list.items.map(item => item.category), ["dairy", "other"]);
+  assert(list.warnings.some(warning => /Onions:.*category was missing or unrecognised/.test(warning)));
+  const { cleanedSources, ...legacy } = plan;
+  assert.throws(() => S.buildForShopping(recipes, legacy), /category/);
+});
+
+test("recovered AI merge warnings identify differing forms, sizes, varieties and optional status", () => {
+  for (const [lines, reason] of [
+    [["1 red onion", "1 yellow onion"], /varieties or product types/],
+    [["1 small garlic clove", "1 garlic clove"], /sizes differ/],
+    [["1 tsp dried parsley", "1 tsp fresh parsley"], /product forms differ/],
+    [["1 tsp salt, optional", "1 tsp salt"], /optional.*required/],
+    [["1 onion", "1 carrot"], /different ingredients/]
+  ]) {
+    const recipes = [recipe("a", lines)], sources = S.prepare(recipes).sources;
+    const list = S.buildForShopping(recipes, { groups: [{ name: sources[0].name, sourceIds: sources.map(source => source.id), category: "produce" }] });
+    assert.equal(list.items.length, 2);
+    assert.equal(list.recoveredGroups, true);
+    const warning = list.warnings.find(warning => /suggested match was kept separate/.test(warning));
+    assert.match(warning, reason);
+    assert(warning.toLowerCase().includes(sources[0].name.toLowerCase()));
+  }
+});
+
+test("new cleanup plans validate original anchors and complete unique source coverage", () => {
+  const recipes = [recipe("a", ["2 ONOINS, diced", "1 lemon"])];
+  const plan = presentationPlan(recipes, [["s1", "2 onions"]]);
+  assert.equal(S.buildForShopping(recipes, plan).cleanedCount, 1);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: [{ ...plan.groups[0], name: "onions" }, plan.groups[1]] }), /unrecognised/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, cleanedSources: [...plan.cleanedSources, ...plan.cleanedSources] }), /duplicated/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, cleanedSources: [{ sourceId: "s99", text: "2 onions" }] }), /changed/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: [plan.groups[0]] }), /left out/);
+});
+
+test("safe post-cleanup combining respects optional, alternative, form and size boundaries", () => {
+  const recipes = [recipe("a", ["1 ONOIN, optional", "1 onion", "1 large ONOIN", "1 small onion", "1 tbsp MINT or parsley", "1 tbsp mint", "1 tsp dried PARSLEY", "1 tsp fresh parsley"])];
+  const list = S.buildForShopping(recipes, presentationPlan(recipes, [
+    ["s1", "1 onion, optional"], ["s3", "1 large onion"], ["s5", "1 tbsp mint or parsley"], ["s7", "1 tsp dried parsley"]
+  ]));
+  assert.equal(list.items.length, 8);
+  assert.equal(list.cleanedCount, 4);
+  assert.deepEqual(list.items.flatMap(item => item.sourceIds).sort(), S.prepare(recipes).sources.map(source => source.id).sort());
+});
+
+test("similar spellings and non-Latin names cannot be replaced or stripped by cleanup", () => {
+  for (const [original, proposed] of [
+    ["200g barley", "200g parsley"], ["100g beet", "100g beef"],
+    ["200g 豆腐", "200g 鸡肉"], ["200g flour", "200g flour豆腐"],
+    ["٢٠٠g 豆腐", "٣٠٠g 豆腐"], ["1 🌶️", "1 🥕"],
+    ["100g chickpeas (drained)", "100g chickpeas"],
+    ["100g cream (35% fat)", "100g cream (35 fat)"],
+    ["100g 80/20 beef mince", "100g 4 beef mince"]
+  ]) {
+    const recipes = [recipe("a", [original])], basic = S.buildForShopping(recipes);
+    const list = S.buildForShopping(recipes, presentationPlan(recipes, [["s1", proposed]]));
+    assert.equal(list.cleanedCount, 0, original + " -> " + proposed);
+    assert.equal(list.items[0].text, basic.items[0].text, original);
+    assert(list.warnings.some(warning => /suggested cleanup was not used/.test(warning)), original);
+  }
+});
+
+test("AI groups cannot merge different meats, fish, cheeses or poorly recognised ingredients", () => {
+  for (const lines of [
+    ["100g chicken", "100g beef"], ["100g salmon", "100g tuna"],
+    ["100g beet", "100g beef"], ["100g barley", "100g parsley"],
+    ["100g Cheddar cheese", "100g mozzarella cheese"]
+  ]) {
+    const recipes = [recipe("a", lines)], plan = presentationPlan(recipes);
+    plan.groups[0].sourceIds.push("s2"); plan.groups.splice(1, 1);
+    assert.throws(() => S.build(recipes, plan), /separate/);
+    const list = S.buildForShopping(recipes, plan);
+    assert.equal(list.items.length, 2, lines.join(" / "));
+    assert(list.warnings.some(warning => /suggested match was kept separate/.test(warning)));
+    assert.deepEqual(list.items.flatMap(item => item.sourceIds).sort(), ["s1", "s2"]);
+  }
+});
+
+test("dual-amount warnings name bracketed Unicode fractions as well as digits", () => {
+  for (const text of ["30g flour (¼ cup)", "About 60ml olive oil (¼ cup)", "237ml white wine (1 cup, very optional)"]) {
+    const list = make(text);
+    assert.equal(list.items[0].text, text);
+    assert(list.warnings.some(warning => /both a main amount and an additional amount in brackets/.test(warning)), text);
+  }
 });
