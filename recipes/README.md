@@ -148,7 +148,7 @@ For a supplied photo, use the app's photo chooser or include a JPEG, PNG or WebP
 
 The app's photo controls support choosing and removing a file, with no manual photo-address or description fields. Existing photo metadata is preserved when editing other details; new uploads use the recipe name as the display's alternative-text fallback. The API/import format still accepts existing photo URLs and alternative text.
 
-The photo chooser resizes uploaded images before sending them with the shared edit. Photos are shared across devices. The returned recipe and subsequent exports contain the stored HTTPS photo URL, so repeatedly opening the cookbook does not download embedded image data as part of every recipe response. These exports back up recipe content and photo references; they do not embed a separate copy of the photo bytes.
+When creating or editing a recipe, **Choose a photo** opens the file picker and **Take a photo** requests the rear camera on supported phones. Both options resize the image before saving it with the recipe. Photos are shared across devices. The returned recipe and subsequent exports contain the stored HTTPS photo URL, so repeatedly opening the cookbook does not download embedded image data as part of every recipe response. These exports back up recipe content and photo references; they do not embed a separate copy of the photo bytes.
 
 ## Edits, backups and shared updates
 

@@ -170,7 +170,11 @@
           <div class="create-details-row"><label class="field" for="create-servings">Serves<input id="create-servings" type="text" maxlength="100" placeholder="e.g. 2–3"></label><label class="field" for="create-tags">Tags<input id="create-tags" type="text" placeholder="e.g. Weeknight, Favourite"><span class="field-help">Separate tags with commas.</span></label></div>
           <details id="create-photo-options" class="create-photo-options"><summary>Add a photo <span class="field-help">Optional</span></summary>
             <img id="create-photo-preview" class="create-photo-preview" alt="Recipe photo preview" hidden>
-            <label class="field" for="create-photo-file">Choose a photo<input id="create-photo-file" type="file" accept="image/jpeg,image/png,image/webp"><span class="field-help">A smaller copy will be saved online with the recipe.</span></label>
+            <div class="photo-actions">
+              <label class="secondary-button photo-action">Choose a photo<input id="create-photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+              <label class="secondary-button photo-action">Take a photo<input id="create-photo-camera" type="file" accept="image/*" capture="environment"></label>
+            </div>
+            <p class="field-help">A smaller copy will be saved online with the recipe.</p>
             <p id="create-photo-status" class="field-help" role="status" hidden></p>
             <button id="create-photo-remove" class="text-button" type="button" hidden>Remove photo</button>
           </details>

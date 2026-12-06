@@ -191,7 +191,7 @@
         preview.alt = $("create-title").value.trim() || "Recipe photo preview";
         preview.src = src;
       } else preview.removeAttribute("src");
-      $("create-photo-remove").hidden = !src && !$("create-photo-file").value;
+      $("create-photo-remove").hidden = !src;
     }
 
     function populate(recipe, warnings = []) {
@@ -283,9 +283,11 @@
       }
     }
 
-    async function choosePhoto() {
-      const file = $("create-photo-file").files[0];
+    async function choosePhoto(event) {
+      const input = event.currentTarget;
+      const file = input.files[0];
       if (!file || saving) return;
+      input.value = "";
       const requestGeneration = ++photoGeneration;
       photoBusy = true;
       dirty = true;
@@ -301,7 +303,6 @@
         say("create-photo-status", "Photo ready. It will be saved when you add the recipe.");
       } catch (error) {
         if (requestGeneration !== photoGeneration) return;
-        $("create-photo-file").value = "";
         say("create-photo-status", "");
         showError("create-save-error", error.message || "That photo couldn’t be opened. Choose a JPEG, PNG or WebP image.");
       } finally {
@@ -378,6 +379,7 @@
     $("create-form").addEventListener("input", markEdited);
     $("create-form").addEventListener("submit", save);
     $("create-photo-file").addEventListener("change", choosePhoto);
+    $("create-photo-camera")?.addEventListener("change", choosePhoto);
     $("create-title").addEventListener("input", showPhoto);
     $("create-photo-preview").addEventListener("error", () => {
       $("create-photo-preview").hidden = true;
@@ -387,7 +389,6 @@
       photoGeneration++;
       photo = null;
       photoBusy = false;
-      $("create-photo-file").value = "";
       say("create-photo-status", "");
       showPhoto();
       markEdited();

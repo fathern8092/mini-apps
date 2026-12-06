@@ -482,10 +482,20 @@
     servings.input.id = "edit-servings";
     const tags = field("Tags", "text", recipe.tags.join(", "), "Separate tags with commas.");
     tags.input.id = "edit-tags";
-    const upload = field("Choose a photo", "file", undefined, "A smaller copy is saved online with the recipe.");
-    upload.input.id = "edit-photo-file";
-    upload.input.accept = "image/jpeg,image/png,image/webp";
-    upload.input.addEventListener("change", uploadPhoto);
+    const photoActions = el("div", "photo-actions");
+    const gallery = field("Choose a photo", "file");
+    gallery.input.id = "edit-photo-file";
+    gallery.input.accept = "image/jpeg,image/png,image/webp";
+    const camera = field("Take a photo", "file");
+    camera.input.id = "edit-photo-camera";
+    camera.input.accept = "image/*";
+    camera.input.setAttribute("capture", "environment");
+    for (const action of [gallery, camera]) {
+      action.label.className = "secondary-button photo-action";
+      action.input.addEventListener("change", uploadPhoto);
+      photoActions.append(action.label);
+    }
+    const photoHelp = el("p", "field-help", "A smaller copy is saved online with the recipe.");
     const remove = el("button", "text-button", "Remove photo");
     remove.type = "button";
     remove.addEventListener("click", () => {
@@ -494,13 +504,12 @@
       editorContext.photoBusy = false;
       updateEditorAvailability();
       editorContext.dirty = true;
-      upload.input.value = "";
       message("photo-feedback", "Photo removed. Save changes to keep this change.");
     });
     const feedback = el("p", "field-help");
     feedback.id = "photo-feedback";
     feedback.textContent = recipe.photo ? "This recipe has a photo." : "No photo added yet.";
-    fields.append(title.label, servings.label, tags.label, upload.label, feedback, remove);
+    fields.append(title.label, servings.label, tags.label, photoActions, photoHelp, feedback, remove);
   }
 
   async function preparePhoto(file) {
@@ -527,8 +536,10 @@
   }
 
   async function uploadPhoto(event) {
-    const file = event.target.files[0];
+    const input = event.currentTarget;
+    const file = input.files[0];
     if (!file || !editorContext || editorContext.saving) return;
+    input.value = "";
     const context = editorContext;
     const generation = ++context.photoGeneration;
     context.photoBusy = true;
