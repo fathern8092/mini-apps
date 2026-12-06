@@ -36,6 +36,8 @@
       right: '<path d="m9 5 7 7-7 7"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
+      servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
+      tag: '<path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="7.5" r="1"/>',
       sprig: '<path d="M12 22V10M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 11c0-6 3-9 9-9 0 6-3 9-9 9"/>'
     };
     const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -219,6 +221,21 @@
     img.src = photo.src;
   }
 
+  function recipeMetadata(recipe, tags) {
+    const items = [];
+    if (recipe.servings) {
+      const servings = el("span", "servings", "Serves " + recipe.servings);
+      servings.prepend(icon("servings"));
+      items.push(servings);
+    }
+    if (tags.length) {
+      const labels = el("span", "tags", tags.join(" · "));
+      labels.prepend(icon("tag"));
+      items.push(labels);
+    }
+    return items;
+  }
+
   function syncRecipeCards(list, all) {
     const previous = new Map(Array.from(list.children, card => [card.dataset.id, card]));
     let position = list.firstElementChild;
@@ -232,7 +249,7 @@
         thumbnail.setAttribute("aria-hidden", "true");
         thumbnail.append(icon("sprig"));
         const copy = el("div", "card-copy");
-        copy.append(el("h3", "card-title"), el("div", "card-meta"));
+        copy.append(el("h2", "card-title"), el("div", "card-meta"));
         const arrow = icon("right");
         arrow.classList.add("card-arrow");
         card.append(thumbnail, copy, arrow);
@@ -241,9 +258,7 @@
       updateThumbnail(card.querySelector(".card-image"), recipe.photo);
       card.querySelector(".card-title").textContent = recipe.title;
       const meta = card.querySelector(".card-meta");
-      meta.replaceChildren();
-      if (recipe.servings) meta.append(el("span", "card-servings", "Serves " + recipe.servings));
-      for (const tag of recipe.tags.slice(0, 2)) meta.append(el("span", "card-tag", tag));
+      meta.replaceChildren(...recipeMetadata(recipe, recipe.tags.slice(0, 2)));
 
       if (card !== position) list.insertBefore(card, position);
       position = card.nextElementSibling;
@@ -386,10 +401,11 @@
     edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, "details"));
     heading.append(el("h1", "recipe-title", recipe.title), edit);
-    view.append(heading);
+    const overview = el("div", "recipe-overview");
+    const details = el("div", "recipe-details");
+    details.append(heading);
     const tags = el("div", "recipe-tags");
-    if (recipe.servings) tags.append(el("span", "pill servings", "Serves " + recipe.servings));
-    for (const tag of recipe.tags) tags.append(el("span", "pill", tag));
+    tags.append(...recipeMetadata(recipe, recipe.tags));
     if (!recipe.photo) {
       const addPhoto = el("button", "text-button", "+ Add photo");
       addPhoto.dataset.onlineEdit = "";
@@ -397,15 +413,17 @@
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
       tags.append(addPhoto);
     }
-    view.append(tags);
+    details.append(tags);
+    overview.append(details);
     if (recipe.photo) {
       const photo = new Image();
       photo.className = "recipe-photo";
       photo.alt = recipe.photo.alt || recipe.title;
       photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
       photo.src = recipe.photo.src;
-      view.append(photo);
+      overview.append(photo);
     }
+    view.append(overview);
     const ingredientsCount = recipe.ingredients.reduce((total, group) => total + group.items.length, 0);
     view.append(section(recipe, "ingredients", String(ingredientsCount), ingredientsContent(recipe)));
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
@@ -417,7 +435,6 @@
   function render() {
     const id = activeId();
     $("back-home").hidden = !id;
-    document.querySelector(".app-header").classList.toggle("has-back", !!id);
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
     renderHome();
@@ -453,7 +470,9 @@
 
   function numberStepEditors() {
     document.querySelectorAll(".step-editor").forEach((block, index) => {
-      block.querySelector(".step-label").textContent = "Step " + (index + 1);
+      const name = "Step " + (index + 1);
+      block.querySelector(".step-label").textContent = name;
+      block.querySelector("textarea").setAttribute("aria-label", name);
       block.querySelector("textarea").setAttribute("aria-label", "Step " + (index + 1));
       block.querySelector("button").setAttribute("aria-label", "Remove step " + (index + 1));
     });

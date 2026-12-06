@@ -6,7 +6,7 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
 ## Design
 
-The current design is a compact white recipe index with charcoal sans-serif headings, small thumbnails, a wide shallow photo when available, and flat Ingredients, Steps and Notes accordions. Blue is the main action colour; small coral badges and lightly tinted section markers add colour without filling the page. Keep decorative spacing small while retaining comfortable touch targets. The app's mark is a vermilion tomato with forest-green leaves on buttery yellow, in a simple cut-paper style. Illustrative recipes and photos in design mockups are not cookbook content.
+The cookbook uses white and pale gray surfaces with tomato-red primary actions and leaf-green selection and cooking controls. Recipe photos sit beside the title and metadata in the index, which uses two columns on wider screens. The recipe page keeps ingredients, steps and notes in expandable sections. The blue-purple sparkle button runs optional AI cleanup on the shopping list. The app's mark is a vermilion tomato with forest-green leaves on buttery yellow, in a simple cut-paper style. Illustrative recipes and photos in design mockups are not cookbook content.
 
 The standard tomato icons are `icon-192.png` and `icon-512.png`; `icon-maskable-512.png` adds space around the same artwork for Android icon masks. Keep their versioned URLs aligned in the manifest, page and service-worker shell list. Icon updates must preserve the app's manifest ID, start URL and scope.
 
@@ -20,7 +20,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Add a recipe in the app
 
-Choose the **Add recipe** floating button on the recipe index, or **Add recipe** in the cookbook menu. There are two starting points:
+Choose **Add recipe** beside the Cookbook heading, or **Add recipe** in the cookbook menu. There are two starting points:
 
 - **Paste a recipe:** paste one recipe's text in any order and choose **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
 - **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.
@@ -37,7 +37,7 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 On the homepage, hold a recipe or tap **Select**, choose up to 20 recipes, then tap **Make shopping list**. Search keeps your selections. Cancel or Back exits selection. Replacing an edited list asks for confirmation.
 
-You can also choose **Shopping list** beside the recipe count, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
+You can also choose **Shopping list** in the app header, select the recipes you plan to cook, and choose **Make shopping list**. The picker searches recipe titles and ingredients and accepts up to 20 recipes. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
 The list combines matching ingredient names and adds compatible quantities immediately. Shopping lines use the ingredient first and the quantity afterwards. Use `x` only for whole-item counts, such as `Onions x4`; fractions and measured quantities read `Cucumber ½`, `Feta 200 g`, `Garlic 2 cloves` or `Tomatoes 2 tins (400 g each)`. Fractions and quantity ranges are retained, and g/kg, ml/l and oz/lb are converted within their own measurement families. Common spelling variants and synonyms are recognized. Different pack sizes, teaspoons versus tablespoons, and mass versus counts remain explicit rather than being converted by guesswork. Fresh, dried and canned forms, named varieties, sizes, alternatives and optional ingredients remain distinguishable. When no amount is supplied, show just the ingredient without an amount placeholder or missing-quantity warning. An actual supplied amount that cannot be parsed stays visible with a specific explanation. Each generated row has an information control showing its exact original recipe lines.
 

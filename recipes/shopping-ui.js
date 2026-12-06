@@ -154,7 +154,7 @@
       $("shopping-copy").className = shareSupported ? "secondary-button" : "primary-button";
       $("shopping-share-help").textContent = shareSupported ? "For Google Keep, choose it from Share or paste a copy." : "Paste the copied list into Google Keep or another notes app.";
       $("shopping-no-items").hidden = !!items?.length;
-      const help = $("shopping-result").querySelector(".shopping-help");
+      const help = $("shopping-items-help");
       const tickingHelp = "Tick anything you already have. Only unticked items are copied or shared.";
       const omissionHelp = "Generated lists omit salt, seasoning pepper, water and cooking oils.";
       help.textContent = [items?.length ? tickingHelp : "", omittedSourceCount ? omissionHelp : ""].filter(Boolean).join(" ");

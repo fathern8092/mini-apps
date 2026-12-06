@@ -57,7 +57,8 @@
       $("create-choice").hidden = phase !== "choice";
       $("create-paste").hidden = phase !== "paste";
       $("create-form").hidden = phase !== "form";
-      $("create-dialog-title").textContent = phase === "paste" ? "Paste a recipe" : phase === "form" ? "Review your recipe" : "Add recipe";
+      const titles = { choice: "Add recipe", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
+      $("create-dialog-title").textContent = titles[next];
       dialog.scrollTop = 0;
       updateAvailability();
       if (dialog.open && focusId) $(focusId).focus();
@@ -209,7 +210,7 @@
       $("create-original-text").textContent = $("create-source").value;
       $("create-original").hidden = !$("create-source").value.trim();
       $("create-original").open = false;
-      $("create-review-help").textContent = sourceMode ? "Check the ingredients, quantities and steps against your original. You can edit everything and add a photo or tags." : "Fill in the details, add a photo or tags, then save your recipe.";
+      $("create-review-help").hidden = !sourceMode;
       say("create-save-error", "");
       formExists = true;
       formEdited = false;
