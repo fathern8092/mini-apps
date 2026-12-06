@@ -1,0 +1,69 @@
+import { ApiError, logMetadata } from "./shared/http.mjs";
+import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
+import { scanGame } from "./tasks/kart-klub.mjs";
+import { normalizeShoppingList } from "./tasks/family-table.mjs";
+
+const origin = "https://fathern8092.github.io";
+const capabilities = Object.freeze([
+  "sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list"
+]);
+const routes = Object.freeze({
+  "/scan": { task: "sleevenote.scan", run: scanSleeve },
+  "/album-match": { task: "sleevenote.album-match", run: albumMatch },
+  "/game-scan": { task: "kart-klub.scan", run: scanGame },
+  "/game-scan/terra": { task: "kart-klub.scan", run: scanGame },
+  "/shopping-list/normalize": { task: "recipes.shopping-list", run: normalizeShoppingList }
+});
+
+export default {
+  async fetch(request, env) {
+    const headers = { "Content-Type": "application/json", "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" };
+    const reply = (body, status = 200, extraHeaders = {}) => Response.json(body, { status, headers: { ...headers, ...extraHeaders } });
+    if (request.headers.has("Origin") && request.headers.get("Origin") !== origin) return reply({ error: "Origin not allowed." }, 403);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+
+    const path = new URL(request.url).pathname;
+    // A fixed runtime marker verifies deployment without exposing credentials or
+    // claiming that a configured provider account has credit/model access.
+    if (path === "/health") {
+      if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405);
+      return reply({ service: "mini-apps", apiVersion: 1, status: "ok" });
+    }
+    const connection = path === "/connection" || path === "/v1/capabilities";
+    const route = Object.hasOwn(routes, path) ? routes[path] : null;
+    if (!connection && !route) return reply({ error: "Unknown route." }, 404);
+    if (typeof env?.OPENAI_API_KEY !== "string" || !env.OPENAI_API_KEY ||
+        typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) {
+      return reply({ error: "The Mini Apps AI service needs its OpenAI key and private access code configured." }, 503);
+    }
+    if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check your Mini Apps connection." }, 401);
+    if (request.method !== (connection ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
+    if (connection) return reply({ ready: true, service: "mini-apps", apiVersion: 1, shoppingList: true, capabilities });
+
+    // Optional native Cloudflare rate limiting. The current owner credential
+    // shares one allowance across tasks; never use the secret as a log/key.
+    if (env.AI_RATE_LIMITER) {
+      try {
+        const { success } = await env.AI_RATE_LIMITER.limit({ key: "mini-apps:shared" });
+        if (!success) return reply({ error: "AI is handling too many requests. Try again shortly.", code: "AI_RATE_LIMIT" }, 429, { "Retry-After": "60" });
+      } catch {
+        return reply({ error: "AI request limits could not be checked. Try again shortly." }, 503);
+      }
+    }
+
+    const started = Date.now();
+    try {
+      const value = await route.run(request, env);
+      logMetadata("mini-apps.task", { task: route.task, status: 200, durationMs: Date.now() - started });
+      return reply(value);
+    } catch (error) {
+      const timeout = ["TimeoutError", "AbortError"].includes(error?.name);
+      const status = error instanceof ApiError ? error.status : timeout ? 504 : 502;
+      const message = error instanceof ApiError ? error.message : timeout ? "AI took too long. Try again." : "AI could not finish this request. Try again.";
+      logMetadata("mini-apps.task", { task: route.task, status, durationMs: Date.now() - started });
+      return reply({ error: message }, status);
+    }
+  }
+};

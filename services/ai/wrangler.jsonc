@@ -1,4 +1,5 @@
 {
+  // Keep this name to update the existing Worker and preserve its URL/secrets.
   "name": "sleevenote",
   "main": "worker.mjs",
   "compatibility_date": "2025-06-01",

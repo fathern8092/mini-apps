@@ -14,4 +14,10 @@ Each app has its own folder with an `index.html`, a web app manifest and icons. 
 
 GitHub Pages publishes the root of `main`. A commit records what changed, and its SHA identifies the exact revision. To request a change, name the app and describe what you want to do with it.
 
+## Shared AI connection
+
+[Connection settings](https://fathern8092.github.io/mini-apps/launcher/settings.html) configure one private Mini Apps connection for Family Table, Kart Klub and Sleevenote. Existing Sleevenote connections migrate automatically. Each app has its own tasks and model configuration; the OpenAI key stays in the shared Cloudflare service.
+
+The canonical backend source is [`services/ai/`](./services/ai/). See [Shared services and deployment](./docs/SHARED-SERVICES.md) for the current deployment status, credentials, app boundaries, migration, recovery and future speech capabilities. Publishing frontend files through GitHub Pages does not by itself update the backend.
+
 [Maintenance instructions for contributors and AI tools](./AGENTS.md)

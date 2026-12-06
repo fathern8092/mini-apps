@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ec">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" href="../icon-192.png">
+  <link rel="stylesheet" href="./settings.css">
+  <script defer src="../shared/connection.js"></script>
+  <script defer src="./settings.js"></script>
+  <title>AI connection · Mini apps</title>
+</head>
+<body>
+  <main>
+    <a class="back" href="./">← Mini apps</a>
+    <header><img src="../icon-192.png" alt=""><h1>AI connection<span>.</span></h1></header>
+    <p class="intro">One connection for Family Table, Kart Klub and Sleevenote on this browser.</p>
+    <p id="saved-state" class="saved-state" aria-live="polite">Not connected</p>
+    <form id="connection-form">
+      <label for="service-url">Service address</label>
+      <input id="service-url" name="service-url" type="url" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="address-help">
+      <p id="address-help" class="help">Use your existing Mini Apps service address.</p>
+      <label for="access-code">Private access code</label>
+      <div class="code-field"><input id="access-code" name="access-code" type="password" required minlength="24" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="code-help"><button id="show-code" type="button" class="show-code" aria-label="Show access code" aria-pressed="false">Show</button></div>
+      <p id="code-help" class="help">Use the private code from your existing connection. Your OpenAI API key stays in the service.</p>
+      <div class="actions"><button id="save-connection" class="primary" type="submit">Check &amp; save</button><button id="disconnect" class="secondary" type="button" hidden>Disconnect</button></div>
+      <p id="connection-message" class="message" role="status" hidden></p>
+    </form>
+    <section id="checked-features" aria-labelledby="features-title" hidden><h2 id="features-title">Available with this connection</h2><ul id="feature-list"></ul></section>
+    <details class="setup-help"><summary>Connecting another device</summary><p>Enter the same service address and private access code here on the other device. Each browser keeps its own connection.</p><p>If this browser already used Sleevenote, its saved connection is picked up automatically.</p></details>
+    <noscript><p>Enable JavaScript to check and save your connection.</p></noscript>
+  </main>
+</body>
+</html>

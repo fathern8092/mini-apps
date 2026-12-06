@@ -30,7 +30,7 @@ Selections, edits and ticked items stay in memory for the current page session. 
 
 ### Optional AI matching
 
-The app can ask the existing mini-app AI service to recognize additional ingredient-name equivalents. It reuses the connection saved by **Sleevenote → Settings → Scanner connection** on the same browser and GitHub Pages origin. A connected browser automatically requests matching after creating the basic list. Without that connection, the basic list is fully usable. **Connect AI** opens Sleevenote in another tab so the current list survives while the connection is checked.
+The app can ask the shared Mini Apps service to recognize additional ingredient-name equivalents. Configure the shared connection through [Mini Apps connection settings](../launcher/settings.html); an existing valid Sleevenote connection migrates automatically in the same browser. A connected browser automatically requests matching after creating the basic list. Without that connection, the basic list is fully usable. The connection-settings link opens another tab so the current list survives while the connection is checked.
 
 The OpenAI API key stays in the Cloudflare Worker's `OPENAI_API_KEY` secret. The browser holds only the existing private scanner access code, sends it to the configured HTTPS `.workers.dev` endpoint, and never receives the OpenAI key. Neither credential belongs in this public repository. A visitor with only the recipe-app link can create and export a basic list; using the owner's paid AI service also requires that private connection.
 
@@ -44,10 +44,10 @@ The model proposes groups of source IDs. Application code performs all arithmeti
 | --- | --- | --- |
 | Recipe and shopping interface | GitHub Pages; `fathern8092/mini-apps`, `recipes/` | Display, search, editing controls, quantity arithmetic, temporary shopping list and exports. |
 | Shared cookbook API | ChatGPT Sites project below; mirrored source in `recipes/server/` | Online recipes in D1, photos in R2, shared saves and conflict checks. |
-| Optional AI matching | Existing Cloudflare `sleevenote` Worker; deployment source in [`fathern8092/sleevenote`](https://github.com/fathern8092/sleevenote), mirror in `sleevenote/worker/` here | Authenticated OpenAI calls using the existing secret. No shopping-list database. |
+| Optional AI matching | Existing Cloudflare `sleevenote` Worker; canonical source in [`services/ai/`](../services/ai/) | Authenticated OpenAI calls using the existing secret. No shopping-list database. |
 | Independent cookbook backups | GitHub Actions and the `recipe-backups` branch | Weekly portable copies of recipes and photo bytes; see the backup section below. |
 
-The Cloudflare service is deployed from the separate `fathern8092/sleevenote` repository when its `main` branch changes. Updating only the Worker mirror in this repository does not update that live service. Apply the shopping module and its route to both sources while preserving any unrelated scanner differences, then verify the **Workers Builds: sleevenote** check for the deployment commit. Deploy the Worker before publishing a frontend that needs a new route. Existing Workers without the route return a usable basic list with an update message.
+See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authoritative source, current Cloudflare cutover status and connection migration. There is no independently maintained app-specific Worker mirror. A GitHub Pages release alone does not deploy the backend: verify the **Workers Builds: sleevenote** check for the actual deployment commit. Deploy the Worker before publishing a frontend that requires a new route. Existing Workers without shopping matching return a usable basic list with an update message.
 
 ## Adding recipes through ChatGPT
 
@@ -166,7 +166,8 @@ The frontend uses plain HTML, CSS and JavaScript without a build step. `model.js
 ```sh
 node --test recipes/model.test.cjs
 node --test recipes/shopping.test.cjs recipes/shopping-ai.test.cjs
-node --test sleevenote/worker/shopping.test.mjs
+node --test shared/connection.test.cjs
+node --test services/ai/*.test.mjs
 ```
 
 Shopping-list changes also need phone-width browser checks with multiple fixture recipes: recipe selection and search, summed amounts, original source details, editing, exclusions, copying and clipboard failure, sharing and cancellation, unavailable AI and stale AI responses. Keep test recipes out of the live shared cookbook. Confirm the live route still requires the private access code and the basic list works without it. Native Keep selection and note creation require a check on the physical phone.

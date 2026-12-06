@@ -2,20 +2,26 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const createAI = require("./shopping-ai.js");
+const createConnection = require("../shared/connection.js");
 const settings = { url: "https://example.workers.dev", token: "test-only-access-code-not-a-secret" };
 const sources = [{ id: "s1", text: "2 onions", name: "onion" }, { id: "s2", text: "2 onions, diced", name: "onion" }];
 const plan = { groups: [{ name: "onion", sourceIds: ["s1", "s2"] }] };
-const environment = (fetch, connection = settings) => ({
-  localStorage: { getItem: key => { assert.equal(key, "sleevenote.connection"); return JSON.stringify(connection); } }, fetch
-});
+const environment = (fetch, connection = settings) => {
+  const values = new Map([["sleevenote.connection", JSON.stringify(connection)]]);
+  const sharedEnvironment = {
+    localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) },
+    fetch, URL, Headers, Response, AbortController, DOMException, setTimeout, clearTimeout
+  };
+  return { MiniAppsConnection: createConnection(sharedEnvironment) };
+};
 
-test("uses only the existing authenticated worker and sends no model or arithmetic instructions", async () => {
+test("uses the shared authenticated connection and sends no model or arithmetic instructions", async () => {
   let request;
   const ai = createAI(environment(async (url, options) => { request = { url, options }; return Response.json(plan); }));
   assert.equal(ai.available(), true);
   assert.deepEqual(await ai.normalize(sources), plan);
   assert.equal(request.url, settings.url + "/shopping-list/normalize");
-  assert.equal(request.options.headers.Authorization, "Bearer " + settings.token);
+  assert.equal(new Headers(request.options.headers).get("Authorization"), "Bearer " + settings.token);
   assert.equal(request.options.credentials, "omit");
   assert.equal(request.options.redirect, "error");
   assert.equal(request.options.cache, "no-store");
@@ -23,6 +29,9 @@ test("uses only the existing authenticated worker and sends no model or arithmet
 });
 
 test("missing or unsafe connections never send any request", async () => {
+  const missingHelper = createAI({});
+  assert.equal(missingHelper.available(), false);
+  await assert.rejects(missingHelper.normalize(sources), error => error.code === "AI_NOT_CONNECTED");
   for (const connection of [null, {}, { ...settings, url: "https://example.com" }, { ...settings, url: "https://example.workers.dev/path" },
     { ...settings, url: "https://name:password@example.workers.dev" }, { ...settings, token: "sk-test-openai-key-must-not-be-used" }]) {
     const ai = createAI(environment(() => { throw Error("Must not fetch"); }, connection));

@@ -385,7 +385,7 @@
     $("shopping-copy").addEventListener("click", () => { void copy(); });
     $("shopping-share").addEventListener("click", () => { void share(); });
     window.addEventListener("focus", refresh);
-    window.addEventListener("storage", event => { if (event.key === "sleevenote.connection") refresh(); });
+    root.MiniAppsConnection?.onChange(refresh);
     refresh();
     return { refresh, open };
   }

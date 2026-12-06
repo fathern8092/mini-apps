@@ -1,11 +1,11 @@
 "use strict";
 
 // Only the application shell is cached. Recipes and saves always use the server.
-const CACHE_NAME = "family-table-v5";
+const CACHE_NAME = "family-table-v6";
 const CACHE_PREFIX = "family-table-";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./model.js", "./app.js",
+  "./", "./index.html", "./style.css", "./model.js", "./app.js", "../shared/connection.js",
   "./shopping.css", "./shopping.js", "./shopping-ai.js", "./shopping-ui.js",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",
   "./icon-maskable-512.png?v=tomato-1"
@@ -18,6 +18,8 @@ async function fetchShell(request) {
   try {
     const response = await fetch(request, { signal: controller.signal, cache: "no-cache" });
     if (!response.ok) throw new Error("Could not load the application shell.");
+    // Cover the full transfer, including scripts that block app startup.
+    await response.clone().arrayBuffer();
     return response;
   } finally {
     clearTimeout(timer);

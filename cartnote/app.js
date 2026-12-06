@@ -217,17 +217,15 @@ function imageCanvas(image,max){
   c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext("2d").drawImage(image,0,0,c.width,c.height);return c;
 }
 function scanner(){
-  try{const c=JSON.parse(localStorage.getItem("sleevenote.connection"));const u=new URL(c.url);
-    if(u.origin===c.url && u.protocol==="https:" && u.hostname.endsWith(".workers.dev") && !u.port && typeof c.token==="string" && c.token.length>=24)return c;
-  }catch{}return null;
+  return window.MiniAppsConnection?.read() || null;
 }
+
 async function cloudScan(canvas,config,system){
   const fd=new FormData();fd.append("photo",await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.78)),"box.jpg");
   if(system)fd.append("system",system);
-  const r=await fetch(config.url+"/game-scan",{method:"POST",body:fd,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
-    headers:{Authorization:"Bearer "+config.token},signal:AbortSignal.timeout(95000)});
-  if(r.status===404)throw Error("Your Sleevenote Worker does not support game scans.");
-  if(r.status===401 || r.status===403)throw Error("Check your scanner connection in Sleevenote Settings.");
+  const r=await window.MiniAppsConnection.request("/game-scan",{connection:config,method:"POST",body:fd,timeoutMs:95000});
+  if(r.status===404)throw Error("Your Mini Apps connection needs the game-scanning update.");
+  if(r.status===401 || r.status===403)throw Error("Check your AI connection in Mini Apps settings.");
   if(!r.ok)throw Error("The AI scanner is unavailable.");
   const d=await r.json();
   if(!["likely","uncertain"].includes(d.identification) || !(d.title||d.jp))return null;
@@ -254,7 +252,7 @@ async function scan(file){
     if(!current(rev))return;photo=imageCanvas(canvas,170).toDataURL("image/jpeg",.68);setPhoto(canvas.toDataURL("image/jpeg",.76));
     if(get("useAI",true)){
       const connection=scanner();
-      let reason="Connect the AI scanner in Sleevenote Settings.";
+      let reason="Connect the AI scanner in Mini Apps settings.";
       if(connection){
         status("Identifying the game with GPT-6.1 Terra…");
         let game;
@@ -358,10 +356,14 @@ $("historyBtn").onclick=()=>{
   $("history").showModal();
 };
 
-$("settingsBtn").onclick=()=>{$("useAI").checked=get("useAI",true);$("settingsStatus").textContent="";$("settings").showModal();};
+function refreshConnectionStatus(){
+  if($("settings").open)$("settingsStatus").textContent=get("useAI",true) && !scanner()?"Set up the AI connection in Mini Apps settings on this browser.":"";
+}
+$("settingsBtn").onclick=()=>{$("useAI").checked=get("useAI",true);$("settings").showModal();refreshConnectionStatus();};
+window.MiniAppsConnection?.onChange(refreshConnectionStatus);
 $("useAI").onchange=()=>{
   put("useAI",$("useAI").checked);
-  $("settingsStatus").textContent=$("useAI").checked && !scanner()?"Set up the scanner in Sleevenote Settings on this browser.":"";
+  $("settingsStatus").textContent=$("useAI").checked && !scanner()?"Set up the AI connection in Mini Apps settings on this browser.":"";
 };
 $("clear").onclick=()=>{if(confirm("Delete all Kart Klub scan history from this device?")){++generation;scannerNote();saved=[];active=null;photo="";setPhoto("");put("history",[]);$("result").hidden=true;status("Fill the frame with one game box.");$("settingsStatus").textContent="Scan history cleared.";}};
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());

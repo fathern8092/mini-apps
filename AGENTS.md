@@ -15,6 +15,15 @@ This is a public collection of small, mobile-first web apps for one person. The 
 - Keep changes scoped to the app. If it saves user data, prefix storage keys with the app name and preserve existing data when changing its format. Keep credentials and private user data out of the public repository and published assets.
 - Check the main task at phone width and exercise the behaviour you changed. For a new app or packaging change, also open it from the collection, check that the manifest and icons load, and inspect the browser-resolved ID, start URL and scope. Compare the target with the launcher and all sibling manifests. Its ID must be unique, its start URL must open the app, and its scope must neither contain nor sit inside another app’s scope. If device hardware is unavailable, state which part you could verify.
 
+## Shared service changes
+
+- Read `docs/SHARED-SERVICES.md` before adding or changing a paid AI capability. Use `shared/connection.js` and the common launcher connection settings; do not create another app-owned credential store or direct browser call using a provider key.
+- Keep the canonical backend in `services/ai/`, with independent app/task modules and server-owned model settings. Reuse common transport and authentication without combining app data stores, histories or workflows.
+- Preserve the existing Worker name, URL and secret bindings during migrations. Read the documented cutover status and verify the actual Cloudflare Git connection; never assume a GitHub Pages release deployed the backend. Do not maintain or deploy a second Worker source copy.
+- Preserve valid legacy `sleevenote.connection` records through the shared helper's migration. Keep old HTTP routes compatible while installed clients may still use them. New model/capability settings belong on the server; browser input cannot arbitrarily expand the model, tools or output limits.
+- Test the shared helper, every affected backend task, and each importing app's phone-width flow. Confirm model selections per operation, authentication failures before provider calls, cancellation, invalid output, connection changes and existing result/history preservation. Shared helper cache changes must be reflected in importing apps.
+- Future speech or other reusable capabilities should be added only for a concrete task. Keep provider secrets server-side and keep capability-specific limits and validation with that task.
+
 ## Publish and recover
 
 - Use a descriptive commit for each coherent change, naming the app. Commits on `main` publish to production. Use a branch for unfinished work or a larger change that needs review.

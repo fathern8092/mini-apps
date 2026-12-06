@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+:root{font:100% "DM Sans",system-ui,sans-serif;color:#232622;background:#f5f4ec}
+body{margin:0}
+main{max-width:38rem;margin:auto;padding:1rem 1rem 2rem}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#405537;text-underline-offset:.2em;font-size:.88rem}
+header{display:flex;align-items:center;gap:.6rem;padding:.45rem 0 .85rem;border-bottom:1px solid #bdc2af}
+header img{width:2rem;height:2rem;border-radius:.55rem}
+h1{margin:0;font-size:clamp(1.65rem,5vw,2.1rem);letter-spacing:-.05em;line-height:1.1}
+h1 span{color:#78923e}
+.intro{font-size:.92rem;line-height:1.5;color:#505746;margin:.9rem 0 .7rem}
+.saved-state{display:inline-block;border-radius:.4rem;padding:.35rem .55rem;margin:0 0 1rem;font-size:.8rem;background:#e7e8e0;color:#555d4c}
+.saved-state.connected{background:#e0eacb;color:#3d5728}
+form{display:flex;flex-direction:column}
+label{font-size:.9rem;font-weight:650;margin:0 0 .4rem}
+input{width:100%;min-width:0;min-height:46px;background:#fffefa;border:1px solid #adb69d;border-radius:.55rem;padding:.65rem .7rem;font:inherit;color:#232622}
+.help{font-size:.79rem;line-height:1.5;color:#5c6355;margin:.35rem 0 1rem}
+.code-field{display:grid;grid-template-columns:minmax(0,1fr) 4.25rem;gap:.4rem}
+button{font:inherit;cursor:pointer;min-height:46px;border:1px solid #78826b;border-radius:.55rem;padding:.6rem .8rem;background:#fcfbf5;color:#405537;font-weight:600}
+button:disabled{cursor:default;opacity:.55}
+.show-code{font-size:.84rem;padding:.5rem}
+.actions{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:.1rem 0 .4rem}
+.primary{background:#506e2b;border-color:#506e2b;color:#fff;flex:1}
+.secondary{background:transparent;color:#705044;border-color:#b7aaa1}
+.message{font-size:.86rem;line-height:1.5;margin:.7rem 0 0;padding:.7rem .8rem;border-radius:.5rem;background:#e4edda;color:#344e27;overflow-wrap:anywhere}
+.message.error{background:#f6e4dd;color:#763c2e}
+h2{font-size:.88rem;margin:1.2rem 0 .5rem}
+#feature-list{margin:0;padding-left:1.2rem;font-size:.85rem;line-height:1.6;color:#505746}
+.setup-help{margin-top:1.2rem;border-top:1px solid #d3d6c8;border-bottom:1px solid #d3d6c8;color:#505746}
+.setup-help summary{min-height:48px;padding:.85rem 0;font-size:.88rem;font-weight:600;cursor:pointer}
+.setup-help p{font-size:.83rem;line-height:1.5;margin:0 0 .8rem}
+:focus-visible{outline:2px solid #557a30;outline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:359px){main{padding-left:.8rem;padding-right:.8rem}.actions button{font-size:.9rem}}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "./worker.mjs";
-import { normalizeShoppingList, ShoppingListError } from "./shopping.mjs";
+import { normalizeShoppingList, ShoppingListError } from "./tasks/family-table.mjs";
 
 const env = { OPENAI_API_KEY: "unit-test-key", SCAN_TOKEN: "unit-test-private-access-code" };
 const origin = "https://fathern8092.github.io";
@@ -16,10 +16,12 @@ const completed = (value = plan) => Response.json({ status: "completed", output:
 
 async function mockFetch(mock, body) {
   const previous = globalThis.fetch;
+  const previousInfo = console.info;
+  console.info = () => {};
   let calls = 0;
   globalThis.fetch = (...args) => { calls++; return mock(...args); };
   try { return await body(() => calls); }
-  finally { globalThis.fetch = previous; }
+  finally { globalThis.fetch = previous; console.info = previousInfo; }
 }
 
 test("normalization makes one bounded structured Luna call, strips extra fields and returns source grouping", async () => {
@@ -158,7 +160,11 @@ test("Worker route preserves authentication, CORS and connection compatibility",
     const wrongMethod = await worker.fetch(new Request("https://worker.test/shopping-list/normalize", { headers: auth }), env);
     assert.equal(wrongMethod.status, 405);
     const connection = await worker.fetch(new Request("https://worker.test/connection", { headers: auth }), env);
-    assert.deepEqual(await connection.json(), { ready: true, shoppingList: true });
+    const capability = await connection.json();
+    assert.equal(capability.ready, true);
+    assert.equal(capability.shoppingList, true);
+    assert.equal(capability.service, "mini-apps");
+    assert(capability.capabilities.includes("recipes.shopping-list"));
     assert.equal(calls(), 0);
     const reply = await worker.fetch(request({ sources }, { headers: auth }), env);
     assert.equal(reply.status, 200);

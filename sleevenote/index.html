@@ -26,7 +26,7 @@ a{color:#88402f;text-underline-offset:.15em}header button{border:0;padding:.4rem
 .eyebrow,label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 #profileLine{margin:.22rem 0 0;white-space:pre-line;overflow-wrap:anywhere}.small{border:0;color:var(--red);padding:.4rem;min-width:44px}
 #result{margin:.8rem 0 1rem;border-top:3px solid var(--ink);padding-top:.7rem}#album{font:700 1.8rem/1.15 Georgia,serif;letter-spacing:-.035em;margin:.3rem 0}#artist{font-weight:600}#original,.genre,#evidence,.releaseYear{font-size:.87rem;color:var(--muted);margin:.25rem 0}#verdict{margin:.7rem 0 .22rem;color:var(--red);font-weight:750}#reason{font-size:.93rem;line-height:1.45}#result{overflow-wrap:anywhere}
-dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:#f4f1e7;padding:1.2rem}dialog::backdrop{background:#14231dcc}dialog h2{font:700 1.55rem Georgia,serif}dialog p,dialog li{font-size:.9rem;line-height:1.5}dialog label{display:block;margin:1rem 0 .35rem}input,textarea{width:100%;color:var(--ink);background:#fffcf4;border:1px solid #9caa97;padding:.7rem;border-radius:5px;font-size:1rem}textarea{resize:vertical}dialog .primary{margin-top:.8rem}dialog ol{padding-left:1.25rem}dialog li+li{margin-top:.4rem}summary{cursor:pointer;font-weight:650;padding:.6rem 0}#connectStatus{margin:.5rem 0}#tokenActions{display:flex;gap:.8rem}#tokenActions button{font-size:.85rem}dialog button.close{border:0;font-size:1.2rem} [hidden]{display:none!important}
+dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:#f4f1e7;padding:1.2rem}dialog::backdrop{background:#14231dcc}dialog h2{font:700 1.55rem Georgia,serif}dialog p,dialog li{font-size:.9rem;line-height:1.5}dialog label{display:block;margin:1rem 0 .35rem}input,textarea{width:100%;color:var(--ink);background:#fffcf4;border:1px solid #9caa97;padding:.7rem;border-radius:5px;font-size:1rem}textarea{resize:vertical}dialog .primary{margin-top:.8rem}dialog ol{padding-left:1.25rem}dialog li+li{margin-top:.4rem}summary{cursor:pointer;font-weight:650;padding:.6rem 0}#connectStatus{margin:.5rem 0}dialog button.close{border:0;font-size:1.2rem} [hidden]{display:none!important}
 .discogs{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .8rem;margin-top:.4rem}.discogs a{font-size:.88rem;padding:.5rem 0}.priceInfo{flex-basis:100%;font-size:.88rem;line-height:1.4}.priceInfo:empty{display:none}
 #historyButton{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:.85rem 0;color:var(--ink)}
 #historyButton span:last-child{color:var(--red)}#historyList details{border-top:1px solid var(--line);padding:.25rem 0;overflow-wrap:anywhere}
@@ -43,6 +43,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 #frame::after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-repeat:no-repeat;background-size:17px 2px;border-inline:2px solid #ffffff80}
 #cameraDialog .primary{margin-top:.5rem}#settings .wide{margin-top:.75rem}.danger{color:var(--red)}.deleteActions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}#deleteMessage{margin-top:.5rem}
 .collector{margin:.6rem 0;padding:.45rem .65rem;border-left:3px solid #748c70;background:#e8ecdf;border-radius:3px;font-size:.87rem;line-height:1.45}.collector p{margin:0}.collector strong{font-variant-numeric:tabular-nums}
+.connection-link{display:block;min-height:44px;margin-top:.7rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:6px;text-align:center;font-weight:650}
 .albumNote{border-top:1px solid var(--line);margin:.75rem 0;padding-top:.6rem}.albumNote h3{font:700 1.05rem Georgia,serif;margin:0 0 .28rem}.albumNote p{font-size:.92rem;line-height:1.5}.albumNote small{display:block;margin-top:.25rem;font-size:.78rem}
 </style></head>
 <body><main>
@@ -64,7 +65,7 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <button id="phoneCamera" class="wide" hidden>Use phone camera</button><input id="native" type="file" accept="image/*" capture="environment" hidden></dialog>
 <dialog id="settings" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Settings</h2><button class="close" aria-label="Close">×</button></div>
 <section class="panel row"><div><span class="eyebrow">Your taste</span><p id="profileLine"></p></div><button class="small" id="edit" aria-label="Edit your taste">Edit</button></section>
-<button class="wide" id="connect">Scanner connection</button><button class="wide" id="priceConnection">Discogs pricing</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
+<button class="wide" id="connect">Mini Apps connection</button><button class="wide" id="priceConnection">Discogs pricing</button><button class="wide danger" id="clearHistory">Delete all scan history</button><p id="settingsMessage" role="status"></p></dialog>
 <dialog id="discogsSettings" aria-labelledby="discogsTitle"><div class="row"><h2 id="discogsTitle">Discogs pricing</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <p>Sleevenote searches Discogs directly. If Discogs asks you to sign in, generate a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a>.</p>
 <form id="discogsForm"><label for="discogsToken">Discogs personal access token</label><input type="password" id="discogsToken" required autocomplete="off" spellcheck="false">
@@ -81,16 +82,11 @@ dialog{width:min(94%,29rem);max-height:85dvh;overflow:auto;color:var(--ink);bord
 <p id="releaseMessage" role="status"></p><button class="primary wide">Look up price</button></form></dialog>
 <dialog id="taste"><form id="tasteForm"><div class="row"><h2>Your taste</h2><button class="close" type="button" aria-label="Close">×</button></div>
 <label for="profile">What do you like listening to?</label><textarea id="profile" rows="4" maxlength="800" required></textarea><button class="primary wide">Save profile</button></form></dialog>
-<dialog id="connection"><div class="row"><h2>Connection</h2><button class="close" type="button" aria-label="Close">×</button></div>
-<details id="guide"><summary>Set up the scanner</summary><ol><li>Create an <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI API key</a> with <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">API billing</a> enabled.</li>
-<li>Generate an access code below and copy it. Use it for <b>SCAN_TOKEN</b> when you <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/fathern8092/mini-apps/tree/main/sleevenote/worker" target="_blank" rel="noreferrer">deploy the Worker on Cloudflare</a>. Enter the OpenAI key there as <b>OPENAI_API_KEY</b>.</li>
-<li>Paste the deployed Worker URL below and save. This phone remembers your connection.</li></ol>
-<p>For direct Discogs matching on new scans, add a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">personal access token</a> to your Cloudflare Worker as the secret <b>DISCOGS_TOKEN</b> and deploy the settings change.</p></details>
-<form id="connectionForm"><label for="endpoint">Worker URL</label><input type="url" id="endpoint" placeholder="https://sleevenote.your-name.workers.dev" required autocomplete="off" spellcheck="false">
-<label for="token">Private access code</label><input id="token" type="password" required minlength="24" maxlength="256" autocomplete="off" spellcheck="false">
-<div id="tokenActions"><button type="button" class="small" id="generate">Generate code</button><button type="button" class="small" id="copy">Copy code</button></div>
-<button class="primary wide" id="saveConnection">Check &amp; save connection</button><p id="connectStatus" role="status"></p></form>
+<dialog id="connection" aria-labelledby="connectionTitle"><div class="row"><h2 id="connectionTitle">Mini Apps connection</h2><button class="close" type="button" aria-label="Close">×</button></div>
+<p>Use one AI connection for Sleevenote, Kart Klub and Family Table. Connection settings open in a new tab; your queued photos stay here.</p>
+<p id="connectStatus" role="status"></p><a class="connection-link" href="../launcher/settings.html" target="_blank" rel="noopener">Open connection settings</a>
 </dialog>
+<script src="../shared/connection.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -100,18 +96,18 @@ function write(key, value) {
   try { if (value === null) localStorage.removeItem(prefix + key); else localStorage.setItem(prefix + key, value); return true; }
   catch { return false; }
 }
-let config = {};
-try { config = JSON.parse(read("connection") || "{}") || {}; } catch {}
+let config = window.MiniAppsConnection?.read() || {};
 let profile = read("profile") || "I like city pop.";
 function status(message) { $("status").textContent = message; }
 function update() { $("profileLine").textContent = profile; }
+function connectionStatus() {
+  $("connectStatus").textContent = config.url ? "Your shared AI connection is saved on this browser." : "Connect Mini Apps to use AI scanning on this browser.";
+}
 function showConnection() {
-  $("endpoint").value = config.url || "";
-  if (!$("token").value) $("token").value = config.token || read("draftCode") || "";
-  $("guide").open = !config.url;
-  $("connectStatus").textContent = "";
+  connectionStatus();
   $("connection").showModal();
 }
+
 $("settingsButton").onclick = () => { $("settingsMessage").textContent = ""; $("settings").showModal(); };
 $("connect").onclick = () => { $("settings").close(); showConnection(); };
 $("edit").onclick = () => { $("profile").value = profile; $("taste").showModal(); };
@@ -122,47 +118,16 @@ $("tasteForm").onsubmit = event => {
   profile = value; if (!write("profile", profile)) status("Profile changed for this session only.");
   update(); $("taste").close();
 };
-$("generate").onclick = () => {
-  if ($("token").value) { $("connectStatus").textContent = "Clear the existing code first to generate another."; return; }
-  $("token").value = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2,"0")).join("");
-  write("draftCode", $("token").value); $("connectStatus").textContent = "Code ready. Copy it into the Worker’s SCAN_TOKEN field.";
-};
-$("copy").onclick = async () => {
-  if (!$("token").value) { $("connectStatus").textContent = "Generate an access code first."; return; }
-  try { await navigator.clipboard.writeText($("token").value); $("connectStatus").textContent = "Access code copied."; }
-  catch { $("token").focus(); $("token").select(); $("connectStatus").textContent = "Select Copy on your device."; }
-};
 async function api(settings, route, body) {
-  const headers = { Authorization: "Bearer " + settings.token };
-  const options = { method: body ? "POST" : "GET", headers, redirect: "error", credentials: "omit",
-    referrerPolicy: "no-referrer", cache: "no-store", signal: AbortSignal.timeout(body ? 95000 : 12000) };
-  if (body) options.body = body;
-  let response;
-  try { response = await fetch(settings.url + route, options); }
-  catch { throw new Error("Couldn’t reach the Worker. Check the connection and Worker URL."); }
+  if (!window.MiniAppsConnection) throw new Error("Reload Sleevenote to load the Mini Apps connection.");
+  const response = await window.MiniAppsConnection.request(route, {
+    connection: settings, method: body ? "POST" : "GET", body, timeoutMs: body ? 95000 : 12000
+  });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(result.error || "Worker error (" + response.status + ")."),{workerStatus:response.status});
+  if (!response.ok) throw Object.assign(new Error(result.error || "AI service error (" + response.status + ")."), {workerStatus:response.status});
   return result;
 }
-$("connectionForm").onsubmit = async event => {
-  event.preventDefault();
-  let url;
-  try { url = new URL($("endpoint").value.trim()); } catch {}
-  if (!url || url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") || url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash) {
-    $("connectStatus").textContent = "Enter the HTTPS workers.dev address Cloudflare gave you."; return;
-  }
-  const token = $("token").value.trim();
-  if (token.startsWith("sk-") || token.length < 24) { $("connectStatus").textContent = "Use the private scan code here. Your OpenAI key belongs in Cloudflare."; return; }
-  const next = { url: url.origin, token };
-  $("saveConnection").disabled = true; $("connectStatus").textContent = "Checking Worker…";
-  try {
-    const data = await api(next, "/connection");
-    if (data.ready !== true) throw new Error("This URL didn’t return a Sleevenote connection.");
-    config = next; const saved = write("connection", JSON.stringify(next)); write("draftCode", null);
-    $("connection").close(); status(saved ? "Connected. Ready to scan." : "Connected for this session only."); wakeQueue();
-  } catch (e) { $("connectStatus").textContent = e.message; }
-  finally { $("saveConnection").disabled = false; }
-};
+
 function showPhoto(image) { $("preview").src = image; $("preview").hidden = false; }
 let displayedKey;
 function genreLine(genre) {
@@ -1872,6 +1837,18 @@ window.addEventListener("online",() => {
   if (document.querySelector(".bahtQuote")) { nextRateAttempt = 0; refreshBaht(); }
 });
 window.addEventListener("offline",() => { interruptCover(); changed(); });
+window.MiniAppsConnection?.onChange(() => {
+  const next = window.MiniAppsConnection.read() || {};
+  const changedConnection = next.url !== config.url || next.token !== config.token;
+  config = next;
+  connectionStatus();
+  if (!changedConnection) return;
+  if (config.url) {
+    if ($("connection").open) $("connection").close();
+    status("Mini Apps connected. Ready to scan.");
+    wakeQueue(); wakePrices(); drainResearch().catch(() => {});
+  } else status("AI disconnected. Queued photos stay on this device.");
+});
 restoreQueue().catch(() => status("Device storage is unavailable. Photos need storage to queue."));
 update();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

@@ -1,0 +1,98 @@
+# Mini Apps shared services
+
+Mini Apps has one connection for its paid AI capabilities. Family Table, Kart Klub and Sleevenote use the same small browser helper and Cloudflare service. Each task retains its own model configuration, prompt, validation and workflow. The launcher does not need to remain open.
+
+## Connect a browser
+
+Open [Mini Apps connection settings](https://fathern8092.github.io/mini-apps/launcher/settings.html), enter the service address and private access code, then choose the check-and-save action. Existing valid Sleevenote connections migrate automatically. A new browser or phone needs its own connection setup; browser storage does not synchronise credentials between devices.
+
+The existing service address is `https://sleevenote.thedosullivan.workers.dev`. Its historical name is retained to keep existing phones connected. The access code is the existing `SCAN_TOKEN`. It is not the OpenAI API key. Keep both credentials out of this public repository, logs, screenshots and support messages.
+
+Checking a connection confirms that the service accepts the access code. It does not make a paid model request or prove that billing and every model are available. Individual apps report model failures while preserving their usable results or queued work.
+
+The public recipe-app link continues to allow the intended shared cookbook access. Paid AI calls additionally require the private Mini Apps connection. The service is intended for a trusted personal collection; it does not provide account login, separate family roles or per-device revocation.
+
+## Where things live
+
+| Component | Source | Runs or persists in |
+| --- | --- | --- |
+| Launcher and connection settings | `launcher/` | GitHub Pages / the browser. |
+| Common browser connection helper | `shared/connection.js` | Each app's own page. |
+| App interfaces and local workflows | `recipes/`, `cartnote/`, `sleevenote/` | GitHub Pages / the browser. |
+| Canonical AI backend | `services/ai/` | The existing Cloudflare Worker named `sleevenote`. |
+| Provider credentials | Cloudflare runtime secrets | Worker environment only. |
+| Family Table cookbook and photos | Its existing Sites API; recovery documentation in `recipes/` | D1 and R2, with independent weekly GitHub backups. |
+| Record/game histories and queues | Their existing app-specific storage | The browser/device that created them. |
+
+The shared service does not become a common database for recipe or scan data. Future speech capabilities can be added as separate task modules when needed; they are not implemented by this refactor.
+
+## Browser contract and migration
+
+Load `../shared/connection.js` before an app's own scripts. It exposes `MiniAppsConnection`:
+
+| Method | Contract |
+| --- | --- |
+| `read()` / `available()` | Read a validated connection or report whether one is available. |
+| `check(connection, options)` | Authenticate against `GET /connection`; accept older services returning `ready: true`. |
+| `save(connection)` | Save a validated connection; report whether it persisted or is available only in this page session. Settings check it with the service before replacing a working connection. |
+| `clear()` | Disconnect the new and legacy connection records. |
+| `onChange(callback)` | Observe local changes, other-tab storage changes and returning to the app. |
+| `request(path, options)` | Send an authenticated, bounded request and return the HTTP response. The app validates its status and response data. |
+
+The new storage key is `mini-apps.connection.v1`. A valid `sleevenote.connection` is migrated; the new record is authoritative. Saving also maintains the legacy connection for older cached apps. Disconnecting clears both records so an old value cannot silently reconnect the app. This compatibility concerns credentials only: never migrate or merge recipe data, histories, taste profiles or queues through this helper.
+
+Only an HTTPS `.workers.dev` origin is accepted. Credentials are sent with `Authorization: Bearer ...`, with redirects and cookies disabled. The helper permits the known service routes, not arbitrary destinations. Individual apps keep their own cancellation and response-validation rules. Do not apply automatic retries to paid requests merely because a response was interrupted; a remote call may already have completed.
+
+These apps share the `https://fathern8092.github.io` origin. Browser storage is shared at that origin; app folders and PWA manifest IDs are not security boundaries. Do not place untrusted applications or third-party scripts on this origin. The app icons and installation scopes remain separate.
+
+## Backend operations
+
+The backend preserves the existing HTTP paths so installed apps and older cached clients continue working.
+
+| Route | Task | Capability |
+| --- | --- | --- |
+| `GET /health` | Public, fixed runtime marker; makes no provider request. | No authentication; no account or user data. |
+| `GET /connection` | Check authentication and service metadata. | None required beyond the access code. |
+| `GET /v1/capabilities` | Read the current service capabilities. | None required beyond the access code. |
+| `POST /scan` | Identify a record sleeve. | `sleevenote.scan` |
+| `POST /album-match` | Plan/compare catalogue searches and research album context or taste fit. | `sleevenote.album-match` |
+| `POST /game-scan` and `/game-scan/terra` | Identify a game using Terra and the selected console constraint. | `kart-klub.scan` |
+| `POST /shopping-list/normalize` | Propose equivalent ingredient groups, with arithmetic retained in the frontend. | `recipes.shopping-list` |
+
+Keep each task's model, output limits, reasoning, permitted tools, schema and prompt in its own server configuration or task module. Browser input must not select arbitrary models, prompts, tools or limits. The current intended game recognition behavior is the Terra implementation with console constraints; the old separate deployment copy had drifted and must not be restored wholesale.
+
+All paid routes require the existing access code. Origin checks supplement authentication; they are not a replacement for it. Requests and responses have task-specific size and time limits. Logs should contain only bounded operation metadata, such as the task name, model, duration, outcome and available usage counts. Never log tokens, images, ingredient text, taste profiles or research content.
+
+Provider keys are runtime secrets, not public build variables. Preserve `OPENAI_API_KEY`, `SCAN_TOKEN` and optional `DISCOGS_TOKEN` on the existing Worker. Existing OpenAI project and spend settings are outside this source refactor. Optional rate-limit configuration is described with the backend; it must not be mistaken for an exact monetary spending cap.
+
+## Deployment and source of truth
+
+**Cutover status: prepared; Cloudflare build-source change has not yet been verified.** Until the connection is changed and a successful build is observed, the existing Worker remains attached to `fathern8092/sleevenote`. A GitHub Pages release alone does not deploy the AI backend. Update this status only after checking the actual Cloudflare build and live runtime marker; record connection and paid-request verification separately.
+
+The intended authoritative source is this repository's `services/ai/` directory. There must be no independently maintained backend mirror. The old `sleevenote/worker/` path is a documentation pointer; the historical separate repository must be retired as a deployment source after cutover is verified.
+
+Configure the **existing Worker**, preserving its URL and secrets:
+
+| Cloudflare build setting | Value |
+| --- | --- |
+| Worker | `sleevenote` |
+| Git repository | `fathern8092/mini-apps` |
+| Production branch | `main` |
+| Root directory | `services/ai` |
+| Build command | No additional build step unless required by the checked-in backend package. |
+| Deploy command | `npx wrangler deploy` |
+| Included build watch paths | `services/ai/*` |
+
+The service's checked-in Wrangler configuration must retain `name: "sleevenote"`. Creating a differently named Worker would not automatically transfer the runtime secrets or update saved browser connections. A repository connection change may require the owner's Cloudflare/GitHub authorisation; prepare and test the source before that final step.
+
+GitHub Pages continues to publish the frontend from the repository root. Shared browser-code changes must also update the importing apps' cache declarations or versioned references. Cache only app shell assets; do not cache authenticated service responses or the shared cookbook as an offline replacement.
+
+## Release checks
+
+Run the common connection tests and every backend task's regression tests. Verify that each configured operation uses its own intended model and schema, rejected authentication makes no provider call, and legacy routes remain compatible. Check Family Table's shopping-list tests as well as its online-editing behavior when changing its integration.
+
+At phone width, check the launcher settings, a migrated connection, invalid-code handling, disconnect/reconnect, and all three apps opening the common settings. Use mocked photo/model responses for repeatable UI tests; never add dummy recipes to the public cookbook or overwrite saved histories. Test background connection changes and interrupted requests so work is not lost or incorrectly reported as saved.
+
+Before reporting a backend release as live, verify the **Workers Builds: sleevenote** result for the correct repository and commit, then confirm that `GET /health` returns `service: "mini-apps"`, `apiVersion: 1` and `status: "ok"`. Check the authenticated capabilities and intended route behavior through an already connected browser when available. The health marker verifies deployed code; a bare unauthenticated `401` verifies route protection. Neither verifies a paid model call. State clearly when authentication, a paid live call or a physical phone capability could not be tested.
+
+To recover, revert the relevant code change and verify the new deployment. Keep source, non-secret configuration and recovery instructions in Git. Runtime credentials are restored or rotated through their provider; never put a secret backup into the public repository.

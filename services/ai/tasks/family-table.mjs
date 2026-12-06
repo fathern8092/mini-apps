@@ -1,12 +1,13 @@
+import { ApiError, readBoundedJson } from "../shared/http.mjs";
+import { fetchOpenAIResponse, readOpenAIJson } from "../shared/openai.mjs";
+
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_SOURCES = 150;
-const MODEL_TIMEOUT_MS = 35000;
-const OPENAI_URL = "https://api.openai.com/v1/responses";
 
-export class ShoppingListError extends Error {
+export class ShoppingListError extends ApiError {
   constructor(status, message) {
-    super(message);
+    super(status, message);
     this.name = "ShoppingListError";
     this.status = status;
   }
@@ -17,32 +18,6 @@ const invalidOutput = () => new ShoppingListError(502, "AI could not safely comb
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const cleanString = (value, limit, allowEmpty = false) => typeof value === "string" &&
   value.length <= limit && (allowEmpty || value.trim().length > 0) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
-
-async function readBoundedJson(body, maxBytes, error, parseError = error) {
-  const reader = body?.getReader();
-  if (!reader) throw parseError;
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw error;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
-  catch { throw parseError; }
-}
 
 async function readSources(request) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("Content-Type") || "")) {
@@ -132,22 +107,16 @@ export async function normalizeShoppingList(request, env) {
     }
   };
   try {
-    const response = await fetch(OPENAI_URL, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
-      body: JSON.stringify({
-        model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 6000, store: false,
+    const response = await fetchOpenAIResponse(env, "recipes.shopping-list", {
         instructions, input: JSON.stringify({ sources }),
         text: { format: { type: "json_schema", name: "shopping_groups", strict: true, schema } }
-      })
     });
     if (!response.ok) {
       if (response.status === 429) throw new ShoppingListError(429, "AI is temporarily busy or has reached its usage limit. Try again shortly.");
       if ([401, 403].includes(response.status)) throw new ShoppingListError(502, "The AI connection needs checking. Your combined list is still available.");
       throw new ShoppingListError(502, "AI could not finish this shopping list. Try again shortly.");
     }
-    const data = await readBoundedJson(response.body, MAX_RESPONSE_BYTES, invalidOutput());
+    const data = await readOpenAIJson(response, "recipes.shopping-list", MAX_RESPONSE_BYTES, invalidOutput());
     if (data?.status !== "completed" || !Array.isArray(data.output)) throw invalidOutput();
     const content = data.output.flatMap(item => Array.isArray(item?.content) ? item.content : []);
     const outputs = content.filter(item => item?.type === "output_text");

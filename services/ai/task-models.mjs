@@ -1,0 +1,18 @@
+// Task-level settings are independent. A shopping-list model change must not
+// change image recognition or researched album recommendations.
+const definitions = {
+  "sleevenote.scan": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 35000 },
+  "sleevenote.album-plan": { model: "gpt-4.1-mini", max_output_tokens: 650, timeoutMs: 35000 },
+  "sleevenote.album-choose": { model: "gpt-6.1-sol", service_tier: "ultrafast", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 35000 },
+  "sleevenote.about": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 45000 },
+  "sleevenote.taste-research": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 45000 },
+  "sleevenote.taste-verdict": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 35000 },
+  "kart-klub.scan": { model: "gpt-6.1-terra", reasoning: { effort: "medium" }, max_output_tokens: 4096, timeoutMs: 80000 },
+  "recipes.shopping-list": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 6000, timeoutMs: 35000 }
+};
+
+for (const settings of Object.values(definitions)) {
+  if (settings.reasoning) Object.freeze(settings.reasoning);
+  Object.freeze(settings);
+}
+export const taskModels = Object.freeze(definitions);
