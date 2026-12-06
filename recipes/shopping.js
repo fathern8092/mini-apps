@@ -119,7 +119,7 @@
   function parseIngredient(text) {
     const original = clean(text);
     let value = normalizeNumbers(original), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
-    value = clean(value.replace(/\(?\b(?:optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
+    value = clean(value.replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
     const usageMatch = value.match(/^(juice|zest)\s+of\s+/i);
     if (usageMatch) { usage = usageMatch[1].toLowerCase(); value = value.slice(usageMatch[0].length); }
     const approx = value.match(/^(?:about|approximately|approx\.?|roughly|~)\s*/i);
@@ -249,11 +249,34 @@
     return ["aubergine", "courgette", "onion", "garlic", "chickpea", "lentil", "cucumber", "lemon", "lime", "tomato", "carrot", "potato", "mushroom", "egg", "feta", "tahini", "cumin", "paprika", "coriander", "parsley", "mint", "basil", "rice", "flour", "yoghurt", "milk", "butter", "sugar", "vinegar", "molasses", "salt", "pepper", "chilli", "oil"].find(word => new RegExp("\\b" + word + "\\b").test(words)) || "";
   }
 
-  function validatePlan(prepared, plan) {
+  // Conservative local aisle classification. Used immediately, and for a
+  // rejected AI merge; unknown items default to cupboard rather than vanish.
+  function inferCategory(source) {
+    const name = canonicalName(source.name);
+    const raw = folded(source.text);
+    const form = source.constraints.form;
+    if (form.includes("frozen") || /\b(?:frozen|deep[- ]frozen|ice cream|sorbet)\b/.test(raw)) return "frozen";
+    if (/\b(?:vinegar|cooking spray|oil|sauce|paste|puree|molasses|stock|bouillon|seasoning|spice|flakes|powder|breadcrumbs?|flour|pasta|rice|sugar|salt|black pepper|white pepper|peppercorns?|cumin|paprika|turmeric|cinnamon|nutmeg|cardamom|tahini|mustard|jam|marmalade|syrup|honey|cocoa|chocolate|baking soda|bicarbonate|baking powder|celery seed|sesame seed|coriander seed|fennel seed)\b/.test(name)) return "cupboard";
+    if (/\b(?:wine|beer|lager|ale|cider|brandy|rum|vodka|gin|whisky|whiskey|sherry|sake|vermouth|liqueur|tequila|champagne|prosecco)\b/.test(name)) return "alcohol";
+    if (source.unit.label === "tin" || form.includes("canned") || /\b(?:tinned|canned|tin|tins|can|cans|preserved|pickled|dried|dehydrated|shelf[- ]stable|condensed milk|evaporated milk)\b/.test(raw) || form.includes("dried")) return "cupboard";
+    if (/\b(?:milk|cream|cheese|feta|yoghurt|butter|cheddar|parmesan|mozzarella|ricotta|halloumi|mascarpone|paneer|kefir|creme fraiche|quark|ghee)\b/.test(name) && !/\b(?:peanut|almond butter|coconut milk|coconut cream)\b/.test(name)) return "dairy";
+    if (/\b(?:egg|eggs|bread|flatbread|pitta|loaf|loaves|bagels?|buns?|tortillas?|wraps?|croissants?|naan|rolls?)\b/.test(name)) return "bread_eggs";
+    if (/\b(?:chicken|beef|pork|lamb|turkey|duck|bacon|ham|sausages?|steaks?|salmon|cod|tuna|fish|prawns?|shrimp|seafood|mussels?|scallops?|trout|haddock|mince|anchovies|sardines|crab|lobster)\b/.test(name)) return "meat";
+    if (/\b(?:onion|aubergine|courgette|tomato|potato|carrot|lemon|lime|cucumber|apple|banana|mushroom|bell pepper|chilli|pomegranate|capsicum|shallots?|avocados?|oranges?|pears?|peaches?|apricots?|plums?|beetroot|turnips?|parsnips?|radishes?|leeks?|celeriac|cauliflower|broccoli|cabbage|garlic|squash|dates?|figs?|strawberr(?:y|ies)|raspberr(?:y|ies)|blueberr(?:y|ies)|asparagus|fennel|celery|ginger|lettuce|spinach|kale|rocket|salad|grapes?|mango(?:es)?|pineapple|melon|parsley|mint|basil|dill|chives|rosemary|thyme|coriander|lemongrass|sage|tarragon|oregano|fresh herbs|spring onion)\b/.test(name)) {
+      // Unqualified spoonfuls of herbs commonly mean dried seasoning; explicit
+      // fresh herbs or bunches/sprigs/handfuls stay in produce.
+      if (!/\bfresh\b/.test(name) && source.unit.kind === "spoon" && /\b(?:oregano|thyme|rosemary|sage|coriander|basil|mint|parsley|dill|tarragon)\b/.test(name)) return "cupboard";
+      return "produce";
+    }
+    if (/\bpepper\b/.test(name)) return source.quantity && source.unit.key === "count" ? "produce" : "cupboard";
+    return null;
+  }
+
+  function validatePlan(prepared, plan, options = {}) {
     if (!plan || typeof plan !== "object" || !Array.isArray(plan.groups) || !plan.groups.length || plan.groups.length > prepared.sources.length) throw new Error("The ingredient grouping was incomplete. Please try again.");
     const byId = new Map(prepared.sources.map(source => [source.id, source])), seen = new Set();
     const categoriesApplied = plan.groups.some(group => group && Object.hasOwn(group, "category"));
-    const groups = plan.groups.map(group => {
+    const groups = plan.groups.flatMap(group => {
       if (!group || typeof group !== "object" || !Array.isArray(group.sourceIds) || !group.sourceIds.length || group.sourceIds.length > prepared.sources.length) throw new Error("The ingredient grouping contained an invalid group.");
       if (categoriesApplied && (!Object.hasOwn(group, "category") || !CATEGORY_RANK.has(group.category))) throw new Error("The ingredient grouping contained an invalid or missing shopping category.");
       const sources = group.sourceIds.map(id => {
@@ -261,15 +284,24 @@
         seen.add(id); return byId.get(id);
       });
       const first = sources[0], key = safetyKey(first), knownFamilies = new Set(sources.map(source => family(source.name)).filter(Boolean));
-      if (sources.some(source => source.opaque) && sources.length !== 1) throw new Error("An ingredient amount could not be safely combined. Keep its original line separate.");
-      if (knownFamilies.size > 1 || sources.some(source => safetyKey(source) !== key || (source.alternative || first.alternative) && source.canonicalName !== first.canonicalName)) throw new Error("The ingredient grouping combined ingredients that need to stay separate.");
+      const opaqueMerge = sources.some(source => source.opaque) && sources.length !== 1;
+      const incompatible = knownFamilies.size > 1 || sources.some(source => safetyKey(source) !== key || (source.alternative || first.alternative) && source.canonicalName !== first.canonicalName);
+      if (opaqueMerge || incompatible) {
+        if (!options.recoverUnsafe) throw new Error(opaqueMerge ? "An ingredient amount could not be safely combined. Keep its original line separate." : "The ingredient grouping combined ingredients that need to stay separate.");
+        // Keep the safety constraint, but recover this group independently.
+        // Global coverage/duplicate checks still run across the entire plan.
+        return sources.map(source => ({
+          name: source.name, sources: [source], recovered: true,
+          ...(categoriesApplied ? { category: inferCategory(source) || group.category } : {})
+        }));
+      }
       const proposed = group.name === undefined ? "" : group.name;
       if (typeof proposed !== "string" || proposed.length > 160 || /[\u0000-\u001f<>]/.test(proposed)) throw new Error("The ingredient grouping contained an invalid name.");
       // The model may select an existing name or known spelling synonym; it
       // cannot introduce an ingredient, quantity, instruction or arbitrary text.
       const nameKey = canonicalName(proposed);
       if (nameKey && !sources.some(source => source.canonicalName === nameKey)) throw new Error("The ingredient grouping introduced an unrecognised ingredient name.");
-      return { name: proposed.trim() || first.name, sources, ...(categoriesApplied ? { category: group.category } : {}) };
+      return [{ name: proposed.trim() || first.name, sources, ...(categoriesApplied ? { category: group.category } : {}) }];
     });
     if (seen.size !== prepared.sources.length) throw new Error("The ingredient grouping left out an ingredient.");
     return groups;
@@ -299,9 +331,9 @@
     return range(amount) + (label ? " " + label : "");
   }
 
-  function build(recipes, plan) {
+  function build(recipes, plan, options = {}) {
     const prepared = prepare(recipes), warnings = [], groups = [];
-    if (plan !== undefined && plan !== null) groups.push(...validatePlan(prepared, plan));
+    if (plan !== undefined && plan !== null) groups.push(...validatePlan(prepared, plan, options));
     else {
       const byName = new Map();
       for (const source of prepared.sources) {
@@ -310,6 +342,17 @@
         byName.get(key).sources.push(source);
       }
     }
+    const recoveredGroups = groups.some(group => group.recovered);
+    const aiCategoriesApplied = groups.every(group => Object.hasOwn(group, "category"));
+    if (options.shoppingOrder) {
+      for (const group of groups) {
+        // The AI owns normal category choices. Local inference provides an
+        // immediate fallback and ensures explicitly frozen goods stay last.
+        const local = group.sources.map(inferCategory);
+        group.category = local.includes("frozen") ? "frozen" : group.category || local.find(Boolean) || "cupboard";
+      }
+    }
+    if (recoveredGroups) warnings.push("Some ingredient matches were kept separate to preserve their original quantities and forms.");
     const items = groups.map((group, index) => {
       const first = group.sources[0], amounts = new Map(), notes = new Set(), sourceIds = group.sources.map(source => source.id);
       for (const source of group.sources) {
@@ -338,7 +381,7 @@
     if (items.some(item => item.amounts.length > 1)) warnings.push("Different units or pack sizes are shown separately; no weight-to-count or pack-size guesses are made.");
     if (items.some(item => item.sources.some(source => !source.quantity))) warnings.push("Unspecified amounts are kept instead of guessed.");
     if (items.some(item => item.sources.some(source => source.opaque))) warnings.push("Some ingredient lines could not be safely combined and are shown unchanged.");
-    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied };
+    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length, planApplied: plan !== undefined && plan !== null, categoriesApplied, aiCategoriesApplied, recoveredGroups };
   }
 
   function formatText(list, options) {
@@ -346,7 +389,11 @@
     return (options?.title ? options.title + "\n\n" : "") + lines.join("\n");
   }
 
-  const api = { prepare, build, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
+  function buildForShopping(recipes, plan) {
+    return build(recipes, plan, { recoverUnsafe: true, shoppingOrder: true });
+  }
+
+  const api = { prepare, build, buildForShopping, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

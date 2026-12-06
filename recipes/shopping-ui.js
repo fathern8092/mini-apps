@@ -20,7 +20,8 @@
     let selectedRecipes = [];
     let items = null;
     let warnings = [];
-    let categoriesApplied = false;
+    let aiCategoriesApplied = false;
+    let recoveredGroups = false;
     let aiStatus = "basic";
     let aiMessage = "";
     let generation = 0;
@@ -115,9 +116,9 @@
     function renderMatching() {
       const connected = aiAvailable();
       const messages = {
-        basic: connected ? "Ready. Matching names and compatible quantities have been combined." : "Matching names and compatible quantities combined. Connect AI to match equivalent ingredients and arrange shopping order.",
-        busy: "AI is matching ingredients and arranging shopping order… Your list is already usable.",
-        done: categoriesApplied ? "Ready. Ingredients combined and arranged in shopping order, with frozen items last." : "Ready. Equivalent ingredient names and compatible quantities combined.",
+        basic: connected ? "Basic shopping order applied. Matching names and quantities combined." : "Basic shopping order applied. Connect AI for more accurate matching and categorisation.",
+        busy: "AI is refining ingredient matches and shopping order… Your sorted list is already usable.",
+        done: recoveredGroups ? "Ready. Shopping order applied; incompatible ingredient matches kept separate." : aiCategoriesApplied ? "Ready. Ingredients combined and arranged in shopping order, with frozen items last." : "Ready. Ingredients matched and arranged using basic shopping order.",
         stopped: aiMessage,
         failed: aiMessage
       };
@@ -211,7 +212,8 @@
     function acceptList(list) {
       items = list.items.map(item => ({ ...item, text: String(item.text), have: false }));
       warnings = list.warnings || [];
-      categoriesApplied = list.categoriesApplied === true;
+      aiCategoriesApplied = list.aiCategoriesApplied === true;
+      recoveredGroups = list.recoveredGroups === true;
     }
 
     async function refine() {
@@ -227,7 +229,7 @@
         const prepared = root.RecipeShopping.prepare(selectedRecipes);
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
         if (ownGeneration !== generation || ownController.signal.aborted || hasManualChanges) return;
-        const list = root.RecipeShopping.build(selectedRecipes, plan);
+        const list = root.RecipeShopping.buildForShopping(selectedRecipes, plan);
         if (ownGeneration !== generation) return;
         acceptList(list);
         aiStatus = "done";
@@ -236,7 +238,7 @@
       } catch (error) {
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         aiStatus = "failed";
-        aiMessage = "Your current list is ready to use. " + (error?.message || "AI matching and ordering couldn’t finish. Try again when you’re connected.");
+        aiMessage = "Your list is sorted using basic shopping order. " + (error?.message || "AI matching and ordering couldn’t finish. Try again when you’re connected.");
         controller = null;
         renderMatching();
       }
@@ -249,7 +251,7 @@
       cancelMatching();
       try {
         const snapshot = JSON.parse(JSON.stringify(recipes));
-        const list = root.RecipeShopping.build(snapshot);
+        const list = root.RecipeShopping.buildForShopping(snapshot);
         selectedRecipes = snapshot;
         acceptList(list);
         hasManualChanges = false;

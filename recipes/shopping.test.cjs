@@ -310,3 +310,50 @@ test("module loads without document, storage or network and validates recipe sel
   assert.throws(() => S.build([r, r]), /more than once/);
   assert.throws(() => S.build([recipe("b", [""])]), /empty/);
 });
+
+test("live shopping flow recovers a rejected merge and retains all valid categories and amounts", () => {
+  const recipes = [recipe("soup", ["113g butter (1 stick)", "1 large onion", "1 garlic clove", "2 x 800g tins tomatoes", "237ml white wine (1 cup, very optional)", "1 tsp celery seeds (very optional)"]), recipe("flatbread", ["1 small garlic clove", "½ red onion", "100g feta", "4 flatbreads", "2 aubergines", "200g frozen peas"])];
+  const prepared = S.prepare(recipes);
+  const categories = ["dairy","produce","produce","cupboard","alcohol","cupboard","produce","produce","dairy","bread_eggs","produce","frozen"];
+  const groups = prepared.sources.map((source, i) => ({name:source.name, sourceIds:[source.id], category:categories[i]}));
+  // A model may reasonably try to buy garlic together, but the parser keeps
+  // unspecified and small cloves distinct. This used to reject all sorting.
+  groups[2].sourceIds.push(groups[6].sourceIds[0]);
+  groups.splice(6, 1);
+  const plan = {groups:groups.reverse()};
+  assert.throws(() => S.build(recipes, plan), /separate/);
+  const result = S.buildForShopping(recipes, plan);
+  assert.equal(result.recoveredGroups, true);
+  assert.equal(result.aiCategoriesApplied, true);
+  assert.deepEqual(result.items.flatMap(item => item.sourceIds).sort(), prepared.sources.map(source => source.id).sort());
+  assert.equal(result.items.filter(item => item.name.toLowerCase() === "garlic").length, 2);
+  assert.deepEqual(result.items.map(item => item.category), ["produce","produce","produce","produce","produce","dairy","dairy","bread_eggs","cupboard","cupboard","alcohol","frozen"]);
+  assert.match(result.items.find(item => /celery seeds/i.test(item.text)).text, /Celery seeds — 1 tsp \(optional\)/);
+  assert.match(S.formatText(result), /Frozen peas — 200 g$/);
+});
+
+test("basic shopping flow sorts all seven aisles even without AI and preserves quantities", () => {
+  const recipes = [recipe("a", ["200g frozen peas", "237ml white wine (1 cup, very optional)", "2 x 800g tins tomatoes", "1 tsp dried parsley", "4 flatbreads", "6 eggs", "113g butter (1 stick)", "400g chicken", "1 fennel bulb (reserve stalks and fronds)", "2 aubergines", "Small handful fresh mint and/or parsley", "1 tsp red wine vinegar"])];
+  const original = S.build(recipes);
+  const sorted = S.buildForShopping(recipes);
+  assert.equal(sorted.categoriesApplied, true);
+  assert.equal(sorted.aiCategoriesApplied, false);
+  assert.deepEqual(sorted.items.map(item => item.category), ["produce","produce","produce","meat","dairy","bread_eggs","bread_eggs","cupboard","cupboard","cupboard","alcohol","frozen"]);
+  assert.deepEqual(sorted.items.map(({category, ...item}) => item).sort((a,b)=>a.id.localeCompare(b.id)), [...original.items].sort((a,b)=>a.id.localeCompare(b.id)));
+});
+
+test("recovery never accepts incomplete or duplicated source coverage", () => {
+  const recipes = [recipe("a", ["1 red onion", "1 yellow onion", "100g feta"])];
+  assert.throws(() => S.buildForShopping(recipes, {groups:[{name:"red onion",sourceIds:["s1","s2"],category:"produce"}]}), /left out/);
+  assert.throws(() => S.buildForShopping(recipes, {groups:[{name:"red onion",sourceIds:["s1","s2"],category:"produce"},{name:"feta",sourceIds:["s2","s3"],category:"dairy"}]}), /duplicated/);
+});
+
+test("unsafe cross-aisle groups are split and recategorised locally while safe merges survive", () => {
+  const recipes = [recipe("a", ["100g frozen peas", "2 onions", "100g feta", "2 onions, chopped", "100g rice"])];
+  const groups = [{name:"frozen peas",sourceIds:["s1","s3"],category:"frozen"},{name:"onions",sourceIds:["s2","s4"],category:"produce"},{name:"rice",sourceIds:["s5"],category:"cupboard"}];
+  const result = S.buildForShopping(recipes, {groups});
+  assert.equal(result.recoveredGroups,true);
+  assert.deepEqual(result.items.map(item => item.category),["produce","dairy","cupboard","frozen"]);
+  assert.equal(result.items[0].quantity,"4");
+  assert.deepEqual(result.items.flatMap(item=>item.sourceIds).sort(),["s1","s2","s3","s4","s5"]);
+});

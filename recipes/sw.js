@@ -1,7 +1,7 @@
 "use strict";
 
 // Only the application shell is cached. Recipes and saves always use the server.
-const CACHE_NAME = "family-table-v7";
+const CACHE_NAME = "family-table-v8";
 const CACHE_PREFIX = "family-table-";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
