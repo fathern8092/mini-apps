@@ -313,7 +313,7 @@ test("task configurations are independently frozen and cannot be selected from c
   assert.notEqual(taskModels["sleevenote.about"], taskModels["sleevenote.taste-research"]);
   assert.equal(taskModels["recipes.shopping-list"].model, "gpt-6-luna");
   assert.notEqual(taskModels["recipes.shopping-list"], taskModels["recipes.parse"]);
-  assert.equal(taskModels["recipes.shopping-list"].max_output_tokens, 6000);
+  assert.equal(taskModels["recipes.shopping-list"].max_output_tokens, 10000);
   assert.equal(taskModels["recipes.parse"].model, "gpt-6-luna");
   assert.equal(taskModels["recipes.parse"].max_output_tokens, 10000);
   assert.equal(taskModels["recipes.parse"].timeoutMs, 45000);

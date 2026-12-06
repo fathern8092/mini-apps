@@ -8,7 +8,7 @@ const definitions = {
   "sleevenote.taste-research": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 45000 },
   "sleevenote.taste-verdict": { model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048, timeoutMs: 35000 },
   "kart-klub.scan": { model: "gpt-6.1-terra", reasoning: { effort: "medium" }, max_output_tokens: 4096, timeoutMs: 80000 },
-  "recipes.shopping-list": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 6000, timeoutMs: 35000 },
+  "recipes.shopping-list": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 10000, timeoutMs: 35000 },
   "recipes.parse": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 10000, timeoutMs: 45000 }
 };
 
