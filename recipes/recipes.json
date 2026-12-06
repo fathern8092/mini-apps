@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "recipes": [
+    {
+      "id": "roasted-aubergine-crispy-chickpea-feta-flatbreads",
+      "title": "Roasted Aubergine, Crispy Chickpea & Feta Flatbreads",
+      "servings": "2–3",
+      "tags": ["Vegetarian"],
+      "photo": null,
+      "ingredients": [
+        {
+          "title": "For the aubergine and chickpeas",
+          "items": [
+            "2 aubergines, cut into chunky pieces",
+            "1 × 400g tin chickpeas, drained and dried",
+            "2 tbsp olive oil",
+            "1 tsp ground cumin",
+            "1 tsp smoked paprika",
+            "½ tsp chilli flakes, optional",
+            "Salt and black pepper",
+            "1–1½ tbsp pomegranate molasses"
+          ]
+        },
+        {
+          "title": "For the tahini sauce",
+          "items": [
+            "3 tbsp tahini",
+            "3 tbsp Greek yoghurt",
+            "Juice of ½ lemon",
+            "1 small garlic clove, finely grated",
+            "2–4 tbsp cold water",
+            "Pinch of salt"
+          ]
+        },
+        {
+          "title": "To serve",
+          "items": [
+            "4 flatbreads or pittas",
+            "100–150g feta, crumbled",
+            "½ cucumber, diced or thinly sliced",
+            "½ red onion, very thinly sliced",
+            "Small handful fresh mint and/or parsley, roughly chopped",
+            "Extra pomegranate molasses",
+            "Lemon wedges",
+            "Pomegranate seeds, optional"
+          ]
+        }
+      ],
+      "steps": [
+        "Heat the oven to 210°C fan / 230°C conventional.",
+        "Prepare the aubergine. Put the aubergine on a large baking tray. Add about 1½ tbsp olive oil, the cumin, smoked paprika, chilli flakes, salt and pepper. Toss thoroughly.",
+        "Prepare the chickpeas. Put the chickpeas on another tray, or on one side of the aubergine tray if there’s enough room. Toss with the remaining olive oil and a little salt.",
+        "Roast for 25–30 minutes, turning everything once halfway through. The aubergine should be deeply browned and soft, and the chickpeas should be slightly crisp.",
+        "Glaze the aubergine. During the final 5 minutes, drizzle the pomegranate molasses over the aubergine and toss gently. Return it to the oven until sticky and caramelised. Don’t add it too early because the sugars can burn.",
+        "Make the tahini sauce. Mix the tahini, yoghurt, lemon juice, garlic and salt. It may initially thicken dramatically when you add the lemon. Gradually stir in cold water, a tablespoon at a time, until you have a smooth, creamy, easily spoonable sauce.",
+        "Warm the flatbreads for a couple of minutes in the oven or briefly in a dry frying pan.",
+        "Assemble. Spread each flatbread generously with tahini sauce. Top with roasted aubergine, crispy chickpeas, feta, cucumber, red onion and herbs.",
+        "Finish with a thin drizzle of pomegranate molasses, pomegranate seeds if using, black pepper and a squeeze of lemon."
+      ],
+      "notes": "A little restraint with the final pomegranate-molasses drizzle is worthwhile. It’s quite powerful, so you want sharp-sweet little hits rather than turning the whole thing sweet.",
+      "updatedAt": "2026-12-06"
+    }
+  ]
+}

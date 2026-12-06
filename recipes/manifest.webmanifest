@@ -1,0 +1,16 @@
+{
+  "id": "/mini-apps/recipes/",
+  "name": "Family Table",
+  "short_name": "Family Table",
+  "description": "Your family favourites, with searchable recipes and editable cooking notes.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#f7f4ec",
+  "background_color": "#f7f4ec",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

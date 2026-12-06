@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4ec">
+  <meta name="description" content="Your family favourites, kept in one little cookbook.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./model.js"></script>
+  <script defer src="./app.js"></script>
+  <title>Family Table</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to recipes</a>
+  <div class="app-shell">
+    <header class="app-header">
+      <a class="brand" href="#" aria-label="Family Table home"><img src="./icon-192.png" alt=""><span>Family Table</span></a>
+      <button class="icon-button" id="open-menu" aria-label="Recipe options" title="Recipe options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </header>
+    <div id="connection-status" class="notice" role="status" hidden></div>
+    <div id="storage-status" class="notice warning" role="alert" hidden></div>
+    <main id="main" tabindex="-1">
+      <section id="home-view" aria-labelledby="home-title">
+        <div class="page-heading"><p class="eyebrow">A little collection of favourites</p><h1 id="home-title">Our recipes<span>.</span></h1><p class="intro">The ones worth making again.</p></div>
+        <form class="search-box" id="search-form" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <label class="sr-only" for="search">Search recipes or ingredients</label>
+          <input id="search" type="search" placeholder="Search recipes or ingredients" autocomplete="off" spellcheck="false">
+          <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
+        </form>
+        <div class="list-heading"><h2>Recipe collection</h2><span id="recipe-count" aria-live="polite">Loading…</span></div>
+        <div id="recipe-list" class="recipe-list"></div>
+        <div id="empty-state" class="empty-state" hidden></div>
+        <button id="retry-load" class="secondary-button" hidden>Try loading again</button>
+        <p class="collection-footnote">A place for everyday dinners and passed-down favourites.</p>
+      </section>
+      <article id="recipe-view" hidden></article>
+    </main>
+    <footer class="app-footer"><a href="../launcher/">← Mini apps</a><span>Made to be made again.</span></footer>
+  </div>
+  <dialog id="editor" class="editor-dialog" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-heading"><div><p class="eyebrow">Make it your own</p><h2 id="editor-title">Edit recipe</h2></div><button class="icon-button" id="close-editor" type="button" aria-label="Close editor">×</button></div>
+      <p class="save-explanation">Edits are saved on this device. Export a copy to back them up or share them.</p>
+      <p id="editor-conflict" class="notice warning" hidden>The shared recipe has changed since your edit. Your version is kept below. You can restore the shared version if you prefer.</p>
+      <div id="editor-fields"></div>
+      <p id="editor-error" class="form-error" role="alert" hidden></p>
+      <button id="restore-section" class="text-button restore-button" type="button" hidden>Restore shared version</button>
+      <div class="dialog-actions"><button class="secondary-button" id="cancel-editor" type="button">Cancel</button><button class="primary-button" id="save-editor" type="submit">Save changes</button></div>
+    </form>
+  </dialog>
+  <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
+    <div class="dialog-heading"><h2 id="options-title">Your cookbook</h2><button id="close-menu" class="icon-button" aria-label="Close options">×</button></div>
+    <p>Send your next recipe to ChatGPT and ask to add it to Family Table.</p>
+    <div class="menu-actions"><button id="export-recipes" class="menu-button"><span>Export recipes</span><small>Save a copy, including your edits</small></button><button id="import-recipes" class="menu-button"><span>Import recipes</span><small>Bring in a Family Table recipe file</small></button></div>
+    <p class="save-explanation">Recipes added through ChatGPT appear for everyone. Changes made here stay on this device until you share an export.</p>
+    <button id="export-recovery" class="secondary-button" hidden>Download unreadable saved data</button>
+    <p id="menu-message" role="status" class="form-error" hidden></p>
+    <input id="import-file" type="file" accept="application/json,.json" hidden>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="notice">Enable JavaScript to search and edit your recipes.</p></noscript>
+</body>
+</html>
