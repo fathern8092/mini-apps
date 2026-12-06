@@ -6,6 +6,31 @@
   const RESERVED_IDS = new Set(["constructor", "prototype", "__proto__"]);
   const MAX_PHOTO_CHARACTERS = 1000000;
   const MAX_RECIPE_BYTES = 1500000;
+  const TIME_TAG = "⏱ Total time: ";
+  const LITERAL_TAG = "⏱ Tag: ";
+  const isReservedTag = tag => tag.startsWith(TIME_TAG) || tag.startsWith(LITERAL_TAG);
+
+  // The shared v1 API only stores title, servings, tags and photo in details.
+  // Keep its time tag at the boundary. Portable recipes use a separate field.
+  function forSharedApi({ totalTime, tags, ...fields }) {
+    const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
+    if (totalTime) stored.push(TIME_TAG + totalTime);
+    if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
+    return { ...fields, tags: stored };
+  }
+
+  function fromSharedApi(value) {
+    record(value, "Recipe");
+    const tags = list(value.tags, "Tags", true);
+    // Earlier clients can append more tags after the duration.
+    const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
+    const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
+    return {
+      ...value,
+      ...(totalTime && { totalTime }),
+      tags: tags.map(tag => tag.startsWith(LITERAL_TAG) && isReservedTag(tag.slice(LITERAL_TAG.length)) ? tag.slice(LITERAL_TAG.length) : tag)
+    };
+  }
 
   function record(value, label) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -81,9 +106,12 @@
   function normalizeSection(section, value) {
     if (section === "details") {
       record(value, "Recipe details");
+      const totalTime = text(value.totalTime, "Total time", "");
+      if (totalTime.length > 100 || /[\r\n]/.test(totalTime)) throw new Error("Enter total time on one line, using up to 100 characters.");
       return {
         title: nonempty(value.title, "Recipe title"),
         servings: text(value.servings, "Servings", ""),
+        ...(totalTime && { totalTime }),
         tags: [...new Set(list(value.tags, "Tags", true))],
         photo: photo(value.photo)
       };
@@ -124,7 +152,7 @@
     return recipe;
   }
 
-  function normalizeCatalogue(value) {
+  function normalizeCatalogue(value, { shared = false } = {}) {
     record(value, "Recipe collection");
     if (value.schemaVersion !== 1) throw new Error("This recipe format is not supported. Expected schemaVersion 1.");
     if (!Array.isArray(value.recipes) || value.recipes.length > 1000) {
@@ -132,7 +160,7 @@
     }
     const seen = new Set();
     const recipes = value.recipes.map(item => {
-      const recipe = normalizeRecipe(item);
+      const recipe = normalizeRecipe(shared ? fromSharedApi(item) : item);
       if (seen.has(recipe.id)) throw new Error("Duplicate recipe ID: " + recipe.id);
       seen.add(recipe.id);
       return recipe;
@@ -157,7 +185,7 @@
     if (!words.length) return [...recipes];
     return recipes.filter(recipe => {
       const haystack = fold([
-        recipe.title, recipe.servings, ...recipe.tags,
+        recipe.title, recipe.servings, recipe.totalTime, ...recipe.tags,
         ...recipe.ingredients.flatMap(group => [group.title, ...group.items]),
         ...recipe.steps, recipe.notes
       ].join(" "));
@@ -165,7 +193,7 @@
     });
   }
 
-  const api = { normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes };
+  const api = { normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, forSharedApi };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
