@@ -80,6 +80,16 @@ Each section save includes the original section as `base` and the proposed repla
 
 Exports contain the current shared recipes in the same schema. Importing a file writes to the shared cookbook for everyone; it is not a private import. An import uses the collection revision to avoid replacing recipes based on an outdated view. Retain exports when a separate backup is useful.
 
+### Independent weekly backup
+
+The **Family Table weekly backup** GitHub Actions workflow copies the live cookbook and the actual photo files to the [`recipe-backups` branch](https://github.com/fathern8092/mini-apps/tree/recipe-backups) of this repository. It is scheduled for Sundays at 02:23 UTC (09:23 in Bangkok), and can also be run from GitHub's **Actions → Family Table weekly backup → Run workflow** page. The schedule is hosted by GitHub; the backup job does not depend on this ChatGPT conversation or a ChatGPT scheduled task.
+
+The branch stores a complete portable snapshot, checksums and the time of the last successful capture. Each successful run records a new commit, including when the recipe content is unchanged. Previous versions remain in Git history; these are repository files, not expiring Actions artifacts. Photo backups contain the image bytes, not just links to the original service.
+
+If the live service or a required photo cannot be retrieved or validated, the job fails and does not publish a replacement snapshot. The previous backup stays available. A weekly schedule can lose changes made after the most recent successful backup; it is not a backup after each save. GitHub schedules can be delayed or disabled, so check the recorded capture time and workflow results rather than assuming that a configured schedule has succeeded.
+
+See [Backup and recovery](./BACKUP-RECOVERY.md) for the files, download instructions and restoration procedure. Restoring into a nonempty app merges supplied recipes and replaces matching IDs; it does not delete recipes absent from the backup. Restoring the editable service requires a working replacement backend. The backup itself remains readable without one.
+
 The original device-only version used `family-table.edits.v1` and `family-table.catalogue.v1` in browser storage. These old keys are left untouched but are never loaded as current recipes, merged into server data or written by the shared app. A recovery download can preserve the old raw data. Publishing recovered edits requires an explicit import after checking them against the current shared cookbook; recovery must never automatically overwrite online recipes.
 
 After upgrading from the original version, refresh an already-open app page to enter the shared version. The service-worker upgrade removes the old offline recipe cache, but it does not force-reload a page and discard an unsaved draft.

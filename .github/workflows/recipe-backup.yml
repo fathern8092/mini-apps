@@ -1,0 +1,89 @@
+name: Family Table weekly backup
+
+on:
+  schedule:
+    # Sundays at 02:23 UTC. GitHub may delay scheduled runs.
+    - cron: "23 2 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/recipe-backup.yml"
+      - "recipes/tools/**"
+      - "recipes/model.js"
+      - "recipes/BACKUP-RECOVERY.md"
+
+permissions: {}
+
+concurrency:
+  group: family-table-recipe-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Save a complete recipe and photo snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out trusted backup tooling from main
+        id: source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          path: source
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Check out the previous backup
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: recipe-backups
+          path: backup-repo
+          fetch-depth: 1
+          # The action cleans up this short-lived GITHUB_TOKEN after the job.
+          persist-credentials: true
+
+      - name: Download and validate a complete snapshot
+        env:
+          BACKUP_SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          node source/recipes/tools/backup.mjs \
+            --output staged-backup \
+            --previous backup-repo/backups
+
+      - name: Commit the snapshot and recovery tools
+        run: |
+          # Earlier steps must succeed before any previous backup is changed.
+          # Preserve older photo files and all unrelated branch contents.
+          mkdir -p backup-repo/backups backup-repo/recipes/tools
+          cp -R staged-backup/. backup-repo/backups/
+          cp source/recipes/tools/backup.mjs backup-repo/recipes/tools/backup.mjs
+          cp source/recipes/model.js backup-repo/recipes/model.js
+          cp source/recipes/BACKUP-RECOVERY.md backup-repo/README.md
+
+          git -C backup-repo config user.name "github-actions[bot]"
+          git -C backup-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C backup-repo add -- backups README.md recipes/model.js recipes/tools/backup.mjs
+          if git -C backup-repo diff --cached --quiet; then
+            printf '%s\n' 'The snapshot did not update its success timestamp; no fresh backup was recorded.' >&2
+            exit 1
+          fi
+          git -C backup-repo commit -m "Back up Family Table recipes and photos"
+          # A concurrent external branch update causes a safe failure, never a force-push.
+          git -C backup-repo push origin HEAD:refs/heads/recipe-backups
+
+      - name: Record the backup location
+        run: |
+          printf '## Family Table backup\n\nA complete snapshot and recovery tools were committed to [recipe-backups](%s/%s/tree/recipe-backups). The manifest records the successful snapshot time and checksums.\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
