@@ -385,12 +385,6 @@
     }
 
     const filterButton = control("open-filter"), sortButton = control("open-sort");
-    if (!selectable) {
-      search.placeholder = "Search Kin's Cookbook";
-      control("search-form").append(filterButton, sortButton);
-      filterButton.title = "Filter recipes";
-      sortButton.title = "Sort recipes";
-    }
     filterButton.addEventListener("click", () => openChoices(filter, filterButton, "Filter recipes"));
     sortButton.addEventListener("click", () => openChoices(sort, sortButton, "Sort by"));
     choices.addEventListener("click", event => {
@@ -418,8 +412,6 @@
       filterButton.setAttribute("aria-label", "Filter recipes, " + filterOption.label);
       filterButton.toggleAttribute("data-active", Boolean(filter.value));
       sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
-      control("sort-label").textContent = sort.selectedOptions[0].dataset.short;
-      control("filter-label").textContent = filterOption.dataset.short || filterOption.textContent;
       control("clear-search").hidden = !search.value;
       if (revision !== catalogue.revision || order !== sort.value) {
         syncRecipeCards(list, M.sortRecipes(all, sort.value), selectable);

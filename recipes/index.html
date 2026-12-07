@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=unified-search">
   <link rel="stylesheet" href="./shopping.css">
   <link rel="stylesheet" href="./create.css?v=fab-pills-2">
   <script defer src="../shared/connection.js"></script>
@@ -21,7 +21,7 @@
   <script defer src="./form-fields.js"></script>
   <script defer src="./create-ui.js"></script>
   <script defer src="./home-selection.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./app.js?v=unified-search"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -57,36 +57,33 @@
   </div>
   <template id="cookbook-toolbar">
     <form class="search-box" id="search-form" role="search">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       <label class="sr-only" for="search">Search recipes or ingredients</label>
-      <input id="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+      <input id="search" type="search" placeholder="Search Kin's Cookbook" autocomplete="off" spellcheck="false">
       <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
+      <button id="open-filter" type="button" class="icon-button search-action" title="Filter recipes" aria-haspopup="dialog" aria-controls="toolbar-sheet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <button id="open-sort" type="button" class="icon-button search-action" title="Sort recipes" aria-haspopup="dialog" aria-controls="toolbar-sheet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></svg>
+      </button>
     </form>
-    <button id="open-filter" type="button" class="toolbar-pill" aria-haspopup="dialog" aria-controls="toolbar-sheet">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-      <span id="filter-label" class="filter-label">Filter</span>
-    </button>
     <select id="home-filter" aria-label="Filter recipes" hidden>
-      <option value="" data-short="Filter">All recipes</option>
+      <option value="">All recipes</option>
       <optgroup label="Photo">
-        <option value="with-photo" data-short="Has photo">With photos</option>
-        <option value="no-photo" data-short="No photo">Without photos</option>
+        <option value="with-photo">With photos</option>
+        <option value="no-photo">Without photos</option>
       </optgroup>
       <optgroup id="filter-tags" label="Tags" hidden></optgroup>
     </select>
-    <button id="open-sort" type="button" class="toolbar-pill" aria-haspopup="dialog" aria-controls="toolbar-sheet">
-      <svg class="sort-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></svg>
-      <span>Sort · <span id="sort-label">A–Z</span></span>
-    </button>
     <select id="home-sort" aria-label="Sort recipes" hidden>
-      <option value="name-asc" data-short="A–Z">Name (A–Z)</option>
-      <option value="name-desc" data-short="Z–A">Name (Z–A)</option>
-      <option value="newest" data-short="Newest">Date added (newest first)</option>
-      <option value="oldest" data-short="Oldest">Date added (oldest first)</option>
-      <option value="time-asc" data-short="Quickest">Total time (shortest first)</option>
-      <option value="time-desc" data-short="Longest">Total time (longest first)</option>
-      <option value="serves-asc" data-short="Fewest">Servings (fewest first)</option>
-      <option value="serves-desc" data-short="Most">Servings (most first)</option>
+      <option value="name-asc">Name (A–Z)</option>
+      <option value="name-desc">Name (Z–A)</option>
+      <option value="newest">Date added (newest first)</option>
+      <option value="oldest">Date added (oldest first)</option>
+      <option value="time-asc">Total time (shortest first)</option>
+      <option value="time-desc">Total time (longest first)</option>
+      <option value="serves-asc">Servings (fewest first)</option>
+      <option value="serves-desc">Servings (most first)</option>
     </select>
     <dialog id="toolbar-sheet" class="toolbar-sheet" aria-labelledby="toolbar-sheet-title">
       <header><h2 id="toolbar-sheet-title">Sort by</h2><button class="icon-button" type="button" aria-label="Close options">×</button></header>

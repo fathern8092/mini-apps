@@ -101,35 +101,19 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .shopping-entry { white-space: nowrap; padding-inline: 8px; color: var(--ink); font-weight: 550 }
 .shopping-entry svg { color: var(--card-accent, var(--basil)) }
 
-.cookbook-tools { display: flex; align-items: center; gap: 8px; padding-block: 16px }
-.search-box, .toolbar-pill { min-height: 44px; border-radius: 24px; background: var(--basil-soft); color: var(--basil) }
+.cookbook-tools { display: flex; min-width: 0 }
+#library-tools { flex: 1 }
 .search-box {
-  display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
-  padding: 0 4px 0 12px;
+  display: flex; align-items: center; flex: 1; min-width: 0; min-height: 56px;
+  padding: 0 6px 0 18px; border-radius: 999px; background: var(--menu-surface); color: var(--menu-ink);
 }
-.search-box > svg { width: 18px }
-.search-box:focus-within { outline: 2px solid var(--ink); outline-offset: 1px }
-.search-box input { flex: 1; width: 100%; min-width: 0; height: 44px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem }
+.search-box input { flex: 1; width: 100%; min-width: 0; height: 52px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box input::-webkit-search-cancel-button { display: none }
-.toolbar-pill { display: inline-flex; align-items: center; gap: 5px; padding-inline: 12px; border: 0; font-size: .875rem; font-weight: 620; white-space: nowrap }
-.toolbar-pill svg { width: 16px }
-#library-tools { flex: 1; min-width: 0; padding: 0 }
-#search-form {
-  min-height: 56px; padding: 0 6px 0 18px; gap: 0; border-radius: 999px;
-  background: var(--menu-surface); color: var(--menu-ink);
-}
-#search-form > svg, #search-form .toolbar-pill > span, #shopping-open-sort .sort-icon { display: none }
-#search-form input { height: 52px }
-#search-form .toolbar-pill {
-  flex: none; justify-content: center; width: 44px; height: 44px; padding: 0;
-  border-radius: 50%; background: transparent; color: inherit;
-}
-#search-form .toolbar-pill svg { width: 21px; height: 21px }
-#search-form .toolbar-pill[data-active], #search-form .toolbar-pill:hover { background: var(--menu-selected) }
-#search-form:focus-within { outline: none }
-#search-form:has(input:focus-visible) { outline: 2px solid var(--menu-ink) }
-.filter-label { max-width: min(20vw, 12rem); overflow: hidden; text-overflow: ellipsis }
+.search-box:has(input:focus-visible) { outline: 2px solid var(--menu-ink); outline-offset: 1px }
+.search-action { height: 44px; border-radius: 50% }
+.search-action svg { width: 21px; height: 21px }
+.search-action[data-active], .search-action:hover { background: var(--menu-selected) }
 .recipe-list {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px;
 }
@@ -432,18 +416,14 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 }
 @media (max-width: 379px) {
   .shopping-entry { padding-inline: 6px; font-size: .875rem }
-  .shopping-entry svg, #shopping-library-tools .toolbar-pill svg { display: none }
+  .shopping-entry svg { display: none }
   .app-header:has(#library-tools:not([hidden])) { margin-inline: -10px; gap: 0 }
-  #library-tools .search-box { padding-inline: 10px 4px }
+  .search-box { padding-inline: 10px 4px }
 }
 @media (max-width: 359px) {
-  #search::placeholder { font-size: .9375rem; letter-spacing: -.015em }
+  .search-box input::placeholder { font-size: .9375rem; letter-spacing: -.015em }
   .card-image { width: 68px; height: 68px }
   .recipe-card { gap: 8px; padding-inline: 8px }
-  .cookbook-tools { gap: 4px }
-  .search-box { padding-inline-start: 8px }
-  .search-box { gap: 4px }
-  .toolbar-pill { padding-inline: 8px }
 }
 @media (min-width: 600px) {
   .app-header { min-height: 72px }
@@ -467,7 +447,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   .ai-outline, .ai-primary { border-color: ButtonText }
   .ai-spark { fill: currentColor }
   .ai-primary:disabled { color: GrayText; border-color: GrayText }
-  .toolbar-pill, .search-box { outline: 1px solid ButtonText }
+  .search-box { outline: 1px solid ButtonText }
   .card-color-option input:checked + .card-color-swatch { border-color: Highlight }
   .step-line input:checked + .step-number {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
