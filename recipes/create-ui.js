@@ -120,9 +120,8 @@
       $("create-organise").hidden = parsing;
       $("create-stop").hidden = !parsing;
       $("create-manual").disabled = parsing;
-      $("create-resume-form").hidden = !formExists;
+      $("create-manual").textContent = formExists ? "Return to draft" : "Fill in myself";
       $("create-continue-draft").hidden = !dirty;
-      $("create-resume-form").disabled = parsing;
       $("create-ai-connection").hidden = connected && online;
       $("create-ai-connection-copy").textContent = !online ? "Connect to the internet to organise this recipe. You can still fill it in yourself." : "Connect AI once in Mini Apps settings, or fill in the recipe yourself.";
       $("create-connect-ai").hidden = connected;
@@ -411,9 +410,7 @@
       setPhase("form", "create-title");
     });
     $("create-continue-draft").addEventListener("click", () => setPhase(draftPhase, draftPhase === "form" ? "create-title" : "create-source"));
-    $("create-paste-back").addEventListener("click", () => { stopParsing(); setPhase("choice", "create-paste-choice"); });
     $("create-edit-source").addEventListener("click", () => setPhase(sourceMode ? "paste" : "choice", sourceMode ? "create-source" : "create-blank-choice"));
-    $("create-resume-form").addEventListener("click", () => setPhase("form", "create-title"));
     $("create-manual").addEventListener("click", () => {
       sourceMode = true;
       if (!formExists) populate(blank());

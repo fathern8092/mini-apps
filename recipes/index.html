@@ -33,49 +33,11 @@
       <button id="open-shopping" class="text-button shopping-entry" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</button>
       <button class="icon-button" id="open-menu" aria-label="Recipe options" title="Recipe options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </header>
-    <div id="selection-bar" role="group" aria-label="Recipe selection" hidden>
-      <button id="cancel-selection" class="text-button" type="button">Cancel</button>
-      <span id="selection-count" role="status" aria-atomic="true"></span>
-      <div class="selection-actions">
-        <button id="build-selection" class="primary-button" type="button" disabled>Make shopping list</button>
-      </div>
-    </div>
     <div id="connection-status" class="notice" role="status" hidden></div>
     <main id="main" tabindex="-1">
       <section id="home-view" aria-labelledby="home-title">
         <h1 id="home-title" class="sr-only">Recipes</h1>
-        <div class="cookbook-tools">
-          <form class="search-box" id="search-form" role="search">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <label class="sr-only" for="search">Search recipes or ingredients</label>
-            <input id="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
-            <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
-          </form>
-          <label class="toolbar-pill" for="home-filter">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-            <span id="filter-label" aria-hidden="true">Filter</span>
-            <select id="home-filter" aria-label="Filter recipes">
-              <option value="" data-short="Filter">All recipes</option>
-              <optgroup label="Photo">
-                <option value="with-photo" data-short="Has photo">With photos</option>
-                <option value="no-photo" data-short="No photo">Without photos</option>
-              </optgroup>
-              <optgroup id="filter-tags" label="Tags" hidden></optgroup>
-            </select>
-          </label>
-          <label class="toolbar-pill" for="home-sort">
-            <span aria-hidden="true">Sort · <span id="sort-label">A–Z</span></span>
-            <select id="home-sort" aria-label="Sort recipes">
-              <option value="name-asc" data-short="A–Z">Name (A–Z)</option>
-              <option value="name-desc" data-short="Z–A">Name (Z–A)</option>
-              <option value="newest" data-short="Newest">Date added (newest first)</option>
-              <option value="oldest" data-short="Oldest">Date added (oldest first)</option>
-              <option value="time-asc" data-short="Quickest">Total time (shortest first)</option>
-              <option value="time-desc" data-short="Longest">Total time (longest first)</option>
-              <option value="serves-asc" data-short="Fewest">Servings (fewest first)</option>
-              <option value="serves-desc" data-short="Most">Servings (most first)</option>
-            </select>
-          </label>
+        <div id="library-tools" class="cookbook-tools">
           <button id="add-recipe" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
         </div>
         <div id="cookbook-results">
@@ -87,6 +49,39 @@
       <article id="recipe-view" hidden></article>
     </main>
   </div>
+  <template id="cookbook-toolbar">
+    <form class="search-box" id="search-form" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label class="sr-only" for="search">Search recipes or ingredients</label>
+      <input id="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+      <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
+    </form>
+    <label class="toolbar-pill" for="home-filter">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      <span id="filter-label" class="filter-label" aria-hidden="true">Filter</span>
+      <select id="home-filter" aria-label="Filter recipes">
+        <option value="" data-short="Filter">All recipes</option>
+        <optgroup label="Photo">
+          <option value="with-photo" data-short="Has photo">With photos</option>
+          <option value="no-photo" data-short="No photo">Without photos</option>
+        </optgroup>
+        <optgroup id="filter-tags" label="Tags" hidden></optgroup>
+      </select>
+    </label>
+    <label class="toolbar-pill" for="home-sort">
+      <span aria-hidden="true">Sort · <span id="sort-label">A–Z</span></span>
+      <select id="home-sort" aria-label="Sort recipes">
+        <option value="name-asc" data-short="A–Z">Name (A–Z)</option>
+        <option value="name-desc" data-short="Z–A">Name (Z–A)</option>
+        <option value="newest" data-short="Newest">Date added (newest first)</option>
+        <option value="oldest" data-short="Oldest">Date added (oldest first)</option>
+        <option value="time-asc" data-short="Quickest">Total time (shortest first)</option>
+        <option value="time-desc" data-short="Longest">Total time (longest first)</option>
+        <option value="serves-asc" data-short="Fewest">Servings (fewest first)</option>
+        <option value="serves-desc" data-short="Most">Servings (most first)</option>
+      </select>
+    </label>
+  </template>
   <template id="recipe-metadata-fields">
     <div class="recipe-measures">
       <fieldset class="measure-field">
@@ -123,7 +118,7 @@
       <span class="field-help photo-drop-hint">Or drop a photo here</span>
       <div class="photo-attachment" hidden>
         <img class="tile-preview" alt="">
-        <button class="text-button tile-remove" type="button">Remove photo</button>
+        <button class="remove-item tile-remove" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg>Remove photo</button>
       </div>
       <p class="field-help photo-status" role="status" hidden></p>
     </div>
@@ -132,7 +127,7 @@
     <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button class="icon-button" id="close-editor" type="button" aria-label="Close editor">×</button></div>
     <form id="editor-form" class="sheet-panel">
       <div class="sheet-body">
-        <p class="save-explanation">Changes save online for everyone with the link.</p>
+        <p class="save-explanation">Saving updates the recipe for everyone with the cookbook link.</p>
         <p id="editor-connection" class="notice warning" role="status" hidden></p>
         <section id="editor-conflict" class="notice warning" aria-label="Review online changes" hidden>
           <p>Someone changed this section while you were editing. Your draft is still below. Review the latest online version before saving.</p>
@@ -166,49 +161,58 @@
       <button id="confirm-shopping" class="primary-button" type="button">Replace list</button>
     </div>
   </dialog>
-  <dialog id="shopping-dialog" class="shopping-dialog" aria-labelledby="shopping-title">
-    <div class="dialog-heading"><h2 id="shopping-title">Shopping list</h2><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
-    <section id="shopping-picker" aria-label="Choose recipes">
-      <p class="shopping-intro">Choose recipes to combine their ingredients. Quantities follow each recipe’s serving size.</p>
-      <label class="shopping-search"><span class="sr-only">Find recipes for your shopping list</span><input id="shopping-search" type="search" placeholder="Find recipes or ingredients" autocomplete="off"></label>
-      <div class="shopping-selection-bar"><span id="shopping-selected-count" aria-live="polite">0 selected</span><button id="shopping-select-shown" class="text-button" type="button">Select shown</button><button id="shopping-clear-selection" class="text-button" type="button">Clear</button></div>
-      <div id="shopping-recipe-options" class="shopping-recipe-options"></div>
-      <p id="shopping-picker-empty" class="empty-state" hidden></p>
-      <p id="shopping-picker-error" class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions shopping-picker-actions"><button id="shopping-back-to-list" class="secondary-button" type="button" hidden>Back to list</button><button id="shopping-build" class="primary-button" type="button" disabled>Make shopping list</button></div>
-    </section>
-    <section id="shopping-result" aria-label="Your shopping list" hidden>
-      <div class="shopping-result-heading"><p id="shopping-recipe-summary"></p><button id="shopping-change-recipes" class="text-button" type="button">Change recipes</button></div>
-      <div class="shopping-tools">
-        <button id="shopping-edit" class="secondary-button" type="button">Edit list</button>
-        <div id="shopping-matching" class="shopping-matching">
-          <button id="shopping-ai-retry" class="shopping-ai-button" type="button" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/></svg>
-            AI cleanup
-          </button>
-          <button id="shopping-ai-stop" class="text-button" type="button" hidden>Stop AI</button>
+  <dialog id="shopping-dialog" class="shopping-dialog recipe-sheet" aria-labelledby="shopping-title">
+    <div class="dialog-heading"><h2 id="shopping-title" tabindex="-1">Shopping list</h2><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
+    <section id="shopping-picker" class="sheet-panel" aria-label="Choose recipes" hidden>
+      <div class="sheet-body">
+        <div id="shopping-library-tools" class="cookbook-tools"></div>
+        <div class="shopping-selection-bar">
+          <span id="shopping-selected-count" role="status">0 selected</span>
+          <button id="shopping-select-shown" class="secondary-button" type="button">Select shown</button>
+          <button id="shopping-clear-selection" class="secondary-button" type="button">Clear</button>
         </div>
+        <div id="shopping-recipe-options" class="recipe-list"></div>
+        <p id="shopping-picker-empty" class="empty-state" hidden></p>
+        <p id="shopping-picker-error" class="form-error" role="alert" hidden></p>
       </div>
-      <div class="shopping-ai-feedback">
-        <p id="shopping-ai-status" class="shopping-help" role="status"></p>
-        <a id="shopping-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a>
-      </div>
-      <details id="shopping-warnings" class="shopping-warnings" hidden><summary>Check these ingredients</summary><ul id="shopping-warning-list"></ul></details>
-      <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p></div>
-      <p id="shopping-items-help" class="shopping-help">Tick anything you already have. Only unticked items are copied or shared.</p>
-      <ul id="shopping-items" class="shopping-items"></ul>
-      <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit list to add an ingredient.</p>
-      <p class="shopping-session-note">This list stays here for this page session.</p>
-      <p id="shopping-share-help" class="shopping-help">For Google Keep, choose it from Share or paste a copy.</p>
-      <p id="shopping-export-status" class="shopping-export-status" role="status" hidden></p>
-      <label id="shopping-manual-copy" class="field" hidden>Copy your shopping list<textarea id="shopping-copy-text" readonly rows="8"></textarea><span class="field-help">Select the text and choose Copy on your device.</span></label>
-      <div class="dialog-actions shopping-export-actions"><button id="shopping-copy" class="secondary-button" type="button">Copy list</button><button id="shopping-share" class="primary-button" type="button">Share</button></div>
+      <div class="dialog-actions"><button id="shopping-build" class="primary-button" type="button" disabled>Make shopping list</button></div>
     </section>
-    <section id="shopping-edit-view" aria-label="Edit your shopping list" hidden>
-      <p class="shopping-intro">Enter one ingredient per line. Changes apply to this shopping list only.</p>
-      <label class="field" for="shopping-edit-text">Shopping list<textarea id="shopping-edit-text" rows="14" spellcheck="true"></textarea></label>
-      <p id="shopping-edit-error" class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button id="shopping-edit-cancel" class="secondary-button" type="button">Cancel</button><button id="shopping-edit-save" class="primary-button" type="button">Update list</button></div>
+    <section id="shopping-result" class="sheet-panel" aria-label="Your shopping list" hidden>
+      <div class="sheet-body">
+        <div class="shopping-result-heading"><p id="shopping-recipe-summary"></p><button id="shopping-change-recipes" class="secondary-button" type="button">Change recipes</button></div>
+        <div class="shopping-tools">
+          <button id="shopping-edit" class="secondary-button" type="button">Edit list</button>
+          <div id="shopping-matching" class="shopping-matching">
+            <button id="shopping-ai-retry" class="shopping-ai-button" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/></svg>
+              AI cleanup
+            </button>
+            <button id="shopping-ai-stop" class="secondary-button" type="button" hidden>Stop AI</button>
+          </div>
+          <a id="shopping-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a>
+        </div>
+        <p id="shopping-ai-status" class="shopping-help" role="status"></p>
+        <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p></div>
+        <details id="shopping-warnings" class="shopping-warnings" hidden><summary>Check these ingredients</summary><ul id="shopping-warning-list"></ul></details>
+        <ul id="shopping-items" class="shopping-items"></ul>
+        <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit list to add an ingredient.</p>
+        <details class="shopping-notes"><summary>About this list</summary>
+          <p id="shopping-items-help" class="shopping-help"></p>
+          <p class="shopping-help">This list stays here for this page session.</p>
+          <p id="shopping-share-help" class="shopping-help"></p>
+        </details>
+        <button id="shopping-copy" class="secondary-button" type="button">Copy list</button>
+        <label id="shopping-manual-copy" class="field" hidden>Copy your shopping list<textarea id="shopping-copy-text" readonly rows="8"></textarea><span class="field-help">Select the text and choose Copy on your device.</span></label>
+      </div>
+      <div class="dialog-actions"><p id="shopping-export-status" class="shopping-export-status" role="status" hidden></p><button id="shopping-export" class="primary-button" type="button">Copy list</button></div>
+    </section>
+    <section id="shopping-edit-view" class="sheet-panel" aria-label="Edit your shopping list" hidden>
+      <div class="sheet-body">
+        <p class="save-explanation">Changes apply only to this shopping list.</p>
+        <label class="field" for="shopping-edit-text">Ingredients <span class="field-help">One ingredient per line.</span><textarea id="shopping-edit-text" rows="10" spellcheck="true"></textarea></label>
+        <p id="shopping-edit-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button id="shopping-edit-save" class="primary-button" type="button">Update list</button></div>
     </section>
   </dialog>
   <dialog id="create-dialog" class="create-dialog recipe-sheet" aria-labelledby="create-dialog-title">
@@ -222,19 +226,20 @@
     </section>
     <section id="create-paste" class="sheet-panel" aria-label="Paste a recipe" hidden>
       <div class="sheet-body">
-        <div class="create-top-actions"><button id="create-paste-back" class="text-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Import options</button><button id="create-resume-form" class="text-button" type="button" hidden>Return to draft</button></div>
+        <p class="save-explanation">Review your recipe before adding it to the shared cookbook.</p>
         <label class="field" for="create-source">Recipe text<textarea id="create-source" rows="11" aria-describedby="create-source-limit" placeholder="Paste the ingredients, steps and any notes…"></textarea></label>
         <p id="create-source-limit" class="notice warning" role="status" hidden></p>
         <div class="create-source-meta"><span class="field-help">Use the full recipe text.</span><span id="create-source-count" class="field-help">0 / 30,000</span></div>
-        <p class="save-explanation">AI uses your Mini Apps connection to organise this text. Nothing is added until you review and save.</p>
         <div id="create-ai-connection" class="notice"><p id="create-ai-connection-copy"></p><a id="create-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener">Connect AI</a></div>
+        <button id="create-manual" class="secondary-button" type="button">Fill in myself</button>
         <p id="create-ai-status" class="notice" role="status" hidden></p>
         <p id="create-paste-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
-      <div class="dialog-actions create-paste-actions"><button id="create-manual" class="secondary-button" type="button">Fill in myself</button><button id="create-organise" class="primary-button" type="button">Organise recipe</button><button id="create-stop" class="secondary-button" type="button" hidden>Stop</button></div>
+      <div class="dialog-actions"><button id="create-organise" class="primary-button" type="button">Organise recipe</button><button id="create-stop" class="secondary-button" type="button" hidden>Stop</button></div>
     </section>
     <form id="create-form" class="sheet-panel" novalidate hidden>
       <div class="sheet-body">
+        <p class="save-explanation">Adding this recipe shares it with everyone with the cookbook link.</p>
         <div class="create-top-actions"><button id="create-edit-source" class="text-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="create-edit-source-label">Import options</span></button></div>
         <p id="create-review-help" class="create-review-help" hidden>Check the quantities and steps against your original recipe before saving.</p>
         <section id="create-warnings" class="notice warning" aria-label="Things to check" hidden><strong>Things to check</strong><ul id="create-warning-list"></ul></section>
@@ -252,11 +257,10 @@
             <div id="create-metadata"></div>
             <div id="create-card-color"></div>
           </section>
-          <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading">Ingredients</h3><p class="field-help">One ingredient per line, with its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="text-button" type="button">+ Add ingredient group</button></section>
-          <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading">Steps</h3><div id="create-steps"></div><button id="create-add-step" class="text-button" type="button">+ Add step</button></section>
+          <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading">Ingredients</h3><p class="field-help">One ingredient per line, with its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="secondary-button" type="button">+ Add ingredient group</button></section>
+          <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading">Steps</h3><div id="create-steps"></div><button id="create-add-step" class="secondary-button" type="button">+ Add step</button></section>
           <section class="create-section create-note-section" aria-labelledby="create-notes-heading"><h3 id="create-notes-heading">Notes</h3><label class="field" for="create-notes"><span class="sr-only">Notes</span><textarea id="create-notes" rows="3" placeholder="Tips, substitutions or family notes"></textarea></label></section>
         </fieldset>
-        <p class="save-explanation">Anyone with the cookbook link can see recipes you add.</p>
         <p id="create-save-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
       <div class="dialog-actions create-save-actions"><button id="create-save" class="primary-button needs-title" type="submit">Add recipe</button></div>

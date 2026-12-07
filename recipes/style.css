@@ -85,7 +85,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box input::-webkit-search-cancel-button { display: none }
 .toolbar-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; padding-inline: 12px; font-size: .875rem; font-weight: 620; white-space: nowrap; cursor: pointer }
 .toolbar-pill svg { width: 16px }
-#filter-label { max-width: min(20vw, 12rem); overflow: hidden; text-overflow: ellipsis }
+.filter-label { max-width: min(20vw, 12rem); overflow: hidden; text-overflow: ellipsis }
 .toolbar-pill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; font-size: 1rem }
 .toolbar-pill:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
 .recipe-list {
@@ -134,8 +134,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .card-image.has-photo img { opacity: 1 }
 .card-image.has-photo svg { visibility: hidden }
 .card-image svg { width: 32px; height: 32px; stroke-width: 1.75 }
-.card-copy { min-width: 0 }
-.card-title { font-size: 1.0625rem; font-weight: 675; line-height: 1.28; letter-spacing: -.025em }
+.card-copy { align-self: start; min-width: 0; padding-block: 4px }
+.card-title { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 675; line-height: 1.28; letter-spacing: -.025em }
 .card-meta, .recipe-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: .875rem; line-height: 1.4 }
 .card-meta:not(:empty), .recipe-tags:not(:empty) { margin-top: 8px }
 :is(.card-meta, .recipe-tags) > span { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; overflow-wrap: anywhere }
@@ -145,20 +145,12 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .tags svg { color: var(--card-accent, var(--basil)) }
 .empty-state { margin: 16px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: .9375rem }
 
-/* Contextual selection always leaves its primary action within thumb reach. */
-#selection-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--line); background: var(--canvas) }
-#selection-count { order: -1; flex: 1; font-weight: 650 }
-.selection-actions { position: fixed; inset: auto 0 0; padding: 8px var(--gutter) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); text-align: center }
-#build-selection { width: min(100%, 560px); min-height: 48px; background: var(--basil) }
-#build-selection:hover:enabled { background: #244f38 }
-.app-shell.selecting-recipes { padding-bottom: calc(80px + env(safe-area-inset-bottom)) }
-.selecting-recipes .app-header, .selecting-recipes #add-recipe { display: none }
-.selecting-recipes ~ .toast { bottom: calc(80px + env(safe-area-inset-bottom)) }
-.recipe-card[role="checkbox"] { grid-template-columns: auto minmax(0, 1fr) 24px; padding-inline-end: 14px; scroll-margin-block: 76px calc(76px + env(safe-area-inset-bottom)); cursor: pointer }
-.recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--card-accent); border-radius: 4px }
-.recipe-card[aria-checked="true"] { background: var(--card-selected) }
-.recipe-card[aria-checked="true"]::after { content: "✓"; background: var(--card-accent); color: white; font: bold 14px/15px system-ui; text-align: center }
-.recipe-card[aria-disabled="true"] { cursor: default }
+/* The picker uses the library card with a native checkbox before its photo. */
+.recipe-card:has(> input) { grid-template-columns: 20px auto minmax(0, 1fr); cursor: pointer }
+.recipe-card > input[type="checkbox"] { margin: 0 }
+.recipe-card:has(> :checked) { background: var(--card-selected) }
+.recipe-card:has(> :focus-visible) { outline: 2px solid var(--card-accent); outline-offset: 2px }
+.recipe-card:has(> :disabled) { cursor: default }
 
 .back-link { margin: 0 auto 0 -8px; padding-inline: 8px }
 .back-link svg { width: 20px }
@@ -170,14 +162,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-title { flex: 1; min-width: 0; font-size: clamp(1.65rem, 4vw, 2.25rem) }
 .recipe-details-edit { color: var(--card-accent, var(--muted)) }
 .recipe-photo { display: block; place-self: center; width: auto; height: auto; max-width: 100%; max-height: 75svh; object-fit: contain; border-radius: var(--radius) }
-.recipe-tags .text-button { padding-inline: 4px }
 .recipe-section-wrap { position: relative; border-top: 1px solid var(--line) }
 .recipe-section-wrap:last-child { border-bottom: 1px solid var(--line) }
 .recipe-section > summary { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 52px 8px 0; list-style: none; cursor: pointer }
-.recipe-section > summary::-webkit-details-marker { display: none }
-.section-marker { display: inline-flex; color: var(--card-accent, var(--muted)) }
-.section-marker svg { width: 16px; transform: rotate(-90deg) }
-.recipe-section[open] .section-marker svg { transform: rotate(0) }
+details > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; list-style: none; cursor: pointer }
+details > summary::-webkit-details-marker { display: none }
+details > summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin-inline: 4px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+details[open] > summary::before { transform: rotate(45deg) }
 .section-title { font-size: 1.1875rem; letter-spacing: -.025em; font-weight: 675 }
 .section-count { color: var(--muted); font-size: .875rem }
 .section-edit { position: absolute; top: 8px; right: 0; color: var(--card-accent, var(--muted)) }
@@ -191,8 +185,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .ingredient-line span, .step-copy { min-width: 0; overflow-wrap: anywhere }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--basil)) }
 @media (forced-colors: none) {
-  :root[data-card-color] .ingredient-line input:not(:checked) {
-    appearance: none; border: 1px solid var(--card-accent); border-radius: 3px; background: transparent;
+  :is(.recipe-card, .ingredient-line) input[type="checkbox"]:not(:checked) {
+    appearance: none; border: 1.5px solid var(--card-accent, var(--basil)); border-radius: 3px; background: transparent;
   }
 }
 .ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--card-selected, var(--basil-soft)) }
@@ -208,6 +202,8 @@ input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0;
 /* Dialogs share their field, feedback and action styles across all workflows. */
 dialog {
   --card-accent: initial;
+  --card-tint: initial;
+  --card-selected: initial;
   --dialog-pad: clamp(16px, 4vw, 24px);
   width: min(580px, calc(100% - 24px)); max-height: calc(100dvh - 32px);
   margin: auto; padding: var(--dialog-pad); border: 1px solid var(--line); border-radius: 10px;
@@ -215,13 +211,14 @@ dialog {
 }
 dialog::backdrop { background: rgb(32 34 31 / 42%) }
 body:has(dialog[open]) { overflow: hidden }
+body:has(dialog[open]) #add-recipe { visibility: hidden }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px }
 .dialog-heading h2, #replace-shopping-title { font-size: 1.375rem }
 .dialog-heading .icon-button { margin-right: -8px }
 .save-explanation, .field-help { color: var(--muted); font-size: .875rem; font-weight: 400 }
 .save-explanation { margin: 8px 0 16px }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 16px 0; font-size: .9375rem; font-weight: 600 }
-.field input, .field textarea, .shopping-search input {
+.field input, .field textarea {
   display: block; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px;
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
@@ -285,7 +282,7 @@ body:has(dialog[open]) { overflow: hidden }
 .recipe-sheet .dialog-actions {
   position: static; flex: none; margin: 0; padding: 10px var(--sheet-right) max(10px, env(safe-area-inset-bottom)) var(--sheet-left);
 }
-.recipe-sheet .dialog-actions > .primary-button:only-child { width: 100% }
+.recipe-sheet .dialog-actions > button { width: 100% }
 .notice, .form-error, .shopping-export-status { padding: 12px 16px; margin: 12px 0; border-radius: 6px; background: var(--surface); color: var(--ink); font-size: .9375rem; overflow-wrap: anywhere }
 .warning { background: var(--honey-soft); color: #654716 }
 .form-error { color: #8d3023; background: #fbede8 }
@@ -317,12 +314,12 @@ body:has(dialog[open]) { overflow: hidden }
     position: fixed; z-index: 2;
     right: calc(16px + env(safe-area-inset-right)); bottom: var(--fab-bottom);
     min-height: var(--fab-height); padding-inline: 16px 20px;
-    border-color: var(--tomato-dark); border-radius: 16px; box-shadow: 0 2px 6px rgb(37 39 35 / 20%);
+    border-color: var(--tomato-dark); border-radius: 16px; box-shadow: 0 1px 3px rgb(37 39 35 / 14%);
   }
   #add-recipe svg { width: 24px; height: 24px }
-  .app-shell:not(.selecting-recipes):has(#home-view:not([hidden])) { padding-bottom: var(--fab-clearance) }
-  .app-shell:not(.selecting-recipes):has(#home-view:not([hidden])) ~ .toast { bottom: var(--fab-clearance) }
-  .recipe-card:not([role="checkbox"]) { scroll-margin-bottom: var(--fab-clearance) }
+  .app-shell:has(#home-view:not([hidden])) { padding-bottom: var(--fab-clearance) }
+  .app-shell:has(#home-view:not([hidden])) ~ .toast { bottom: var(--fab-clearance) }
+  #recipe-list .recipe-card { scroll-margin-bottom: var(--fab-clearance) }
   .card-meta { font-size: .8125rem }
 }
 @media (max-width: 379px) {
@@ -336,7 +333,7 @@ body:has(dialog[open]) { overflow: hidden }
   .recipe-card { gap: 8px; padding-inline: 8px }
   .cookbook-tools { gap: 4px }
   .search-box { padding-inline-start: 8px }
-  .search-box > svg { display: none }
+  .search-box { gap: 4px }
   .toolbar-pill { padding-inline: 8px }
 }
 @media (min-width: 600px) {
@@ -360,25 +357,23 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 @media (forced-colors: active) {
   .toolbar-pill, .search-box { outline: 1px solid ButtonText }
   .card-color-option input:checked + .card-color-swatch { border-color: Highlight }
-  .recipe-card[aria-checked="true"]::after, .step-line input:checked + .step-number {
+  .step-line input:checked + .step-number {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   button, .back-link { transition: filter var(--feedback-time) ease-out }
-  .recipe-card, .ingredient-line, .step-line, .shopping-recipe-option, .shopping-item {
+  .recipe-card, .ingredient-line, .step-line, .shopping-item {
     transition: background-color var(--feedback-time) ease-out;
   }
-  .section-marker svg { transition: transform var(--feedback-time) ease-out }
+  details > summary::before { transition: transform var(--feedback-time) ease-out }
 
   /* These containers stay mounted across list filtering and catalogue refreshes. */
   .recipe-navigation #cookbook-results { --enter-x: -6px }
   .recipe-navigation #recipe-view { --enter-x: 6px }
   dialog[data-phase-change] > :is(section, form) { --enter-y: -4px }
-  .selecting-recipes .selection-actions { --enter-y: 8px }
   .recipe-navigation :is(#cookbook-results, #recipe-view),
-  .selecting-recipes .selection-actions,
   dialog[data-phase-change] > :is(section, form):not([hidden]) {
     animation: cookbook-enter var(--entrance-time) ease-out;
   }

@@ -15,14 +15,12 @@
   let loaded = false;
   let loadFailed = false;
   let refreshPromise = null;
-  let cardListRevision;
-  let cardListOrder;
+  let library;
   let successfulReadGeneration = 0;
   let legacyRecovery = null;
   let editorContext = null;
   let menuBusy = false;
   let shoppingUI;
-  let homeSelection;
   let createUI;
   let toastTimer;
   const sectionStates = new Map();
@@ -37,7 +35,6 @@
 
   function icon(name) {
     const drawings = {
-      chevron: '<path d="m6 9 6 6 6-6"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
@@ -257,20 +254,27 @@
     return items;
   }
 
-  function syncRecipeCards(list, all) {
+  function syncRecipeCards(list, all, selectable) {
     const previous = new Map(Array.from(list.children, card => [card.dataset.id, card]));
     let position = list.firstElementChild;
     for (const recipe of all) {
       let card = previous.get(recipe.id);
       if (!card) {
-        card = el("a", "recipe-card");
+        card = el(selectable ? "label" : "a", "recipe-card");
         card.dataset.id = recipe.id;
-        card.href = "#recipe/" + encodeURIComponent(recipe.id);
+        if (selectable) {
+          const check = el("input");
+          check.type = "checkbox";
+          check.value = recipe.id;
+          card.append(check);
+        } else {
+          card.href = "#recipe/" + encodeURIComponent(recipe.id);
+        }
         const thumbnail = el("span", "card-image");
         thumbnail.setAttribute("aria-hidden", "true");
         thumbnail.append(icon("sprig"));
-        const copy = el("div", "card-copy");
-        copy.append(el("h2", "card-title"), el("div", "card-meta"));
+        const copy = el(selectable ? "span" : "div", "card-copy");
+        copy.append(el(selectable ? "span" : "h2", "card-title"), el("span", "card-meta"));
         card.append(thumbnail, copy);
       }
       previous.delete(recipe.id);
@@ -289,14 +293,12 @@
     for (const obsolete of previous.values()) obsolete.remove();
   }
 
-  function refreshTagOptions(all) {
-    const control = $("home-filter");
+  function refreshTagOptions(all, control, group) {
     const selected = control.value;
     const tags = new Map();
     for (const recipe of all) {
       for (const tag of recipe.tags) tags.set("tag:" + tag.toLowerCase(), tag);
     }
-    const group = $("filter-tags");
     const sorted = [...tags].sort((a, b) => a[1].localeCompare(b[1], "en"));
     group.replaceChildren(...sorted.map(([value, label]) => new Option(label, value)));
     group.hidden = !tags.size;
@@ -310,28 +312,58 @@
     return recipe.tags.some(tag => "tag:" + tag.toLowerCase() === filter);
   }
 
-  function renderHome() {
-    const all = catalogue.recipes;
-    if (cardListRevision !== catalogue.revision) refreshTagOptions(all);
-    const sort = $("home-sort");
-    const order = sort.value;
-    const filter = $("home-filter").selectedOptions[0];
-    const query = $("search").value;
-    const matches = M.filterRecipes(all, query).filter(recipe => matchesHomeFilter(recipe, filter.value));
-    $("sort-label").textContent = sort.selectedOptions[0].dataset.short;
-    $("filter-label").textContent = filter.dataset.short || filter.textContent;
-    $("clear-search").hidden = !query;
-    const list = $("recipe-list");
-    if (cardListRevision !== catalogue.revision || cardListOrder !== order) {
-      syncRecipeCards(list, M.sortRecipes(all, order));
-      cardListRevision = catalogue.revision;
-      cardListOrder = order;
+  // Both library views keep their own search and scroll position, but render the same controls and cards.
+  function recipeBrowser(toolbar, list, empty, onSelectionRender) {
+    const selectable = Boolean(onSelectionRender);
+    const prefix = selectable ? "shopping-" : "";
+    const fragment = $("cookbook-toolbar").content.cloneNode(true);
+    for (const node of fragment.querySelectorAll("[id]")) node.id = prefix + node.id;
+    for (const label of fragment.querySelectorAll("[for]")) label.htmlFor = prefix + label.htmlFor;
+    toolbar.prepend(fragment);
+    const control = id => $(prefix + id);
+    const search = control("search"), sort = control("home-sort"), filter = control("home-filter");
+    let revision, order;
+    function render() {
+      const all = catalogue.recipes;
+      if (revision !== catalogue.revision) refreshTagOptions(all, filter, control("filter-tags"));
+      const filterOption = filter.selectedOptions[0];
+      control("sort-label").textContent = sort.selectedOptions[0].dataset.short;
+      control("filter-label").textContent = filterOption.dataset.short || filterOption.textContent;
+      control("clear-search").hidden = !search.value;
+      if (revision !== catalogue.revision || order !== sort.value) {
+        syncRecipeCards(list, M.sortRecipes(all, sort.value), selectable);
+        revision = catalogue.revision;
+        order = sort.value;
+      }
+      const matches = M.filterRecipes(all, search.value).filter(recipe => matchesHomeFilter(recipe, filter.value));
+      const ids = new Set(matches.map(recipe => recipe.id));
+      for (const card of list.children) card.hidden = !ids.has(card.dataset.id);
+      empty.hidden = !!ids.size;
+      if (!ids.size) {
+        if (!loaded && !all.length) empty.textContent = loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…";
+        else if (filter.value || search.value.trim()) empty.textContent = "No matching recipes. Try another search or filter.";
+        else empty.textContent = "Your cookbook is ready for its first recipe. Choose Add recipe to get started.";
+      }
+      onSelectionRender?.();
     }
-    const matchingIds = new Set(matches.map(recipe => recipe.id));
-    for (const card of list.children) card.hidden = !matchingIds.has(card.dataset.id);
-    homeSelection?.refresh();
-    $("empty-state").hidden = !!matches.length;
-    $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : filter.value || query.trim() ? "No matching recipes. Try another search or filter." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
+    control("search-form").addEventListener("submit", event => event.preventDefault());
+    search.addEventListener("input", render);
+    filter.addEventListener("change", render);
+    sort.addEventListener("change", () => {
+      if (!selectable) {
+        try { localStorage.setItem(SORT_KEY, sort.value); } catch { /* In-page sorting still works. */ }
+      }
+      render();
+    });
+    control("clear-search").addEventListener("click", () => { search.value = ""; render(); search.focus(); });
+    function reset(fromLibrary) {
+      refreshTagOptions(catalogue.recipes, filter, control("filter-tags"));
+      search.value = fromLibrary ? $("search").value : "";
+      filter.value = fromLibrary ? $("home-filter").value : "";
+      sort.value = $("home-sort").value;
+      render();
+    }
+    return { render, reset };
   }
 
   function tickSet(id, section) {
@@ -349,11 +381,7 @@
     const summary = el("summary");
     summary.id = "section-heading-" + name;
     wrapper.setAttribute("aria-labelledby", summary.id);
-    const chevron = icon("chevron");
-    chevron.classList.add("chevron");
-    const marker = el("span", "section-marker");
-    marker.append(chevron);
-    summary.append(marker, el("span", "section-title", SECTION_NAMES[name]), el("span", "section-count", count));
+    summary.append(el("span", "section-title", SECTION_NAMES[name]), el("span", "section-count", count));
     const body = el("div", "section-body");
     const hint = el("p", "section-hint sr-only", name === "ingredients" ? "Tap ingredients to tick them off" : name === "steps" ? "Tap a step as you go" : "Tips, tweaks and family notes");
     const edit = el("button", "section-edit icon-button");
@@ -369,7 +397,7 @@
     else body.append(hint);
     body.append(content);
     if (name !== "notes" && tickSet(recipe.id, name).size) {
-      const clear = el("button", "text-button clear-ticks", "Clear ticks");
+      const clear = el("button", "secondary-button clear-ticks", "Clear ticks");
       clear.addEventListener("click", () => { tickSet(recipe.id, name).clear(); renderRecipe(recipe); });
       body.append(clear);
     }
@@ -428,7 +456,7 @@
     let clear = body.querySelector(".clear-ticks");
     // Keep focused checkboxes in place when the cooking checklist changes.
     if (!clear) {
-      clear = el("button", "text-button clear-ticks", "Clear ticks");
+      clear = el("button", "secondary-button clear-ticks", "Clear ticks");
       clear.addEventListener("click", () => { ticks.clear(); renderRecipe(recipe); });
       body.append(clear);
     }
@@ -459,7 +487,7 @@
     const tags = el("div", "recipe-tags");
     tags.append(...recipeMetadata(recipe, recipe.tags));
     if (!recipe.photo) {
-      const addPhoto = el("button", "text-button", "+ Add photo");
+      const addPhoto = el("button", "secondary-button", "+ Add photo");
       addPhoto.dataset.onlineEdit = "";
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
@@ -506,7 +534,7 @@
     $("home-brand").hidden = !!id;
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
-    renderHome();
+    library.render();
     if (id) renderRecipe(recipe);
     else document.title = "Kin's Cookbook";
     shoppingUI?.refresh();
@@ -794,7 +822,6 @@
     menuBusy = value;
     for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
-    homeSelection?.refresh();
     shoppingUI?.refresh();
   }
 
@@ -814,19 +841,12 @@
   }
 
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
-  $("search-form").addEventListener("submit", event => event.preventDefault());
-  $("search").addEventListener("input", renderHome);
-  $("home-filter").addEventListener("change", renderHome);
+  library = recipeBrowser($("library-tools"), $("recipe-list"), $("empty-state"));
   const sortControl = $("home-sort");
   try {
     const saved = localStorage.getItem(SORT_KEY);
     if ([...sortControl.options].some(option => option.value === saved)) sortControl.value = saved;
   } catch { /* Sorting also works for the current page without storage. */ }
-  sortControl.addEventListener("change", () => {
-    try { localStorage.setItem(SORT_KEY, sortControl.value); } catch { /* Keep the in-page choice. */ }
-    renderHome();
-  });
-  $("clear-search").addEventListener("click", () => { $("search").value = ""; renderHome(); $("search").focus(); });
   $("retry-load").addEventListener("click", refreshCatalogue);
   $("add-recipe").addEventListener("click", event => createUI?.open(event.currentTarget));
   $("menu-add-recipe").addEventListener("click", () => {
@@ -983,8 +1003,8 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy });
-  if (shoppingUI) homeSelection = window.RecipeHomeSelection?.init(shoppingUI, toast);
+  shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser });
+  if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     preparePhoto,
     getRecipes: () => catalogue.recipes,

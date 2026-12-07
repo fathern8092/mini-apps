@@ -1,27 +1,12 @@
-.shopping-intro, .shopping-help, .shopping-session-note, #shopping-recipe-summary {
-  color: var(--muted); font-size: .875rem; line-height: 1.5;
-}
-.shopping-intro { margin: 0 0 16px; font-size: .9375rem }
-.shopping-search { display: block }
+#shopping-picker .cookbook-tools { padding-block: 0 8px }
+#shopping-picker .recipe-list { grid-template-columns: minmax(0, 1fr) }
 .shopping-selection-bar, .shopping-result-heading, .shopping-tools, .shopping-matching {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.shopping-selection-bar { margin-block: 4px }
-#shopping-selected-count { flex: 1; color: var(--muted); font-size: .875rem }
-.shopping-selection-bar .text-button { padding-inline: 6px }
-.shopping-recipe-options { border-top: 1px solid var(--line) }
-.shopping-recipe-option {
-  display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 8px;
-  border-bottom: 1px solid var(--line); cursor: pointer;
-}
-.shopping-recipe-option:has(:checked) { background: var(--basil-soft) }
-.shopping-recipe-option input { margin-top: 0 }
-.shopping-recipe-copy { display: grid; min-width: 0 }
-.shopping-recipe-copy strong { font-size: 1rem; font-weight: 620; overflow-wrap: anywhere }
-.shopping-recipe-copy small { font-size: .875rem; color: var(--muted) }
-.shopping-result-heading { justify-content: space-between; margin: -4px 0 8px }
-.shopping-result-heading .text-button { padding-inline: 4px }
-.shopping-tools { margin: 8px 0 }
+.shopping-selection-bar, .shopping-result-heading { margin-bottom: 12px }
+#shopping-selected-count, #shopping-recipe-summary { flex: 1; font-size: .9375rem; color: var(--muted) }
+.shopping-tools { margin-bottom: 8px }
+.shopping-tools .text-button { padding-inline: 4px }
 .shopping-ai-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px;
   border: 0; border-radius: var(--radius); color: #fff; background: linear-gradient(110deg, #395ca5, #67439b);
@@ -29,36 +14,26 @@
 }
 .shopping-ai-button:hover:enabled { background: linear-gradient(110deg, #304f90, #573a85) }
 .shopping-matching svg { width: 18px; height: 18px; fill: currentColor; stroke: none }
-.shopping-ai-feedback { display: flex; align-items: center; gap: 4px 8px; margin: 4px 0 16px }
-.shopping-ai-feedback:has(#shopping-ai-status:empty) { margin: 0 }
-.shopping-ai-feedback .text-button { flex: none; padding-inline: 4px }
-#shopping-ai-status { margin: 0 }
-.shopping-warnings { margin: 12px 0; padding: 0 12px; border-radius: 6px; background: var(--honey-soft); color: #654716 }
-.shopping-warnings ul { padding: 0 0 12px 20px; margin: 0; font-size: .875rem; overflow-wrap: anywhere }
-.shopping-list-toolbar { padding-top: 16px; border-top: 1px solid var(--line) }
+.shopping-help { margin: 4px 0 8px; color: var(--muted); font-size: .875rem }
+.shopping-help:empty { display: none }
+.shopping-warnings { color: var(--honey) }
+.shopping-warnings ul { margin: 0; padding: 0 0 12px 24px; overflow-wrap: anywhere; font-size: .875rem }
+.shopping-warnings summary, .shopping-notes summary { font-size: .9375rem; font-weight: 600 }
+.shopping-list-toolbar { border-top: 1px solid var(--line); padding: 12px 0 6px }
 #shopping-item-count { font-size: 1.125rem; font-weight: 650; letter-spacing: -.02em }
-.shopping-help { margin: 4px 0 12px }
-.shopping-items { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line) }
-.shopping-item { position: relative; border-bottom: 1px solid var(--line) }
-.shopping-item-check { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; cursor: pointer }
+.shopping-items { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line) }
+.shopping-item { position: relative }
+.shopping-item + .shopping-item { border-top: 1px solid var(--line) }
 .shopping-item.has-sources .shopping-item-check { padding-right: 48px }
-.shopping-item-text { min-width: 0; overflow-wrap: anywhere }
-.shopping-item.have { background: var(--surface) }
-.shopping-item.have .shopping-item-text { color: var(--muted); text-decoration: line-through }
 .shopping-source { color: var(--muted); font-size: .875rem }
 .shopping-source summary {
   position: absolute; top: 2px; right: 0; display: grid; place-items: center;
   width: 44px; height: 44px; border-radius: 6px; list-style: none; cursor: pointer;
 }
-.shopping-source summary::-webkit-details-marker { display: none }
 .shopping-source summary:hover, .shopping-source[open] summary { color: var(--basil); background: var(--basil-soft) }
-.shopping-info-mark { display: grid; place-items: center; width: 17px; height: 17px; border: 1.5px solid; border-radius: 50%; font-size: .75rem; line-height: 1; font-weight: 650 }
 .shopping-source ul { margin: 0; padding: 4px 8px 8px 39px; list-style: none }
 .shopping-source li { margin-bottom: 8px; overflow-wrap: anywhere }
 .shopping-source strong { display: block; color: var(--ink) }
-.shopping-session-note { margin: 12px 0 4px }
-.shopping-export-status { color: var(--basil); background: var(--basil-soft) }
+.shopping-notes { margin-block: 8px }
+.shopping-export-status { width: 100%; margin: 0; padding: 4px 8px; color: var(--basil); background: var(--basil-soft) }
 #shopping-edit-text, #shopping-copy-text { min-height: 200px }
-@media (max-width: 599px) {
-  .shopping-export-actions > button, .shopping-picker-actions > button { flex: 1 }
-}
