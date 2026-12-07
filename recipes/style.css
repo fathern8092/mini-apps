@@ -184,7 +184,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .ingredient-line, .step-line { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; background: var(--card-tint, var(--paper)); cursor: pointer }
 .ingredient-line span, .step-copy { min-width: 0; overflow-wrap: anywhere }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--basil)) }
-:root[data-card-color] .ingredient-line input:not(:checked) { border-radius: 2px; box-shadow: 0 0 0 1px var(--card-accent) }
+@media (forced-colors: none) {
+  :root[data-card-color] .ingredient-line input:not(:checked) {
+    appearance: none; border: 1px solid var(--card-accent); border-radius: 3px; background: var(--paper);
+  }
+}
 .ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--card-selected, var(--basil-soft)) }
 .ingredient-line input:checked + span, .step-line input:checked ~ .step-copy { color: var(--muted); text-decoration: line-through }
 .step-number { display: grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: 4px; background: var(--card-hover, #f9e8e2); color: var(--card-accent, var(--tomato)); font-size: .875rem; font-weight: 650 }
