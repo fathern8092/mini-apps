@@ -81,6 +81,7 @@
       $("create-choice").hidden = next !== "choice";
       $("create-paste").hidden = next !== "paste";
       $("create-form").hidden = next !== "form";
+      options.setCardColor(dialog, next === "form" ? $("create-form").elements.cardColor.value : "");
       const titles = { choice: "Add recipe", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
       const panel = $("create-" + next);

@@ -18,10 +18,33 @@
 .create-section > .field-help { margin: 4px 0 8px }
 .create-section > .text-button { margin-left: -8px; padding-inline: 8px }
 /* Shared create and edit controls. */
+.recipe-sheet[data-card-color] {
+  --paper: color-mix(in srgb, var(--card-tint) 72%, white);
+  --surface: var(--card-selected);
+  --muted: color-mix(in srgb, var(--ink) 82%, var(--card-tint));
+  --line: color-mix(in srgb, var(--card-accent) 26%, var(--card-tint));
+  --control-line: color-mix(in srgb, var(--card-accent) 78%, var(--card-tint));
+  --basil: var(--card-accent);
+  --basil-soft: color-mix(in srgb, var(--card-accent) 18%, var(--card-tint));
+  --honey-soft: color-mix(in srgb, var(--card-tint) 65%, #ffdf8d);
+  --field-placeholder: var(--muted);
+  --error-ink: #75281f;
+  --error-surface: color-mix(in srgb, var(--card-tint) 65%, #f4bfb5);
+  background-color: var(--card-tint);
+  accent-color: var(--card-accent);
+}
+.recipe-sheet[data-card-color] .dialog-actions { background: var(--card-tint) }
+.recipe-sheet[data-card-color] .tag-chips button { color: var(--ink) }
+.recipe-sheet[data-card-color] .primary-button { background: var(--card-accent) }
+.recipe-sheet[data-card-color] .primary-button:hover:enabled { background: color-mix(in srgb, var(--card-accent) 84%, black) }
+.recipe-sheet[data-card-color] .remove-item { color: var(--error-ink) }
+.recipe-sheet[data-card-color] .remove-item:hover,
+.recipe-sheet[data-card-color] .form-error { background: var(--error-surface); color: var(--error-ink) }
+.recipe-sheet[data-card-color] .card-color-swatch[data-card-color=""] { background: white }
 .recipe-sheet .field textarea { resize: none; field-sizing: content; overflow-y: hidden }
 .recipe-sheet :is(.field input, .field textarea, .measure-inputs input):focus {
   outline: none; border-color: var(--basil);
-  box-shadow: inset 0 0 0 1px var(--basil), 0 0 4px 2px rgb(49 98 72 / 15%);
+  box-shadow: inset 0 0 0 1px var(--basil), 0 0 4px 2px color-mix(in srgb, var(--basil) 15%, transparent);
 }
 @media (forced-colors: active) {
   .recipe-sheet :is(.field input, .field textarea, .measure-inputs input):focus {
@@ -29,10 +52,10 @@
   }
 }
 #create-save:is(:disabled, .needs-title) { color: var(--muted); background: var(--surface); opacity: 1 }
-#create-title-error { color: #8d3023; font-size: .875rem; font-weight: 500 }
-#create-title[aria-invalid="true"] { border-color: #8d3023 }
+#create-title-error { color: var(--error-ink, #8d3023); font-size: .875rem; font-weight: 500 }
+#create-title[aria-invalid="true"] { border-color: var(--error-ink, #8d3023) }
 @media (forced-colors: none) {
-  #create-title[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px #8d3023, 0 0 4px 2px rgb(141 48 35 / 15%) }
+  #create-title[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px var(--error-ink, #8d3023), 0 0 4px 2px color-mix(in srgb, var(--error-ink, #8d3023) 15%, transparent) }
 }
 .recipe-measures { display: flex; gap: 16px; flex-wrap: wrap; margin-block: 16px }
 .measure-field { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; border: 0 }
@@ -44,7 +67,7 @@
 .servings-hint { margin-top: 4px }
 .time-input { position: relative }
 .time-input input { padding-inline-end: 2.75em }
-.measure-inputs input::placeholder { color: #72766f }
+.measure-inputs input::placeholder { color: var(--field-placeholder, #72766f) }
 .time-input > span { position: absolute; inset-inline-end: 10px; pointer-events: none; font-size: .875rem }
 .legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
 .legacy-value button { min-height: 44px; border: 0; background: none; color: var(--basil); text-decoration: underline }

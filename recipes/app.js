@@ -484,16 +484,16 @@
     document.title = recipe.title + " · Kin's Cookbook";
   }
 
+  function setCardColor(element, color) {
+    if (color) element.dataset.cardColor = color;
+    else delete element.dataset.cardColor;
+  }
+
   function applyPageColor(color) {
     const page = document.documentElement;
     if (page.dataset.cardColor === color) return;
-    if (color) {
-      page.dataset.cardColor = color;
-      themeColor.content = getComputedStyle(page).backgroundColor;
-    } else {
-      delete page.dataset.cardColor;
-      themeColor.content = defaultThemeColor;
-    }
+    setCardColor(page, color);
+    themeColor.content = color ? getComputedStyle(page).backgroundColor : defaultThemeColor;
   }
 
   function render() {
@@ -533,6 +533,7 @@
       else if (right > options.scrollLeft + options.clientWidth) options.scrollLeft = right - options.clientWidth;
     }
     options.addEventListener("focusin", event => revealOption(event.target.parentElement));
+    options.addEventListener("input", event => setCardColor(fieldset.closest("dialog"), event.target.value));
     for (const [value, name] of Object.entries({ "": "None", ...M.CARD_COLORS })) {
       const label = el("label", "card-color-option");
       const radio = el("input");
@@ -679,6 +680,7 @@
 
   function populateEditor(recipe) {
     const name = editorContext.section;
+    setCardColor($("editor"), recipe.cardColor);
     editorContext.photoGeneration++;
     editorContext.photoBusy = false;
     editorContext.photo = recipe.photo;
@@ -879,7 +881,8 @@
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
     if (context.dirty && !confirm("Discard this draft and load the latest online section shown above?")) return;
-    const recipe = context.section === "details" ? context.reviewedSection : { [context.section]: context.reviewedSection };
+    const recipe = context.section === "details" ? context.reviewedSection
+      : { cardColor: recipes().find(item => item.id === context.id)?.cardColor, [context.section]: context.reviewedSection };
     context.originalSection = context.reviewedBase;
     context.conflict = false;
     context.dirty = false;
@@ -986,6 +989,7 @@
     preparePhoto,
     getRecipes: () => catalogue.recipes,
     cardColorField,
+    setCardColor,
     saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),
     onSaved: recipe => {
       RecipeFields.rememberTags([], recipe.tags);
