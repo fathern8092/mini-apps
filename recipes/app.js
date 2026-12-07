@@ -526,9 +526,16 @@
   function cardColorField(selected = "") {
     const fieldset = el("fieldset", "card-color-field");
     const options = el("div", "card-color-options");
+    function revealOption(label) {
+      const left = label.offsetLeft;
+      const right = left + label.offsetWidth;
+      if (left < options.scrollLeft) options.scrollLeft = left;
+      else if (right > options.scrollLeft + options.clientWidth) options.scrollLeft = right - options.clientWidth;
+    }
+    options.addEventListener("focusin", event => revealOption(event.target.parentElement));
     for (const [value, name] of Object.entries({ "": "None", ...M.CARD_COLORS })) {
       const label = el("label", "card-color-option");
-      const radio = el("input", "sr-only");
+      const radio = el("input");
       radio.type = "radio";
       radio.name = "cardColor";
       radio.value = value;
@@ -538,6 +545,7 @@
       swatch.setAttribute("aria-hidden", "true");
       label.append(radio, swatch, name);
       options.append(label);
+      if (radio.checked && selected) requestAnimationFrame(() => revealOption(label));
     }
     fieldset.append(el("legend", "", "Card colour"), options);
     return fieldset;
