@@ -93,29 +93,29 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-list:not(:has(> :not([hidden]))) { display: none }
 
 /* Cards, the open page and editor swatches share the saved recipe palette. */
-[data-card-color="tomato"] { --card-tint: #f38f76; --card-accent: #60261c }
-[data-card-color="basil"] { --card-tint: #98c28a; --card-accent: #234127 }
-[data-card-color="honey"] { --card-tint: #f3c052; --card-accent: #574015 }
-[data-card-color="plum"] { --card-tint: #c09bc9; --card-accent: #492a50 }
+[data-card-color="tomato"] { --card-tint: #f6b695; --card-accent: #60261c }
+[data-card-color="basil"] { --card-tint: #c1d8be; --card-accent: #234127 }
+[data-card-color="honey"] { --card-tint: #f7e7a6; --card-accent: #574015 }
+[data-card-color="plum"] { --card-tint: #d8c7df; --card-accent: #492a50 }
 [data-card-color] {
   --card-hover: color-mix(in srgb, var(--card-tint) 96%, var(--card-accent));
   --card-pressed: color-mix(in srgb, var(--card-tint) 92%, var(--card-accent));
   --card-selected: color-mix(in srgb, var(--card-tint) 89%, var(--card-accent));
-  --card-tile: color-mix(in srgb, var(--card-tint) 86%, var(--card-accent));
+  --card-tile: color-mix(in srgb, var(--card-tint) 90%, var(--card-accent));
 }
 [data-card-color=""] { --card-tint: var(--paper); --card-accent: #56594f; --card-tile: #efeeeb }
-.recipe-card:not([data-card-color=""]), :root[data-card-color] .app-shell {
-  --muted: #2b2e29;
+.recipe-card:not([data-card-color=""]), :root[data-card-color] .app-shell { --muted: #2b2e29 }
+:root[data-card-color] .app-shell {
+  --surface: var(--card-hover);
   --line: color-mix(in srgb, var(--card-tint) 77%, var(--card-accent));
 }
-:root[data-card-color] .app-shell { --surface: var(--card-hover) }
 .recipe-card {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-tint, var(--paper));
+  padding: 12px; border-radius: 12px; background: var(--card-tint, var(--paper));
   text-decoration: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
 @media (hover: hover) {
-  .recipe-card:where(:not([aria-disabled="true"])):hover { background: var(--card-hover); border-color: var(--card-accent) }
+  .recipe-card:where(:not([aria-disabled="true"])):hover { background: var(--card-hover) }
 }
 .recipe-card:where(:not([aria-disabled="true"])):active { background: var(--card-pressed) }
 .card-image {
@@ -150,7 +150,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-card[role="checkbox"] { grid-template-columns: auto minmax(0, 1fr) 24px; padding-inline-end: 14px; scroll-margin-block: 76px calc(76px + env(safe-area-inset-bottom)); cursor: pointer }
 .recipe-card[role="checkbox"] .card-arrow { display: none }
 .recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--card-accent); border-radius: 4px; background: var(--paper) }
-.recipe-card[aria-checked="true"] { background: var(--card-selected); border-color: var(--card-accent) }
+.recipe-card[aria-checked="true"] { background: var(--card-selected) }
 .recipe-card[aria-checked="true"]::after { content: "✓"; background: var(--card-accent); color: white; font: bold 14px/15px system-ui; text-align: center }
 .recipe-card[aria-disabled="true"] { cursor: default }
 
@@ -309,7 +309,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 }
 
 @media (forced-colors: active) {
-  .recipe-card[aria-checked="true"], .card-color-option input:checked + .card-color-swatch { border-color: Highlight }
+  .card-color-option input:checked + .card-color-swatch { border-color: Highlight }
   .recipe-card[aria-checked="true"]::after, .step-line input:checked + .step-number {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
   }
