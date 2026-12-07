@@ -92,17 +92,22 @@
 .create-dialog[data-layout="choice"] {
   --card-edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --card-block-edge: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
-  --sheet-left: var(--dialog-pad);
-  --sheet-right: var(--dialog-pad);
-  height: fit-content;
-  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 16px rgb(37 39 35 / 16%);
-  --choice-width: min(21rem, calc(100% - 2 * var(--card-edge)));
-  --choice-gap: max(var(--card-block-edge), calc(var(--choice-offset) + 8px));
+  --choice-width: min(11rem, calc(100% - 2 * var(--card-edge)));
+  --choice-gap: max(var(--card-block-edge), var(--choice-offset));
   inset: auto clamp(var(--card-edge), var(--choice-right), calc(100% - var(--choice-width) - var(--card-edge))) var(--choice-gap) auto;
-  width: var(--choice-width); max-height: calc(100dvh - var(--choice-gap) - var(--card-block-edge)); margin: 0;
+  width: var(--choice-width); height: fit-content; max-height: calc(100dvh - var(--choice-gap) - var(--card-block-edge));
+  gap: 8px; align-items: flex-end; overflow-y: auto; background: transparent;
 }
 .create-dialog[data-layout="choice"][data-side="below"] { top: var(--choice-gap); bottom: auto }
-.create-dialog[data-layout="choice"]::backdrop { background: rgb(32 34 31 / 16%) }
-#create-choice { padding-block: 6px }
-.create-choices { display: grid; gap: 8px }
-.create-choice { padding-inline: 10px }
+.create-dialog[data-layout="choice"]::backdrop { background: rgb(32 34 31 / 48%) }
+.create-dialog[data-layout="choice"] > .dialog-heading { padding: 0; border: 0 }
+.create-dialog[data-layout="choice"][data-side="above"] > .dialog-heading { order: 1 }
+.create-dialog[data-layout="choice"] h2 { display: none }
+.create-dialog[data-layout="choice"] #create-close {
+  width: var(--fab-height, 44px); height: var(--fab-height, 44px); margin: 0;
+  border-radius: 50%; background: var(--tomato); color: white; font-size: 2rem;
+}
+.create-dialog[data-layout="choice"] #create-close:hover { background: var(--tomato-dark) }
+#create-choice { display: grid; justify-items: end; gap: 8px }
+#create-choice button { min-height: 48px; padding-inline: 18px; border-radius: 999px }
+.create-dialog[data-layout="choice"] button:focus-visible { outline-offset: -4px }

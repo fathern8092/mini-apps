@@ -222,12 +222,9 @@
   </dialog>
   <dialog id="create-dialog" class="create-dialog recipe-sheet" aria-labelledby="create-dialog-title">
     <div class="dialog-heading"><h2 id="create-dialog-title">Add recipe</h2><button id="create-close" class="icon-button" type="button" aria-label="Close add recipe">×</button></div>
-    <section id="create-choice" class="sheet-body" aria-label="Choose how to add a recipe">
-      <div class="create-choices">
-        <button id="create-paste-choice" class="create-choice ai-outline" type="button"><span class="create-choice-mark" aria-hidden="true"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span class="choice-copy"><strong>Use AI</strong><small>Paste recipe text</small></span></button>
-        <button id="create-blank-choice" class="create-choice" type="button"><span class="create-choice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg></span><span class="choice-copy"><strong>Blank recipe</strong><small>Write it yourself</small></span></button>
-      </div>
-      <button id="create-continue-draft" class="text-button" type="button" hidden>Continue draft</button>
+    <section id="create-choice" aria-label="Choose how to add a recipe">
+      <button id="create-paste-choice" class="ai-pill ai-outline" type="button"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Use AI</button>
+      <button id="create-blank-choice" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg>Blank recipe</button>
     </section>
     <section id="create-paste" class="sheet-panel" aria-label="Paste a recipe" hidden>
       <div class="sheet-body">

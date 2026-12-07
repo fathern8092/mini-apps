@@ -14,7 +14,6 @@
     const dialog = $("create-dialog");
     if (!dialog || !root.RecipeModel) return null;
     const titleInput = $("create-title");
-    let draftPhase = "paste";
     let id = "";
     let dirty = false;
     let formExists = false;
@@ -69,15 +68,13 @@
       const anchor = opener.getBoundingClientRect();
       const below = root.innerHeight - anchor.bottom >= anchor.top;
       dialog.dataset.side = below ? "below" : "above";
-      dialog.style.setProperty("--choice-offset", Math.round(below ? anchor.bottom : root.innerHeight - anchor.top) + "px");
+      dialog.style.setProperty("--choice-offset", Math.round(below ? anchor.top : root.innerHeight - anchor.bottom) + "px");
       dialog.style.setProperty("--choice-right", Math.round(root.innerWidth - anchor.right) + "px");
     }
 
     function setPhase(next, focusId) {
       dialog.toggleAttribute("data-phase-change", dialog.open);
       dialog.dataset.layout = next;
-      dialog.setAttribute("closedby", next === "choice" ? "any" : "closerequest");
-      if (next !== "choice") draftPhase = next;
       $("create-choice").hidden = next !== "choice";
       $("create-paste").hidden = next !== "paste";
       $("create-form").hidden = next !== "form";
@@ -121,7 +118,6 @@
       $("create-stop").hidden = !parsing;
       $("create-manual").disabled = parsing;
       $("create-manual").textContent = formExists ? "Return to draft" : "Fill in myself";
-      $("create-continue-draft").hidden = !dirty;
       $("create-ai-connection").hidden = connected && online;
       $("create-ai-connection-copy").textContent = !online ? "Connect to the internet to organise this recipe. You can still fill it in yourself." : "Connect AI once in Mini Apps settings, or fill in the recipe yourself.";
       $("create-connect-ai").hidden = connected;
@@ -282,6 +278,7 @@
     function close() {
       if (saving || !discardDraft()) return false;
       dialog.close();
+      opener?.focus({ preventScroll: true });
       return true;
     }
 
@@ -405,11 +402,12 @@
       setPhase("paste", "create-source");
     });
     $("create-blank-choice").addEventListener("click", () => {
-      if (!discardDraft()) return;
-      populate(blank());
+      if (!formExists || sourceMode) {
+        if (!discardDraft()) return;
+        populate(blank());
+      }
       setPhase("form", "create-title");
     });
-    $("create-continue-draft").addEventListener("click", () => setPhase(draftPhase, draftPhase === "form" ? "create-title" : "create-source"));
     $("create-import-options").addEventListener("click", () => {
       if (parsing) stopParsing();
       setPhase("choice", "create-paste-choice");
@@ -435,6 +433,9 @@
     titleInput.addEventListener("input", updateSaveButton);
     $("create-form").addEventListener("submit", save);
     $("create-close").addEventListener("click", close);
+    dialog.addEventListener("click", event => {
+      if (dialog.dataset.layout === "choice" && !event.target.closest("button")) close();
+    });
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     root.addEventListener("resize", positionChoices);
     root.addEventListener("online", updateAvailability);
