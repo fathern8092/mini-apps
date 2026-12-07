@@ -229,26 +229,28 @@ body:has(dialog[open]) { overflow: hidden }
 .card-color-field { container-type: inline-size; min-width: 0; margin: 16px 0; padding: 0; border: 0 }
 .card-color-field legend { padding: 0; font-size: .9375rem; font-weight: 600 }
 .card-color-options {
-  --swatch-gap: 4px;
-  position: relative; display: flex; gap: var(--swatch-gap); margin-top: 4px; padding-block: 4px;
+  position: relative; display: flex; margin-top: 4px; padding-block: 4px;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
 .card-color-options::-webkit-scrollbar { display: none }
 .card-color-option { position: relative; flex: 0 0 44px; display: grid; place-items: center; min-height: 44px; color: var(--ink); cursor: pointer }
 /* On narrow forms, show half of the next swatch at the sheet edge. */
-@container (max-width: 36rem) {
+@container (width < 528px) {
   .card-color-options {
     margin-inline: calc(-1 * var(--sheet-left)) calc(-1 * var(--sheet-right));
     padding-inline: var(--sheet-left) var(--sheet-right);
   }
   .card-color-option {
-    flex-basis: max(44px, calc((100% + var(--sheet-right) + var(--swatch-gap) / 2) / var(--visible-swatches, 5.5) - var(--swatch-gap)));
+    flex-basis: max(44px, calc((100% + var(--sheet-right)) / var(--visible-swatches, 6.5)));
   }
 }
-@container (min-width: 21rem) { .card-color-options { --visible-swatches: 6.5 } }
-@container (min-width: 27rem) { .card-color-options { --visible-swatches: 8.5 } }
+@container (min-width: 314px) { .card-color-options { --visible-swatches: 7.5 } }
+@container (min-width: 358px) { .card-color-options { --visible-swatches: 8.5 } }
+@container (min-width: 402px) { .card-color-options { --visible-swatches: 9.5 } }
+@container (min-width: 446px) { .card-color-options { --visible-swatches: 10.5 } }
+@container (min-width: 490px) { .card-color-options { --visible-swatches: 11.5 } }
 .card-color-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
-.card-color-swatch { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--card-tint, var(--paper)); pointer-events: none }
+.card-color-swatch { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--card-tint, var(--paper)); pointer-events: none }
 .card-color-swatch[data-card-color=""]::before { content: ""; width: 100%; border-top: 1.5px solid currentColor; transform: rotate(-45deg) }
 .card-color-option input:checked + .card-color-swatch { border: 2px solid var(--ink) }
 .card-color-option input:checked + .card-color-swatch:not([data-card-color=""])::after { content: "✓"; font-weight: 700 }

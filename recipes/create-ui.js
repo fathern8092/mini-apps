@@ -75,7 +75,7 @@
 
     function setPhase(next, focusId) {
       dialog.toggleAttribute("data-phase-change", dialog.open);
-      dialog.dataset.layout = next === "choice" ? "choice" : sourceMode ? "import" : "blank";
+      dialog.dataset.layout = next;
       dialog.setAttribute("closedby", next === "choice" ? "any" : "closerequest");
       if (next !== "choice") draftPhase = next;
       $("create-choice").hidden = next !== "choice";
