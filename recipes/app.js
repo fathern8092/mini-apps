@@ -38,6 +38,7 @@
       check: '<path d="m5 12 4 4L19 6"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
+      camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
       tag: '<path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="7.5" r="1"/>',
@@ -565,14 +566,16 @@
     const details = el("div", "recipe-details");
     details.append(heading);
     const tags = el("div", "recipe-tags");
-    tags.append(...recipeMetadata(recipe, recipe.tags));
     if (!recipe.photo) {
-      const addPhoto = el("button", "secondary-button", "+ Add photo");
+      const addPhoto = el("button", "add-photo-pill", "Add photo");
+      addPhoto.type = "button";
+      addPhoto.prepend(icon("camera"));
       addPhoto.dataset.onlineEdit = "";
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
       tags.append(addPhoto);
     }
+    tags.append(...recipeMetadata(recipe, recipe.tags));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
