@@ -25,10 +25,13 @@
   --entrance-time: 160ms;
   --gutter: clamp(16px, 4vw, 40px);
   --page-width: 1040px;
+  --page-fill: var(--card-tint, var(--canvas));
+  --gesture-area-height: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
   font: 100%/1.5 system-ui, sans-serif;
   font-synthesis: none;
   color: var(--ink);
-  background: var(--card-tint, var(--canvas));
+  background: var(--page-fill);
+  scroll-padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box }
 body { margin: 0; -webkit-tap-highlight-color: transparent }
@@ -53,6 +56,13 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
   min-height: 100dvh;
   margin-inline: auto;
   padding: 0 var(--gutter) max(16px, env(safe-area-inset-bottom));
+}
+/* Keep scrolling rows out of the exposed gesture area as Chrome's bottom bar retracts. */
+.app-shell::after {
+  content: ""; position: fixed; z-index: 1; inset-inline: 0;
+  height: var(--gesture-area-height);
+  bottom: calc(env(safe-area-inset-bottom, 0px) - var(--gesture-area-height));
+  background: var(--page-fill); pointer-events: none;
 }
 .app-header {
   display: flex; align-items: center; gap: 8px;
