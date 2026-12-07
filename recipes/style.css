@@ -148,7 +148,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .selecting-recipes .app-header, .selecting-recipes #add-recipe { display: none }
 .selecting-recipes ~ .toast { bottom: calc(80px + env(safe-area-inset-bottom)) }
 .recipe-card[role="checkbox"] { grid-template-columns: auto minmax(0, 1fr) 24px; padding-inline-end: 14px; scroll-margin-block: 76px calc(76px + env(safe-area-inset-bottom)); cursor: pointer }
-.recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--card-accent); border-radius: 4px; background: var(--paper) }
+.recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--card-accent); border-radius: 4px }
 .recipe-card[aria-checked="true"] { background: var(--card-selected) }
 .recipe-card[aria-checked="true"]::after { content: "✓"; background: var(--card-accent); color: white; font: bold 14px/15px system-ui; text-align: center }
 .recipe-card[aria-disabled="true"] { cursor: default }
@@ -185,7 +185,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--basil)) }
 @media (forced-colors: none) {
   :root[data-card-color] .ingredient-line input:not(:checked) {
-    appearance: none; border: 1px solid var(--card-accent); border-radius: 3px; background: var(--paper);
+    appearance: none; border: 1px solid var(--card-accent); border-radius: 3px; background: transparent;
   }
 }
 .ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--card-selected, var(--basil-soft)) }
