@@ -27,6 +27,7 @@
     let controller = null;
     let fieldSequence = 0;
     let sourceMode = false;
+    let opener;
 
     function say(name, text) {
       $(name).textContent = text || "";
@@ -52,8 +53,19 @@
       return id;
     }
 
+    function positionChoices() {
+      if (!dialog.open || dialog.dataset.layout !== "choice") return;
+      const anchor = opener.getBoundingClientRect();
+      const below = root.innerHeight - anchor.bottom >= anchor.top;
+      dialog.dataset.side = below ? "below" : "above";
+      dialog.style.setProperty("--choice-offset", Math.round(below ? anchor.bottom : root.innerHeight - anchor.top) + "px");
+      dialog.style.setProperty("--choice-right", Math.round(root.innerWidth - anchor.right) + "px");
+    }
+
     function setPhase(next, focusId) {
       dialog.toggleAttribute("data-phase-change", dialog.open);
+      dialog.dataset.layout = next === "choice" ? "choice" : sourceMode ? "import" : "blank";
+      dialog.setAttribute("closedby", next === "choice" ? "any" : "closerequest");
       if (next !== "choice") draftPhase = next;
       $("create-choice").hidden = next !== "choice";
       $("create-paste").hidden = next !== "paste";
@@ -63,6 +75,7 @@
       const panel = $("create-" + next);
       (next === "choice" ? panel : panel.querySelector(".sheet-body")).scrollTop = 0;
       updateAvailability();
+      positionChoices();
       if (dialog.open && focusId) $(focusId).focus();
     }
 
@@ -237,10 +250,12 @@
       setPhase("choice");
     }
 
-    function open() {
+    function open(trigger = $("add-recipe")) {
       if (dialog.open) return;
+      opener = trigger;
       setPhase("choice");
       dialog.showModal();
+      positionChoices();
       $("create-paste-choice").focus();
     }
 
@@ -416,6 +431,7 @@
     });
     $("create-close").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    root.addEventListener("resize", positionChoices);
     root.addEventListener("online", updateAvailability);
     root.addEventListener("offline", () => { stopParsing("You’re offline. Your recipe text is still here; reconnect to organise it."); updateAvailability(); });
     root.addEventListener("beforeunload", event => {

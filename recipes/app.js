@@ -813,11 +813,11 @@
   });
   $("clear-search").addEventListener("click", () => { $("search").value = ""; renderHome(); $("search").focus(); });
   $("retry-load").addEventListener("click", refreshCatalogue);
-  $("add-recipe").addEventListener("click", () => createUI?.open());
+  $("add-recipe").addEventListener("click", event => createUI?.open(event.currentTarget));
   $("menu-add-recipe").addEventListener("click", () => {
     if (menuBusy) return;
     $("options-dialog").close();
-    createUI?.open();
+    createUI?.open($("open-menu"));
   });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
   $("close-menu").addEventListener("click", () => $("options-dialog").close());
