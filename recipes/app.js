@@ -3,6 +3,8 @@
 
   const M = window.RecipeModel;
   const $ = id => document.getElementById(id);
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const defaultThemeColor = themeColor.content;
   const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
   const SORT_KEY = "kins-cookbook.home-sort.v1";
@@ -410,8 +412,6 @@
   function renderRecipe(recipe) {
     const view = $("recipe-view");
     view.replaceChildren();
-    if (recipe?.cardColor) view.dataset.cardColor = recipe.cardColor;
-    else delete view.dataset.cardColor;
     if (!recipe) {
       view.append(el("h1", "recipe-title", loaded ? "Recipe not found" : loadFailed ? "Recipe unavailable" : "Loading recipe…"), el("p", "intro", loaded ? "This recipe isn’t in your cookbook. Head back to the collection." : loadFailed ? "Connect to the internet to load the shared cookbook." : "We’re opening your cookbook."));
       return;
@@ -458,15 +458,29 @@
     document.title = recipe.title + " · Kin's Cookbook";
   }
 
+  function applyPageColor(color) {
+    const page = document.documentElement;
+    if (page.dataset.cardColor === color) return;
+    if (color) {
+      page.dataset.cardColor = color;
+      themeColor.content = getComputedStyle(page).backgroundColor;
+    } else {
+      delete page.dataset.cardColor;
+      themeColor.content = defaultThemeColor;
+    }
+  }
+
   function render() {
     const id = activeId();
+    const recipe = id ? currentRecipe() : undefined;
+    applyPageColor(recipe?.cardColor);
     $("start-selection").hidden = !!id;
     if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
     renderHome();
-    if (id) renderRecipe(currentRecipe());
+    if (id) renderRecipe(recipe);
     else document.title = "Kin's Cookbook";
     shoppingUI?.refresh();
   }

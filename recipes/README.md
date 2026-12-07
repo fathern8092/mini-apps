@@ -132,7 +132,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
 - Give each recipe a unique, stable, lowercase, hyphenated `id`.
 - `createdAt` records when a recipe was added. The app sets it on the first save or import and preserves it on edits and replacements. Older exports may omit it.
 - `totalTime` is optional. Use the stated start-to-finish duration, including a range when supplied. The cookbook displays it alongside servings.
-- `cardColor` is optional. Choose Tomato (`tomato`), Basil (`basil`), Honey (`honey`), or Plum (`plum`) under **Card colour** when creating a recipe or editing its details. The opened recipe uses a pale tint. **None** restores the default and omits the field.
+- `cardColor` is optional. Choose Tomato (`tomato`), Basil (`basil`), Honey (`honey`), or Plum (`plum`) under **Card colour** when creating a recipe or editing its details. The tint fills the page while the recipe is open. **None** restores the default and omits the field.
 - Preserve quantities, ranges, units, oven settings and serving information as text. Do not infer scaling rules or invent preparation time, cooking time, total time, nutrition or missing quantities.
 - Preserve ingredient groups in order. Each group has a `title` and an `items` array of strings. Use an empty group title when the recipe has no ingredient headings.
 - Store method steps as separate strings in their intended order. Do not include step numbers in the strings; the app supplies them.

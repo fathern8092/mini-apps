@@ -21,7 +21,7 @@
   font: 100%/1.5 system-ui, sans-serif;
   font-synthesis: none;
   color: var(--ink);
-  background: var(--canvas);
+  background: var(--card-tint, var(--canvas));
 }
 * { box-sizing: border-box }
 body { margin: 0; -webkit-tap-highlight-color: transparent }
@@ -138,12 +138,12 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .back-link { justify-content: flex-start; margin: 12px 0 8px -8px; padding-inline: 8px }
 .back-link svg { width: 16px }
 #recipe-view { padding-bottom: 8px }
+[data-card-color=""] { --card-tint: var(--paper) }
 [data-card-color="tomato"] { --card-tint: #fbede8 }
 [data-card-color="basil"] { --card-tint: var(--basil-soft) }
 [data-card-color="honey"] { --card-tint: var(--honey-soft) }
 [data-card-color="plum"] { --card-tint: #f2ebf1 }
-#recipe-view[data-card-color] { padding: clamp(16px, 3vw, 24px); background: var(--card-tint); border-radius: var(--radius) }
-#recipe-view[data-card-color] .notes-copy { background: transparent; padding-inline: 8px }
+:root[data-card-color] .notes-copy { background: transparent; padding-inline: 8px }
 .recipe-overview { display: grid; gap: 16px; margin-bottom: 24px }
 .recipe-details, .recipe-heading { min-width: 0 }
 .recipe-heading { display: flex; align-items: flex-start; gap: 8px }
