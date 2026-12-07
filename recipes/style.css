@@ -9,14 +9,14 @@
   --control-line: #a1a59c;
   --tomato: #ac402d;
   --tomato-dark: #8b3122;
-  --basil: #316248;
-  --basil-soft: #e9f1e9;
+  --brand-tint: color-mix(in srgb, var(--tomato) 12%, transparent);
+  --control-ink: var(--tomato-dark);
+  --control-tint: var(--brand-tint);
+  --nav-ink: var(--ink);
   --honey: #815b21;
   --honey-soft: #faf2de;
-  --ai-terracotta: #b04632;
+  --ai-terracotta: var(--tomato);
   --ai-berry: #763864;
-  --ai-ink: #52243f;
-  --ai-blush: #faf5f8;
   --ai-blush-hover: #f2e6ed;
   --ai-gradient: linear-gradient(110deg, var(--ai-terracotta), var(--ai-berry));
   --ai-gradient-hover: linear-gradient(110deg, #973b2a, #622e53);
@@ -27,7 +27,6 @@
   --page-width: 1040px;
   --home-canvas: #efedf4;
   --menu-surface: #fbf9fe;
-  --menu-selected: #e1ddf5;
   --menu-ink: #494650;
   --fab-height: max(72px, 4.5rem);
   --fab-bottom: calc(32px + env(safe-area-inset-bottom));
@@ -89,19 +88,17 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .icon-button, .text-button, .back-link { background: transparent }
 .icon-button { flex: none; width: 44px; padding: 0; font-size: 1.625rem; font-weight: 400 }
 .icon-button:hover, .text-button:hover, .back-link:hover { background: var(--surface) }
-#open-menu { border-radius: 50% }
-.app-header:has(#library-tools[hidden]) #open-menu { margin-right: -8px }
-.app-header:has(#library-tools[hidden]) .drawer-icon,
-.app-header:has(#library-tools:not([hidden])) .detail-options-icon { display: none }
-.text-button, .back-link { color: var(--card-accent, var(--basil)) }
+#open-menu { align-self: flex-start; margin-top: 6px; border-radius: 50% }
+#recipe-options { margin-left: auto; margin-right: -8px; border-radius: 50% }
+.app-header:has(#recipe-options:not([hidden])) { border-color: transparent }
+.text-button { color: var(--control-ink) }
+.back-link, .sheet-back, #create-manual { color: var(--nav-ink); font-weight: 600; text-decoration: none }
 .primary-button { background: var(--tomato); color: #fff }
 .primary-button:hover:enabled { background: var(--tomato-dark) }
 .secondary-button { border-color: var(--control-line); background: var(--paper); color: var(--ink) }
 .secondary-button:hover:enabled { background: var(--surface) }
-.shopping-entry { white-space: nowrap; padding-inline: 8px; color: var(--ink); font-weight: 550 }
-.shopping-entry svg { color: var(--card-accent, var(--basil)) }
 
-.cookbook-tools { display: flex; min-width: 0 }
+.cookbook-tools { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0 }
 #library-tools { flex: 1 }
 .search-box {
   display: flex; align-items: center; flex: 1; min-width: 0; min-height: 56px;
@@ -113,7 +110,18 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box:has(input:focus-visible) { outline: 2px solid var(--menu-ink); outline-offset: 1px }
 .search-action { height: 44px; border-radius: 50% }
 .search-action svg { width: 21px; height: 21px }
-.search-action[data-active], .search-action:hover { background: var(--menu-selected) }
+.search-action:hover { background: var(--surface) }
+.search-action[data-active], .search-action[aria-expanded="true"] { background: var(--brand-tint); color: var(--tomato-dark) }
+.browse-state { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 6px }
+.browse-state::-webkit-scrollbar { display: none }
+.state-chip:focus-visible { outline-offset: -3px }
+.state-chip {
+  display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 4px 12px;
+  border: 0; border-radius: 999px; background: var(--brand-tint); color: var(--tomato-dark);
+  font-size: .8125rem; font-weight: 600; overflow-wrap: anywhere; text-align: start;
+}
+.state-chip[aria-haspopup] { color: var(--ink); background: var(--menu-surface); border: 1px solid var(--line) }
+.state-chip span { font-size: 1.1rem; line-height: 1 }
 .recipe-list {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px;
 }
@@ -172,7 +180,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 :is(.card-meta, .recipe-tags) > span svg { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px }
 .servings svg { color: var(--card-accent, var(--tomato)) }
 .total-time svg { color: var(--card-accent, var(--honey)) }
-.tags svg { color: var(--card-accent, var(--basil)) }
+.tags svg { color: var(--card-accent, var(--control-ink)) }
 .empty-state { margin: 16px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: .9375rem }
 
 /* The picker uses the library card with a native checkbox before its photo. */
@@ -219,21 +227,21 @@ details[open] > summary::before { transform: rotate(45deg) }
 .section-edit svg, .recipe-details-edit svg { width: 18px }
 .section-body { padding: 0 0 16px }
 .ingredient-group + .ingredient-group { margin-top: 20px }
-.ingredient-group h3 { padding: 8px 0; font-size: 1rem; color: var(--card-accent, var(--basil)); letter-spacing: -.01em }
+.ingredient-group h3 { padding: 8px 0; font-size: 1rem; color: var(--card-accent, var(--control-ink)); letter-spacing: -.01em }
 .ingredient-list, .steps-list { margin: 0; padding: 0; list-style: none }
 .ingredient-list li + li, .steps-list li + li { border-top: 1px solid var(--line) }
 .ingredient-line, .step-line { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; background: var(--card-tint, var(--paper)); cursor: pointer }
 .ingredient-line span, .step-copy { min-width: 0; overflow-wrap: anywhere }
-input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--basil)) }
+input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--control-ink)) }
 @media (forced-colors: none) {
   :is(.recipe-card, .ingredient-line) input[type="checkbox"]:not(:checked) {
-    appearance: none; border: 1.5px solid var(--card-accent, var(--basil)); border-radius: 3px; background: transparent;
+    appearance: none; border: 1.5px solid var(--card-accent, var(--control-ink)); border-radius: 3px; background: transparent;
   }
 }
-.ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--card-selected, var(--basil-soft)) }
+.ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--card-selected, var(--control-tint)) }
 .ingredient-line input:checked + span, .step-line input:checked ~ .step-copy { color: var(--muted); text-decoration: line-through }
 .step-number { display: grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: 4px; background: var(--card-hover, #f9e8e2); color: var(--card-accent, var(--tomato)); font-size: .875rem; font-weight: 650 }
-.step-line input:checked + .step-number { background: var(--card-accent, var(--basil)); color: white; font-size: 0 }
+.step-line input:checked + .step-number { background: var(--card-accent, var(--control-ink)); color: white; font-size: 0 }
 .step-line input:checked + .step-number::after { content: "✓"; font-size: .875rem }
 .step-line input:focus-visible + .step-number { outline: 2px solid var(--ink); outline-offset: 2px }
 .notes-copy { padding: 12px 16px; background: var(--honey-soft); white-space: pre-wrap; overflow-wrap: anywhere }
@@ -274,14 +282,25 @@ dialog::backdrop { background: rgb(32 34 31 / 42%) }
 }
 .toolbar-option svg { visibility: hidden }
 .toolbar-option:hover { background: var(--surface) }
-.toolbar-option[aria-pressed="true"] { background: var(--basil-soft); color: var(--basil); font-weight: 620 }
+.toolbar-option[aria-pressed="true"] { background: var(--control-tint); color: var(--control-ink); font-weight: 620 }
 .toolbar-option[aria-pressed="true"] svg { visibility: visible }
 .toolbar-option:focus-visible { outline-offset: -3px }
+.filter-options .toolbar-option, .filter-option { justify-content: space-between }
+.filter-option {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 48px;
+  border-radius: 24px; overflow-wrap: anywhere; cursor: pointer;
+}
+.filter-option:has(:checked) { color: var(--tomato-dark); background: var(--brand-tint); font-weight: 620 }
+.filter-option input[type="checkbox"] { margin: 0; accent-color: var(--tomato) }
+.filter-options legend small { font-size: inherit; font-weight: 400 }
 body:has(dialog[open]) { overflow: hidden }
 body:has(dialog[open]) #add-recipe { visibility: hidden }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px }
 .dialog-heading h2, #replace-shopping-title { font-size: 1.375rem }
-.dialog-heading .icon-button { margin-right: -8px }
+.dialog-heading > .icon-button:last-child { margin-right: -8px }
+.recipe-sheet .dialog-heading h2 { flex: 1 }
+.sheet-back { margin-left: -8px }
+.sheet-back svg { stroke-width: 2 }
 .save-explanation, .field-help { color: var(--muted); font-size: .875rem; font-weight: 400 }
 .save-explanation { margin: 8px 0 16px }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 16px 0; font-size: .9375rem; font-weight: 600 }
@@ -375,29 +394,25 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
   padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; color: inherit;
   text-align: start; font-size: .9375rem; font-weight: 500;
 }
-.menu-button[aria-current="page"] { background: var(--menu-selected); color: #39334e; font-weight: 620 }
-@media (hover: hover) { .menu-button:enabled:hover { background: #ece9f2 } }
+.menu-button[aria-current="page"] { background: var(--brand-tint); color: var(--tomato-dark); font-weight: 620 }
+@media (hover: hover) { .menu-button:enabled:hover { background: var(--surface) } }
 .menu-icon { display: grid; place-items: center; flex: none; width: 24px }
 /* AI actions share one symbol. Only Organise recipe uses a filled gradient. */
 .ai-symbols { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none }
-.ai-spark { width: 18px; height: 18px; stroke: none; fill: url(#ai-spark-colour) currentColor }
+.ai-spark { width: 18px; height: 18px; stroke: none; fill: currentColor }
 .ai-primary { background: var(--ai-gradient); color: white }
 .ai-primary .ai-spark { fill: currentColor }
 .ai-primary:hover:enabled, .ai-primary:active:enabled {
   background: var(--ai-gradient-hover); filter: none;
 }
 .ai-primary:disabled { opacity: 1; color: var(--muted); border-color: var(--line); background: var(--surface) }
-.ai-pill { border-radius: 24px }
-.ai-outline, .ai-outline:hover {
-  border: 1.5px solid transparent; color: var(--ai-ink);
-  background: linear-gradient(var(--ai-fill), var(--ai-fill)) padding-box, var(--ai-gradient) border-box;
-  --ai-fill: var(--ai-blush);
-}
-.ai-outline:hover, .ai-outline:active { --ai-fill: var(--ai-blush-hover) }
+.ai-pill { min-height: 48px; padding-inline: 18px; border-radius: 999px }
+.ai-outline { border: 1.5px solid var(--ai-berry); color: var(--ai-berry); background: white }
+.ai-outline:hover, .ai-outline:active { background: var(--ai-blush-hover) }
 .ai-outline:focus-visible, .ai-primary:focus-visible { outline-color: var(--ai-berry) }
 #export-recovery { margin-top: 12px }
 .toast { position: fixed; z-index: 10; inset: auto 0 max(12px, env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 32px); margin: auto }
-.toast-message { display: block; padding: 12px 16px; border-radius: 8px; background: #294e38; color: white; font-size: .9375rem; text-align: center; overflow-wrap: anywhere }
+.toast-message { display: block; padding: 12px 16px; border-radius: 8px; background: var(--ink); color: white; font-size: .9375rem; text-align: center; overflow-wrap: anywhere }
 
 #add-recipe {
   position: fixed; z-index: 2; bottom: var(--fab-bottom);
@@ -415,8 +430,6 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
   .card-meta { font-size: .8125rem }
 }
 @media (max-width: 379px) {
-  .shopping-entry { padding-inline: 6px; font-size: .875rem }
-  .shopping-entry svg { display: none }
   .app-header:has(#library-tools:not([hidden])) { margin-inline: -10px; gap: 0 }
   .search-box { padding-inline: 10px 4px }
 }

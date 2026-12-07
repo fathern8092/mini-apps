@@ -312,25 +312,6 @@
     for (const obsolete of previous.values()) obsolete.remove();
   }
 
-  function refreshTagOptions(all, control, group) {
-    const selected = control.value;
-    const tags = new Map();
-    for (const recipe of all) {
-      for (const tag of recipe.tags) tags.set("tag:" + tag.toLowerCase(), tag);
-    }
-    const sorted = [...tags].sort((a, b) => a[1].localeCompare(b[1], "en"));
-    group.replaceChildren(...sorted.map(([value, label]) => new Option(label, value)));
-    group.hidden = !tags.size;
-    control.value = selected.startsWith("tag:") && !tags.has(selected) ? "" : selected;
-  }
-
-  function matchesHomeFilter(recipe, filter) {
-    if (!filter) return true;
-    if (filter === "with-photo") return !!recipe.photo;
-    if (filter === "no-photo") return !recipe.photo;
-    return recipe.tags.some(tag => "tag:" + tag.toLowerCase() === filter);
-  }
-
   // Both library views keep their own search and scroll position, but render the same controls and cards.
   function recipeBrowser(toolbar, list, empty, onSelectionRender) {
     const selectable = Boolean(onSelectionRender);
@@ -343,95 +324,151 @@
     }
     toolbar.prepend(fragment);
     const control = id => $(prefix + id);
-    const search = control("search"), sort = control("home-sort"), filter = control("home-filter");
+    const search = control("search"), sort = control("home-sort");
+    const filterSheet = control("filter-sheet"), tagGroup = control("filter-tags"), chips = control("browse-state");
+    const checkedFilters = () => Array.from(filterSheet.querySelectorAll("input:checked"));
+    const filterButton = control("open-filter"), sortButton = control("open-sort");
     const sheet = control("toolbar-sheet");
     const choices = sheet.querySelector(".toolbar-options");
-    let activeSelect;
-
-    function choiceButton(option) {
-      const button = el("button", "toolbar-option", option.label);
-      button.type = "button";
-      button.value = option.value;
-      button.setAttribute("aria-pressed", String(option.selected));
-      button.prepend(icon("check"));
-      return button;
-    }
-
-    function renderChoices() {
-      const focusedValue = choices.contains(document.activeElement) ? document.activeElement.value : undefined;
-      const rows = document.createDocumentFragment();
-      for (const item of activeSelect.children) {
-        if (item.hidden) continue;
-        if (item.tagName === "OPTGROUP") {
-          const group = el("fieldset");
-          group.append(el("legend", "", item.label), ...Array.from(item.children, choiceButton));
-          rows.append(group);
-        } else rows.append(choiceButton(item));
+    function refreshTags(recipes) {
+      const selected = new Set(checkedFilters().map(input => input.value));
+      const focusedTag = tagGroup.contains(document.activeElement) ? document.activeElement.value : null;
+      const tags = new Map();
+      for (const recipe of recipes) {
+        for (const tag of recipe.tags) tags.set("tag:" + tag.toLowerCase(), tag);
       }
-      choices.replaceChildren(rows);
-      if (focusedValue !== undefined) {
-        const buttons = Array.from(choices.querySelectorAll("button"));
-        (buttons.find(button => button.value === focusedValue) || choices.querySelector('[aria-pressed="true"]')).focus();
+      const labels = [...tags].sort((a, b) => a[1].localeCompare(b[1], "en")).map(([value, tag]) => {
+        const label = el("label", "filter-option", tag);
+        const input = el("input");
+        input.type = "checkbox";
+        input.value = value;
+        input.checked = selected.has(value);
+        label.append(input);
+        return label;
+      });
+      tagGroup.replaceChildren(tagGroup.querySelector("legend"), ...labels);
+      tagGroup.hidden = !tags.size;
+      if (focusedTag) {
+        const match = labels.map(label => label.control).find(input => input.value === focusedTag);
+        (match || control("clear-filters")).focus({ preventScroll: true });
       }
     }
 
-    function openChoices(select, trigger, title) {
-      activeSelect = select;
-      control("toolbar-sheet-title").textContent = title;
-      renderChoices();
-      trigger.focus({ preventScroll: true });
+    function openSort() {
+      choices.replaceChildren(...Array.from(sort.options, option => {
+        const button = el("button", "toolbar-option", option.label);
+        button.type = "button";
+        button.value = option.value;
+        button.setAttribute("aria-pressed", String(option.selected));
+        button.prepend(icon("check"));
+        return button;
+      }));
+      sortButton.focus({ preventScroll: true });
       sheet.showModal();
+      sortButton.setAttribute("aria-expanded", "true");
       choices.querySelector('[aria-pressed="true"]').focus();
     }
 
-    const filterButton = control("open-filter"), sortButton = control("open-sort");
-    filterButton.addEventListener("click", () => openChoices(filter, filterButton, "Filter recipes"));
-    sortButton.addEventListener("click", () => openChoices(sort, sortButton, "Sort by"));
+    filterButton.addEventListener("click", () => {
+      filterButton.focus({ preventScroll: true });
+      filterSheet.showModal();
+      filterButton.setAttribute("aria-expanded", "true");
+      (checkedFilters()[0] || control("clear-filters")).focus();
+    });
+    sortButton.addEventListener("click", openSort);
     choices.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button) return;
-      activeSelect.value = button.value;
-      activeSelect.dispatchEvent(new Event("change"));
+      sort.value = button.value;
+      sort.dispatchEvent(new Event("change"));
       sheet.close();
     });
-    sheet.querySelector(".icon-button").addEventListener("click", () => sheet.close());
-    sheet.addEventListener("click", event => {
-      if (event.target !== sheet) return;
-      const rect = sheet.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) sheet.close();
+    for (const [panel, trigger] of [[sheet, sortButton], [filterSheet, filterButton]]) {
+      panel.addEventListener("close", () => trigger.setAttribute("aria-expanded", String(panel.open)));
+      panel.querySelector("header button").addEventListener("click", () => panel.close());
+      panel.addEventListener("click", event => {
+        if (event.target !== panel) return;
+        const rect = panel.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) panel.close();
+      });
+    }
+
+    function clearFilters() {
+      for (const input of checkedFilters()) input.checked = false;
+    }
+    control("clear-filters").addEventListener("click", () => { clearFilters(); render(); });
+    filterSheet.addEventListener("change", render);
+
+    function renderState(selected) {
+      const focused = chips.contains(document.activeElement) ? document.activeElement.value : null;
+      const names = selected.map(input => input.labels[0].textContent);
+      const active = selected.length > 0;
+      filterButton.setAttribute("aria-label", "Filter recipes, " + (active ? names.join(", ") : "All recipes"));
+      filterButton.toggleAttribute("data-active", active);
+      control("clear-filters").setAttribute("aria-pressed", String(!active));
+      const sortOption = sort.selectedOptions[0];
+      sortButton.setAttribute("aria-label", "Sort recipes, " + sortOption.label);
+      const buttons = selected.map((input, i) => {
+        const chip = el("button", "state-chip", names[i]);
+        chip.type = "button";
+        chip.value = input.value;
+        chip.setAttribute("aria-label", "Remove filter: " + names[i]);
+        const cross = el("span", "", "×");
+        cross.setAttribute("aria-hidden", "true");
+        chip.append(cross);
+        return chip;
+      });
+      if (active || sort.selectedIndex !== 0) {
+        const chip = el("button", "state-chip", "Sort · " + sortOption.dataset.short);
+        chip.type = "button";
+        chip.setAttribute("aria-haspopup", "dialog");
+        chip.setAttribute("aria-controls", sheet.id);
+        buttons.unshift(chip);
+      }
+      chips.replaceChildren(...buttons);
+      chips.hidden = !buttons.length;
+      if (focused !== null) (buttons.find(button => button.value === focused) || buttons[0] || filterButton).focus();
+    }
+    chips.addEventListener("click", event => {
+      const chip = event.target.closest("button");
+      if (!chip) return;
+      if (!chip.value) { openSort(); return; }
+      const input = checkedFilters().find(input => input.value === chip.value);
+      if (input) input.checked = false;
+      render();
     });
 
     let revision, order;
     function render() {
       const all = catalogue.recipes;
-      if (revision !== catalogue.revision) {
-        refreshTagOptions(all, filter, control("filter-tags"));
-        if (sheet.open && activeSelect === filter) renderChoices();
-      }
-      const filterOption = filter.selectedOptions[0];
-      filterButton.setAttribute("aria-label", "Filter recipes, " + filterOption.label);
-      filterButton.toggleAttribute("data-active", Boolean(filter.value));
-      sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
+      if (revision !== catalogue.revision) refreshTags(all);
+      const selected = checkedFilters();
+      renderState(selected);
       control("clear-search").hidden = !search.value;
       if (revision !== catalogue.revision || order !== sort.value) {
         syncRecipeCards(list, M.sortRecipes(all, sort.value), selectable);
         revision = catalogue.revision;
         order = sort.value;
       }
-      const matches = M.filterRecipes(all, search.value).filter(recipe => matchesHomeFilter(recipe, filter.value));
+      const filters = new Set(selected.map(input => input.value));
+      const withPhotos = filters.has("with-photo"), withoutPhotos = filters.has("no-photo");
+      const hasTagFilter = selected.some(input => tagGroup.contains(input));
+      const matches = M.filterRecipes(all, search.value).filter(recipe =>
+        (withPhotos === withoutPhotos || Boolean(recipe.photo) === withPhotos) &&
+        (!hasTagFilter || recipe.tags.some(tag => filters.has("tag:" + tag.toLowerCase())))
+      );
       const ids = new Set(matches.map(recipe => recipe.id));
       for (const card of list.children) card.hidden = !ids.has(card.dataset.id);
       empty.hidden = !!ids.size;
       if (!ids.size) {
         if (!loaded && !all.length) empty.textContent = loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…";
-        else if (filter.value || search.value.trim()) empty.textContent = "No matching recipes. Try another search or filter.";
+        else if (selected.length || search.value.trim()) empty.textContent = "No matching recipes. Try another search or filter.";
         else empty.textContent = "Your cookbook is ready for its first recipe. Choose Add recipe to get started.";
       }
       onSelectionRender?.();
     }
     control("search-form").addEventListener("submit", event => event.preventDefault());
     search.addEventListener("input", render);
-    filter.addEventListener("change", render);
     sort.addEventListener("change", () => {
       if (!selectable) {
         try { localStorage.setItem(SORT_KEY, sort.value); } catch { /* In-page sorting still works. */ }
@@ -440,13 +477,14 @@
     });
     control("clear-search").addEventListener("click", () => { search.value = ""; render(); search.focus(); });
     function reset(fromLibrary) {
-      refreshTagOptions(catalogue.recipes, filter, control("filter-tags"));
+      if (revision !== catalogue.revision) refreshTags(catalogue.recipes);
+      const selected = fromLibrary ? library.filterValues() : new Set();
+      for (const input of filterSheet.querySelectorAll("input")) input.checked = selected.has(input.value);
       search.value = fromLibrary ? $("search").value : "";
-      filter.value = fromLibrary ? $("home-filter").value : "";
       sort.value = $("home-sort").value;
       render();
     }
-    return { render, reset };
+    return { render, reset, clearFilters, filterValues: () => new Set(checkedFilters().map(input => input.value)) };
   }
 
   function tickSet(id, section) {
@@ -616,7 +654,9 @@
     $("start-selection").hidden = !!id;
     $("back-home").hidden = !id;
     $("library-tools").hidden = !!id;
-    $("open-shopping").hidden = !id;
+    $("open-menu").hidden = !!id;
+    $("recipe-options").hidden = !recipe;
+    if (!recipe && $("recipe-actions").open) $("recipe-actions").close();
     if (id) $("menu-home").removeAttribute("aria-current");
     else $("menu-home").setAttribute("aria-current", "page");
     $("home-view").hidden = !!id;
@@ -942,6 +982,28 @@
     createUI?.open(activeId() ? $("open-menu") : $("add-recipe"));
   });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
+  const recipeActions = $("recipe-actions");
+  $("recipe-options").addEventListener("click", () => {
+    $("share-recipe").textContent = navigator.share ? "Share recipe" : "Copy recipe link";
+    recipeActions.showModal();
+  });
+  recipeActions.querySelector("header button").addEventListener("click", () => recipeActions.close());
+  $("share-recipe").addEventListener("click", async () => {
+    const recipe = currentRecipe();
+    if (!recipe) return;
+    const url = new URL(location.href);
+    url.search = "";
+    recipeActions.close();
+    try {
+      if (navigator.share) await navigator.share({ title: recipe.title, url: url.href });
+      else {
+        await navigator.clipboard.writeText(url.href);
+        toast("Recipe link copied");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") window.prompt("Copy recipe link", url.href);
+    }
+  });
   $("close-menu").addEventListener("click", () => $("options-dialog").close());
   $("menu-home").addEventListener("click", () => {
     $("options-dialog").close();
@@ -979,7 +1041,7 @@
       cookingTicks.delete(context.id + ":" + context.section);
       closeEditor(true);
       render();
-      toast("Saved online for everyone");
+      toast("Changes saved");
     } catch (error) {
       if (editorContext === context) {
         if (error.status === 409 && error.catalogue) {
@@ -1157,10 +1219,10 @@
     onSaved: recipe => {
       RecipeFields.rememberTags([], recipe.tags);
       $("search").value = "";
-      $("home-filter").value = "";
+      library.clearFilters();
       location.hash = "#recipe/" + encodeURIComponent(recipe.id);
       render();
-      toast("Recipe added online for everyone");
+      toast("Recipe added");
     }
   });
   const themeObserver = new MutationObserver(syncStatusBarColor);

@@ -1,8 +1,5 @@
-.create-top-actions, .create-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.create-top-actions { margin-inline: -8px; flex-wrap: wrap }
-.create-top-actions .text-button { padding-inline: 8px }
-.create-top-actions .text-button svg { width: 1.25em; height: 1.25em; stroke-width: 2.3 }
-#create-manual { font-size: .875rem; font-weight: 500; text-decoration: underline; text-underline-offset: .18em }
+.source-heading, .create-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+#create-manual { margin-right: -8px; padding-inline: 8px }
 .create-source-meta { align-items: baseline; flex-wrap: wrap; margin-top: -8px }
 #create-source { min-height: clamp(10rem, 30dvh, 18rem) }
 #create-source-count { white-space: nowrap; font-variant-numeric: tabular-nums }
@@ -24,8 +21,8 @@
   --muted: color-mix(in srgb, var(--ink) 82%, var(--card-tint));
   --line: color-mix(in srgb, var(--card-accent) 26%, var(--card-tint));
   --control-line: color-mix(in srgb, var(--card-accent) 78%, var(--card-tint));
-  --basil: var(--card-accent);
-  --basil-soft: color-mix(in srgb, var(--card-accent) 18%, var(--card-tint));
+  --control-ink: var(--card-accent);
+  --control-tint: color-mix(in srgb, var(--card-accent) 18%, var(--card-tint));
   --honey-soft: color-mix(in srgb, var(--card-tint) 65%, #ffdf8d);
   --field-placeholder: var(--muted);
   --error-ink: #75281f;
@@ -41,8 +38,8 @@
 .recipe-sheet[data-card-color] .card-color-swatch[data-card-color=""] { background: white }
 .recipe-sheet .field textarea { resize: none; field-sizing: content; overflow-y: hidden }
 .recipe-sheet :is(.field input, .field textarea, .measure-inputs input):focus {
-  outline: none; border-color: var(--basil);
-  box-shadow: inset 0 0 0 1px var(--basil), 0 0 4px 2px color-mix(in srgb, var(--basil) 15%, transparent);
+  outline: none; border-color: var(--control-ink);
+  box-shadow: inset 0 0 0 1px var(--control-ink), 0 0 4px 2px color-mix(in srgb, var(--control-ink) 15%, transparent);
 }
 @media (forced-colors: active) {
   .recipe-sheet :is(.field input, .field textarea, .measure-inputs input):focus {
@@ -68,16 +65,16 @@
 .measure-inputs input::placeholder { color: var(--field-placeholder, #72766f) }
 .time-input > span { position: absolute; inset-inline-end: 10px; pointer-events: none; font-size: .875rem }
 .legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
-.legacy-value button { min-height: 44px; border: 0; background: none; color: var(--basil); text-decoration: underline }
+.legacy-value button { min-height: 44px; border: 0; background: none; color: var(--control-ink); text-decoration: underline }
 .recipe-tag-field .field { margin: 0 0 6px }
 .tag-chips, .tag-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px }
-.tag-chips button, .tag-picks button { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 24px; background: var(--basil-soft); color: var(--basil); overflow-wrap: anywhere; font-size: .875rem }
+.tag-chips button, .tag-picks button { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 24px; background: var(--control-tint); color: var(--control-ink); overflow-wrap: anywhere; font-size: .875rem }
 .tag-chips button { font-weight: 620 }
 .tag-picks { margin-top: 6px }
 .tag-picks > .field-help { flex-basis: 100% }
 .tag-picks button { background: var(--surface); color: var(--ink) }
 .photo-tile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-.photo-tile .photo-action { min-height: 44px; padding: 8px 4px; gap: 6px; color: var(--basil); text-align: center }
+.photo-tile .photo-action { min-height: 44px; padding: 8px 4px; gap: 6px; color: var(--control-ink); text-align: center }
 .photo-attachment { display: flex; align-items: center; gap: 8px; margin-top: 8px }
 .tile-preview { width: 40px; height: 40px; border-radius: 6px; object-fit: cover }
 .tile-remove { display: inline-flex; align-items: center; gap: 6px; font-weight: 600 }
@@ -116,7 +113,7 @@
 #create-choice button:has(> span) { display: grid; padding: 0; border: 0; background: transparent }
 #create-choice button > span { min-height: 48px; padding-inline: 18px; border-radius: inherit; pointer-events: none }
 #create-choice button:enabled:hover > .secondary-button { background: var(--surface) }
-#create-choice button:enabled:hover > .ai-outline { --ai-fill: var(--ai-blush-hover) }
+#create-choice button:enabled:hover > .ai-outline { background: var(--ai-blush-hover) }
 #create-choice button:focus-visible > span { outline: 2px solid currentColor; outline-offset: -4px }
 .create-dialog[data-layout="choice"] button:focus-visible { outline-offset: -4px }
 

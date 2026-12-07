@@ -23,10 +23,10 @@
   position: absolute; top: 2px; right: 0; display: grid; place-items: center;
   width: 44px; height: 44px; border-radius: 6px; list-style: none; cursor: pointer;
 }
-.shopping-source summary:hover, .shopping-source[open] summary { color: var(--basil); background: var(--basil-soft) }
+.shopping-source summary:hover, .shopping-source[open] summary { color: var(--control-ink); background: var(--control-tint) }
 .shopping-source ul { margin: 0; padding: 4px 8px 8px 39px; list-style: none }
 .shopping-source li { margin-bottom: 8px; overflow-wrap: anywhere }
 .shopping-source strong { display: block; color: var(--ink) }
 .shopping-notes { margin-block: 8px }
-.shopping-export-status { width: 100%; margin: 0; padding: 4px 8px; color: var(--basil); background: var(--basil-soft) }
+.shopping-export-status { width: 100%; margin: 0; padding: 4px 8px; color: var(--control-ink); background: var(--control-tint) }
 #shopping-edit-text, #shopping-copy-text { min-height: 200px }

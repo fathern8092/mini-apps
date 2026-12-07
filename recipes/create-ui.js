@@ -82,6 +82,10 @@
       const titles = { choice: "Cookbook actions", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
       $("create-close").setAttribute("aria-label", next === "choice" ? "Close cookbook actions" : "Close add recipe");
+      const backLabel = next === "form" && sourceMode ? "Edit pasted text" : "Import options";
+      $("create-back").hidden = next === "choice";
+      $("create-back").setAttribute("aria-label", backLabel);
+      $("create-back").title = backLabel;
       const panel = $("create-" + next);
       (next === "choice" ? panel : panel.querySelector(".sheet-body")).scrollTop = 0;
       root.RecipeFields.fitTextareas(panel);
@@ -126,8 +130,7 @@
       updateSaveButton();
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
-      $("create-edit-source").disabled = saving || photoBusy;
-      $("create-edit-source-label").textContent = sourceMode ? "Edit pasted text" : "Import options";
+      $("create-back").disabled = saving || photoBusy;
       $("create-form").setAttribute("aria-busy", String(saving || photoBusy));
       $("create-paste").setAttribute("aria-busy", String(parsing));
       say("create-online-notice", !online ? "You’re offline. This draft stays here while the page is open; reconnect to save it online." : "");
@@ -424,11 +427,13 @@
     $("choice-shopping").addEventListener("click", () => {
       if (close()) options.openShopping(opener);
     });
-    $("create-import-options").addEventListener("click", () => {
-      if (parsing) stopParsing();
-      setPhase("choice", "create-paste-choice");
+    $("create-back").addEventListener("click", () => {
+      if (dialog.dataset.layout === "paste") {
+        if (parsing) stopParsing();
+        setPhase("choice", "create-paste-choice");
+      } else if (sourceMode) setPhase("paste", "create-source");
+      else setPhase("choice", "create-blank-choice");
     });
-    $("create-edit-source").addEventListener("click", () => setPhase(sourceMode ? "paste" : "choice", sourceMode ? "create-source" : "create-blank-choice"));
     $("create-manual").addEventListener("click", () => {
       sourceMode = true;
       if (!formExists) populate(blank());

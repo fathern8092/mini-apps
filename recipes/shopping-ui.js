@@ -64,7 +64,8 @@
       $("shopping-edit-view").hidden = next !== "edit";
       const titles = { picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
       $("shopping-title").textContent = titles[next];
-      $("close-shopping").setAttribute("aria-label", next === "edit" || (next === "picker" && returnToList) ? "Return to shopping list" : "Close " + titles[next].toLowerCase());
+      $("shopping-back").hidden = !(next === "edit" || (next === "picker" && returnToList));
+      $("close-shopping").setAttribute("aria-label", "Close shopping list");
       const panel = dialog.querySelector(".sheet-panel:not([hidden])");
       panel.querySelector(".sheet-body").scrollTop = 0;
       root.RecipeFields.fitTextareas(panel);
@@ -399,13 +400,13 @@
       else showResult("shopping-title");
     }
 
-    function close() {
+    function close(stepBack = false) {
       if (phase === "edit") {
         const original = items.map(item => item.text).join("\n");
         if ($("shopping-edit-text").value !== original && !root.confirm("Discard your shopping list edits?")) return;
-        showResult("shopping-edit");
-      } else if (phase === "picker" && returnToList) {
-        showResult("shopping-change-recipes");
+      }
+      if (stepBack && !$("shopping-back").hidden) {
+        showResult(phase === "edit" ? "shopping-edit" : "shopping-change-recipes");
       } else {
         cancelMatching();
         dialog.close();
@@ -416,24 +417,24 @@
 
     function refresh() {
       const available = ready();
-      for (const id of ["open-shopping", "menu-shopping", "choice-shopping", "start-selection"]) $(id).disabled = !available;
+      for (const id of ["menu-shopping", "choice-shopping", "start-selection"]) $(id).disabled = !available;
       if (dialog.open && phase === "picker") browser.render();
       if (dialog.open && phase === "result") renderMatching();
     }
 
-    $("open-shopping").addEventListener("click", event => open(event.currentTarget));
     $("menu-shopping").addEventListener("click", () => open($("open-menu")));
     $("start-selection").addEventListener("click", () => {
       $("options-dialog").close();
       chooseFromLibrary();
     });
-    $("close-shopping").addEventListener("click", close);
+    $("shopping-back").addEventListener("click", () => close(true));
+    $("close-shopping").addEventListener("click", () => close());
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
-    // Browser Back and the sheet close button unwind the same task, including unsaved edits.
+    // Browser Back returns to the previous step and runs the same discard check as the header controls.
     window.addEventListener("popstate", event => {
       if (event.state?.cookbookShopping) {
         if (!dialog.open && ready()) {
-          opener = $("open-shopping").hidden ? $("add-recipe") : $("open-shopping");
+          opener = $("add-recipe");
           if (items === null) chooseRecipes([]);
           else showResult("shopping-title");
         }
@@ -441,7 +442,7 @@
         const toolbarSheet = dialog.querySelector(".toolbar-sheet[open]");
         if (toolbarSheet) toolbarSheet.close();
         else if (replaceDialog.open) replaceDialog.close();
-        else close();
+        else close(true);
         if (dialog.open) history.pushState({ cookbookShopping: true }, "");
       }
     });
