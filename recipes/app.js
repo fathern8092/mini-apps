@@ -269,6 +269,7 @@
         card.append(thumbnail, copy, arrow);
       }
       previous.delete(recipe.id);
+      card.dataset.cardColor = recipe.cardColor || "";
       updateThumbnail(card.querySelector(".card-image"), recipe.photo);
       card.querySelector(".card-title").textContent = recipe.title;
       const meta = card.querySelector(".card-meta");

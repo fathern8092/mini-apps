@@ -93,13 +93,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-list:not(:has(> :not([hidden]))) { display: none }
 .recipe-card {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper);
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-tint, var(--paper));
   text-decoration: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
 @media (hover: hover) {
-  .recipe-card:where(:not([aria-disabled="true"])):hover { background: #fafbf8; border-color: var(--control-line) }
+  .recipe-card:where(:not([aria-disabled="true"])):hover { background: color-mix(in srgb, var(--card-tint, var(--paper)) 96%, var(--ink)); border-color: var(--control-line) }
 }
-.recipe-card:where(:not([aria-disabled="true"])):active { background: var(--surface) }
+.recipe-card:where(:not([aria-disabled="true"])):active { background: color-mix(in srgb, var(--card-tint, var(--paper)) 92%, var(--ink)) }
 .card-image {
   position: relative; display: grid; place-items: center; overflow: hidden; width: 84px; height: 80px;
   border-radius: var(--radius); background: #e8ede4; color: #618364;
@@ -132,7 +132,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-card[role="checkbox"] { grid-template-columns: auto minmax(0, 1fr) 24px; padding-inline-end: 14px; scroll-margin-block: 76px calc(76px + env(safe-area-inset-bottom)); cursor: pointer }
 .recipe-card[role="checkbox"] .card-arrow { display: none }
 .recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--muted); border-radius: 4px; background: var(--paper) }
-.recipe-card[aria-checked="true"] { background: var(--basil-soft); border-color: var(--basil) }
+.recipe-card[aria-checked="true"] { background: color-mix(in srgb, var(--card-tint, var(--paper)) 90%, var(--basil)); border-color: var(--basil) }
 .recipe-card[aria-checked="true"]::after { content: "✓"; background: var(--basil); border-color: var(--basil); color: white; font: bold 14px/15px system-ui; text-align: center }
 .recipe-card[aria-disabled="true"] { cursor: default }
 
