@@ -375,3 +375,27 @@ test("CORS preflight works without bindings, and unavailable data never falls ba
   assert.equal((await unavailable.json()).code, "DATABASE_UNAVAILABLE");
   assert.equal(unavailable.headers.get("Access-Control-Allow-Origin"), "*");
 });
+
+test("name-only recipes round-trip through the v1 API and can gain or clear sections", async t => {
+  const { request } = fixture(t);
+  const { body: initial } = await request();
+  const recipe = { ...minimal("name-only"), ingredients: [], steps: [] };
+  const created = await request("/api/recipes/import", "POST", {
+    baseRevision: initial.revision, schemaVersion: 1, recipes: [browserModel.forSharedApi(recipe)]
+  });
+  assert.equal(created.response.status, 200);
+  const read = body => browserModel.normalizeCatalogue(body, { shared: true }).recipes.find(r => r.id === recipe.id);
+  for (const section of ["ingredients", "steps"]) {
+    assert.deepEqual(read(created.body)[section], []);
+    const literal = "\u2063No steps added yet.";
+    const content = section === "steps" ? [literal] : [{ title: "Sauce", items: ["No ingredients added yet."] }];
+    const original = created.body.recipes.find(r => r.id === recipe.id)[section];
+    const path = sectionPath(recipe.id, section);
+    const saved = await request(path, "PATCH", { base: original, value: browserModel.sharedSection(section, content) });
+    assert.equal(saved.response.status, 200);
+    assert.deepEqual(read(saved.body)[section], content);
+    const cleared = await request(path, "PATCH", { base: browserModel.sharedSection(section, content), value: browserModel.sharedSection(section, []) });
+    assert.equal(cleared.response.status, 200);
+    assert.deepEqual(read(cleared.body)[section], []);
+  }
+});

@@ -54,7 +54,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "sortRecipes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "tagName", "timeMinutes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
@@ -140,8 +140,8 @@ test("malformed imports are rejected before changing the supplied collection", (
     { schemaVersion: 2, recipes: [recipe] },
     { schemaVersion: 1, recipes: [recipe, recipe] },
     { schemaVersion: 1, recipes: [{ ...recipe, title: " " }] },
-    { schemaVersion: 1, recipes: [{ ...recipe, steps: [] }] },
-    { schemaVersion: 1, recipes: [{ ...recipe, ingredients: [{ title: "Empty", items: [] }] }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, steps: false }] },
+    { schemaVersion: 1, recipes: [{ ...recipe, ingredients: [{ title: "Empty", items: null }] }] },
     { schemaVersion: 1, recipes: [{ ...recipe, id: "constructor" }] },
     { schemaVersion: 1, recipes: [{ ...recipe, id: "../outside" }] },
     { schemaVersion: 1, recipes: [{ ...recipe, tags: "Vegetarian" }] },
@@ -181,4 +181,24 @@ test("API catalogue content normalizes while revision stays separate transport m
   assert.deepEqual(model.normalizeCatalogue(response), catalogue);
   assert.equal(response.revision, 8);
   assert.equal(model.normalizeRecipe({ ...recipe, updatedAt: "2026-12-06T12:00:00.000Z" }).updatedAt, "2026-12-06T12:00:00.000Z");
+});
+
+test("servings, durations and tag aliases preserve the meaning of legacy fields", () => {
+  assert.equal(model.servingLabel("Serves 2-3 people"), "2–3");
+  assert.equal(model.servingLabel("3 people"), "3");
+  assert.equal(model.servingLabel("2 adults plus children"), "2 adults plus children");
+  assert.equal(model.timeMinutes("1 hour 15 minutes"), 75);
+  assert.equal(model.timeMinutes("1.5 hrs"), 90);
+  assert.equal(model.timeMinutes("35–45 minutes"), null);
+  assert.equal(model.tagName(" Veggie "), "Vegetarian");
+  assert.equal(model.tagName("Vegan"), "Vegan");
+  const recipes = [
+    { id: "a", title: "A", servings: "12", totalTime: "1h" },
+    { id: "b", title: "B", servings: "2 to 3", totalTime: "9 minutes" },
+    { id: "c", title: "C" }
+  ];
+  for (const key of ["time", "serves"]) {
+    assert.deepEqual(model.sortRecipes(recipes, key + "-asc").map(r => r.id), ["b", "a", "c"]);
+    assert.deepEqual(model.sortRecipes(recipes, key + "-desc").map(r => r.id), ["a", "b", "c"]);
+  }
 });

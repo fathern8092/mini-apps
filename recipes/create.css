@@ -9,20 +9,40 @@
 .create-review-help { color: var(--muted); font-size: .9375rem; margin: 8px 0 16px }
 #create-warnings ul { padding-left: 20px; margin: 8px 0 0 }
 .create-original { margin: 12px 0; padding: 0 12px; background: var(--surface); border-radius: 6px }
-.create-original summary, .create-photo-options summary, .shopping-warnings summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 600 }
+.create-original summary, .shopping-warnings summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 600 }
 .create-original pre { padding: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
 #create-fields { min-width: 0; margin: 0; padding: 0; border: 0 }
 .create-section { min-width: 0; padding: 16px 0 12px; border-top: 1px solid var(--line) }
 .create-section h3 { font-size: 1.125rem }
 .create-section > .field-help { margin: 4px 0 8px }
 .create-section > .text-button { margin-left: -8px; padding-inline: 8px }
-.create-details-row { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 2fr); gap: 12px }
-.create-details-row .field { margin: 0 }
-.create-photo-options { border-top: 1px solid var(--line) }
-.create-photo-options summary { color: var(--basil) }
-.create-photo-options summary .field-help { margin-left: 8px }
-.create-photo-preview { display: block; max-width: 100%; max-height: 160px; border-radius: 6px; margin: 8px 0; object-fit: contain }
-.create-photo-options p { margin-block: 8px }
+/* Shared create and edit controls. */
+.recipe-sheet .field textarea { resize: none; field-sizing: content; overflow-y: hidden }
+.recipe-measures { display: flex; gap: 16px; flex-wrap: wrap; margin-block: 16px }
+.measure-field { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; border: 0 }
+.measure-field:first-child { flex: 1.4 1 10rem }
+.measure-field legend, .recipe-tag-field label { font-size: .9375rem; font-weight: 600 }
+.measure-field legend { margin-bottom: 4px; padding: 0 }
+.measure-inputs { display: flex; align-items: center; gap: 6px; color: var(--muted) }
+.measure-inputs input { min-width: 0; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--control-line); border-radius: 6px; font: inherit; color: var(--ink); background: var(--paper) }
+.legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
+.legacy-value button { min-height: 44px; border: 0; background: none; color: var(--basil); text-decoration: underline }
+.recipe-tag-field .field { margin: 0 0 6px }
+.tag-chips, .tag-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px }
+.tag-chips button, .tag-picks button { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 24px; background: var(--basil-soft); color: var(--basil); overflow-wrap: anywhere; font-size: .875rem }
+.tag-chips button { font-weight: 620 }
+.tag-picks { margin-top: 6px }
+.tag-picks button { background: var(--surface); color: var(--ink) }
+.photo-tile { padding: 8px 12px; border: 1px dashed var(--control-line); border-radius: var(--radius); background: var(--basil-soft) }
+.photo-tile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+.photo-tile-actions > svg, .tile-preview { width: 32px; height: 32px; margin-right: 4px; color: var(--basil) }
+.tile-preview { border-radius: 6px; object-fit: cover }
+.photo-tile .photo-action { min-height: 44px; padding: 8px 12px; color: var(--basil); border: 0 }
+.photo-status { margin-top: 4px }
+.photo-drop-hint { display: none }
+@media (min-width: 600px) and (pointer: fine) {
+  .photo-drop-hint { display: inline }
+}
 .create-group .field, .create-step .field { margin: 0 0 12px }
 .create-dialog:not([data-layout="blank"]) {
   --card-edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));

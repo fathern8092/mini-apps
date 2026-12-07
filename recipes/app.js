@@ -116,7 +116,16 @@
     const wasUnavailable = !loaded || loadFailed;
     const changed = next.revision !== catalogue.revision;
     const before = recipes();
-    catalogue = next;
+    const tagNames = new Map();
+    catalogue = { ...next, recipes: next.recipes.map(recipe => {
+      const tags = recipe.tags.map(tag => {
+        const name = M.tagName(tag), key = name.toLowerCase();
+        if (!tagNames.has(key)) tagNames.set(key, name);
+        return tagNames.get(key);
+      });
+      const minutes = M.timeMinutes(recipe.totalTime);
+      return { ...recipe, servings: M.servingLabel(recipe.servings), ...(minutes && { totalTime: minutes + " min" }), tags: [...new Set(tags)] };
+    }) };
     sharedRecipes = value.recipes;
     successfulReadGeneration++;
     loaded = true;
@@ -356,7 +365,9 @@
     edit.dataset.onlineEdit = "";
     edit.disabled = !canEdit();
     edit.addEventListener("click", () => openEditor(recipe.id, name));
-    body.append(hint, content);
+    if (count === "0") body.append(el("p", "field-help", name === "ingredients" ? "No ingredients yet." : "No steps yet."));
+    else body.append(hint);
+    body.append(content);
     if (name !== "notes" && tickSet(recipe.id, name).size) {
       const clear = el("button", "text-button clear-ticks", "Clear ticks");
       clear.addEventListener("click", () => { tickSet(recipe.id, name).clear(); renderRecipe(recipe); });
@@ -532,18 +543,36 @@
     return fieldset;
   }
 
+  function updateIngredientEditors() {
+    const groups = $("ingredient-editors");
+    const single = groups.childElementCount === 1;
+    for (const block of groups.children) {
+      const title = block.querySelector(".group-title");
+      title.closest("label").hidden = single && !title.value;
+      block.querySelector("button").hidden = single;
+    }
+  }
+
   function addIngredientEditor(group = { title: "", items: [] }) {
     const block = el("div", "ingredient-editor");
-    const heading = field("Group heading", "text", group.title, "Optional — for example, For the sauce.");
+    const heading = field("Group heading", "text", group.title);
+    heading.input.placeholder = "e.g. For the sauce";
     heading.input.className = "group-title";
-    const items = field("Ingredients", "textarea", group.items.join("\n"), "One ingredient per line, including its quantity.");
+    const items = field("Ingredients", "textarea", group.items.join("\n"), "One ingredient per line, with its quantity.");
     items.input.className = "group-items";
     items.input.rows = Math.min(10, Math.max(3, group.items.length));
     const remove = el("button", "remove-item", "Remove group");
     remove.type = "button";
-    remove.addEventListener("click", () => { block.remove(); editorContext.dirty = true; });
+    remove.addEventListener("click", () => {
+      const next = block.nextElementSibling || block.previousElementSibling;
+      block.remove();
+      updateIngredientEditors();
+      editorContext.dirty = true;
+      next?.querySelector("textarea").focus();
+    });
     block.append(heading.label, items.label, remove);
     $("ingredient-editors").append(block);
+    updateIngredientEditors();
   }
 
   function numberStepEditors() {
@@ -551,7 +580,7 @@
       const name = "Step " + (index + 1);
       block.querySelector(".step-label").textContent = name;
       block.querySelector("textarea").setAttribute("aria-label", name);
-      block.querySelector("textarea").setAttribute("aria-label", "Step " + (index + 1));
+      block.querySelector("button").hidden = $("step-editors").childElementCount === 1;
       block.querySelector("button").setAttribute("aria-label", "Remove step " + (index + 1));
     });
   }
@@ -561,7 +590,13 @@
     const heading = el("div", "editor-row-heading");
     const remove = el("button", "remove-item", "Remove");
     remove.type = "button";
-    remove.addEventListener("click", () => { block.remove(); numberStepEditors(); editorContext.dirty = true; });
+    remove.addEventListener("click", () => {
+      const next = block.nextElementSibling || block.previousElementSibling;
+      block.remove();
+      numberStepEditors();
+      editorContext.dirty = true;
+      next?.querySelector("textarea").focus();
+    });
     heading.append(el("span", "step-label"), remove);
     const value = field("", "textarea", text);
     value.input.rows = 3;
@@ -572,45 +607,23 @@
 
   function detailsFields(recipe) {
     const fields = $("editor-fields");
-    const title = field("Recipe name", "text", recipe.title);
+    const title = field("Recipe name *", "text", recipe.title);
     title.input.id = "edit-title";
     title.input.required = true;
-    const servings = field("Serves", "text", recipe.servings, "Keep ranges as written, such as 2–3.");
-    servings.input.id = "edit-servings";
-    const totalTime = field("Total time", "text", recipe.totalTime);
-    totalTime.input.id = "edit-total-time";
-    totalTime.input.maxLength = 100;
-    totalTime.input.placeholder = "e.g. 45 minutes";
-    const tags = field("Tags", "text", recipe.tags.join(", "), "Separate tags with commas.");
-    tags.input.id = "edit-tags";
-    const photoActions = el("div", "photo-actions");
-    const gallery = field("Choose a photo", "file");
-    gallery.input.id = "edit-photo-file";
-    gallery.input.accept = "image/jpeg,image/png,image/webp";
-    const camera = field("Take a photo", "file");
-    camera.input.id = "edit-photo-camera";
-    camera.input.accept = "image/*";
-    camera.input.setAttribute("capture", "environment");
-    for (const action of [gallery, camera]) {
-      action.label.className = "secondary-button photo-action";
-      action.input.addEventListener("change", uploadPhoto);
-      photoActions.append(action.label);
-    }
-    const photoHelp = el("p", "field-help", "A smaller copy is saved online with the recipe.");
-    const remove = el("button", "text-button", "Remove photo");
-    remove.type = "button";
-    remove.addEventListener("click", () => {
+    const metadata = el("div"), tile = el("div");
+    editorContext.readMetadata = RecipeFields.metadata(metadata, "edit", recipe, () => catalogue.recipes);
+    const showTile = RecipeFields.photoTile(tile, "edit", uploadPhoto, () => {
       editorContext.photo = null;
       editorContext.photoGeneration++;
       editorContext.photoBusy = false;
       updateEditorAvailability();
       editorContext.dirty = true;
+      showTile(null);
       message("photo-feedback", "Photo removed. Save changes to keep this change.");
     });
-    const feedback = el("p", "field-help");
-    feedback.id = "photo-feedback";
-    feedback.textContent = recipe.photo ? "This recipe has a photo." : "No photo added yet.";
-    fields.append(title.label, servings.label, totalTime.label, tags.label, cardColorField(recipe.cardColor), photoActions, photoHelp, feedback, remove);
+    editorContext.showTile = showTile;
+    showTile(recipe.photo);
+    fields.append(title.label, tile, metadata, cardColorField(recipe.cardColor));
   }
 
   async function preparePhoto(file) {
@@ -636,21 +649,19 @@
     } finally { if (bitmap) bitmap.close(); }
   }
 
-  async function uploadPhoto(event) {
-    const input = event.currentTarget;
-    const file = input.files[0];
+  async function uploadPhoto(file) {
     if (!file || !editorContext || editorContext.saving) return;
-    input.value = "";
     const context = editorContext;
     const generation = ++context.photoGeneration;
     context.photoBusy = true;
+    context.dirty = true;
     updateEditorAvailability();
     message("photo-feedback", "Preparing photo…");
     try {
       const photo = await preparePhoto(file);
       if (editorContext !== context || generation !== context.photoGeneration) return;
       context.photo = photo;
-      context.dirty = true;
+      context.showTile(photo);
       message("editor-error", "");
       message("photo-feedback", "Photo ready. Save changes to add it to the shared recipe.");
     } catch (error) {
@@ -677,7 +688,8 @@
       const groups = el("div");
       groups.id = "ingredient-editors";
       $("editor-fields").append(groups);
-      recipe.ingredients.forEach(addIngredientEditor);
+      if (recipe.ingredients.length) recipe.ingredients.forEach(addIngredientEditor);
+      else addIngredientEditor();
       const add = el("button", "secondary-button", "+ Add ingredient group");
       add.type = "button";
       add.addEventListener("click", () => { addIngredientEditor(); editorContext.dirty = true; groups.lastElementChild.querySelector("input").focus(); });
@@ -687,7 +699,8 @@
       const steps = el("div");
       steps.id = "step-editors";
       $("editor-fields").append(steps);
-      recipe.steps.forEach(addStepEditor);
+      if (recipe.steps.length) recipe.steps.forEach(addStepEditor);
+      else addStepEditor();
       const add = el("button", "secondary-button", "+ Add step");
       add.type = "button";
       add.addEventListener("click", () => { addStepEditor(); editorContext.dirty = true; steps.lastElementChild.querySelector("textarea").focus(); });
@@ -696,9 +709,10 @@
     if (name === "notes") {
       const notes = field("Notes", "textarea", recipe.notes, "Add tips, substitutions or things you’d do differently next time.");
       notes.input.id = "edit-notes";
-      notes.input.rows = 9;
+      notes.input.rows = 3;
       $("editor-fields").append(notes.label);
     }
+    RecipeFields.fitTextareas($("editor-fields"));
   }
 
   function openEditor(id, name, focusPhoto = false) {
@@ -716,6 +730,7 @@
     populateEditor(recipe);
     updateEditorAvailability();
     $("editor").showModal();
+    RecipeFields.fitTextareas($("editor"));
     $("editor").querySelector(".sheet-body").scrollTop = 0;
     if (focusPhoto) $("edit-photo-file").focus();
   }
@@ -756,10 +771,8 @@
     if (editorContext.section === "details") {
       return {
         title: $("edit-title").value,
-        servings: $("edit-servings").value,
-        totalTime: $("edit-total-time").value,
+        ...editorContext.readMetadata(),
         cardColor: $("editor-form").elements.cardColor.value,
-        tags: $("edit-tags").value.split(",").map(value => value.trim()).filter(Boolean),
         photo: editorContext.photo ? { ...editorContext.photo } : null
       };
     }
@@ -839,11 +852,12 @@
         method: "PATCH",
         body: JSON.stringify({ base: context.originalSection, value: context.section === "details"
           ? M.forSharedApi({ ...value, createdAt: catalogue.recipes.find(recipe => recipe.id === context.id)?.createdAt })
-          : value })
+          : M.sharedSection(context.section, value) })
       });
       acceptCatalogue(next);
       context.saving = false;
       if (editorContext !== context) return;
+      if (context.section === "details") RecipeFields.rememberTags(context.originalSection.tags, value.tags);
       cookingTicks.delete(context.id + ":" + context.section);
       closeEditor(true);
       render();
@@ -970,9 +984,11 @@
   if (shoppingUI) homeSelection = window.RecipeHomeSelection?.init(shoppingUI, toast);
   createUI = window.RecipeCreateUI?.create({
     preparePhoto,
+    getRecipes: () => catalogue.recipes,
     cardColorField,
     saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),
     onSaved: recipe => {
+      RecipeFields.rememberTags([], recipe.tags);
       $("search").value = "";
       $("home-filter").value = "";
       location.hash = "#recipe/" + encodeURIComponent(recipe.id);

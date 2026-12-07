@@ -18,6 +18,7 @@
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./shopping-ui.js"></script>
   <script defer src="./create-ai.js"></script>
+  <script defer src="./form-fields.js"></script>
   <script defer src="./create-ui.js"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./app.js"></script>
@@ -69,6 +70,10 @@
               <option value="name-desc" data-short="Z–A">Name (Z–A)</option>
               <option value="newest" data-short="Newest">Date added (newest first)</option>
               <option value="oldest" data-short="Oldest">Date added (oldest first)</option>
+              <option value="time-asc" data-short="Quickest">Total time (shortest first)</option>
+              <option value="time-desc" data-short="Longest">Total time (longest first)</option>
+              <option value="serves-asc" data-short="Fewest">Servings (fewest first)</option>
+              <option value="serves-desc" data-short="Most">Servings (most first)</option>
             </select>
           </label>
           <button id="add-recipe" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
@@ -82,6 +87,45 @@
       <article id="recipe-view" hidden></article>
     </main>
   </div>
+  <template id="recipe-metadata-fields">
+    <div class="recipe-measures">
+      <fieldset class="measure-field">
+        <legend>Serves</legend>
+        <div class="measure-inputs">
+          <input data-field="servings" type="number" min="1" step="1" inputmode="numeric" aria-label="Serves" placeholder="2">
+          <span aria-hidden="true">to</span>
+          <input data-field="servings-max" type="number" min="1" step="1" inputmode="numeric" aria-label="Maximum servings for a range" placeholder="Max">
+        </div>
+        <p class="legacy-value" hidden></p>
+      </fieldset>
+      <fieldset class="measure-field">
+        <legend>Total time</legend>
+        <div class="measure-inputs">
+          <input data-field="total-time" type="number" min="1" step="1" inputmode="numeric" aria-label="Total time in minutes" placeholder="45">
+          <span aria-hidden="true">min</span>
+        </div>
+        <p class="legacy-value" hidden></p>
+      </fieldset>
+    </div>
+    <div class="recipe-tag-field">
+      <label class="field"><span>Tags</span><input data-field="tags" type="text" autocomplete="off" enterkeyhint="done" placeholder="Find or add a tag"></label>
+      <div class="tag-chips" role="group" aria-label="Selected tags"></div>
+      <div class="tag-picks" role="group" aria-label="Frequently used tags"></div>
+    </div>
+  </template>
+  <template id="recipe-photo-tile">
+    <div class="photo-tile" role="group" aria-label="Recipe photo">
+      <div class="photo-tile-actions">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+        <img class="tile-preview" alt="" hidden>
+        <label class="secondary-button photo-action">Camera<input data-field="photo-camera" type="file" accept="image/*" capture="environment" aria-label="Take a photo"></label>
+        <label class="secondary-button photo-action">Gallery<input data-field="photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a photo"></label>
+        <span class="field-help photo-drop-hint">or drop a photo here</span>
+        <button class="text-button tile-remove" type="button" hidden>Remove photo</button>
+      </div>
+      <p class="field-help photo-status" role="status" hidden></p>
+    </div>
+  </template>
   <dialog id="editor" class="editor-dialog recipe-sheet" aria-labelledby="editor-title">
     <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button class="icon-button" id="close-editor" type="button" aria-label="Close editor">×</button></div>
     <form id="editor-form" class="sheet-panel">
@@ -197,27 +241,14 @@
         <fieldset id="create-fields">
           <section class="create-section" aria-labelledby="create-details-heading">
             <h3 id="create-details-heading">Recipe details</h3>
-            <label class="field" for="create-title">Recipe name<input id="create-title" type="text" required maxlength="240" autocomplete="off"></label>
-            <div class="create-details-row">
-              <label class="field" for="create-servings">Serves<input id="create-servings" type="text" maxlength="100" placeholder="e.g. 2–3"></label>
-              <label class="field" for="create-total-time">Total time<input id="create-total-time" type="text" maxlength="100" placeholder="e.g. 45 minutes"></label>
-            </div>
-            <label class="field" for="create-tags">Tags<input id="create-tags" type="text" placeholder="e.g. Weeknight, Favourite"><span class="field-help">Separate tags with commas.</span></label>
+            <label class="field" for="create-title">Recipe name *<input id="create-title" type="text" required maxlength="240" autocomplete="off"></label>
+            <div id="create-photo-tile"></div>
+            <div id="create-metadata"></div>
             <div id="create-card-color"></div>
-            <details id="create-photo-options" class="create-photo-options"><summary>Add a photo <span class="field-help">Optional</span></summary>
-              <img id="create-photo-preview" class="create-photo-preview" alt="Recipe photo preview" hidden>
-              <div class="photo-actions">
-                <label class="secondary-button photo-action">Choose a photo<input id="create-photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                <label class="secondary-button photo-action">Take a photo<input id="create-photo-camera" type="file" accept="image/*" capture="environment"></label>
-              </div>
-              <p class="field-help">Photos are resized before saving.</p>
-              <p id="create-photo-status" class="field-help" role="status" hidden></p>
-              <button id="create-photo-remove" class="text-button" type="button" hidden>Remove photo</button>
-            </details>
           </section>
-          <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading">Ingredients</h3><p class="field-help">One ingredient per line, including its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="text-button" type="button">+ Add ingredient group</button></section>
+          <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading">Ingredients</h3><p class="field-help">One ingredient per line, with its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="text-button" type="button">+ Add ingredient group</button></section>
           <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading">Steps</h3><div id="create-steps"></div><button id="create-add-step" class="text-button" type="button">+ Add step</button></section>
-          <section class="create-section create-note-section" aria-labelledby="create-notes-heading"><h3 id="create-notes-heading">Notes</h3><label class="field" for="create-notes"><span class="sr-only">Notes</span><textarea id="create-notes" rows="3" placeholder="Tips, substitutions or family notes (optional)"></textarea></label></section>
+          <section class="create-section create-note-section" aria-labelledby="create-notes-heading"><h3 id="create-notes-heading">Notes</h3><label class="field" for="create-notes"><span class="sr-only">Notes</span><textarea id="create-notes" rows="3" placeholder="Tips, substitutions or family notes"></textarea></label></section>
         </fieldset>
         <p class="save-explanation">Adding a recipe saves it online for everyone with the link. Until then, this draft stays only in this open page.</p>
         <p id="create-save-error" class="form-error" role="alert" tabindex="-1" hidden></p>

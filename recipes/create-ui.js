@@ -28,6 +28,16 @@
     let fieldSequence = 0;
     let sourceMode = false;
     let opener;
+    let readMetadata;
+    const showTile = root.RecipeFields.photoTile($("create-photo-tile"), "create", choosePhoto, () => {
+      photoGeneration++;
+      photo = null;
+      photoBusy = false;
+      say("create-photo-status", "");
+      showTile(null);
+      markEdited();
+      updateAvailability();
+    });
 
     function say(name, text) {
       $(name).textContent = text || "";
@@ -74,6 +84,7 @@
       $("create-dialog-title").textContent = titles[next];
       const panel = $("create-" + next);
       (next === "choice" ? panel : panel.querySelector(".sheet-body")).scrollTop = 0;
+      root.RecipeFields.fitTextareas(panel);
       updateAvailability();
       positionChoices();
       if (dialog.open && focusId) $(focusId).focus();
@@ -136,10 +147,16 @@
 
     function renumber() {
       for (const [index, block] of [...$("create-groups").children].entries()) {
+        const single = $("create-groups").childElementCount === 1;
+        block.querySelector(".create-row-heading").hidden = single;
+        const title = block.querySelector(".create-group-title");
+        title.closest("label").hidden = single && !title.value;
+        block.querySelector(".create-group-items").closest("label").firstElementChild.classList.toggle("sr-only", single);
         block.querySelector(".create-row-label").textContent = "Group " + (index + 1);
         block.querySelector(".remove-item").setAttribute("aria-label", "Remove ingredient group " + (index + 1));
       }
       for (const [index, block] of [...$("create-steps").children].entries()) {
+        block.querySelector(".remove-item").hidden = $("create-steps").childElementCount === 1;
         block.querySelector(".create-row-label").textContent = "Step " + (index + 1);
         block.querySelector(".remove-item").setAttribute("aria-label", "Remove step " + (index + 1));
         block.querySelector("textarea").setAttribute("aria-label", "Step " + (index + 1));
@@ -152,7 +169,7 @@
       const remove = element("button", "remove-item", "Remove");
       remove.type = "button";
       heading.append(element("span", "create-row-label"), remove);
-      const title = field("Group heading (optional)", "text", group.title || "", "create-group-title");
+      const title = field("Group heading", "text", group.title || "", "create-group-title");
       title.input.placeholder = "e.g. For the sauce";
       const items = field("Ingredients", "textarea", group.items.join("\n"), "create-group-items");
       items.input.rows = Math.min(9, Math.max(3, group.items.length + 1));
@@ -163,7 +180,7 @@
         block.remove();
         markEdited();
         renumber();
-        (next?.querySelector("input") || $("create-add-group")).focus();
+        (next?.querySelector("textarea") || $("create-add-group")).focus();
       });
       $("create-groups").append(block);
       renumber();
@@ -191,28 +208,10 @@
       if (focus) value.input.focus();
     }
 
-    function showPhoto() {
-      const src = photo?.src || "";
-      const preview = $("create-photo-preview");
-      let safe = false;
-      try {
-        safe = /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(src) ||
-          (() => { const url = new URL(src); return url.protocol === "https:" && !url.username && !url.password && !/[\u0000-\u001f\u007f]/.test(src); })();
-      } catch { /* Invalid photo sources are never loaded. */ }
-      preview.hidden = !safe;
-      if (safe) {
-        preview.alt = $("create-title").value.trim() || "Recipe photo preview";
-        preview.src = src;
-      } else preview.removeAttribute("src");
-      $("create-photo-remove").hidden = !src;
-    }
-
     function populate(recipe, warnings = []) {
       draftId();
       $("create-title").value = recipe.title;
-      $("create-servings").value = recipe.servings;
-      $("create-total-time").value = recipe.totalTime || "";
-      $("create-tags").value = recipe.tags.join(", ");
+      readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes);
       $("create-card-color").replaceChildren(options.cardColorField(recipe.cardColor));
       $("create-notes").value = recipe.notes;
       $("create-groups").replaceChildren();
@@ -244,9 +243,10 @@
       $("create-form").reset();
       $("create-groups").replaceChildren();
       $("create-steps").replaceChildren();
-      $("create-photo-options").open = false;
+      readMetadata = null;
+      $("create-metadata").replaceChildren();
       for (const name of ["create-ai-status", "create-paste-error", "create-save-error", "create-photo-status"]) say(name, "");
-      showPhoto();
+      showTile(photo);
       setPhase("choice");
     }
 
@@ -306,11 +306,8 @@
       }
     }
 
-    async function choosePhoto(event) {
-      const input = event.currentTarget;
-      const file = input.files[0];
+    async function choosePhoto(file) {
       if (!file || saving) return;
-      input.value = "";
       const requestGeneration = ++photoGeneration;
       photoBusy = true;
       dirty = true;
@@ -322,7 +319,7 @@
         if (requestGeneration !== photoGeneration) return;
         photo = { src: prepared.src, alt: "" };
         markEdited();
-        showPhoto();
+        showTile(photo);
         say("create-photo-status", "Photo ready. It will be saved when you add the recipe.");
       } catch (error) {
         if (requestGeneration !== photoGeneration) return;
@@ -343,10 +340,8 @@
       }));
       const steps = [...$("create-steps").querySelectorAll("textarea")].map(input => input.value.trim()).filter(Boolean);
       return root.RecipeModel.normalizeRecipe({
-        id: draftId(), title: $("create-title").value, servings: $("create-servings").value,
-        totalTime: $("create-total-time").value,
+        id: draftId(), title: $("create-title").value, ...readMetadata(),
         cardColor: $("create-form").elements.cardColor.value,
-        tags: $("create-tags").value.split(",").map(tag => tag.trim()).filter(Boolean),
         ingredients, steps, notes: $("create-notes").value,
         photo: photo ? { src: photo.src, alt: "" } : null
       });
@@ -413,22 +408,6 @@
     $("create-add-step").addEventListener("click", () => { addStep("", true); markEdited(); });
     $("create-form").addEventListener("input", markEdited);
     $("create-form").addEventListener("submit", save);
-    $("create-photo-file").addEventListener("change", choosePhoto);
-    $("create-photo-camera")?.addEventListener("change", choosePhoto);
-    $("create-title").addEventListener("input", showPhoto);
-    $("create-photo-preview").addEventListener("error", () => {
-      $("create-photo-preview").hidden = true;
-      say("create-photo-status", "This photo could not be previewed. Try choosing another photo file.");
-    });
-    $("create-photo-remove").addEventListener("click", () => {
-      photoGeneration++;
-      photo = null;
-      photoBusy = false;
-      say("create-photo-status", "");
-      showPhoto();
-      markEdited();
-      updateAvailability();
-    });
     $("create-close").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     root.addEventListener("resize", positionChoices);

@@ -227,7 +227,7 @@ test("simultaneous submits make one POST and release the guard after completion"
 
 test("invalid recipe data fails before any network call and the save guard recovers", async () => {
   const state = setup();
-  await assert.rejects(state.save(recipe(undefined, { steps: [] })), /at least one step/i);
+  await assert.rejects(state.save(recipe(undefined, { title: "" })), /title cannot be empty/i);
   assert.equal(state.calls.length, 0);
   assert.equal((await state.save(recipe())).id, "new-recipe");
 });

@@ -1,0 +1,225 @@
+/* Recipe controls shared by blank recipes, paste review and the section editors. */
+(function (root) {
+  "use strict";
+
+  const M = root.RecipeModel;
+
+  function mount(host, template, prefix) {
+    host.replaceChildren(document.getElementById(template).content.cloneNode(true));
+    for (const input of host.querySelectorAll("[data-field]")) input.id = prefix + "-" + input.dataset.field;
+  }
+
+  function button(text, onClick) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.textContent = text;
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  function changed(host) {
+    host.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // Preserve older descriptions like "overnight" until the cook replaces or clears them.
+  function legacyValue(input, original) {
+    const hint = input.closest("fieldset").querySelector(".legacy-value");
+    function clear() {
+      original = "";
+      hint.hidden = true;
+    }
+    if (original) {
+      hint.append("Saved as “" + original + "” ", button("Clear", () => { clear(); changed(input); input.focus(); }));
+      hint.hidden = false;
+      input.closest("fieldset").addEventListener("input", clear);
+    }
+    return () => original || "";
+  }
+
+  const TAG_USAGE_KEY = "kins-cookbook.tag-usage.v1";
+  function tagUsage() {
+    try { return new Map(JSON.parse(localStorage.getItem(TAG_USAGE_KEY) || "[]")); }
+    catch { return new Map(); }
+  }
+
+  function rememberTags(previous, saved) {
+    const existing = new Set(previous.map(tag => M.tagName(tag).toLowerCase()));
+    const counts = tagUsage();
+    for (const value of saved) {
+      const key = M.tagName(value).toLowerCase();
+      if (!existing.has(key)) counts.set(key, (counts.get(key) || 0) + 1);
+      existing.add(key);
+    }
+    try { localStorage.setItem(TAG_USAGE_KEY, JSON.stringify([...counts])); }
+    catch { /* Cookbook-wide suggestions also work without device storage. */ }
+  }
+
+  function tagField(host, input, initial, getRecipes) {
+    const ranked = new Map();
+    let choices = [], lastCatalogue;
+    function loadChoices() {
+      const catalogue = getRecipes();
+      if (catalogue === lastCatalogue) return;
+      lastCatalogue = catalogue;
+      ranked.clear();
+      for (const recipe of catalogue) {
+        const seen = new Set();
+        for (const value of recipe.tags) {
+          const name = M.tagName(value), key = name.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const entry = ranked.get(key) || { name, count: 0 };
+          entry.count++;
+          ranked.set(key, entry);
+        }
+      }
+      const usage = tagUsage();
+      choices = [...ranked.values()].sort((a, b) =>
+        (usage.get(b.name.toLowerCase()) || 0) - (usage.get(a.name.toLowerCase()) || 0) ||
+        b.count - a.count || a.name.localeCompare(b.name));
+    }
+    loadChoices();
+    const selected = new Map();
+    const chips = host.querySelector(".tag-chips"), picks = host.querySelector(".tag-picks");
+    function canonical(value) {
+      const name = M.tagName(value);
+      return ranked.get(name.toLowerCase())?.name || name;
+    }
+    function add(value) {
+      const name = canonical(value);
+      if (name) selected.set(name.toLowerCase(), name);
+    }
+    initial.forEach(add);
+
+    function commit(value) {
+      add(value);
+      input.value = "";
+      render();
+      changed(host);
+      input.focus();
+    }
+
+    function suggest() {
+      loadChoices();
+      const query = input.value.trim().toLowerCase();
+      const names = choices.filter(({ name }) => !selected.has(name.toLowerCase()) && name.toLowerCase().includes(query)).slice(0, 5).map(item => item.name);
+      const typed = canonical(input.value);
+      if (typed && !selected.has(typed.toLowerCase()) && !names.includes(typed)) names.push(typed);
+      picks.replaceChildren();
+      picks.hidden = !names.length;
+      picks.setAttribute("aria-label", query ? "Matching tags" : "Frequently used tags");
+      if (!names.length) return;
+      const caption = document.createElement("span");
+      caption.className = "field-help";
+      caption.textContent = query ? "Suggestions" : "Often used";
+      picks.append(caption);
+      for (const name of names) {
+        const pill = button("+ " + name, () => commit(name));
+        pill.setAttribute("aria-label", "Add " + name);
+        picks.append(pill);
+      }
+    }
+    function render() {
+      chips.replaceChildren();
+      chips.hidden = !selected.size;
+      for (const [key, name] of selected) {
+        const chip = button(name + " ×", () => { selected.delete(key); render(); changed(host); input.focus(); });
+        chip.setAttribute("aria-label", "Remove " + name);
+        chips.append(chip);
+      }
+      suggest();
+    }
+    input.addEventListener("focus", suggest);
+    input.addEventListener("input", suggest);
+    input.addEventListener("keydown", event => {
+      if (event.isComposing) return;
+      if (event.key === "Enter" || event.key === ",") { event.preventDefault(); commit(input.value); }
+      if (event.key === "ArrowDown" && !picks.hidden) { event.preventDefault(); picks.querySelector("button")?.focus(); }
+    });
+    render();
+    return () => {
+      const values = new Map(selected);
+      const pending = canonical(input.value);
+      if (pending) values.set(pending.toLowerCase(), pending);
+      return [...values.values()];
+    };
+  }
+
+  function metadata(host, prefix, recipe, getRecipes) {
+    mount(host, "recipe-metadata-fields", prefix);
+    const input = name => host.querySelector('[data-field="' + name + '"]');
+    const low = input("servings"), high = input("servings-max"), time = input("total-time");
+    const range = M.servingRange(recipe.servings), minutes = M.timeMinutes(recipe.totalTime);
+    if (range) {
+      low.value = range.min;
+      if (range.min !== range.max) high.value = range.max;
+    }
+    if (minutes) time.value = minutes;
+    const oldServes = legacyValue(low, !range && recipe.servings);
+    const oldTime = legacyValue(time, !minutes && recipe.totalTime);
+    function validate() {
+      high.min = low.value || "1";
+      high.setCustomValidity(high.value && !low.value ? "Enter the starting number of servings." : "");
+      for (const number of [low, time]) {
+        number.setCustomValidity(number.value && !Number.isSafeInteger(number.valueAsNumber) ? "Enter a whole number." : "");
+      }
+      if (high.value && !Number.isSafeInteger(high.valueAsNumber)) high.setCustomValidity("Enter a whole number.");
+    }
+    host.querySelector(".recipe-measures").addEventListener("input", validate);
+    validate();
+    const tags = tagField(host, input("tags"), recipe.tags, getRecipes);
+    return () => ({
+      servings: low.value ? M.servingLabel(high.value ? low.valueAsNumber + "–" + high.valueAsNumber : String(low.valueAsNumber)) : oldServes(),
+      totalTime: time.value ? time.valueAsNumber + " min" : oldTime(),
+      tags: tags()
+    });
+  }
+
+  function photoTile(host, prefix, select, remove) {
+    mount(host, "recipe-photo-tile", prefix);
+    const tile = host.firstElementChild, preview = tile.querySelector("img"), clear = tile.querySelector("button");
+    const status = tile.querySelector(".photo-status");
+    status.id = prefix === "edit" ? "photo-feedback" : "create-photo-status";
+    clear.addEventListener("click", remove);
+    for (const input of tile.querySelectorAll("input")) {
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        input.value = "";
+        if (file) select(file);
+      });
+    }
+    tile.addEventListener("dragover", event => { event.preventDefault(); });
+    tile.addEventListener("drop", event => {
+      event.preventDefault();
+      const file = event.dataTransfer.files[0];
+      if (file && !tile.querySelector("input").matches(":disabled")) select(file);
+    });
+    preview.addEventListener("error", () => { preview.hidden = true; tile.querySelector("svg").removeAttribute("hidden"); });
+    return photo => {
+      preview.hidden = !photo;
+      clear.hidden = !photo;
+      tile.querySelector("svg").toggleAttribute("hidden", !!photo);
+      if (photo) preview.src = photo.src;
+      else preview.removeAttribute("src");
+    };
+  }
+
+  function fitTextarea(area) {
+    if (!area.clientWidth) return;
+    area.style.height = "auto";
+    area.style.height = Math.ceil(area.scrollHeight + area.offsetHeight - area.clientHeight) + "px";
+  }
+
+  // field-sizing handles typing and width changes natively where available.
+  function fitTextareas(host) {
+    if (!CSS.supports("field-sizing", "content")) host.querySelectorAll("textarea").forEach(fitTextarea);
+  }
+  if (!CSS.supports("field-sizing", "content")) {
+    document.addEventListener("input", event => {
+      if (event.target.matches(".recipe-sheet textarea")) fitTextarea(event.target);
+    });
+    root.addEventListener("resize", () => document.querySelectorAll(".recipe-sheet[open]").forEach(fitTextareas));
+  }
+
+  root.RecipeFields = { metadata, photoTile, fitTextareas, rememberTags };
+})(globalThis);
