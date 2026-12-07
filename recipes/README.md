@@ -132,6 +132,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
 - Give each recipe a unique, stable, lowercase, hyphenated `id`.
 - `createdAt` records when a recipe was added. The app sets it on the first save or import and preserves it on edits and replacements. Older exports may omit it.
 - `totalTime` is optional. Use the stated start-to-finish duration, including a range when supplied. The cookbook displays it alongside servings.
+- `cardColor` is optional. Choose Tomato (`tomato`), Basil (`basil`), Honey (`honey`), or Plum (`plum`) under **Card colour** when creating a recipe or editing its details. The opened recipe uses a pale tint. **None** restores the default and omits the field.
 - Preserve quantities, ranges, units, oven settings and serving information as text. Do not infer scaling rules or invent preparation time, cooking time, total time, nutrition or missing quantities.
 - Preserve ingredient groups in order. Each group has a `title` and an `items` array of strings. Use an empty group title when the recipe has no ingredient headings.
 - Store method steps as separate strings in their intended order. Do not include step numbers in the strings; the app supplies them.
@@ -199,7 +200,7 @@ All paths below use `https://family-table-recipes-dan.kindheartedscone1.chatgpt.
 
 For `details`, `base` and `value` contain `{title, servings, tags, photo}`. For other sections they contain the corresponding recipe field: an ingredient-group array, a step-string array, or the notes string. `RecipeModel.getSection()` creates the normalized section snapshot.
 
-App exports and recovery files use optional `totalTime` and `createdAt` fields. For direct API writes, set `createdAt` on a new recipe and retain the existing value when editing details or replacing a recipe. Pass the portable recipe or replacement details with these fields through `RecipeModel.forSharedApi()`. It encodes them as reserved tags for the published v1 service. Read responses with `RecipeModel.normalizeCatalogue(response, { shared: true })` and retain the original API section for the patch base.
+App exports and recovery files use optional `totalTime`, `createdAt` and `cardColor` fields. For direct API writes, set `createdAt` on a new recipe and retain the existing value when editing details or replacing a recipe. Pass the portable recipe or replacement details with these fields through `RecipeModel.forSharedApi()`. It encodes them as reserved tags for the published v1 service. Read responses with `RecipeModel.normalizeCatalogue(response, { shared: true })` and retain the original API section for the patch base.
 
 A stale write returns HTTP `409` with `{"error":"...","code":"CONFLICT","catalogue":{...}}`. Validate and review `catalogue`; do not report the rejected change as saved. On other network or validation failures, keep the draft and report the error without creating a local saved version.
 

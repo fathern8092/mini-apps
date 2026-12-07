@@ -8,37 +8,40 @@
   const MAX_RECIPE_BYTES = 1500000;
   const TIME_TAG = "⏱ Total time: ";
   const ADDED_TAG = "📅 Added: ";
+  const COLOR_TAG = "🎨 Card colour: ";
+  const CARD_COLORS = Object.freeze({ tomato: "Tomato", basil: "Basil", honey: "Honey", plum: "Plum" });
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
-  const isReservedTag = tag => tag.startsWith(TIME_TAG) || tag.startsWith(ADDED_TAG) || tag.startsWith(LITERAL_TAG);
+  const isReservedTag = tag => [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
 
   // The shared v1 API only stores title, servings, tags and photo in details.
   // Encode optional metadata at the boundary. Exports keep separate fields.
-  function forSharedApi({ totalTime, createdAt, tags, ...fields }) {
+  function forSharedApi({ totalTime, createdAt, cardColor, tags, ...fields }) {
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
-    if (createdAt) {
-      const stamp = ADDED_TAG + createdAt;
-      if (stored.length === 1000) {
-        // The date is automatic. Keep every existing tag even at the v1 limit.
-        const index = stored.findIndex(tag => stamp.length + TAG_SEPARATOR.length + tag.length <= 100000);
-        if (index < 0) throw new Error("This recipe is too large to save.");
-        stored[index] = stamp + TAG_SEPARATOR + stored[index];
-      } else stored.push(stamp);
-    }
+    if (cardColor) addMetadataTag(stored, COLOR_TAG + cardColor);
+    if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
     return { ...fields, tags: stored };
   }
 
-  function takeAddedDate(tags) {
+  // Pack metadata with an existing tag only when the v1 list is already full.
+  function addMetadataTag(tags, stamp) {
+    if (tags.length < 1000) { tags.push(stamp); return; }
+    const index = tags.findIndex(tag => stamp.length + TAG_SEPARATOR.length + tag.length <= 100000);
+    if (index < 0) throw new Error("This recipe is too large to save.");
+    tags[index] = stamp + TAG_SEPARATOR + tags[index];
+  }
+
+  function takeMetadataTag(tags, prefix, valid) {
     for (const [index, tag] of tags.entries()) {
-      if (!tag.startsWith(ADDED_TAG)) continue;
-      const payload = tag.slice(ADDED_TAG.length);
-      const [date] = payload.split(TAG_SEPARATOR, 1);
-      if (!validTimestamp(date)) continue;
-      if (payload === date) tags.splice(index, 1);
-      else tags[index] = payload.slice(date.length + TAG_SEPARATOR.length);
-      return date;
+      if (!tag.startsWith(prefix)) continue;
+      const payload = tag.slice(prefix.length);
+      const [value] = payload.split(TAG_SEPARATOR, 1);
+      if (!valid(value)) continue;
+      if (payload === value) tags.splice(index, 1);
+      else tags[index] = payload.slice(value.length + TAG_SEPARATOR.length);
+      return value;
     }
     return "";
   }
@@ -46,7 +49,8 @@
   function fromSharedApi(value) {
     record(value, "Recipe");
     const tags = list(value.tags, "Tags", true);
-    const createdAt = takeAddedDate(tags);
+    const createdAt = takeMetadataTag(tags, ADDED_TAG, validTimestamp);
+    const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, value));
     // Earlier clients can append more tags after the duration.
     const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
@@ -54,6 +58,7 @@
       ...value,
       ...(totalTime && { totalTime }),
       ...(createdAt && { createdAt }),
+      ...(cardColor && { cardColor }),
       tags: tags.map(tag => tag.startsWith(LITERAL_TAG) && isReservedTag(tag.slice(LITERAL_TAG.length)) ? tag.slice(LITERAL_TAG.length) : tag)
     };
   }
@@ -137,11 +142,14 @@
     if (section === "details") {
       record(value, "Recipe details");
       const totalTime = text(value.totalTime, "Total time", "");
+      const cardColor = text(value.cardColor, "Card colour", "");
+      if (cardColor && !Object.hasOwn(CARD_COLORS, cardColor)) throw new Error("Choose a card colour from the palette.");
       if (totalTime.length > 100 || /[\r\n]/.test(totalTime)) throw new Error("Enter total time on one line, using up to 100 characters.");
       return {
         title: nonempty(value.title, "Recipe title"),
         servings: text(value.servings, "Servings", ""),
         ...(totalTime && { totalTime }),
+        ...(cardColor && { cardColor }),
         tags: [...new Set(list(value.tags, "Tags", true))],
         photo: photo(value.photo)
       };
@@ -240,7 +248,7 @@
     });
   }
 
-  const api = { normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi };
+  const api = { CARD_COLORS, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

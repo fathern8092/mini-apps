@@ -60,6 +60,7 @@ test("captures real photo bytes with checksums, then restores self-contained app
   f.state.source.recipes[0].photo = { src: source, alt: "Flatbreads ready to serve" };
   f.state.source.recipes[0].tags.push("⏱ Total time: 35–45 minutes");
   f.state.source.recipes[0].tags.push("📅 Added: 2026-11-01T15:30:00.000Z");
+  f.state.source.recipes[0].tags.push("🎨 Card colour: plum");
   f.state.photos.set(source, PNG);
   const manifest = await snapshot({ outputDir: f.output, fetchImpl: f.fetchImpl, now: "2026-12-06T01:02:03.000Z", toolCommit: "a".repeat(40) });
   assert.equal(manifest.capturedAt, "2026-12-06T01:02:03.000Z");
@@ -67,6 +68,7 @@ test("captures real photo bytes with checksums, then restores self-contained app
   assert.equal(manifest.photos[0].sha256, hash(PNG));
   const portable = JSON.parse(await fs.readFile(path.join(f.output, "cookbook.json")));
   assert.equal(portable.recipes[0].totalTime, "35–45 minutes");
+  assert.equal(portable.recipes[0].cardColor, "plum");
   assert.equal(portable.recipes[0].createdAt, "2026-11-01T15:30:00.000Z");
   assert.deepEqual(portable.recipes[0].tags, ["Vegetarian"]);
   assert.equal(portable.recipes[0].photo.src, "photos/" + hash(PNG) + ".png");
@@ -77,6 +79,7 @@ test("captures real photo bytes with checksums, then restores self-contained app
   assert.deepEqual(restored.files, ["import-001.json"]);
   const imported = JSON.parse(await fs.readFile(path.join(destination, restored.files[0])));
   assert.equal(imported.recipes[0].totalTime, portable.recipes[0].totalTime);
+  assert.equal(imported.recipes[0].cardColor, "plum");
   assert.equal(imported.recipes[0].createdAt, portable.recipes[0].createdAt);
   assert.deepEqual(Buffer.from(imported.recipes[0].photo.src.split(",")[1], "base64"), PNG);
   assert.equal(imported.recipes[0].photo.alt, "Flatbreads ready to serve");

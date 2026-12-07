@@ -410,6 +410,8 @@
   function renderRecipe(recipe) {
     const view = $("recipe-view");
     view.replaceChildren();
+    if (recipe?.cardColor) view.dataset.cardColor = recipe.cardColor;
+    else delete view.dataset.cardColor;
     if (!recipe) {
       view.append(el("h1", "recipe-title", loaded ? "Recipe not found" : loadFailed ? "Recipe unavailable" : "Loading recipe…"), el("p", "intro", loaded ? "This recipe isn’t in your cookbook. Head back to the collection." : loadFailed ? "Connect to the internet to load the shared cookbook." : "We’re opening your cookbook."));
       return;
@@ -478,6 +480,26 @@
     label.append(input);
     if (help) label.append(el("small", "field-help", help));
     return { label, input };
+  }
+
+  function cardColorField(selected = "") {
+    const fieldset = el("fieldset", "card-color-field");
+    const options = el("div", "card-color-options");
+    for (const [value, name] of Object.entries({ "": "None", ...M.CARD_COLORS })) {
+      const label = el("label", "card-color-option");
+      const radio = el("input", "sr-only");
+      radio.type = "radio";
+      radio.name = "cardColor";
+      radio.value = value;
+      radio.checked = value === selected;
+      const swatch = el("span", "card-color-swatch");
+      swatch.dataset.cardColor = value;
+      swatch.setAttribute("aria-hidden", "true");
+      label.append(radio, swatch, name);
+      options.append(label);
+    }
+    fieldset.append(el("legend", "", "Card colour"), options);
+    return fieldset;
   }
 
   function addIngredientEditor(group = { title: "", items: [] }) {
@@ -558,7 +580,7 @@
     const feedback = el("p", "field-help");
     feedback.id = "photo-feedback";
     feedback.textContent = recipe.photo ? "This recipe has a photo." : "No photo added yet.";
-    fields.append(title.label, servings.label, totalTime.label, tags.label, photoActions, photoHelp, feedback, remove);
+    fields.append(title.label, servings.label, totalTime.label, tags.label, cardColorField(recipe.cardColor), photoActions, photoHelp, feedback, remove);
   }
 
   async function preparePhoto(file) {
@@ -677,7 +699,7 @@
     if (name === "notes") return value || "No notes.";
     if (name === "steps") return value.map((text, index) => (index + 1) + ". " + text).join("\n\n");
     if (name === "ingredients") return value.map(group => [group.title, ...group.items.map(text => "• " + text)].filter(Boolean).join("\n")).join("\n\n");
-    return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
+    return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), "Card colour: " + (M.CARD_COLORS[value.cardColor] || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
   }
 
   function showConflict(context, latest) {
@@ -706,6 +728,7 @@
         title: $("edit-title").value,
         servings: $("edit-servings").value,
         totalTime: $("edit-total-time").value,
+        cardColor: $("editor-form").elements.cardColor.value,
         tags: $("edit-tags").value.split(",").map(value => value.trim()).filter(Boolean),
         photo: editorContext.photo ? { ...editorContext.photo } : null
       };
@@ -916,6 +939,7 @@
   if (shoppingUI) homeSelection = window.RecipeHomeSelection?.init(shoppingUI, toast);
   createUI = window.RecipeCreateUI?.create({
     preparePhoto,
+    cardColorField,
     saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),
     onSaved: recipe => {
       $("search").value = "";

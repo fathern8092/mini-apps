@@ -201,6 +201,7 @@
       $("create-servings").value = recipe.servings;
       $("create-total-time").value = recipe.totalTime || "";
       $("create-tags").value = recipe.tags.join(", ");
+      $("create-card-color").replaceChildren(options.cardColorField(recipe.cardColor));
       $("create-notes").value = recipe.notes;
       $("create-groups").replaceChildren();
       $("create-steps").replaceChildren();
@@ -330,6 +331,7 @@
       return root.RecipeModel.normalizeRecipe({
         id: draftId(), title: $("create-title").value, servings: $("create-servings").value,
         totalTime: $("create-total-time").value,
+        cardColor: $("create-form").elements.cardColor.value,
         tags: $("create-tags").value.split(",").map(tag => tag.trim()).filter(Boolean),
         ingredients, steps, notes: $("create-notes").value,
         photo: photo ? { src: photo.src, alt: "" } : null

@@ -138,6 +138,12 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .back-link { justify-content: flex-start; margin: 12px 0 8px -8px; padding-inline: 8px }
 .back-link svg { width: 16px }
 #recipe-view { padding-bottom: 8px }
+[data-card-color="tomato"] { --card-tint: #fbede8 }
+[data-card-color="basil"] { --card-tint: var(--basil-soft) }
+[data-card-color="honey"] { --card-tint: var(--honey-soft) }
+[data-card-color="plum"] { --card-tint: #f2ebf1 }
+#recipe-view[data-card-color] { padding: clamp(16px, 3vw, 24px); background: var(--card-tint); border-radius: var(--radius) }
+#recipe-view[data-card-color] .notes-copy { background: transparent; padding-inline: 8px }
 .recipe-overview { display: grid; gap: 16px; margin-bottom: 24px }
 .recipe-details, .recipe-heading { min-width: 0 }
 .recipe-heading { display: flex; align-items: flex-start; gap: 8px }
@@ -161,7 +167,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .ingredient-group h3 { padding: 8px 0; font-size: 1rem; color: var(--basil); letter-spacing: -.01em }
 .ingredient-list, .steps-list { margin: 0; padding: 0; list-style: none }
 .ingredient-list li + li, .steps-list li + li { border-top: 1px solid var(--line) }
-.ingredient-line, .step-line { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; background: var(--paper); cursor: pointer }
+.ingredient-line, .step-line { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; background: var(--card-tint, var(--paper)); cursor: pointer }
 .ingredient-line span, .step-copy { min-width: 0; overflow-wrap: anywhere }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--basil) }
 .ingredient-line:has(:checked), .step-line:has(:checked) { background: var(--basil-soft) }
@@ -194,6 +200,14 @@ body:has(dialog[open]) { overflow: hidden }
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
 .field textarea { min-height: 84px; resize: vertical; line-height: 1.55 }
+.card-color-field { min-width: 0; margin: 16px 0; padding: 0; border: 0 }
+.card-color-field legend { padding: 0; font-size: .9375rem; font-weight: 600 }
+.card-color-options { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px }
+.card-color-option { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 44px; min-height: 52px; color: var(--ink); font-size: .8125rem; cursor: pointer }
+.card-color-swatch { display: grid; place-items: center; width: 36px; height: 24px; border: 1px solid var(--control-line); border-radius: 5px; background: var(--card-tint, var(--paper)) }
+.card-color-option input:checked + .card-color-swatch { border-color: var(--ink) }
+.card-color-option input:checked + .card-color-swatch::after { content: "✓"; font-weight: 700 }
+.card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--basil); outline-offset: 2px }
 .ingredient-editor + .ingredient-editor, .step-editor + .step-editor, .create-group + .create-group, .create-step + .create-step { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
 .editor-row-heading, .create-row-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; font-weight: 650 }
 .step-editor .field, .create-step .field { margin-top: 0 }

@@ -54,7 +54,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "sortRecipes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "sortRecipes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
@@ -101,6 +101,24 @@ test("optional total time survives shared storage and portable imports independe
   for (const totalTime of [3, "x".repeat(101), "40\nminutes"]) {
     assert.throws(() => model.normalizeRecipe({ ...recipe, totalTime }), /Total time|total time/);
   }
+});
+
+test("card colours are optional and round-trip with dates, durations and literal tags", () => {
+  const read = value => model.normalizeCatalogue({ schemaVersion: 1, recipes: [value] }, { shared: true }).recipes[0];
+  const tags = ["Lunch", "🎨 Card colour: honey", "⏱ Tag: 🎨 Card colour: plum"];
+  for (const cardColor of Object.keys(model.CARD_COLORS)) {
+    const colored = model.normalizeRecipe({ ...recipe, tags, cardColor, createdAt: "2026-12-06", totalTime: "25 min" });
+    assert.equal(model.getSection(colored, "details").cardColor, cardColor);
+    assert.deepEqual(read(model.forSharedApi(colored)), colored);
+    assert.deepEqual(model.normalizeRecipe(JSON.parse(JSON.stringify(colored))), colored);
+  }
+  const full = { ...recipe, cardColor: "plum", createdAt: "2026-12-06", tags: Array.from({ length: 1000 }, (_, i) => "Family · " + i) };
+  assert.deepEqual(read(model.forSharedApi(full)), full);
+  const cleared = model.normalizeRecipe({ ...full, cardColor: "" });
+  assert.equal(Object.hasOwn(cleared, "cardColor"), false);
+  assert.deepEqual(read(model.forSharedApi(cleared)), cleared);
+  assert.deepEqual(read(recipe), recipe);
+  assert.throws(() => model.normalizeRecipe({ ...recipe, cardColor: "constructor" }), /Card colour|card colour/);
 });
 
 test("section values are independent snapshots, including intentionally empty notes", () => {
