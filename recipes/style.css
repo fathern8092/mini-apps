@@ -29,8 +29,8 @@
   --menu-surface: #fbf9fe;
   --menu-selected: #e1ddf5;
   --menu-ink: #494650;
-  --fab-height: max(56px, 3.5rem);
-  --fab-bottom: calc(16px + env(safe-area-inset-bottom));
+  --fab-height: max(72px, 4.5rem);
+  --fab-bottom: calc(32px + env(safe-area-inset-bottom));
   --fab-clearance: calc(var(--fab-bottom) + var(--fab-height) + 12px);
   --page-fill: var(--card-tint, var(--canvas));
   --gesture-area-height: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -419,9 +419,10 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
   position: fixed; z-index: 2; bottom: var(--fab-bottom);
   right: max(calc(16px + env(safe-area-inset-right)), calc((100% - var(--page-width)) / 2 + var(--gutter)));
   width: var(--fab-height); height: var(--fab-height); padding: 0;
-  border: 0; border-radius: 16px; box-shadow: 0 2px 5px rgb(37 39 35 / 18%);
+  border: 0; border-radius: 18px;
+  box-shadow: 0 5px 10px rgb(37 39 35 / 20%), 0 2px 4px rgb(37 39 35 / 12%);
 }
-#add-recipe svg { width: 26px; height: 26px; stroke-width: 2 }
+#add-recipe svg { width: 34px; height: 34px; stroke-width: 2.25 }
 .app-shell:has(#home-view:not([hidden])) { padding-bottom: var(--fab-clearance) }
 .app-shell:has(#home-view:not([hidden])) ~ .toast { bottom: var(--fab-clearance) }
 #recipe-list .recipe-card { scroll-margin-bottom: var(--fab-clearance) }
