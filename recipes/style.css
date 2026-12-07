@@ -89,8 +89,9 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .icon-button { flex: none; width: 44px; padding: 0; font-size: 1.625rem; font-weight: 400 }
 .icon-button:hover, .text-button:hover, .back-link:hover { background: var(--surface) }
 #open-menu { align-self: flex-start; margin-top: 6px; border-radius: 50% }
-#recipe-options { margin-left: auto; margin-right: -8px; border-radius: 50% }
-.app-header:has(#recipe-options:not([hidden])) { border-color: transparent }
+#recipe-tools { display: flex; gap: 4px; margin-inline: auto -8px }
+#recipe-tools .icon-button { border-radius: 50% }
+.app-header:has(#recipe-tools:not([hidden])) { border-color: transparent }
 .text-button { color: var(--control-ink) }
 .back-link, .sheet-back, #create-manual { color: var(--nav-ink); font-weight: 600; text-decoration: none }
 .primary-button { background: var(--tomato); color: #fff }
@@ -258,6 +259,13 @@ dialog {
   background: var(--paper); color: var(--ink); overflow: auto; overscroll-behavior: contain; scroll-padding-block: 12px 88px;
 }
 dialog::backdrop { background: rgb(32 34 31 / 42%) }
+#recipe-info { width: min(22rem, calc(100% - 32px)); border-radius: 16px }
+#recipe-info dl {
+  display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; margin: 0;
+  padding-block: 16px 4px; border-top: 1px solid var(--line);
+}
+#recipe-info dt { color: var(--muted) }
+#recipe-info dd { margin: 0; text-align: end; font-weight: 600 }
 .toolbar-sheet {
   position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 36rem); max-width: none;
   max-height: min(82dvh, calc(100dvh - env(safe-area-inset-top) - 12px)); padding: 0;

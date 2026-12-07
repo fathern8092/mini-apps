@@ -638,6 +638,16 @@
     themeColor.content = getComputedStyle(sheet || document.documentElement).backgroundColor;
   }
 
+  function recipeDate(value) {
+    if (!value) return document.createTextNode("Not recorded");
+    const options = { dateStyle: "long" };
+    // A date-only value is a calendar day. A timestamp belongs to the viewer's local day.
+    if (value.length === 10) options.timeZone = "UTC";
+    const time = el("time", "", new Date(value).toLocaleDateString(undefined, options));
+    time.dateTime = value;
+    return time;
+  }
+
   function render() {
     const id = activeId();
     const recipe = id ? currentRecipe() : undefined;
@@ -646,8 +656,11 @@
     $("back-home").hidden = !id;
     $("library-tools").hidden = !!id;
     $("open-menu").hidden = !!id;
-    $("recipe-options").hidden = !recipe;
-    if (!recipe && $("recipe-actions").open) $("recipe-actions").close();
+    $("recipe-tools").hidden = !recipe;
+    if (recipe) {
+      $("recipe-added").replaceChildren(recipeDate(recipe.createdAt));
+      $("recipe-edited").replaceChildren(recipeDate(recipe.updatedAt));
+    } else if ($("recipe-info").open) $("recipe-info").close();
     if (id) $("menu-home").removeAttribute("aria-current");
     else $("menu-home").setAttribute("aria-current", "page");
     $("home-view").hidden = !!id;
@@ -973,18 +986,16 @@
     createUI?.open(activeId() ? $("open-menu") : $("add-recipe"));
   });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
-  const recipeActions = $("recipe-actions");
-  $("recipe-options").addEventListener("click", () => {
-    $("share-recipe").textContent = navigator.share ? "Share recipe" : "Copy recipe link";
-    recipeActions.showModal();
-  });
-  recipeActions.querySelector("header button").addEventListener("click", () => recipeActions.close());
+  $("show-recipe-info").addEventListener("click", () => $("recipe-info").showModal());
+  if (!navigator.share) {
+    $("share-recipe").title = "Copy recipe link";
+    $("share-recipe").setAttribute("aria-label", "Copy recipe link");
+  }
   $("share-recipe").addEventListener("click", async () => {
     const recipe = currentRecipe();
     if (!recipe) return;
     const url = new URL(location.href);
     url.search = "";
-    recipeActions.close();
     try {
       if (navigator.share) await navigator.share({ title: recipe.title, url: url.href });
       else {
