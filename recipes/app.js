@@ -8,6 +8,7 @@
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
   const SORT_KEY = "kins-cookbook.home-sort.v1";
   const MAX_PHOTO_LENGTH = 1000000;
+  const VEGETABLE_ICONS = ["carrot", "sprig", "radish", "tomato", "mushroom", "pepper"];
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
   let catalogue = { schemaVersion: 1, revision: -1, recipes: [] };
   let sharedRecipes = [];
@@ -40,7 +41,12 @@
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
       tag: '<path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="7.5" r="1"/>',
-      sprig: '<path d="M12 22V10M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 11c0-6 3-9 9-9 0 6-3 9-9 9"/>'
+      sprig: '<path d="M12 22V10M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 11c0-6 3-9 9-9 0 6-3 9-9 9"/>',
+      carrot: '<path d="M3 21c1-4.5 4.3-12.2 7.4-13.8 2.3-1.2 5 .1 6 2.4 1 2.4-.1 4.2-2.3 5.8C10.7 17.9 6.5 20 3 21ZM15.7 8.3l4.6-4.6m-4.5 4.5.3-5.4m.3 6.1 5.2-.6M8.5 9.4l2.1 1.8m.6 5.8-1.8-1.6"/>',
+      radish: '<path d="M12 9c-4.5-1.4-7.9.8-7.6 4.5.3 3.6 3.8 6.2 7.8 6.5 3.8-1.2 6.3-4.1 6.2-7.2-.1-3.1-2.9-4.7-6.4-3.8Zm.2 11c.1 1.1.8 1.8 2.1 2M12 9C8.6 8.3 7.3 5.9 7.4 3.4c3.1.3 4.7 2.4 4.6 5.6Zm0 0c.1-3.8 2.4-6.4 5.7-6.7-.1 3.2-1.9 5.7-5.7 6.7ZM7.3 12.5c.2 1.4.8 2.3 2 3"/>',
+      tomato: '<path d="M12 7.3C6.6 4.6 2.6 7.9 3 13.2c.4 5 4.3 8 9 8s8.6-3 9-8c.4-5.3-3.6-8.6-9-5.9ZM12 7.3c-.3-2 .3-3.6 1.9-4.8M7.8 9l4.2-1.7-1 3.5m1-3.5 4.2 2.3"/>',
+      mushroom: '<path d="M2.5 13c.6-5.6 4.4-9.5 9.5-9.5s8.9 3.9 9.5 9.5c-4.2 2.3-14.8 2.3-19 0ZM9.7 14.7l-.9 4.3c-.3 1.6.9 2.5 3.2 2.5s3.5-.9 3.2-2.5l-.9-4.3M7.5 10h.3m7.4-1.5h.3"/>',
+      pepper: '<path d="M12 7.8C8.3 4.8 3.8 6.7 4 11.4c.1 4.4 1.2 9.5 4.7 9.5 1.4 0 2.4-.7 3.3-1.6.9.9 1.9 1.6 3.3 1.6 3.5 0 4.6-5.1 4.7-9.5.2-4.7-4.3-6.6-8-3.6ZM12 7.8c.6-2.2 0-4.1-2.2-5M8.2 10.7c-.8 2.2-.6 4.8.2 6.3m7.4-6.3c.8 2.2.6 4.8-.2 6.3"/>'
     };
     const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     node.setAttribute("viewBox", "0 0 24 24");
@@ -223,15 +229,24 @@
     img.alt = "";
     img.loading = "lazy";
     img.decoding = "async";
-    img.addEventListener("load", () => thumbnail.classList.add("has-photo"), { once: true });
+    img.addEventListener("load", () => {
+      if (img.parentNode === thumbnail) thumbnail.classList.add("has-photo");
+    }, { once: true });
     img.addEventListener("error", () => {
-      // Retry a transient failure once. Keep the sprig if the photo stays unavailable.
+      // Retry a transient failure once. Keep the illustration if the photo stays unavailable.
       setTimeout(() => {
         if (img.isConnected && navigator.onLine) img.src = photo.src;
       }, 1200);
     }, { once: true });
     thumbnail.append(img);
     img.src = photo.src;
+  }
+
+  function recipePlaceholder(recipeId) {
+    // Use the stable ID so both lists and every device pick the same illustration.
+    let hash = 5381;
+    for (const character of recipeId) hash = (hash * 33 + character.charCodeAt(0)) >>> 0;
+    return icon(VEGETABLE_ICONS[hash % VEGETABLE_ICONS.length]);
   }
 
   function recipeMetadata(recipe, tags) {
@@ -272,7 +287,7 @@
         }
         const thumbnail = el("span", "card-image");
         thumbnail.setAttribute("aria-hidden", "true");
-        thumbnail.append(icon("sprig"));
+        thumbnail.append(recipePlaceholder(recipe.id));
         const copy = el(selectable ? "span" : "div", "card-copy");
         copy.append(el(selectable ? "span" : "h2", "card-title"), el("span", "card-meta"));
         card.append(thumbnail, copy);
