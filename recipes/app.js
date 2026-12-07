@@ -4,7 +4,6 @@
   const M = window.RecipeModel;
   const $ = id => document.getElementById(id);
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  const defaultThemeColor = themeColor.content;
   const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
   const SORT_KEY = "kins-cookbook.home-sort.v1";
@@ -513,21 +512,21 @@
   }
 
   function setCardColor(element, color) {
+    if (element.dataset.cardColor === (color || undefined)) return;
     if (color) element.dataset.cardColor = color;
     else delete element.dataset.cardColor;
   }
 
-  function applyPageColor(color) {
-    const page = document.documentElement;
-    if (page.dataset.cardColor === color) return;
-    setCardColor(page, color);
-    themeColor.content = color ? getComputedStyle(page).backgroundColor : defaultThemeColor;
+  function syncStatusBarColor() {
+    // The floating Add recipe chooser leaves the page header visible.
+    const sheet = document.querySelector('.recipe-sheet[open]:not([data-layout="choice"])');
+    themeColor.content = getComputedStyle(sheet || document.documentElement).backgroundColor;
   }
 
   function render() {
     const id = activeId();
     const recipe = id ? currentRecipe() : undefined;
-    applyPageColor(recipe?.cardColor);
+    setCardColor(document.documentElement, recipe?.cardColor);
     $("start-selection").hidden = !!id;
     if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
@@ -1020,6 +1019,12 @@
       toast("Recipe added online for everyone");
     }
   });
+  const themeObserver = new MutationObserver(syncStatusBarColor);
+  themeObserver.observe(document.documentElement, { attributeFilter: ["data-card-color"] });
+  for (const sheet of document.querySelectorAll(".recipe-sheet")) {
+    themeObserver.observe(sheet, { attributeFilter: ["open", "data-layout", "data-card-color"] });
+  }
+  syncStatusBarColor();
   discoverPreviousDeviceData();
   render();
   void refreshCatalogue();
