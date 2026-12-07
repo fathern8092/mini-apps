@@ -2,10 +2,10 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v68";
+const CACHE_NAME = CACHE_PREFIX + "v69";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./style.css?v=filter-dividers", "./model.js", "./home-selection.js", "./home-overscroll.js", "./app.js", "./app.js?v=filter-pills", "../shared/connection.js",
+  "./", "./index.html", "./style.css", "./style.css?v=filter-dividers", "./model.js", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=gravitas", "./app.js", "./app.js?v=filter-pills", "../shared/connection.js",
   "./shopping.css", "./shopping.css?v=cookbook-controls", "./shopping.js", "./shopping-ai.js", "./shopping-ui.js", "./shopping-ui.js?v=cookbook-controls",
   // Existing installed pages can still request the unversioned stylesheet.
   "./create.css", "./create.css?v=cookbook-controls", "./create-ai.js", "./create-save.js", "./create-ui.js", "./create-ui.js?v=cookbook-controls", "./form-fields.js",

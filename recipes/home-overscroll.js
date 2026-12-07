@@ -6,7 +6,22 @@
   const shell = home.closest(".app-shell");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   let edge = 0, pull = 0, rows = [], touch = null, wheelTimer;
-  const resistance = 105;
+  const resistance = 95;
+  const stretch = 0.024;
+
+  // Adapted from Ralph Thomas's Gravitas.js src/Spring.js, Copyright 2014 Ralph Thomas.
+  // Apache-2.0 (licenses/gravitas.txt). Sample its underdamped, zero-velocity return
+  // once so the browser can animate transforms without a JavaScript loop per frame.
+  const returnMs = 700;
+  const decay = 9.5; // damping / (2 * mass), for mass 1 and stiffness 400
+  const frequency = Math.sqrt(400 - decay * decay);
+  const intervals = Math.ceil(returnMs * 60 / 1000);
+  const spring = Array.from({ length: intervals + 1 }, (_, i) => {
+    if (i === intervals) return 0;
+    const seconds = i / intervals * returnMs / 1000;
+    return Math.exp(-decay * seconds) *
+      (Math.cos(frequency * seconds) + decay / frequency * Math.sin(frequency * seconds));
+  });
 
   function clear() {
     clearTimeout(wheelTimer);
@@ -39,26 +54,40 @@
       const rect = card.getBoundingClientRect();
       if (direction > 0 ? rect.top > innerHeight + 32 : rect.bottom < -32) break;
       const fromEdge = direction > 0 ? rect.top - bounds.top : bounds.bottom - rect.bottom;
-      let travel = Math.min(32, 5 + fromEdge * 0.052);
-      // A short list can reach both ends. Leave room for its header on an upward pull.
-      if (direction < 0) travel = Math.min(travel, 8 + rect.top - bounds.top);
+      const travel = Math.min(120, 18 + fromEdge * 0.17);
       rows.push({ card, offset: direction * travel });
+    }
+    if (direction < 0 && rows.length) {
+      // Shift a short stack together so it can open its gaps without covering the search bar.
+      const top = rows[rows.length - 1];
+      const clearance = 8 + document.scrollingElement.scrollTop + top.card.getBoundingClientRect().top - bounds.top;
+      const shift = Math.max(0, -top.offset - clearance);
+      for (const row of rows) row.offset += shift;
     }
   }
 
+  function transform(offset, strength) {
+    return `translateY(${offset * strength}px) scaleY(${1 + stretch * strength})`;
+  }
+
+  function strength() {
+    return pull / (resistance + Math.abs(pull));
+  }
+
   function paint() {
-    const strength = pull / (resistance + pull);
+    const amount = strength();
     for (const { card, offset } of rows) {
-      card.style.transform = `translateY(${offset * strength}px) scaleY(${1 + 0.018 * strength})`;
+      card.style.transform = transform(offset, amount);
     }
   }
 
   function catchReturn() {
     const animation = rows[0]?.animation;
     if (!animation) return;
-    const progress = animation.effect.getComputedTiming().progress ?? 1;
-    const strength = Math.max(0, 1 - progress) * pull / (resistance + pull);
-    pull = resistance * strength / (1 - strength);
+    // Read the displayed position before cancelling, including the inward rebound.
+    const matrix = getComputedStyle(rows[0].card).transform;
+    const amount = matrix === "none" ? 0 : (new DOMMatrixReadOnly(matrix).m22 - 1) / stretch;
+    pull = resistance * amount / (1 - Math.abs(amount));
     for (const row of rows) {
       row.animation.cancel();
       row.animation = null;
@@ -77,16 +106,19 @@
       edge = direction;
     }
     catchReturn();
-    pull = Math.max(0, Math.min(500, pull + edge * delta));
-    if (pull) paint();
-    else clear();
+    const outward = edge * delta;
+    pull = Math.min(500, pull + outward);
+    if (pull <= 0 && outward < 0) clear();
+    else paint();
   }
 
   function release() {
-    if (!pull || rows[0]?.animation) return;
+    if (!pull) { clear(); return; }
+    if (rows[0]?.animation) return;
+    const amount = strength();
     for (const row of rows) {
-      row.animation = row.card.animate([{ transform: row.card.style.transform }, { transform: "none" }],
-        { duration: 240, easing: "cubic-bezier(.2,.85,.3,1.12)" });
+      const frames = spring.map(sample => ({ transform: transform(row.offset, sample * amount) }));
+      row.animation = row.card.animate(frames, { duration: returnMs, fill: "both" });
       row.card.style.removeProperty("transform");
     }
     const returning = rows[0].animation;
