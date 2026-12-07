@@ -476,11 +476,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   }
   details > summary::before { transition: transform var(--feedback-time) ease-out }
 
-  /* These containers stay mounted across list filtering and catalogue refreshes. */
-  .recipe-navigation #cookbook-results { --enter-x: -6px }
-  .recipe-navigation #recipe-view { --enter-x: 6px }
   dialog[data-phase-change] > :is(section, form) { --enter-y: -4px }
-  .recipe-navigation :is(#cookbook-results, #recipe-view),
   dialog[data-phase-change] > :is(section, form):not([hidden]) {
     animation: cookbook-enter var(--entrance-time) ease-out;
   }
@@ -497,4 +493,40 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   .options-dialog[open] { animation: drawer-enter var(--entrance-time) ease-out }
   @keyframes drawer-enter { from { transform: translateX(-100%) } to { transform: none } }
   @keyframes toolbar-rise { from { transform: translateY(100%) } to { transform: translateY(0) } }
+}
+
+/* Material container transform. The browser measures the card and viewport at
+   capture time, including scroll offsets and the desktop two-column layout. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-card-motion] {
+    --motion-duration: 400ms;
+    /* Sampled from Material's two-segment emphasized easing curve. */
+    --motion-easing: linear(0, .013 4%, .056 8%, .117 11%, .18 13%, .273 15%, .4 16.667%, .586 19%, .675 21%, .754 24%, .818 28%, .876 34%, .907 39%, .938 46%, .973 60%, .991 75%, 1);
+  }
+  :root[data-card-motion="return"] { --motion-duration: 300ms; --start-radius: 0px; --end-radius: 12px }
+  :root[data-card-motion]:has(#home-view[hidden]), :root[data-card-motion] .motion-source {
+    view-transition-name: recipe-surface;
+  }
+  :root[data-card-motion]::view-transition-group(recipe-surface) {
+    z-index: 1; animation-duration: var(--motion-duration); animation-timing-function: var(--motion-easing);
+  }
+  :root[data-card-motion]::view-transition-image-pair(recipe-surface) {
+    overflow: clip; background: var(--motion-surface);
+    animation: recipe-corners var(--motion-duration) var(--motion-easing) both;
+  }
+  @keyframes recipe-corners { from { border-radius: var(--start-radius, 12px) } to { border-radius: var(--end-radius, 0px) } }
+  :root[data-card-motion]::view-transition-old(recipe-surface),
+  :root[data-card-motion]::view-transition-new(recipe-surface) {
+    width: 100%; height: auto; mix-blend-mode: normal;
+    animation: recipe-content-out var(--motion-duration) linear both;
+  }
+  :root[data-card-motion]::view-transition-new(recipe-surface) { animation-name: recipe-content-in }
+  @keyframes recipe-content-out { 0% { opacity: 1 } 16%, 100% { opacity: 0 } }
+  @keyframes recipe-content-in { 0%, 16% { opacity: 0 } 48%, 100% { opacity: 1 } }
+  :root[data-card-motion]::view-transition-old(root),
+  :root[data-card-motion]::view-transition-new(root) {
+    mix-blend-mode: normal; animation: recipe-scrim var(--motion-duration) ease-out both;
+  }
+  :root[data-card-motion="return"]::view-transition-new(root) { animation-direction: reverse }
+  @keyframes recipe-scrim { from { filter: brightness(1) } to { filter: brightness(.8) } }
 }

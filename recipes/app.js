@@ -16,6 +16,9 @@
   let loadFailed = false;
   let refreshPromise = null;
   let library;
+  let sourceCard;
+  let libraryScroll = 0;
+  let cardTransition;
   let successfulReadGeneration = 0;
   let legacyRecovery = null;
   let editorContext = null;
@@ -619,7 +622,6 @@
     const recipe = id ? currentRecipe() : undefined;
     setCardColor(document.documentElement, recipe?.cardColor);
     $("start-selection").hidden = !!id;
-    if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
     $("library-tools").hidden = !!id;
     $("open-shopping").hidden = !id;
@@ -1081,11 +1083,57 @@
     }
   });
   $("options-dialog").addEventListener("cancel", event => { if (menuBusy) event.preventDefault(); });
-  window.addEventListener("hashchange", () => {
-    render();
-    window.scrollTo(0, 0);
-    $("main").focus({ preventScroll: true });
-    if (!activeId()) void refreshCatalogue();
+  $("recipe-list").addEventListener("click", event => {
+    const card = event.target.closest("a.recipe-card");
+    if (!card || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    sourceCard = card;
+    libraryScroll = window.scrollY;
+  });
+
+  window.addEventListener("hashchange", event => {
+    const entering = Boolean(activeId());
+    const card = sourceCard;
+    const fromCard = card?.isConnected && !card.hidden && card.href === (entering ? event.newURL : event.oldURL);
+    const root = document.documentElement;
+    function showRoute() {
+      if (location.href !== event.newURL) return;
+      render();
+      window.scrollTo(0, !entering && fromCard ? libraryScroll : 0);
+      if (!entering && fromCard) {
+        const bounds = card.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= innerHeight) card.scrollIntoView({ block: "nearest" });
+        card.focus({ preventScroll: true });
+      } else $("main").focus({ preventScroll: true });
+      if (!entering) void refreshCatalogue();
+    }
+
+    // Superseded captures must never repaint or clean up a newer route.
+    cardTransition?.skipTransition();
+    cardTransition = null;
+    $("recipe-list").querySelector(".motion-source")?.classList.remove("motion-source");
+    delete root.dataset.cardMotion;
+    root.style.removeProperty("--motion-surface");
+    if (!fromCard || $("home-view").hidden === entering || !document.startViewTransition ||
+        !matchMedia("(prefers-reduced-motion: no-preference)").matches || document.querySelector("dialog[open]")) {
+      showRoute();
+      return;
+    }
+
+    // Only the tapped card and the viewport share this name. The remaining list
+    // stays in its own snapshot behind the changing surface.
+    if (entering) window.scrollTo(0, libraryScroll);
+    root.dataset.cardMotion = entering ? "open" : "return";
+    root.style.setProperty("--motion-surface", getComputedStyle(card).backgroundColor);
+    card.classList.add("motion-source");
+    const transition = document.startViewTransition(showRoute);
+    cardTransition = transition;
+    transition.finished.finally(() => {
+      if (cardTransition !== transition) return;
+      cardTransition = null;
+      card.classList.remove("motion-source");
+      delete root.dataset.cardMotion;
+      root.style.removeProperty("--motion-surface");
+    });
   });
   window.addEventListener("beforeunload", event => {
     if (editorContext?.dirty || editorContext?.saving || menuBusy) { event.preventDefault(); event.returnValue = ""; }
