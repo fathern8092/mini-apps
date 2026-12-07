@@ -38,7 +38,6 @@
   function icon(name) {
     const drawings = {
       chevron: '<path d="m6 9 6 6 6-6"/>',
-      right: '<path d="m9 5 7 7-7 7"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
@@ -264,9 +263,7 @@
         thumbnail.append(icon("sprig"));
         const copy = el("div", "card-copy");
         copy.append(el("h2", "card-title"), el("div", "card-meta"));
-        const arrow = icon("right");
-        arrow.classList.add("card-arrow");
-        card.append(thumbnail, copy, arrow);
+        card.append(thumbnail, copy);
       }
       previous.delete(recipe.id);
       card.dataset.cardColor = recipe.cardColor || "";
@@ -284,11 +281,37 @@
     for (const obsolete of previous.values()) obsolete.remove();
   }
 
+  function refreshTagOptions(all) {
+    const control = $("home-filter");
+    const selected = control.value;
+    const tags = new Map();
+    for (const recipe of all) {
+      for (const tag of recipe.tags) tags.set("tag:" + tag.toLowerCase(), tag);
+    }
+    const group = $("filter-tags");
+    const sorted = [...tags].sort((a, b) => a[1].localeCompare(b[1], "en"));
+    group.replaceChildren(...sorted.map(([value, label]) => new Option(label, value)));
+    group.hidden = !tags.size;
+    control.value = selected.startsWith("tag:") && !tags.has(selected) ? "" : selected;
+  }
+
+  function matchesHomeFilter(recipe, filter) {
+    if (!filter) return true;
+    if (filter === "with-photo") return !!recipe.photo;
+    if (filter === "no-photo") return !recipe.photo;
+    return recipe.tags.some(tag => "tag:" + tag.toLowerCase() === filter);
+  }
+
   function renderHome() {
     const all = catalogue.recipes;
-    const order = $("home-sort").value;
+    if (cardListRevision !== catalogue.revision) refreshTagOptions(all);
+    const sort = $("home-sort");
+    const order = sort.value;
+    const filter = $("home-filter").selectedOptions[0];
     const query = $("search").value;
-    const matches = M.filterRecipes(all, query);
+    const matches = M.filterRecipes(all, query).filter(recipe => matchesHomeFilter(recipe, filter.value));
+    $("sort-label").textContent = sort.selectedOptions[0].dataset.short;
+    $("filter-label").textContent = filter.dataset.short || filter.textContent;
     $("clear-search").hidden = !query;
     const list = $("recipe-list");
     if (cardListRevision !== catalogue.revision || cardListOrder !== order) {
@@ -298,17 +321,9 @@
     }
     const matchingIds = new Set(matches.map(recipe => recipe.id));
     for (const card of list.children) card.hidden = !matchingIds.has(card.dataset.id);
-    const byDate = order === "newest" || order === "oldest";
-    let sortNote = "";
-    if (byDate && matches.some(recipe => !recipe.createdAt)) {
-      sortNote = matches.some(recipe => recipe.createdAt)
-        ? "Recipes without a date added appear last, in A–Z order."
-        : "These recipes have no recorded date added. Showing them A–Z.";
-    }
-    message("sort-note", sortNote);
     homeSelection?.refresh();
     $("empty-state").hidden = !!matches.length;
-    $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : query.trim() ? "No recipes found. Try a dish name or an ingredient, like tahini." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
+    $("empty-state").textContent = !loaded && !all.length ? (loadFailed ? "Your cookbook couldn’t load. Try again when you have a connection." : "Your cookbook is loading…") : filter.value || query.trim() ? "No matching recipes. Try another search or filter." : "Your cookbook is ready for its first recipe. Choose Add recipe to paste one in or start from scratch.";
   }
 
   function tickSet(id, section) {
@@ -478,6 +493,7 @@
     $("start-selection").hidden = !!id;
     if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
+    $("home-brand").hidden = !!id;
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
     renderHome();
@@ -786,6 +802,7 @@
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
   $("search-form").addEventListener("submit", event => event.preventDefault());
   $("search").addEventListener("input", renderHome);
+  $("home-filter").addEventListener("change", renderHome);
   const sortControl = $("home-sort");
   try {
     const saved = localStorage.getItem(SORT_KEY);
@@ -958,6 +975,7 @@
     saveRecipe: window.RecipeCreateSave.create({ model: M, apiRequest, onlineCatalogue, acceptCatalogue, apiBase: API_BASE }),
     onSaved: recipe => {
       $("search").value = "";
+      $("home-filter").value = "";
       location.hash = "#recipe/" + encodeURIComponent(recipe.id);
       render();
       toast("Recipe added online for everyone");

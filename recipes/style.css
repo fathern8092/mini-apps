@@ -73,20 +73,21 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 
 #add-recipe { flex: none; padding-inline: 16px }
 .cookbook-tools { display: flex; align-items: center; gap: 8px; padding-block: 16px }
+.search-box, .toolbar-pill { min-height: 44px; border-radius: 24px; background: var(--basil-soft); color: var(--basil) }
 .search-box {
   display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
-  min-height: 46px; padding: 0 4px 0 12px; border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--paper);
+  padding: 0 4px 0 12px;
 }
-.search-box > svg { color: var(--muted); width: 18px }
+.search-box > svg { width: 18px }
 .search-box:focus-within { outline: 2px solid var(--ink); outline-offset: 1px }
 .search-box input { flex: 1; width: 100%; min-width: 0; height: 44px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box input::-webkit-search-cancel-button { display: none }
-.home-filter { position: relative; flex: none; border: 0; color: var(--ink); cursor: pointer }
-.home-filter select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; font-size: 1rem }
-.home-filter:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
-.home-filter:has(option:checked:not([value="name-asc"])) { color: var(--basil); background: var(--basil-soft) }
-#sort-note { margin: 0 0 12px }
+.toolbar-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; padding-inline: 12px; font-size: .875rem; font-weight: 620; white-space: nowrap; cursor: pointer }
+.toolbar-pill svg { width: 16px }
+#filter-label { max-width: min(20vw, 12rem); overflow: hidden; text-overflow: ellipsis }
+.toolbar-pill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; font-size: 1rem }
+.toolbar-pill:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
 .recipe-list {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px;
 }
@@ -110,7 +111,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   --line: color-mix(in srgb, var(--card-tint) 77%, var(--card-accent));
 }
 .recipe-card {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px;
   padding: 12px; border-radius: 12px; background: var(--card-tint, var(--paper));
   text-decoration: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
@@ -135,7 +136,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .servings svg { color: var(--card-accent, var(--tomato)) }
 .total-time svg { color: var(--card-accent, var(--honey)) }
 .tags svg { color: var(--card-accent, var(--basil)) }
-.card-arrow { justify-self: center; width: 14px; color: var(--card-accent) }
 .empty-state { margin: 16px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: .9375rem }
 
 /* Contextual selection always leaves its primary action within thumb reach. */
@@ -145,18 +145,17 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 #build-selection { width: min(100%, 560px); min-height: 48px; background: var(--basil) }
 #build-selection:hover:enabled { background: #244f38 }
 .app-shell.selecting-recipes { padding-bottom: calc(80px + env(safe-area-inset-bottom)) }
-.selecting-recipes .app-header, .selecting-recipes #add-recipe, .selecting-recipes .home-filter { display: none }
+.selecting-recipes .app-header, .selecting-recipes #add-recipe { display: none }
 .selecting-recipes ~ .toast { bottom: calc(80px + env(safe-area-inset-bottom)) }
 .recipe-card[role="checkbox"] { grid-template-columns: auto minmax(0, 1fr) 24px; padding-inline-end: 14px; scroll-margin-block: 76px calc(76px + env(safe-area-inset-bottom)); cursor: pointer }
-.recipe-card[role="checkbox"] .card-arrow { display: none }
 .recipe-card[role="checkbox"]::after { content: ""; width: 18px; height: 18px; box-sizing: border-box; justify-self: center; border: 1.5px solid var(--card-accent); border-radius: 4px; background: var(--paper) }
 .recipe-card[aria-checked="true"] { background: var(--card-selected) }
 .recipe-card[aria-checked="true"]::after { content: "✓"; background: var(--card-accent); color: white; font: bold 14px/15px system-ui; text-align: center }
 .recipe-card[aria-disabled="true"] { cursor: default }
 
-.back-link { justify-content: flex-start; margin: 12px 0 8px -8px; padding-inline: 8px }
-.back-link svg { width: 16px }
-#recipe-view { padding-bottom: 8px }
+.back-link { margin: 0 auto 0 -8px; padding-inline: 8px }
+.back-link svg { width: 20px }
+#recipe-view { padding-block: 16px 8px }
 :root[data-card-color] .notes-copy { background: transparent; padding-inline: 8px }
 .recipe-overview { display: grid; gap: 16px; margin-bottom: 24px }
 .recipe-details, .recipe-heading { min-width: 0 }
@@ -283,15 +282,15 @@ body:has(dialog[open]) { overflow: hidden }
   .brand { font-size: 1rem; gap: 5px }
   .brand img { width: 28px; height: 28px }
   .shopping-entry { padding-inline: 6px; font-size: .875rem }
-  .shopping-entry svg { display: none }
+  .shopping-entry svg, .toolbar-pill svg { display: none }
 }
 @media (max-width: 359px) {
   .card-image { width: 68px; height: 68px }
   .recipe-card { gap: 8px; padding-inline: 8px }
   .cookbook-tools { gap: 4px }
   .search-box { padding-inline-start: 8px }
-  .home-filter { padding-inline: 6px }
-  .home-filter svg { display: none }
+  .search-box > svg { display: none }
+  .toolbar-pill { padding-inline: 8px }
 }
 @media (min-width: 600px) {
   .app-header { min-height: 72px }
@@ -313,6 +312,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 }
 
 @media (forced-colors: active) {
+  .toolbar-pill, .search-box { outline: 1px solid ButtonText }
   .card-color-option input:checked + .card-color-swatch { border-color: Highlight }
   .recipe-card[aria-checked="true"]::after, .step-line input:checked + .step-number {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;

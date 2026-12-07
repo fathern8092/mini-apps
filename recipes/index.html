@@ -27,7 +27,8 @@
   <a class="skip-link" href="#main">Skip to recipes</a>
   <div class="app-shell">
     <header class="app-header">
-      <a class="brand" href="#" aria-label="Kin's Cookbook home"><img src="./icon-192.png?v=tomato-1" alt=""><span>Kin's Cookbook</span></a>
+      <a class="brand" id="home-brand" href="#" aria-label="Kin's Cookbook home"><img src="./icon-192.png?v=tomato-1" alt=""><span>Kin's Cookbook</span></a>
+      <a class="back-link" id="back-home" href="#" aria-label="Back to recipes" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Recipes</a>
       <button id="open-shopping" class="text-button shopping-entry" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</button>
       <button class="icon-button" id="open-menu" aria-label="Recipe options" title="Recipe options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </header>
@@ -46,31 +47,38 @@
           <form class="search-box" id="search-form" role="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
             <label class="sr-only" for="search">Search recipes or ingredients</label>
-            <input id="search" type="search" placeholder="Recipes or ingredients" autocomplete="off" spellcheck="false">
+            <input id="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
             <button id="clear-search" type="button" class="icon-button" aria-label="Clear search" hidden>×</button>
           </form>
-          <label class="home-filter text-button" for="home-sort">
+          <label class="toolbar-pill" for="home-filter">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-            Filter
-            <select id="home-sort" aria-label="Filter recipes, sort by">
-              <optgroup label="Sort by">
-                <option value="name-asc">Name (A–Z)</option>
-                <option value="name-desc">Name (Z–A)</option>
-                <option value="newest">Date added (newest first)</option>
-                <option value="oldest">Date added (oldest first)</option>
+            <span id="filter-label" aria-hidden="true">Filter</span>
+            <select id="home-filter" aria-label="Filter recipes">
+              <option value="" data-short="Filter">All recipes</option>
+              <optgroup label="Photo">
+                <option value="with-photo" data-short="Has photo">With photos</option>
+                <option value="no-photo" data-short="No photo">Without photos</option>
               </optgroup>
+              <optgroup id="filter-tags" label="Tags" hidden></optgroup>
+            </select>
+          </label>
+          <label class="toolbar-pill" for="home-sort">
+            <span aria-hidden="true">Sort · <span id="sort-label">A–Z</span></span>
+            <select id="home-sort" aria-label="Sort recipes">
+              <option value="name-asc" data-short="A–Z">Name (A–Z)</option>
+              <option value="name-desc" data-short="Z–A">Name (Z–A)</option>
+              <option value="newest" data-short="Newest">Date added (newest first)</option>
+              <option value="oldest" data-short="Oldest">Date added (oldest first)</option>
             </select>
           </label>
           <button id="add-recipe" class="primary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
         </div>
         <div id="cookbook-results">
-          <p id="sort-note" class="field-help" hidden></p>
           <div id="recipe-list" class="recipe-list"></div>
           <div id="empty-state" class="empty-state" role="status" hidden></div>
           <button id="retry-load" class="secondary-button" hidden>Try loading again</button>
         </div>
       </section>
-      <a class="back-link" id="back-home" href="#" aria-label="Back to recipes" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Cookbook</a>
       <article id="recipe-view" hidden></article>
     </main>
   </div>

@@ -35,7 +35,7 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 ## Shopping lists
 
-On the homepage, **Filter** sorts recipes by name or date added in either direction. This device remembers the chosen order. Older recipes without a recorded date follow the dated recipes alphabetically.
+On the homepage, **Sort** shows the current order. Choose name or date added in either direction. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
 Hold a recipe or open **Cookbook options → Select recipes**, choose up to 20 recipes, then tap **Make shopping list**. Search keeps your selections. Cancel or Back exits selection. Replacing an edited list asks for confirmation.
 
