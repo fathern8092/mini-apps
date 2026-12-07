@@ -17,7 +17,8 @@
     const dialog = $("shopping-dialog");
     const cleanup = $("shopping-ai-retry");
     const stop = $("shopping-ai-stop");
-    const sparkle = cleanup.querySelector("svg");
+    const connect = $("shopping-connect-ai");
+    const matching = $("shopping-matching");
     const selected = new Set();
     const pickerList = $("shopping-recipe-options");
     const browser = options.recipeBrowser($("shopping-library-tools"), pickerList, $("shopping-picker-empty"), updateSelection);
@@ -145,19 +146,17 @@
         stopped: aiMessage,
         failed: aiMessage
       };
-      const actionHadFocus = document.activeElement === stop || document.activeElement === cleanup;
-      $("shopping-matching").hidden = !eligible;
+      const actionHadFocus = matching.contains(document.activeElement);
+      let action = connected ? cleanup : connect;
+      if (!eligible || aiStatus === "done") action = null;
+      else if (aiStatus === "busy") action = stop;
+      for (const control of [cleanup, stop, connect]) control.hidden = control !== action;
+      matching.hidden = !action;
+      matching.setAttribute("aria-busy", String(action === stop));
       $("shopping-ai-status").textContent = eligible ? messages[aiStatus] || messages.basic : "";
-      stop.hidden = !eligible || aiStatus !== "busy";
-      cleanup.hidden = !eligible || aiStatus === "busy" || aiStatus === "done";
-      cleanup.disabled = !connected;
-      const action = stop.hidden ? cleanup : stop;
-      if (sparkle.parentNode !== action) action.prepend(sparkle);
-      if (actionHadFocus && dialog.open) {
-        (action.hidden || action.disabled ? $("shopping-edit") : action).focus({ preventScroll: true });
+      if (actionHadFocus && dialog.open && action !== document.activeElement) {
+        (action || $("shopping-edit")).focus({ preventScroll: true });
       }
-      $("shopping-connect-ai").hidden = !eligible || connected || aiStatus === "busy";
-      $("shopping-matching").setAttribute("aria-busy", String(eligible && aiStatus === "busy"));
     }
 
     function remainingItems() {

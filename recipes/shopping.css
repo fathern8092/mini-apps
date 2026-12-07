@@ -6,14 +6,6 @@
 .shopping-selection-bar, .shopping-result-heading { margin-bottom: 12px }
 #shopping-selected-count, #shopping-recipe-summary { flex: 1; font-size: .9375rem; color: var(--muted) }
 .shopping-tools { margin-bottom: 8px }
-.shopping-tools .text-button { padding-inline: 4px }
-.shopping-ai-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px;
-  border: 0; border-radius: var(--radius); color: #fff; background: linear-gradient(110deg, #395ca5, #67439b);
-  font-size: .9375rem; font-weight: 620;
-}
-.shopping-ai-button:hover:enabled { background: linear-gradient(110deg, #304f90, #573a85) }
-.shopping-matching svg { width: 18px; height: 18px; fill: currentColor; stroke: none }
 .shopping-help { margin: 4px 0 8px; color: var(--muted); font-size: .875rem }
 .shopping-help:empty { display: none }
 .shopping-warnings { color: var(--honey) }

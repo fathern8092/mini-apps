@@ -6,7 +6,7 @@
 #create-source { min-height: clamp(10rem, 30dvh, 18rem) }
 #create-source-count { white-space: nowrap; font-variant-numeric: tabular-nums }
 #create-ai-connection { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-#create-ai-connection .text-button { flex: none }
+#create-connect-ai { flex: none }
 .create-review-help { color: var(--muted); font-size: .9375rem; margin: 8px 0 16px }
 #create-warnings ul { padding-left: 20px; margin: 8px 0 0 }
 .create-original { margin: 12px 0; padding: 0 12px; background: var(--surface); border-radius: 6px }
@@ -103,4 +103,6 @@
 .create-dialog[data-layout="choice"][data-side="below"] { top: var(--choice-gap); bottom: auto }
 .create-dialog[data-layout="choice"]::backdrop { background: rgb(32 34 31 / 16%) }
 #create-choice { padding-block: 6px }
-.create-choices { border: 0 }
+.create-choices { display: grid; gap: 4px; border: 0 }
+.create-choice { padding-inline: 10px }
+.create-choice + .create-choice { border-top: 0 }

@@ -10,7 +10,8 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 | --- | --- |
 | Task container | Anchor the Add recipe choices beside their trigger. Open writing, review, recipe selection and shopping tasks full screen. Keep the heading and footer in view while the body scrolls. |
 | Navigation | Use one × in the header. Closing a shopping subtask returns to its checklist. Ask before discarding edits or replacing an edited list. Hide the Add recipe button under any overlay. |
-| Actions | Put one full-width terracotta action in the footer. Use outlined buttons for alternatives, text links for inline navigation, and a red action for removal. AI cleanup uses its blue-purple sparkle button. |
+| Actions | Put one full-width terracotta action in the footer. Use outlined buttons for alternatives, text links for inline navigation, and a red action for removal. |
+| AI actions | Use the same sparkle throughout. Organise recipe uses white on a 110° terracotta-to-berry fill (`#B04632` to `#763864`). Use AI and cleanup use a gradient outline with aubergine text (`#52243F`) on blush (`#FAF5F8`). A single connection link replaces cleanup when a connection is needed. |
 | Recipe colours | Apply the chosen colour to the recipe, its card and its form fields. Keep the primary action terracotta. Align card titles to the top of the photo and show available servings, time and tags underneath. |
 | Browsing and checklists | Use the same search, filter, sort and cards in the library and recipe picker. Put checkboxes on the left. Separate cooking and grocery rows with a hairline and use a thin chevron for disclosures. |
 | Save scope | Put a short scope notice immediately beneath each editing or creation header. Recipe changes are shared with the cookbook. Shopping edits apply to the current list. |

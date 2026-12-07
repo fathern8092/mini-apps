@@ -25,6 +25,14 @@
   <title>Kin's Cookbook</title>
 </head>
 <body>
+  <svg class="ai-symbols" aria-hidden="true" focusable="false">
+    <defs>
+      <path id="ai-spark-shape" d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/>
+      <linearGradient id="ai-spark-colour" x2="100%" y2="36%">
+        <stop stop-color="var(--ai-terracotta)"/><stop offset="1" stop-color="var(--ai-berry)"/>
+      </linearGradient>
+    </defs>
+  </svg>
   <a class="skip-link" href="#main">Skip to recipes</a>
   <div class="app-shell">
     <header class="app-header">
@@ -183,13 +191,10 @@
         <div class="shopping-tools">
           <button id="shopping-edit" class="secondary-button" type="button">Edit list</button>
           <div id="shopping-matching" class="shopping-matching">
-            <button id="shopping-ai-retry" class="shopping-ai-button" type="button" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/></svg>
-              AI cleanup
-            </button>
-            <button id="shopping-ai-stop" class="secondary-button" type="button" hidden>Stop AI</button>
+            <button id="shopping-ai-retry" class="ai-pill ai-outline" type="button" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>AI cleanup</button>
+            <button id="shopping-ai-stop" class="ai-pill ai-outline" type="button" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Stop AI</button>
+            <a id="shopping-connect-ai" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Connect AI to clean up list</a>
           </div>
-          <a id="shopping-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a>
         </div>
         <p id="shopping-ai-status" class="shopping-help" role="status"></p>
         <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p></div>
@@ -219,7 +224,7 @@
     <div class="dialog-heading"><h2 id="create-dialog-title">Add recipe</h2><button id="create-close" class="icon-button" type="button" aria-label="Close add recipe">×</button></div>
     <section id="create-choice" class="sheet-body" aria-label="Choose how to add a recipe">
       <div class="create-choices">
-        <button id="create-paste-choice" class="create-choice" type="button"><span class="create-choice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/></svg></span><span class="choice-copy"><strong>Use AI</strong><small>Paste recipe text</small></span></button>
+        <button id="create-paste-choice" class="create-choice ai-outline" type="button"><span class="create-choice-mark" aria-hidden="true"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span class="choice-copy"><strong>Use AI</strong><small>Paste recipe text</small></span></button>
         <button id="create-blank-choice" class="create-choice" type="button"><span class="create-choice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg></span><span class="choice-copy"><strong>Blank recipe</strong><small>Write it yourself</small></span></button>
       </div>
       <button id="create-continue-draft" class="text-button" type="button" hidden>Continue draft</button>
@@ -230,12 +235,12 @@
         <label class="field" for="create-source">Recipe text<textarea id="create-source" rows="11" aria-describedby="create-source-limit" placeholder="Paste the ingredients, steps and any notes…"></textarea></label>
         <p id="create-source-limit" class="notice warning" role="status" hidden></p>
         <div class="create-source-meta"><span class="field-help">Use the full recipe text.</span><span id="create-source-count" class="field-help">0 / 30,000</span></div>
-        <div id="create-ai-connection" class="notice"><p id="create-ai-connection-copy"></p><a id="create-connect-ai" class="text-button" href="../launcher/settings.html" target="_blank" rel="noopener">Connect AI</a></div>
+        <div id="create-ai-connection" class="notice"><p id="create-ai-connection-copy"></p><a id="create-connect-ai" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Connect AI</a></div>
         <button id="create-manual" class="secondary-button" type="button">Fill in myself</button>
         <p id="create-ai-status" class="notice" role="status" hidden></p>
         <p id="create-paste-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
-      <div class="dialog-actions"><button id="create-organise" class="primary-button" type="button">Organise recipe</button><button id="create-stop" class="secondary-button" type="button" hidden>Stop</button></div>
+      <div class="dialog-actions"><button id="create-organise" class="primary-button ai-primary" type="button"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Organise recipe</button><button id="create-stop" class="ai-pill ai-outline" type="button" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Stop organising</button></div>
     </section>
     <form id="create-form" class="sheet-panel" novalidate hidden>
       <div class="sheet-body">
