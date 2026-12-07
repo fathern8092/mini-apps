@@ -34,6 +34,7 @@
 
   function icon(name) {
     const drawings = {
+      check: '<path d="m5 12 4 4L19 6"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
@@ -318,14 +319,79 @@
     const fragment = $("cookbook-toolbar").content.cloneNode(true);
     for (const node of fragment.querySelectorAll("[id]")) node.id = prefix + node.id;
     for (const label of fragment.querySelectorAll("[for]")) label.htmlFor = prefix + label.htmlFor;
+    for (const attr of ["aria-controls", "aria-labelledby"]) {
+      for (const node of fragment.querySelectorAll("[" + attr + "]")) node.setAttribute(attr, prefix + node.getAttribute(attr));
+    }
     toolbar.prepend(fragment);
     const control = id => $(prefix + id);
     const search = control("search"), sort = control("home-sort"), filter = control("home-filter");
+    const sheet = control("toolbar-sheet");
+    const choices = sheet.querySelector(".toolbar-options");
+    let activeSelect;
+
+    function choiceButton(option) {
+      const button = el("button", "toolbar-option", option.label);
+      button.type = "button";
+      button.value = option.value;
+      button.setAttribute("aria-pressed", String(option.selected));
+      button.prepend(icon("check"));
+      return button;
+    }
+
+    function renderChoices() {
+      const focusedValue = choices.contains(document.activeElement) ? document.activeElement.value : undefined;
+      const rows = document.createDocumentFragment();
+      for (const item of activeSelect.children) {
+        if (item.hidden) continue;
+        if (item.tagName === "OPTGROUP") {
+          const group = el("fieldset");
+          group.append(el("legend", "", item.label), ...Array.from(item.children, choiceButton));
+          rows.append(group);
+        } else rows.append(choiceButton(item));
+      }
+      choices.replaceChildren(rows);
+      if (focusedValue !== undefined) {
+        const buttons = Array.from(choices.querySelectorAll("button"));
+        (buttons.find(button => button.value === focusedValue) || choices.querySelector('[aria-pressed="true"]')).focus();
+      }
+    }
+
+    function openChoices(select, trigger, title) {
+      activeSelect = select;
+      control("toolbar-sheet-title").textContent = title;
+      renderChoices();
+      trigger.focus({ preventScroll: true });
+      sheet.showModal();
+      choices.querySelector('[aria-pressed="true"]').focus();
+    }
+
+    const filterButton = control("open-filter"), sortButton = control("open-sort");
+    filterButton.addEventListener("click", () => openChoices(filter, filterButton, "Filter recipes"));
+    sortButton.addEventListener("click", () => openChoices(sort, sortButton, "Sort by"));
+    choices.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      activeSelect.value = button.value;
+      activeSelect.dispatchEvent(new Event("change"));
+      sheet.close();
+    });
+    sheet.querySelector(".icon-button").addEventListener("click", () => sheet.close());
+    sheet.addEventListener("click", event => {
+      if (event.target !== sheet) return;
+      const rect = sheet.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) sheet.close();
+    });
+
     let revision, order;
     function render() {
       const all = catalogue.recipes;
-      if (revision !== catalogue.revision) refreshTagOptions(all, filter, control("filter-tags"));
+      if (revision !== catalogue.revision) {
+        refreshTagOptions(all, filter, control("filter-tags"));
+        if (sheet.open && activeSelect === filter) renderChoices();
+      }
       const filterOption = filter.selectedOptions[0];
+      filterButton.setAttribute("aria-label", "Filter recipes, " + filterOption.label);
+      sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
       control("sort-label").textContent = sort.selectedOptions[0].dataset.short;
       control("filter-label").textContent = filterOption.dataset.short || filterOption.textContent;
       control("clear-search").hidden = !search.value;

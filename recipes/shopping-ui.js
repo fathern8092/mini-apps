@@ -438,7 +438,9 @@
           else showResult("shopping-title");
         }
       } else if (dialog.open && location.href === entryUrl) {
-        if (replaceDialog.open) replaceDialog.close();
+        const toolbarSheet = dialog.querySelector(".toolbar-sheet[open]");
+        if (toolbarSheet) toolbarSheet.close();
+        else if (replaceDialog.open) replaceDialog.close();
         else close();
         if (dialog.open) history.pushState({ cookbookShopping: true }, "");
       }
