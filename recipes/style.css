@@ -94,10 +94,17 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-list:not(:has(> :not([hidden]))) { display: none }
 
 /* Cards, the open page and editor swatches share the saved recipe palette. */
-[data-card-color="tomato"] { --card-tint: #f6b695; --card-accent: #60261c }
-[data-card-color="basil"] { --card-tint: #c1d8be; --card-accent: #234127 }
-[data-card-color="honey"] { --card-tint: #f7e7a6; --card-accent: #574015 }
-[data-card-color="plum"] { --card-tint: #d8c7df; --card-accent: #492a50 }
+[data-card-color="coral"] { --card-tint: #F9AFA9; --card-accent: #692e2c }
+[data-card-color="orange"] { --card-tint: #F39F77; --card-accent: #653315 }
+[data-card-color="yellow"] { --card-tint: #FFF8B9; --card-accent: #514313 }
+[data-card-color="light-green"] { --card-tint: #E3F6D4; --card-accent: #304a26 }
+[data-card-color="mint"] { --card-tint: #B4DCD3; --card-accent: #214d44 }
+[data-card-color="light-blue"] { --card-tint: #D4E5ED; --card-accent: #2e4a57 }
+[data-card-color="blue"] { --card-tint: #AECBDD; --card-accent: #274759 }
+[data-card-color="purple"] { --card-tint: #D3BFDA; --card-accent: #4c3459 }
+[data-card-color="pink"] { --card-tint: #F6E2DE; --card-accent: #5b3934 }
+[data-card-color="beige"] { --card-tint: #E9E3D3; --card-accent: #4e4530 }
+[data-card-color="grey"] { --card-tint: #F0EFF2; --card-accent: #46444b }
 [data-card-color] {
   --card-hover: color-mix(in srgb, var(--card-tint) 96%, var(--card-accent));
   --card-pressed: color-mix(in srgb, var(--card-tint) 92%, var(--card-accent));
@@ -219,11 +226,13 @@ body:has(dialog[open]) { overflow: hidden }
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
 .field textarea { min-height: 84px; resize: vertical; line-height: 1.55 }
-.card-color-field { min-width: 0; margin: 16px 0; padding: 0; border: 0 }
+.card-color-field { container-type: inline-size; min-width: 0; margin: 16px 0; padding: 0; border: 0 }
 .card-color-field legend { padding: 0; font-size: .9375rem; font-weight: 600 }
-.card-color-options { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px }
+.card-color-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; margin-top: 4px; text-align: center }
+@container (min-width: 19rem) { .card-color-options { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+@container (min-width: 28rem) { .card-color-options { grid-template-columns: repeat(6, minmax(0, 1fr)) } }
 .card-color-option { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 44px; min-height: 52px; color: var(--ink); font-size: .8125rem; cursor: pointer }
-.card-color-swatch { display: grid; place-items: center; width: 36px; height: 24px; border: 1px solid var(--control-line); border-radius: 5px; background: var(--card-tint, var(--paper)) }
+.card-color-swatch { display: grid; place-items: center; width: min(100%, 3.5rem); height: 24px; border: 1px solid var(--control-line); border-radius: 5px; background: var(--card-tint, var(--paper)) }
 .card-color-option input:checked + .card-color-swatch { border-color: var(--ink) }
 .card-color-option input:checked + .card-color-swatch::after { content: "✓"; font-weight: 700 }
 .card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--ink); outline-offset: 2px }

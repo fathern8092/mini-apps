@@ -112,13 +112,27 @@ test("card colours are optional and round-trip with dates, durations and literal
     assert.deepEqual(read(model.forSharedApi(colored)), colored);
     assert.deepEqual(model.normalizeRecipe(JSON.parse(JSON.stringify(colored))), colored);
   }
-  const full = { ...recipe, cardColor: "plum", createdAt: "2026-12-06", tags: Array.from({ length: 1000 }, (_, i) => "Family · " + i) };
+  const full = { ...recipe, cardColor: "purple", createdAt: "2026-12-06", tags: Array.from({ length: 1000 }, (_, i) => "Family · " + i) };
   assert.deepEqual(read(model.forSharedApi(full)), full);
   const cleared = model.normalizeRecipe({ ...full, cardColor: "" });
   assert.equal(Object.hasOwn(cleared, "cardColor"), false);
   assert.deepEqual(read(model.forSharedApi(cleared)), cleared);
   assert.deepEqual(read(recipe), recipe);
   assert.throws(() => model.normalizeRecipe({ ...recipe, cardColor: "constructor" }), /Card colour|card colour/);
+});
+
+test("legacy card colours convert on read, import and save while preserving recipe data and literal tags", () => {
+  const tag = "🎨 Card colour: ";
+  const tags = [...recipe.tags, tag + "coral", tag + "unknown"];
+  for (const [legacy, current] of Object.entries({ tomato: "coral", basil: "light-green", honey: "yellow", plum: "purple" })) {
+    const old = { ...recipe, tags, cardColor: legacy };
+    const expected = { ...old, cardColor: current };
+    assert.deepEqual(model.normalizeRecipe(old), expected);
+    const stored = { ...recipe, tags: [...recipe.tags, "⏱ Tag: " + tag + "coral", tag + "unknown", tag + legacy] };
+    assert.deepEqual(model.normalizeCatalogue({ schemaVersion: 1, recipes: [stored] }, { shared: true }).recipes[0], expected);
+    assert.deepEqual(model.forSharedApi(old), model.forSharedApi(expected));
+    assert.ok(model.forSharedApi(old).tags.includes(tag + current));
+  }
 });
 
 test("section values are independent snapshots, including intentionally empty notes", () => {

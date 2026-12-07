@@ -9,7 +9,23 @@
   const TIME_TAG = "⏱ Total time: ";
   const ADDED_TAG = "📅 Added: ";
   const COLOR_TAG = "🎨 Card colour: ";
-  const CARD_COLORS = Object.freeze({ tomato: "Tomato", basil: "Basil", honey: "Honey", plum: "Plum" });
+  const CARD_COLORS = Object.freeze({
+    coral: "Coral",
+    orange: "Orange",
+    yellow: "Yellow",
+    "light-green": "Light green",
+    mint: "Mint",
+    "light-blue": "Light blue",
+    blue: "Blue",
+    purple: "Purple",
+    pink: "Pink",
+    beige: "Beige",
+    grey: "Grey"
+  });
+  const LEGACY_CARD_COLORS = new Map([
+    ["tomato", "coral"], ["basil", "light-green"], ["honey", "yellow"], ["plum", "purple"]
+  ]);
+  const currentCardColor = value => LEGACY_CARD_COLORS.get(value) ?? value;
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
   const isReservedTag = tag => [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
@@ -38,7 +54,7 @@
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
-    if (cardColor) addMetadataTag(stored, COLOR_TAG + cardColor);
+    if (cardColor) addMetadataTag(stored, COLOR_TAG + currentCardColor(cardColor));
     if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
     if (fields.ingredients) fields.ingredients = sharedSection("ingredients", fields.ingredients);
     if (fields.steps) fields.steps = sharedSection("steps", fields.steps);
@@ -70,7 +86,7 @@
     record(value, "Recipe");
     const tags = list(value.tags, "Tags", true);
     const createdAt = takeMetadataTag(tags, ADDED_TAG, validTimestamp);
-    const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, value));
+    const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, currentCardColor(value)));
     // Earlier clients can append more tags after the duration.
     const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
@@ -162,7 +178,7 @@
     if (section === "details") {
       record(value, "Recipe details");
       const totalTime = text(value.totalTime, "Total time", "");
-      const cardColor = text(value.cardColor, "Card colour", "");
+      const cardColor = currentCardColor(text(value.cardColor, "Card colour", ""));
       if (cardColor && !Object.hasOwn(CARD_COLORS, cardColor)) throw new Error("Choose a card colour from the palette.");
       if (totalTime.length > 100 || /[\r\n]/.test(totalTime)) throw new Error("Enter total time on one line, using up to 100 characters.");
       return {
