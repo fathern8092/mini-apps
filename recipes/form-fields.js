@@ -194,14 +194,27 @@
       const file = event.dataTransfer.files[0];
       if (file && !tile.querySelector("input").matches(":disabled")) select(file);
     });
-    preview.addEventListener("error", () => { preview.hidden = true; tile.querySelector("svg").removeAttribute("hidden"); });
+    const attachment = tile.querySelector(".photo-attachment");
+    preview.addEventListener("error", () => { preview.hidden = true; });
     return photo => {
-      preview.hidden = !photo;
-      clear.hidden = !photo;
-      tile.querySelector("svg").toggleAttribute("hidden", !!photo);
+      attachment.hidden = !photo;
+      preview.hidden = false;
       if (photo) preview.src = photo.src;
       else preview.removeAttribute("src");
     };
+  }
+
+  function numberSteps(container) {
+    Array.from(container.children).forEach((block, index) => {
+      const name = "Step " + (index + 1);
+      block.querySelector(".step-label").textContent = name;
+      const area = block.querySelector("textarea");
+      area.setAttribute("aria-label", name);
+      area.placeholder = index === 0 ? "Heat the oil in a large pan over medium heat." : "Describe the next step.";
+      const remove = block.querySelector(".remove-item");
+      remove.hidden = container.childElementCount === 1;
+      remove.setAttribute("aria-label", "Remove step " + (index + 1));
+    });
   }
 
   function fitTextarea(area) {
@@ -221,5 +234,5 @@
     root.addEventListener("resize", () => document.querySelectorAll(".recipe-sheet[open]").forEach(fitTextareas));
   }
 
-  root.RecipeFields = { metadata, photoTile, fitTextareas, rememberTags };
+  root.RecipeFields = { metadata, photoTile, numberSteps, fitTextareas, rememberTags };
 })(globalThis);

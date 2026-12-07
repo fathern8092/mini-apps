@@ -575,16 +575,6 @@
     updateIngredientEditors();
   }
 
-  function numberStepEditors() {
-    document.querySelectorAll(".step-editor").forEach((block, index) => {
-      const name = "Step " + (index + 1);
-      block.querySelector(".step-label").textContent = name;
-      block.querySelector("textarea").setAttribute("aria-label", name);
-      block.querySelector("button").hidden = $("step-editors").childElementCount === 1;
-      block.querySelector("button").setAttribute("aria-label", "Remove step " + (index + 1));
-    });
-  }
-
   function addStepEditor(text = "") {
     const block = el("div", "step-editor");
     const heading = el("div", "editor-row-heading");
@@ -593,7 +583,7 @@
     remove.addEventListener("click", () => {
       const next = block.nextElementSibling || block.previousElementSibling;
       block.remove();
-      numberStepEditors();
+      RecipeFields.numberSteps($("step-editors"));
       editorContext.dirty = true;
       next?.querySelector("textarea").focus();
     });
@@ -602,7 +592,7 @@
     value.input.rows = 3;
     block.append(heading, value.label);
     $("step-editors").append(block);
-    numberStepEditors();
+    RecipeFields.numberSteps($("step-editors"));
   }
 
   function detailsFields(recipe) {

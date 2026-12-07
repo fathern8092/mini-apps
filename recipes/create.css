@@ -2,6 +2,7 @@
 .create-top-actions, .create-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .create-top-actions { margin-inline: -8px }
 .create-top-actions .text-button { padding-inline: 8px }
+.create-top-actions .text-button svg { width: 1.25em; height: 1.25em; stroke-width: 2.3 }
 .create-source-meta { align-items: baseline; flex-wrap: wrap; margin-top: -8px }
 #create-source-count { white-space: nowrap; font-variant-numeric: tabular-nums }
 #create-ai-connection { display: flex; align-items: center; justify-content: space-between; gap: 8px }
@@ -25,6 +26,9 @@
 .measure-field legend { margin-bottom: 4px; padding: 0 }
 .measure-inputs { display: flex; align-items: center; gap: 6px; color: var(--muted) }
 .measure-inputs input { min-width: 0; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--control-line); border-radius: 6px; font: inherit; color: var(--ink); background: var(--paper) }
+.time-input { position: relative }
+.time-input input { padding-inline-end: 2.75em }
+.time-input > span { position: absolute; inset-inline-end: 10px; pointer-events: none; font-size: .875rem }
 .legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
 .legacy-value button { min-height: 44px; border: 0; background: none; color: var(--basil); text-decoration: underline }
 .recipe-tag-field .field { margin: 0 0 6px }
@@ -32,17 +36,19 @@
 .tag-chips button, .tag-picks button { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 24px; background: var(--basil-soft); color: var(--basil); overflow-wrap: anywhere; font-size: .875rem }
 .tag-chips button { font-weight: 620 }
 .tag-picks { margin-top: 6px }
+.tag-picks > .field-help { flex-basis: 100% }
 .tag-picks button { background: var(--surface); color: var(--ink) }
-.photo-tile { padding: 8px 12px; border: 1px dashed var(--control-line); border-radius: var(--radius); background: var(--basil-soft) }
-.photo-tile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
-.photo-tile-actions > svg, .tile-preview { width: 32px; height: 32px; margin-right: 4px; color: var(--basil) }
-.tile-preview { border-radius: 6px; object-fit: cover }
-.photo-tile .photo-action { min-height: 44px; padding: 8px 12px; color: var(--basil); border: 0 }
+.photo-tile { padding: 8px; border: 1px dashed var(--control-line); border-radius: var(--radius); background: var(--basil-soft) }
+.photo-tile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.photo-tile .photo-action { min-height: 44px; padding: 8px 4px; gap: 6px; color: var(--basil); border: 0; text-align: center }
+.photo-attachment { display: flex; align-items: center; gap: 8px; margin-top: 8px }
+.tile-preview { width: 40px; height: 40px; border-radius: 6px; object-fit: cover }
 .photo-status { margin-top: 4px }
 .photo-drop-hint { display: none }
 @media (min-width: 600px) and (pointer: fine) {
-  .photo-drop-hint { display: inline }
+  .photo-drop-hint { display: block; text-align: center; margin-top: 6px }
 }
+#create-steps, #step-editors { margin-block-start: 12px }
 .create-group .field, .create-step .field { margin: 0 0 12px }
 .create-dialog:not([data-layout="blank"]) {
   --card-edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));

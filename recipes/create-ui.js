@@ -112,7 +112,7 @@
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
       $("create-edit-source").disabled = saving || photoBusy;
-      $("create-edit-source").textContent = sourceMode ? "← Edit pasted text" : "← Import options";
+      $("create-edit-source-label").textContent = sourceMode ? "Edit pasted text" : "Import options";
       $("create-form").setAttribute("aria-busy", String(saving || photoBusy));
       $("create-paste").setAttribute("aria-busy", String(parsing));
       say("create-online-notice", !online ? "You’re offline. This draft stays here while the page is open; reconnect to save it online." : "");
@@ -155,12 +155,7 @@
         block.querySelector(".create-row-label").textContent = "Group " + (index + 1);
         block.querySelector(".remove-item").setAttribute("aria-label", "Remove ingredient group " + (index + 1));
       }
-      for (const [index, block] of [...$("create-steps").children].entries()) {
-        block.querySelector(".remove-item").hidden = $("create-steps").childElementCount === 1;
-        block.querySelector(".create-row-label").textContent = "Step " + (index + 1);
-        block.querySelector(".remove-item").setAttribute("aria-label", "Remove step " + (index + 1));
-        block.querySelector("textarea").setAttribute("aria-label", "Step " + (index + 1));
-      }
+      root.RecipeFields.numberSteps($("create-steps"));
     }
 
     function addGroup(group = { title: "", items: [] }, focus = false) {
@@ -192,7 +187,7 @@
       const heading = element("div", "create-row-heading");
       const remove = element("button", "remove-item", "Remove");
       remove.type = "button";
-      heading.append(element("span", "create-row-label"), remove);
+      heading.append(element("span", "step-label"), remove);
       const value = field("Method step", "textarea", text, "create-step-text");
       value.caption.className = "sr-only";
       block.append(heading, value.label);
