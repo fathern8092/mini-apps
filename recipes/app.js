@@ -382,6 +382,12 @@
     }
 
     const filterButton = control("open-filter"), sortButton = control("open-sort");
+    if (!selectable) {
+      search.placeholder = "Search Kin's Cookbook";
+      control("search-form").append(filterButton, sortButton);
+      filterButton.title = "Filter recipes";
+      sortButton.title = "Sort recipes";
+    }
     filterButton.addEventListener("click", () => openChoices(filter, filterButton, "Filter recipes"));
     sortButton.addEventListener("click", () => openChoices(sort, sortButton, "Sort by"));
     choices.addEventListener("click", event => {
@@ -407,6 +413,7 @@
       }
       const filterOption = filter.selectedOptions[0];
       filterButton.setAttribute("aria-label", "Filter recipes, " + filterOption.label);
+      filterButton.toggleAttribute("data-active", Boolean(filter.value));
       sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
       control("sort-label").textContent = sort.selectedOptions[0].dataset.short;
       control("filter-label").textContent = filterOption.dataset.short || filterOption.textContent;
@@ -603,7 +610,7 @@
 
   function syncStatusBarColor() {
     // The floating Add recipe chooser leaves the page header visible.
-    const sheet = document.querySelector('.recipe-sheet[open]:not([data-layout="choice"])');
+    const sheet = document.querySelector('.options-dialog[open], .recipe-sheet[open]:not([data-layout="choice"])');
     themeColor.content = getComputedStyle(sheet || document.documentElement).backgroundColor;
   }
 
@@ -614,7 +621,10 @@
     $("start-selection").hidden = !!id;
     if (loaded && $("home-view").hidden !== !!id) $("main").classList.add("recipe-navigation");
     $("back-home").hidden = !id;
-    $("home-brand").hidden = !!id;
+    $("library-tools").hidden = !!id;
+    $("open-shopping").hidden = !id;
+    if (id) $("menu-home").removeAttribute("aria-current");
+    else $("menu-home").setAttribute("aria-current", "page");
     $("home-view").hidden = !!id;
     $("recipe-view").hidden = !id;
     library.render();
@@ -903,7 +913,7 @@
 
   function setMenuBusy(value) {
     menuBusy = value;
-    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe"]) $(id).disabled = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe", "menu-home"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
     shoppingUI?.refresh();
   }
@@ -935,10 +945,19 @@
   $("menu-add-recipe").addEventListener("click", () => {
     if (menuBusy) return;
     $("options-dialog").close();
-    createUI?.open($("open-menu"));
+    createUI?.open(activeId() ? $("open-menu") : $("add-recipe"));
   });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
   $("close-menu").addEventListener("click", () => $("options-dialog").close());
+  $("menu-home").addEventListener("click", () => {
+    $("options-dialog").close();
+    if (activeId()) location.hash = "";
+  });
+  $("options-dialog").addEventListener("click", event => {
+    if (menuBusy || event.target !== event.currentTarget) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
+  });
   $("close-editor").addEventListener("click", () => closeEditor());
   $("editor").addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
   $("editor-form").addEventListener("input", () => { if (editorContext) editorContext.dirty = true; });
@@ -1089,6 +1108,7 @@
   shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser });
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
+    openShopping: trigger => shoppingUI.open(trigger),
     preparePhoto,
     getRecipes: () => catalogue.recipes,
     cardColorField,
@@ -1104,6 +1124,8 @@
     }
   });
   const themeObserver = new MutationObserver(syncStatusBarColor);
+  themeObserver.observe($("library-tools"), { attributeFilter: ["hidden"] });
+  themeObserver.observe($("options-dialog"), { attributeFilter: ["open"] });
   themeObserver.observe(document.documentElement, { attributeFilter: ["data-card-color"] });
   for (const sheet of document.querySelectorAll(".recipe-sheet")) {
     themeObserver.observe(sheet, { attributeFilter: ["open", "data-layout", "data-card-color"] });

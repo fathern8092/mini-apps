@@ -79,8 +79,9 @@
       $("create-paste").hidden = next !== "paste";
       $("create-form").hidden = next !== "form";
       options.setCardColor(dialog, next === "form" ? $("create-form").elements.cardColor.value : "");
-      const titles = { choice: "Add recipe", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
+      const titles = { choice: "Cookbook actions", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
+      $("create-close").setAttribute("aria-label", next === "choice" ? "Close cookbook actions" : "Close add recipe");
       const panel = $("create-" + next);
       (next === "choice" ? panel : panel.querySelector(".sheet-body")).scrollTop = 0;
       root.RecipeFields.fitTextareas(panel);
@@ -407,6 +408,9 @@
         populate(blank());
       }
       setPhase("form", "create-title");
+    });
+    $("choice-shopping").addEventListener("click", () => {
+      if (close()) options.openShopping(opener);
     });
     $("create-import-options").addEventListener("click", () => {
       if (parsing) stopParsing();

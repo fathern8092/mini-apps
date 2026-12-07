@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="theme-color" content="#efedf4">
   <meta name="description" content="Your family favourites, kept in one little cookbook.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
@@ -36,18 +36,16 @@
   <a class="skip-link" href="#main">Skip to recipes</a>
   <div class="app-shell">
     <header class="app-header">
-      <a class="brand" id="home-brand" href="#" aria-label="Kin's Cookbook home"><img src="./icon-192.png?v=tomato-1" alt=""><span>Kin's Cookbook</span></a>
       <a class="back-link" id="back-home" href="#" aria-label="Back to recipes" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Recipes</a>
-      <button id="open-shopping" class="text-button shopping-entry" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</button>
-      <button class="icon-button" id="open-menu" aria-label="Recipe options" title="Recipe options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+      <button id="open-shopping" class="text-button shopping-entry" type="button" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</button>
+      <button class="icon-button" id="open-menu" type="button" aria-label="Open cookbook menu" title="Cookbook menu" aria-haspopup="dialog" aria-controls="options-dialog"><svg class="drawer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg><svg class="detail-options-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+      <div id="library-tools" class="cookbook-tools"></div>
     </header>
     <div id="connection-status" class="notice" role="status" hidden></div>
     <main id="main" tabindex="-1">
       <section id="home-view" aria-labelledby="home-title">
         <h1 id="home-title" class="sr-only">Recipes</h1>
-        <div id="library-tools" class="cookbook-tools">
-          <button id="add-recipe" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
-        </div>
+        <button id="add-recipe" class="primary-button" type="button" aria-label="Add recipe or open shopping list" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <div id="cookbook-results">
           <div id="recipe-list" class="recipe-list"></div>
           <div id="empty-state" class="empty-state" role="status" hidden></div>
@@ -77,6 +75,7 @@
       <optgroup id="filter-tags" label="Tags" hidden></optgroup>
     </select>
     <button id="open-sort" type="button" class="toolbar-pill" aria-haspopup="dialog" aria-controls="toolbar-sheet">
+      <svg class="sort-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></svg>
       <span>Sort · <span id="sort-label">A–Z</span></span>
     </button>
     <select id="home-sort" aria-label="Sort recipes" hidden>
@@ -153,15 +152,17 @@
     </form>
   </dialog>
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
-    <div class="dialog-heading"><h2 id="options-title">Cookbook options</h2><button id="close-menu" class="icon-button" aria-label="Close options">×</button></div>
+    <div class="dialog-heading"><h2 id="options-title">Kin's Cookbook</h2><button id="close-menu" class="icon-button" aria-label="Close cookbook menu">×</button></div>
     <div class="menu-actions">
+      <button id="menu-home" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4.5c3.1-1 6.4-.7 9 1.1 2.6-1.8 5.9-2.1 9-1.1v14c-3.1-1-6.4-.7-9 1.1-2.6-1.8-5.9-2.1-9-1.1zM12 5.6v14"/></svg></span>Recipes</button>
       <button id="start-selection" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></span><span>Select recipes</span></button>
-      <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="menu-item-copy"><span>Add recipe</span><small>Paste a recipe or start with a blank form</small></span></button>
-      <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span class="menu-item-copy"><span>Shopping list</span><small>Combine ingredients from your recipes</small></span></button>
-      <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span class="menu-item-copy"><span>Export recipes</span><small>Download the latest online cookbook</small></span></button>
-      <button id="import-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></span><span class="menu-item-copy"><span>Import recipes</span><small>Add or update recipes for everyone</small></span></button>
+      <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add recipe</span></button>
+      <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span>Shopping list</span></button>
     </div>
-    <p class="save-explanation">Connect to the internet to load recipes and save changes.</p>
+    <div class="menu-actions">
+      <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span>Export recipes</span></button>
+      <button id="import-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></span><span>Import recipes</span></button>
+    </div>
     <button id="export-recovery" class="secondary-button" hidden>Download previous device edits</button>
     <p id="menu-message" role="status" class="form-error" hidden></p>
     <input id="import-file" type="file" accept="application/json,.json" hidden>
@@ -226,9 +227,10 @@
   </dialog>
   <dialog id="create-dialog" class="create-dialog recipe-sheet" aria-labelledby="create-dialog-title">
     <div class="dialog-heading"><h2 id="create-dialog-title">Add recipe</h2><button id="create-close" class="icon-button" type="button" aria-label="Close add recipe">×</button></div>
-    <section id="create-choice" aria-label="Choose how to add a recipe">
+    <section id="create-choice" aria-label="Cookbook actions">
       <button id="create-paste-choice" class="ai-pill ai-outline" type="button"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Use AI</button>
       <button id="create-blank-choice" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg>Blank recipe</button>
+      <button id="choice-shopping" class="secondary-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</button>
     </section>
     <section id="create-paste" class="sheet-panel" aria-label="Paste a recipe" hidden>
       <div class="sheet-body">

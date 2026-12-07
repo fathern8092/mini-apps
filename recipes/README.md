@@ -28,7 +28,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Add a recipe in the app
 
-On phones, **Add recipe** opens a choice card just above the floating button. On wider screens the card opens beside the toolbar button. You can also choose **Add recipe** from the cookbook menu.
+Tap the floating **+** to open **Use AI**, **Blank recipe** and **Shopping list**. You can also choose **Add recipe** from the menu to the left of the home search bar.
 
 - Choose **Use AI**, paste the recipe text and tap **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
 - **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.
@@ -45,11 +45,11 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 ## Shopping lists
 
-On the homepage, **Sort** shows the current order. Choose name or date added in either direction. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
+The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Open Sort to see the current order or sort by name, date added, total time or servings. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
-Hold a recipe or open **Cookbook options → Select recipes**, choose up to 20 recipes, then tap **Make shopping list**. All shopping entry points open **Choose recipes**, with the same cards, search, filter and sort controls as the library. Search keeps your selections. Use × to leave the picker. Replacing an edited list asks for confirmation.
+Hold a recipe or open **Cookbook menu → Select recipes**, choose up to 20 recipes, then tap **Make shopping list**. All shopping entry points open **Choose recipes**, with the same cards, search, filter and sort controls as the library. Search keeps your selections. Use × to leave the picker. Replacing an edited list asks for confirmation.
 
-Open **Shopping list** in the header to start a list or return to the current checklist. **Change recipes** reopens the picker with the recipes used for that list checked. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
+Choose **Shopping list** from the floating **+** menu to start a list or return to the current checklist. The recipe detail header also has this shortcut. **Change recipes** reopens the picker with the recipes used for that list checked. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
 The list combines matching ingredient names and adds compatible quantities immediately. Shopping lines use the ingredient first and the quantity afterwards. Use `x` only for whole-item counts, such as `Onions x4`; fractions and measured quantities read `Cucumber ½`, `Feta 200 g`, `Garlic 2 cloves` or `Tomatoes 2 tins (400 g each)`. Fractions and quantity ranges are retained, and g/kg, ml/l and oz/lb are converted within their own measurement families. Common spelling variants and synonyms are recognized. Different pack sizes, teaspoons versus tablespoons, and mass versus counts remain explicit rather than being converted by guesswork. Fresh, dried and canned forms, named varieties, sizes, alternatives and optional ingredients remain distinguishable. When no amount is supplied, show just the ingredient without an amount placeholder or missing-quantity warning. An actual supplied amount that cannot be parsed stays visible with a specific explanation. Each generated row has an information control showing its exact original recipe lines.
 

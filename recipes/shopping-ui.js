@@ -391,9 +391,9 @@
       $(focus).focus({ preventScroll: true });
     }
 
-    function open(event) {
+    function open(trigger) {
       if (!ready()) return;
-      opener = event.currentTarget === $("menu-shopping") ? $("open-menu") : event.currentTarget;
+      opener = trigger;
       if ($("options-dialog").open) $("options-dialog").close();
       if (items === null) chooseRecipes([]);
       else showResult("shopping-title");
@@ -416,13 +416,13 @@
 
     function refresh() {
       const available = ready();
-      for (const id of ["open-shopping", "menu-shopping", "start-selection"]) $(id).disabled = !available;
+      for (const id of ["open-shopping", "menu-shopping", "choice-shopping", "start-selection"]) $(id).disabled = !available;
       if (dialog.open && phase === "picker") browser.render();
       if (dialog.open && phase === "result") renderMatching();
     }
 
-    $("open-shopping").addEventListener("click", open);
-    $("menu-shopping").addEventListener("click", open);
+    $("open-shopping").addEventListener("click", event => open(event.currentTarget));
+    $("menu-shopping").addEventListener("click", () => open($("open-menu")));
     $("start-selection").addEventListener("click", () => {
       $("options-dialog").close();
       chooseFromLibrary();
@@ -433,7 +433,7 @@
     window.addEventListener("popstate", event => {
       if (event.state?.cookbookShopping) {
         if (!dialog.open && ready()) {
-          opener = $("open-shopping");
+          opener = $("open-shopping").hidden ? $("add-recipe") : $("open-shopping");
           if (items === null) chooseRecipes([]);
           else showResult("shopping-title");
         }
@@ -477,7 +477,7 @@
       refresh();
     });
     refresh();
-    return { refresh, chooseFromLibrary };
+    return { refresh, chooseFromLibrary, open };
   }
 
   root.RecipeShoppingUI = { init };
