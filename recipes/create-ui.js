@@ -276,10 +276,22 @@
       return true;
     }
 
-    function close() {
-      if (saving || !discardDraft()) return false;
-      dialog.close();
-      opener?.focus({ preventScroll: true });
+    function close(animateMenu = false) {
+      const wasMenu = dialog.dataset.layout === "choice";
+      if (dialog.hasAttribute("data-dismissing") || saving || !discardDraft()) return false;
+      function finish() {
+        dialog.close();
+        dialog.removeAttribute("data-dismissing");
+        $("create-choice").inert = false;
+        opener?.focus({ preventScroll: true });
+      }
+      if (animateMenu && wasMenu && dialog.getAnimations && root.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        dialog.setAttribute("data-dismissing", "");
+        $("create-choice").inert = true;
+        $("create-close").focus({ preventScroll: true });
+        const motions = dialog.getAnimations({ subtree: true });
+        Promise.allSettled(motions.map(motion => motion.finished)).then(finish);
+      } else finish();
       return true;
     }
 
@@ -436,11 +448,11 @@
     $("create-form").addEventListener("input", markEdited);
     titleInput.addEventListener("input", updateSaveButton);
     $("create-form").addEventListener("submit", save);
-    $("create-close").addEventListener("click", close);
+    $("create-close").addEventListener("click", () => close(true));
     dialog.addEventListener("click", event => {
-      if (dialog.dataset.layout === "choice" && !event.target.closest("button")) close();
+      if (dialog.dataset.layout === "choice" && !event.target.closest("button")) close(true);
     });
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(true); });
     root.addEventListener("resize", positionChoices);
     root.addEventListener("online", updateAvailability);
     root.addEventListener("offline", () => { stopParsing("You’re offline. Your recipe text is still here; reconnect to organise it."); updateAvailability(); });

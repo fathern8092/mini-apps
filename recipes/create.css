@@ -109,5 +109,49 @@
 }
 .create-dialog[data-layout="choice"] #create-close:hover { background: var(--tomato-dark) }
 #create-choice { display: grid; justify-items: end; gap: 8px }
-#create-choice button { min-height: 48px; padding-inline: 18px; border-radius: 999px }
+#create-close svg { transform: rotate(45deg) }
+.create-dialog[data-layout="choice"] #create-close svg { width: 34px; height: 34px; stroke-width: 2.25 }
+#create-choice button { display: grid; padding: 0; border: 0; border-radius: 999px; background: transparent }
+#create-choice button > span { min-height: 48px; padding-inline: 18px; border-radius: inherit; pointer-events: none }
+#create-choice button:enabled:hover > .secondary-button { background: var(--surface) }
+#create-choice button:enabled:hover > .ai-outline { --ai-fill: var(--ai-blush-hover) }
+#create-choice button:focus-visible > span { outline: 2px solid currentColor; outline-offset: -4px }
 .create-dialog[data-layout="choice"] button:focus-visible { outline-offset: -4px }
+
+@media (prefers-reduced-motion: no-preference) {
+  .create-dialog[data-layout="choice"][open] {
+    --near-step: 0; --far-step: 2; --pill-travel: 16px;
+    --pill-fold: inset(0 0 0 calc(100% - 36px) round 999px);
+    animation: none;
+  }
+  .create-dialog[data-side="below"][open] { --near-step: 2; --far-step: 0; --pill-travel: -16px }
+  .create-dialog[data-layout="choice"][open]::backdrop { animation: none; transition: background-color 160ms ease-out }
+  .create-dialog[data-dismissing]::backdrop { background-color: transparent }
+  .create-dialog[data-layout="choice"] #create-choice { animation: none }
+  #create-choice button { --step: 1 }
+  #create-choice button:first-child { --step: var(--far-step) }
+  #create-choice button:last-child { --step: var(--near-step) }
+
+  /* Reveal only the surface. The button under it keeps its final hit area. */
+  #create-choice button > span {
+    clip-path: inset(0 round 999px); translate: 0 0; opacity: 1;
+    transition: clip-path 200ms cubic-bezier(.2,.85,.2,1), translate 220ms cubic-bezier(.2,1.22,.32,1), opacity 110ms ease-out;
+    transition-delay: calc(var(--step) * 32ms);
+  }
+  .create-dialog[data-dismissing] #create-choice button > span {
+    clip-path: var(--pill-fold); translate: 0 var(--pill-travel); opacity: 0;
+    transition-duration: 125ms; transition-timing-function: ease-in;
+    transition-delay: calc((2 - var(--step)) * 18ms);
+  }
+  .create-dialog[data-layout="choice"] #create-close { transition: border-radius 200ms ease-out }
+  .create-dialog[data-layout="choice"] #create-close svg { transition: transform 210ms cubic-bezier(.2,1.18,.3,1) }
+  .create-dialog[data-dismissing] #create-close { border-radius: 18px }
+  .create-dialog[data-dismissing] #create-close svg { transform: none }
+
+  @starting-style {
+    .create-dialog[data-layout="choice"][open]::backdrop { background-color: transparent }
+    #create-choice button > span { clip-path: var(--pill-fold); translate: 0 var(--pill-travel); opacity: 0 }
+    .create-dialog[data-layout="choice"] #create-close { border-radius: 18px }
+    .create-dialog[data-layout="choice"] #create-close svg { transform: none }
+  }
+}
