@@ -90,6 +90,14 @@
       if (dialog.open && focusId) $(focusId).focus();
     }
 
+    function canSave() {
+      return !saving && !photoBusy && root.navigator.onLine !== false && !!$("create-title").value.trim();
+    }
+
+    function updateSaveButton() {
+      $("create-save").disabled = !canSave();
+    }
+
     function updateAvailability() {
       const online = root.navigator.onLine !== false;
       const connected = aiAvailable();
@@ -108,7 +116,7 @@
       $("create-ai-connection-copy").textContent = !online ? "Connect to the internet to organise this recipe. You can still fill it in yourself." : "Connect AI once in Mini Apps settings, or fill in the recipe yourself.";
       $("create-connect-ai").hidden = connected;
       $("create-fields").disabled = saving || photoBusy;
-      $("create-save").disabled = saving || photoBusy || !online;
+      updateSaveButton();
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
       $("create-edit-source").disabled = saving || photoBusy;
@@ -344,7 +352,7 @@
 
     async function save(event) {
       event.preventDefault();
-      if (saving || photoBusy || root.navigator.onLine === false) return;
+      if (!canSave()) return;
       say("create-save-error", "");
       let recipe;
       try { recipe = readRecipe(); }
@@ -402,6 +410,7 @@
     $("create-add-group").addEventListener("click", () => { addGroup(undefined, true); markEdited(); });
     $("create-add-step").addEventListener("click", () => { addStep("", true); markEdited(); });
     $("create-form").addEventListener("input", markEdited);
+    $("create-title").addEventListener("input", updateSaveButton);
     $("create-form").addEventListener("submit", save);
     $("create-close").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });

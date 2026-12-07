@@ -157,6 +157,7 @@
     if (minutes) time.value = minutes;
     const oldServes = legacyValue(low, !range && recipe.servings);
     const oldTime = legacyValue(time, !minutes && recipe.totalTime);
+    const servingsHint = host.querySelector(".servings-hint");
     function validate() {
       high.min = low.value || "1";
       high.setCustomValidity(high.value && !low.value ? "Enter the starting number of servings." : "");
@@ -164,6 +165,7 @@
         number.setCustomValidity(number.value && !Number.isSafeInteger(number.valueAsNumber) ? "Enter a whole number." : "");
       }
       if (high.value && !Number.isSafeInteger(high.valueAsNumber)) high.setCustomValidity("Enter a whole number.");
+      servingsHint.hidden = !low.value || !low.validity.valid || !!high.value || high.validity.badInput;
     }
     host.querySelector(".recipe-measures").addEventListener("input", validate);
     validate();

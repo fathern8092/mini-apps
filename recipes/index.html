@@ -92,16 +92,17 @@
       <fieldset class="measure-field">
         <legend>Serves</legend>
         <div class="measure-inputs">
-          <input data-field="servings" type="number" min="1" step="1" inputmode="numeric" aria-label="Minimum servings" placeholder="Min">
+          <input data-field="servings" type="number" min="1" step="1" inputmode="numeric" aria-label="Number of servings" placeholder="People">
           <span aria-hidden="true">to</span>
-          <input data-field="servings-max" type="number" min="1" step="1" inputmode="numeric" aria-label="Maximum servings for a range" placeholder="Max">
+          <input data-field="servings-max" type="number" min="1" step="1" inputmode="numeric" aria-label="Maximum servings for a range (optional)" placeholder="Max">
         </div>
+        <p class="field-help servings-hint" hidden>Max is optional.</p>
         <p class="legacy-value" hidden></p>
       </fieldset>
       <fieldset class="measure-field">
         <legend>Total time</legend>
         <div class="measure-inputs time-input">
-          <input data-field="total-time" type="number" min="1" step="1" inputmode="numeric" aria-label="Total time in minutes" placeholder="Duration">
+          <input data-field="total-time" type="number" min="1" step="1" inputmode="numeric" aria-label="Total time in minutes" placeholder="e.g. 45">
           <span aria-hidden="true">min</span>
         </div>
         <p class="legacy-value" hidden></p>
@@ -254,7 +255,7 @@
         <p class="save-explanation">Adding a recipe saves it online for everyone with the link. Until then, this draft stays only in this open page.</p>
         <p id="create-save-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
-      <div class="dialog-actions create-save-actions"><button id="create-save" class="primary-button" type="submit">Add recipe</button></div>
+      <div class="dialog-actions create-save-actions"><button id="create-save" class="primary-button" type="submit" disabled>Add recipe</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
