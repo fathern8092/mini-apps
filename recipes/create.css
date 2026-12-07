@@ -111,7 +111,9 @@
 #create-choice { display: grid; justify-items: end; gap: 8px }
 #create-close svg { transform: rotate(45deg) }
 .create-dialog[data-layout="choice"] #create-close svg { width: 34px; height: 34px; stroke-width: 2.25 }
-#create-choice button { display: grid; padding: 0; border: 0; border-radius: 999px; background: transparent }
+#create-choice button { min-height: 48px; padding-inline: 18px; border-radius: 999px }
+/* Older cached pages paint the pill on the button itself. */
+#create-choice button:has(> span) { display: grid; padding: 0; border: 0; background: transparent }
 #create-choice button > span { min-height: 48px; padding-inline: 18px; border-radius: inherit; pointer-events: none }
 #create-choice button:enabled:hover > .secondary-button { background: var(--surface) }
 #create-choice button:enabled:hover > .ai-outline { --ai-fill: var(--ai-blush-hover) }
