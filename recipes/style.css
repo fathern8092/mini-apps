@@ -468,6 +468,9 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The library paints its own vertical edge feedback; other screens use the browser default. */
+  :root:has(#home-view:not([hidden]) #recipe-list > :not([hidden])) { overscroll-behavior-y: none }
+
   button, .back-link { transition: filter var(--feedback-time) ease-out }
   .recipe-card, .ingredient-line, .step-line, .shopping-item {
     transition: background-color var(--feedback-time) ease-out;
