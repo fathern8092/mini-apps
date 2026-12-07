@@ -122,6 +122,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   padding: 12px; border-radius: 12px; background: var(--card-tint, var(--paper));
   text-decoration: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
+.recipe-card[data-card-color=""]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 1px solid #bcbcc2; border-radius: inherit;
+}
 @media (hover: hover) {
   .recipe-card:where(:not([aria-disabled="true"])):hover { background: var(--card-hover) }
 }
