@@ -176,8 +176,8 @@
         <div id="shopping-library-tools" class="cookbook-tools"></div>
         <div class="shopping-selection-bar">
           <span id="shopping-selected-count" role="status">0 selected</span>
-          <button id="shopping-select-shown" class="secondary-button" type="button">Select shown</button>
-          <button id="shopping-clear-selection" class="secondary-button" type="button">Clear</button>
+          <button id="shopping-select-shown" class="text-button" type="button">Select shown</button>
+          <button id="shopping-clear-selection" class="text-button" type="button">Clear</button>
         </div>
         <div id="shopping-recipe-options" class="recipe-list"></div>
         <p id="shopping-picker-empty" class="empty-state" hidden></p>
@@ -232,11 +232,14 @@
     <section id="create-paste" class="sheet-panel" aria-label="Paste a recipe" hidden>
       <div class="sheet-body">
         <p class="save-explanation">Review your recipe before adding it to the shared cookbook.</p>
+        <div class="create-top-actions">
+          <button id="create-import-options" class="text-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Import options</button>
+          <button id="create-manual" class="text-button" type="button">Fill in myself</button>
+        </div>
         <label class="field" for="create-source">Recipe text<textarea id="create-source" rows="11" aria-describedby="create-source-limit" placeholder="Paste the ingredients, steps and any notes…"></textarea></label>
         <p id="create-source-limit" class="notice warning" role="status" hidden></p>
         <div class="create-source-meta"><span class="field-help">Use the full recipe text.</span><span id="create-source-count" class="field-help">0 / 30,000</span></div>
         <div id="create-ai-connection" class="notice"><p id="create-ai-connection-copy"></p><a id="create-connect-ai" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Connect AI</a></div>
-        <button id="create-manual" class="secondary-button" type="button">Fill in myself</button>
         <p id="create-ai-status" class="notice" role="status" hidden></p>
         <p id="create-paste-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>

@@ -400,7 +400,7 @@
     }
 
     $("create-paste-choice").addEventListener("click", () => {
-      if (!discardDraft()) return;
+      if (!sourceMode && !discardDraft()) return;
       sourceMode = true;
       setPhase("paste", "create-source");
     });
@@ -410,6 +410,10 @@
       setPhase("form", "create-title");
     });
     $("create-continue-draft").addEventListener("click", () => setPhase(draftPhase, draftPhase === "form" ? "create-title" : "create-source"));
+    $("create-import-options").addEventListener("click", () => {
+      if (parsing) stopParsing();
+      setPhase("choice", "create-paste-choice");
+    });
     $("create-edit-source").addEventListener("click", () => setPhase(sourceMode ? "paste" : "choice", sourceMode ? "create-source" : "create-blank-choice"));
     $("create-manual").addEventListener("click", () => {
       sourceMode = true;

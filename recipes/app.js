@@ -545,8 +545,8 @@
     const input = el(type === "textarea" ? "textarea" : "input");
     if (type !== "textarea") input.type = type;
     if (value !== undefined) input.value = value;
-    label.append(input);
     if (help) label.append(el("small", "field-help", help));
+    label.append(input);
     return { label, input };
   }
 

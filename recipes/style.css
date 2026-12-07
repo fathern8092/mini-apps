@@ -307,12 +307,14 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 #conflict-latest { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
 .conflict-photo { max-width: 100%; max-height: 180px; object-fit: contain }
 .options-dialog { max-width: 440px }
-.menu-actions, .create-choices { border-block: 1px solid var(--line) }
+.menu-actions { border-block: 1px solid var(--line) }
 .menu-button, .create-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 12px 4px; border: 0; background: var(--paper); text-align: left }
-.menu-button + .menu-button, .create-choice + .create-choice { border-top: 1px solid var(--line) }
+.menu-button + .menu-button { border-top: 1px solid var(--line) }
+.create-choice { border: 1px solid var(--line); border-radius: var(--radius) }
 .menu-button:hover, .create-choice:hover { background: var(--canvas) }
 .menu-icon, .create-choice-mark { display: grid; place-items: center; flex: none; width: 28px; color: var(--basil) }
-#menu-add-recipe .menu-icon, #create-blank-choice .create-choice-mark { color: var(--tomato) }
+#menu-add-recipe .menu-icon { color: var(--tomato) }
+.create-choice-mark { height: 28px; border-radius: 50%; color: var(--muted); background: var(--surface) }
 .menu-item-copy, .choice-copy { display: grid; gap: 2px; flex: 1; min-width: 0; font-weight: 620 }
 .menu-item-copy small, .choice-copy small { color: var(--muted); font-size: .875rem; font-weight: 400 }
 /* AI actions share one symbol. Only Organise recipe uses a filled gradient. */
@@ -332,8 +334,8 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 }
 .ai-outline:hover, .ai-outline:active { --ai-fill: var(--ai-blush-hover) }
 .ai-outline:focus-visible, .ai-primary:focus-visible { outline-color: var(--ai-berry) }
-.create-choice.ai-outline { border-width: 1px; border-radius: var(--radius) }
-.create-choice.ai-outline .create-choice-mark { height: 28px; border-radius: 50%; background: #f0e0e8 }
+.create-choice.ai-outline { border-width: 1px }
+.create-choice.ai-outline .create-choice-mark { color: var(--ai-ink); background: #f0e0e8 }
 .options-dialog > .save-explanation { margin: 16px 0 0 }
 #export-recovery { margin-top: 12px }
 .toast { position: fixed; z-index: 10; inset: auto 0 max(12px, env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 32px); margin: auto }

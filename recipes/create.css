@@ -1,7 +1,8 @@
 .create-top-actions, .create-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.create-top-actions { margin-inline: -8px }
+.create-top-actions { margin-inline: -8px; flex-wrap: wrap }
 .create-top-actions .text-button { padding-inline: 8px }
 .create-top-actions .text-button svg { width: 1.25em; height: 1.25em; stroke-width: 2.3 }
+#create-manual { font-size: .875rem; font-weight: 500; text-decoration: underline; text-underline-offset: .18em }
 .create-source-meta { align-items: baseline; flex-wrap: wrap; margin-top: -8px }
 #create-source { min-height: clamp(10rem, 30dvh, 18rem) }
 #create-source-count { white-space: nowrap; font-variant-numeric: tabular-nums }
@@ -103,6 +104,5 @@
 .create-dialog[data-layout="choice"][data-side="below"] { top: var(--choice-gap); bottom: auto }
 .create-dialog[data-layout="choice"]::backdrop { background: rgb(32 34 31 / 16%) }
 #create-choice { padding-block: 6px }
-.create-choices { display: grid; gap: 4px; border: 0 }
+.create-choices { display: grid; gap: 8px }
 .create-choice { padding-inline: 10px }
-.create-choice + .create-choice { border-top: 0 }

@@ -4,6 +4,7 @@
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .shopping-selection-bar, .shopping-result-heading { margin-bottom: 12px }
+.shopping-selection-bar .text-button { padding-inline: 8px; border-radius: 24px; font-size: .875rem }
 #shopping-selected-count, #shopping-recipe-summary { flex: 1; font-size: .9375rem; color: var(--muted) }
 .shopping-tools { margin-bottom: 8px }
 .shopping-help { margin: 4px 0 8px; color: var(--muted); font-size: .875rem }
