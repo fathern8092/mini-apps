@@ -239,11 +239,30 @@ body:has(dialog[open]) { overflow: hidden }
 .photo-action:has(input:disabled) { opacity: .5; cursor: not-allowed }
 #photo-feedback { margin: 4px 0 }
 .dialog-actions { position: sticky; bottom: calc(-1 * var(--dialog-pad)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 20px calc(0px - var(--dialog-pad)) calc(0px - var(--dialog-pad)); padding: 12px var(--dialog-pad); border-top: 1px solid var(--line); background: var(--paper) }
+
+/* The sheet fills the viewport. Only its fields scroll between the header and actions. */
+.recipe-sheet {
+  --sheet-left: max(var(--dialog-pad), env(safe-area-inset-left), calc((100% - 640px) / 2));
+  --sheet-right: max(var(--dialog-pad), env(safe-area-inset-right), calc((100% - 640px) / 2));
+  position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none;
+  margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden;
+}
+.recipe-sheet[open], .sheet-panel { display: flex; flex-direction: column }
+.sheet-panel, .sheet-body { flex: 1; min-height: 0 }
+.sheet-body { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: 12px var(--sheet-right) max(16px, env(safe-area-inset-bottom)) var(--sheet-left); scroll-padding-block: 12px }
+.recipe-sheet > .dialog-heading {
+  flex: none; margin: 0; padding: max(8px, env(safe-area-inset-top)) var(--sheet-right) 8px var(--sheet-left);
+  border-bottom: 1px solid var(--line);
+}
+.recipe-sheet .dialog-actions {
+  position: static; flex: none; margin: 0; padding: 10px var(--sheet-right) max(10px, env(safe-area-inset-bottom)) var(--sheet-left);
+}
+.recipe-sheet .dialog-actions > .primary-button:only-child { width: 100% }
 .notice, .form-error, .shopping-export-status { padding: 12px 16px; margin: 12px 0; border-radius: 6px; background: var(--surface); color: var(--ink); font-size: .9375rem; overflow-wrap: anywhere }
 .warning { background: var(--honey-soft); color: #654716 }
 .form-error { color: #8d3023; background: #fbede8 }
 #editor-conflict summary { min-height: 44px; padding: 10px 0; cursor: pointer }
-#conflict-latest { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
+#conflict-latest { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
 .conflict-photo { max-width: 100%; max-height: 180px; object-fit: contain }
 .options-dialog { max-width: 440px }
 .menu-actions, .create-choices { border-block: 1px solid var(--line) }

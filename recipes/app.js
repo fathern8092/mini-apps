@@ -176,7 +176,6 @@
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
     $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
     $("close-editor").disabled = busy;
-    $("cancel-editor").disabled = busy;
     $("reload-latest-section").disabled = busy || unavailable;
     $("keep-draft").disabled = busy || unavailable;
     $("editor-form").setAttribute("aria-busy", String(busy));
@@ -717,7 +716,7 @@
     populateEditor(recipe);
     updateEditorAvailability();
     $("editor").showModal();
-    $("editor").scrollTop = 0;
+    $("editor").querySelector(".sheet-body").scrollTop = 0;
     if (focusPhoto) $("edit-photo-file").focus();
   }
 
@@ -823,7 +822,6 @@
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
   $("close-menu").addEventListener("click", () => $("options-dialog").close());
   $("close-editor").addEventListener("click", () => closeEditor());
-  $("cancel-editor").addEventListener("click", () => closeEditor());
   $("editor").addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
   $("editor-form").addEventListener("input", () => { if (editorContext) editorContext.dirty = true; });
   $("editor-form").addEventListener("submit", async event => {
@@ -856,6 +854,7 @@
           try { showConflict(context, error.catalogue); }
           catch { message("editor-error", "This section changed online. Your draft is still here. Try saving again to load the latest version."); }
         } else message("editor-error", error.message);
+        if (!$("editor-error").hidden) $("editor-error").focus();
       }
     } finally {
       context.saving = false;

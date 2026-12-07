@@ -60,7 +60,8 @@
       $("create-form").hidden = next !== "form";
       const titles = { choice: "Add recipe", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
-      dialog.scrollTop = 0;
+      const panel = $("create-" + next);
+      (next === "choice" ? panel : panel.querySelector(".sheet-body")).scrollTop = 0;
       updateAvailability();
       if (dialog.open && focusId) $(focusId).focus();
     }
@@ -86,10 +87,8 @@
       $("create-save").disabled = saving || photoBusy || !online;
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
-      $("create-form-close").disabled = saving;
       $("create-edit-source").disabled = saving || photoBusy;
-      $("create-start-over").disabled = saving || photoBusy;
-      $("create-edit-source").textContent = sourceMode ? "← Recipe text" : "← Add options";
+      $("create-edit-source").textContent = sourceMode ? "← Edit pasted text" : "← Import options";
       $("create-form").setAttribute("aria-busy", String(saving || photoBusy));
       $("create-paste").setAttribute("aria-busy", String(parsing));
       say("create-online-notice", !online ? "You’re offline. This draft stays here while the page is open; reconnect to save it online." : "");
@@ -245,16 +244,16 @@
       $("create-paste-choice").focus();
     }
 
-    function startOver() {
-      if (dirty && !root.confirm("Discard this unsaved recipe and start over?")) return false;
+    function discardDraft() {
+      if (dirty && !root.confirm("Discard this unsaved recipe?")) return false;
       reset();
       return true;
     }
 
     function close() {
-      if (saving) return;
-      stopParsing();
+      if (saving || !discardDraft()) return false;
       dialog.close();
+      return true;
     }
 
     async function organise() {
@@ -354,7 +353,7 @@
         if (error.code === "RECIPE_ALREADY_EXISTS" && typeof error.recipeId === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(error.recipeId)) {
           const link = element("a", "create-saved-link", "Open saved recipe");
           link.href = "#recipe/" + encodeURIComponent(error.recipeId);
-          link.addEventListener("click", close);
+          link.addEventListener("click", event => { if (!close()) event.preventDefault(); });
           $("create-save-error").append(document.createTextNode(" "), link);
         }
         return;
@@ -368,12 +367,12 @@
     }
 
     $("create-paste-choice").addEventListener("click", () => {
-      if (!startOver()) return;
+      if (!discardDraft()) return;
       sourceMode = true;
       setPhase("paste", "create-source");
     });
     $("create-blank-choice").addEventListener("click", () => {
-      if (!startOver()) return;
+      if (!discardDraft()) return;
       populate(blank());
       setPhase("form", "create-title");
     });
@@ -415,13 +414,8 @@
       markEdited();
       updateAvailability();
     });
-    $("create-start-over").addEventListener("click", () => {
-      if (startOver()) $("create-paste-choice").focus();
-    });
     $("create-close").addEventListener("click", close);
-    $("create-form-close").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
-    dialog.addEventListener("close", () => stopParsing());
     root.addEventListener("online", updateAvailability);
     root.addEventListener("offline", () => { stopParsing("You’re offline. Your recipe text is still here; reconnect to organise it."); updateAvailability(); });
     root.addEventListener("beforeunload", event => {
