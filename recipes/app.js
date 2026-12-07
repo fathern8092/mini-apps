@@ -406,8 +406,7 @@
       filterButton.setAttribute("aria-label", "Filter recipes, " + (active ? names.join(", ") : "All recipes"));
       filterButton.toggleAttribute("data-active", active);
       control("clear-filters").setAttribute("aria-pressed", String(!active));
-      const sortOption = sort.selectedOptions[0];
-      sortButton.setAttribute("aria-label", "Sort recipes, " + sortOption.label);
+      sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
       const buttons = selected.map((input, i) => {
         const chip = el("button", "state-chip", names[i]);
         chip.type = "button";
@@ -418,13 +417,6 @@
         chip.append(cross);
         return chip;
       });
-      if (active || sort.selectedIndex !== 0) {
-        const chip = el("button", "state-chip", "Sort · " + sortOption.dataset.short);
-        chip.type = "button";
-        chip.setAttribute("aria-haspopup", "dialog");
-        chip.setAttribute("aria-controls", sheet.id);
-        buttons.unshift(chip);
-      }
       chips.replaceChildren(...buttons);
       chips.hidden = !buttons.length;
       if (focused !== null) (buttons.find(button => button.value === focused) || buttons[0] || filterButton).focus();
@@ -432,7 +424,6 @@
     chips.addEventListener("click", event => {
       const chip = event.target.closest("button");
       if (!chip) return;
-      if (!chip.value) { openSort(); return; }
       const input = checkedFilters().find(input => input.value === chip.value);
       if (input) input.checked = false;
       render();
