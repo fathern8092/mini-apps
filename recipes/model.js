@@ -14,6 +14,24 @@
   const LITERAL_TAG = "⏱ Tag: ";
   const isReservedTag = tag => [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
 
+  // v1 requires nonempty lists. Older clients can display these empty-state
+  // labels. The prefix distinguishes them from a cook's actual instructions.
+  const EMPTY_PREFIX = "\u2063";
+  function sharedItems(items, label, writing) {
+    const marker = EMPTY_PREFIX + label;
+    if (writing && !items.length) return [marker];
+    if (writing) return items.map(item => item.startsWith(EMPTY_PREFIX) ? EMPTY_PREFIX + item : item);
+    return items.filter(item => item !== marker).map(item => item.startsWith(EMPTY_PREFIX + EMPTY_PREFIX) ? item.slice(1) : item);
+  }
+
+  function sharedSection(section, value, writing = true) {
+    if (section === "steps") return sharedItems(value, "No steps added yet.", writing);
+    if (section !== "ingredients") return value;
+    const groups = writing && !value.length ? [{ title: "", items: [] }] : value;
+    return groups.map(group => ({ title: group.title, items: sharedItems(group.items, "No ingredients added yet.", writing) }))
+      .filter(group => writing || group.title || group.items.length);
+  }
+
   // The shared v1 API only stores title, servings, tags and photo in details.
   // Encode optional metadata at the boundary. Exports keep separate fields.
   function forSharedApi({ totalTime, createdAt, cardColor, tags, ...fields }) {
@@ -22,6 +40,8 @@
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
     if (cardColor) addMetadataTag(stored, COLOR_TAG + cardColor);
     if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
+    if (fields.ingredients) fields.ingredients = sharedSection("ingredients", fields.ingredients);
+    if (fields.steps) fields.steps = sharedSection("steps", fields.steps);
     return { ...fields, tags: stored };
   }
 
@@ -155,21 +175,16 @@
       };
     }
     if (section === "ingredients") {
-      if (!Array.isArray(value) || !value.length || value.length > 100) {
-        throw new Error("Add at least one ingredient group.");
+      if (!Array.isArray(value) || value.length > 100) {
+        throw new Error("Use a list of up to 100 ingredient groups.");
       }
       return value.map(group => {
         record(group, "Ingredient group");
         const items = list(group.items, "Ingredients");
-        if (!items.length) throw new Error("Each ingredient group needs at least one ingredient.");
         return { title: text(group.title, "Ingredient group title", ""), items };
-      });
+      }).filter(group => group.title || group.items.length);
     }
-    if (section === "steps") {
-      const steps = list(value, "Steps");
-      if (!steps.length) throw new Error("Add at least one step.");
-      return steps;
-    }
+    if (section === "steps") return list(value, "Steps");
     if (section === "notes") return text(value, "Notes", "");
     throw new Error("Unknown recipe section.");
   }
@@ -201,6 +216,10 @@
     const seen = new Set();
     const recipes = value.recipes.map(item => {
       const recipe = normalizeRecipe(shared ? fromSharedApi(item) : item);
+      if (shared) {
+        recipe.ingredients = sharedSection("ingredients", recipe.ingredients, false);
+        recipe.steps = sharedSection("steps", recipe.steps, false);
+      }
       if (seen.has(recipe.id)) throw new Error("Duplicate recipe ID: " + recipe.id);
       seen.add(recipe.id);
       return recipe;
@@ -233,9 +252,41 @@
     });
   }
 
+  function servingRange(text) {
+    const match = /^(?:serves?\s+)?(\d+)(?:\s*(?:[-–—]|to)\s*(\d+))?(?:\s+(?:people|persons?|portions?|servings?))?$/i.exec((text || "").trim());
+    if (!match) return null;
+    const min = Number(match[1]), max = Number(match[2] || min);
+    return min > 0 && max >= min && Number.isSafeInteger(max) ? { min, max } : null;
+  }
+
+  function timeMinutes(text) {
+    const match = /^(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)?)?$/i.exec((text || "").trim());
+    if (!match) return null;
+    const minutes = Number(match[1] || 0) * 60 + Number(match[2] || 0);
+    return minutes > 0 && Number.isSafeInteger(minutes) ? minutes : null;
+  }
+
+  function servingLabel(text) {
+    const range = servingRange(text);
+    if (!range) return text;
+    return range.min === range.max ? String(range.min) : range.min + "–" + range.max;
+  }
+
+  function tagName(text) {
+    const name = text.trim().replace(/\s+/g, " ");
+    return /^(veg|veggie|vegetarian)$/i.test(name) ? "Vegetarian" : name;
+  }
+
   function sortRecipes(recipes, order = "name-asc") {
     const byDate = order === "newest" || order === "oldest";
+    const measure = order.startsWith("time-") ? r => timeMinutes(r.totalTime)
+      : order.startsWith("serves-") ? r => servingRange(r.servings)?.min : null;
     return [...recipes].sort((a, b) => {
+      if (measure) {
+        const left = measure(a), right = measure(b);
+        if ((left == null) !== (right == null)) return left == null ? 1 : -1;
+        if (left !== right) return order.endsWith("-desc") ? right - left : left - right;
+      }
       if (byDate) {
         if (Boolean(a.createdAt) !== Boolean(b.createdAt)) return a.createdAt ? -1 : 1;
         if (a.createdAt) {
@@ -248,7 +299,7 @@
     });
   }
 
-  const api = { CARD_COLORS, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi };
+  const api = { CARD_COLORS, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
