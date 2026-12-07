@@ -226,17 +226,32 @@ body:has(dialog[open]) { overflow: hidden }
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
 .field textarea { min-height: 84px; resize: vertical; line-height: 1.55 }
-.card-color-field { min-width: 0; margin: 16px 0; padding: 0; border: 0 }
+.card-color-field { container-type: inline-size; min-width: 0; margin: 16px 0; padding: 0; border: 0 }
 .card-color-field legend { padding: 0; font-size: .9375rem; font-weight: 600 }
 .card-color-options {
-  position: relative; display: flex; gap: 5px; margin-top: 4px; padding-block: 4px;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+  --swatch-gap: 4px;
+  position: relative; display: flex; gap: var(--swatch-gap); margin-top: 4px; padding-block: 4px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
-.card-color-option { position: relative; flex: none; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 44px; min-height: 56px; color: var(--ink); font-size: .8125rem; white-space: nowrap; cursor: pointer }
+.card-color-options::-webkit-scrollbar { display: none }
+.card-color-option { position: relative; flex: 0 0 44px; display: grid; place-items: center; min-height: 44px; color: var(--ink); cursor: pointer }
+/* On narrow forms, show half of the next swatch at the sheet edge. */
+@container (max-width: 36rem) {
+  .card-color-options {
+    margin-inline: calc(-1 * var(--sheet-left)) calc(-1 * var(--sheet-right));
+    padding-inline: var(--sheet-left) var(--sheet-right);
+  }
+  .card-color-option {
+    flex-basis: max(44px, calc((100% + var(--sheet-right) + var(--swatch-gap) / 2) / var(--visible-swatches, 5.5) - var(--swatch-gap)));
+  }
+}
+@container (min-width: 21rem) { .card-color-options { --visible-swatches: 6.5 } }
+@container (min-width: 27rem) { .card-color-options { --visible-swatches: 8.5 } }
 .card-color-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
 .card-color-swatch { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--control-line); border-radius: 50%; background: var(--card-tint, var(--paper)) }
-.card-color-option input:checked + .card-color-swatch { border-color: var(--ink) }
-.card-color-option input:checked + .card-color-swatch::after { content: "✓"; font-weight: 700 }
+.card-color-swatch[data-card-color=""]::before { content: ""; width: 100%; border-top: 1.5px solid currentColor; transform: rotate(-45deg) }
+.card-color-option input:checked + .card-color-swatch { border: 2px solid var(--ink) }
+.card-color-option input:checked + .card-color-swatch:not([data-card-color=""])::after { content: "✓"; font-weight: 700 }
 .card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--ink); outline-offset: 2px }
 .ingredient-editor + .ingredient-editor, .step-editor + .step-editor, .create-group + .create-group, .create-step + .create-step { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
 .editor-row-heading, .create-row-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; font-weight: 650 }

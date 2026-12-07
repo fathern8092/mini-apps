@@ -13,6 +13,7 @@
   function create(options) {
     const dialog = $("create-dialog");
     if (!dialog || !root.RecipeModel) return null;
+    const titleInput = $("create-title");
     let draftPhase = "paste";
     let id = "";
     let dirty = false;
@@ -91,11 +92,20 @@
     }
 
     function canSave() {
-      return !saving && !photoBusy && root.navigator.onLine !== false && !!$("create-title").value.trim();
+      return !saving && !photoBusy && root.navigator.onLine !== false;
+    }
+
+    function setTitleError(missing) {
+      titleInput.setAttribute("aria-invalid", String(missing));
+      say("create-title-error", missing ? "Enter a recipe name." : "");
     }
 
     function updateSaveButton() {
-      $("create-save").disabled = !canSave();
+      const button = $("create-save");
+      const missing = !titleInput.value.trim();
+      button.disabled = !canSave();
+      button.classList.toggle("needs-title", missing);
+      if (!missing && !$("create-title-error").hidden) setTitleError(false);
     }
 
     function updateAvailability() {
@@ -213,7 +223,8 @@
 
     function populate(recipe, warnings = []) {
       draftId();
-      $("create-title").value = recipe.title;
+      titleInput.value = recipe.title;
+      setTitleError(false);
       readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes);
       $("create-card-color").replaceChildren(options.cardColorField(recipe.cardColor));
       $("create-notes").value = recipe.notes;
@@ -354,6 +365,15 @@
       event.preventDefault();
       if (!canSave()) return;
       say("create-save-error", "");
+      if (!titleInput.value.trim()) {
+        setTitleError(true);
+        titleInput.focus({ preventScroll: true });
+        titleInput.closest(".field").scrollIntoView({
+          block: "center", behavior: root.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+        });
+        return;
+      }
+      if (!$("create-form").reportValidity()) return;
       let recipe;
       try { recipe = readRecipe(); }
       catch (error) { showError("create-save-error", error.message); return; }
@@ -410,7 +430,7 @@
     $("create-add-group").addEventListener("click", () => { addGroup(undefined, true); markEdited(); });
     $("create-add-step").addEventListener("click", () => { addStep("", true); markEdited(); });
     $("create-form").addEventListener("input", markEdited);
-    $("create-title").addEventListener("input", updateSaveButton);
+    titleInput.addEventListener("input", updateSaveButton);
     $("create-form").addEventListener("submit", save);
     $("create-close").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });

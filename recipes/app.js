@@ -540,10 +540,12 @@
       radio.name = "cardColor";
       radio.value = value;
       radio.checked = value === selected;
+      radio.setAttribute("aria-label", name);
+      label.title = name;
       const swatch = el("span", "card-color-swatch");
       swatch.dataset.cardColor = value;
       swatch.setAttribute("aria-hidden", "true");
-      label.append(radio, swatch, name);
+      label.append(radio, swatch);
       options.append(label);
       if (radio.checked && selected) requestAnimationFrame(() => revealOption(label));
     }

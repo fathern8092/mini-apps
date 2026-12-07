@@ -28,7 +28,12 @@
     outline: 2px solid Highlight; outline-offset: -2px; box-shadow: none;
   }
 }
-#create-save:disabled { color: var(--muted); background: var(--surface); opacity: 1 }
+#create-save:is(:disabled, .needs-title) { color: var(--muted); background: var(--surface); opacity: 1 }
+#create-title-error { color: #8d3023; font-size: .875rem; font-weight: 500 }
+#create-title[aria-invalid="true"] { border-color: #8d3023 }
+@media (forced-colors: none) {
+  #create-title[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px #8d3023, 0 0 4px 2px rgb(141 48 35 / 15%) }
+}
 .recipe-measures { display: flex; gap: 16px; flex-wrap: wrap; margin-block: 16px }
 .measure-field { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; border: 0 }
 .measure-field:first-child { flex: 1.4 1 10rem }
@@ -39,7 +44,7 @@
 .servings-hint { margin-top: 4px }
 .time-input { position: relative }
 .time-input input { padding-inline-end: 2.75em }
-.time-input input::placeholder { color: #72766f }
+.measure-inputs input::placeholder { color: #72766f }
 .time-input > span { position: absolute; inset-inline-end: 10px; pointer-events: none; font-size: .875rem }
 .legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
 .legacy-value button { min-height: 44px; border: 0; background: none; color: var(--basil); text-decoration: underline }

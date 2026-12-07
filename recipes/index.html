@@ -92,11 +92,11 @@
       <fieldset class="measure-field">
         <legend>Serves</legend>
         <div class="measure-inputs">
-          <input data-field="servings" type="number" min="1" step="1" inputmode="numeric" aria-label="Number of servings" placeholder="People">
-          <span aria-hidden="true">to</span>
-          <input data-field="servings-max" type="number" min="1" step="1" inputmode="numeric" aria-label="Maximum servings for a range (optional)" placeholder="Max">
+          <input data-field="servings" type="number" min="1" step="1" inputmode="numeric" aria-label="Number of servings" placeholder="e.g. 2">
+          <span aria-hidden="true">–</span>
+          <input data-field="servings-max" type="number" min="1" step="1" inputmode="numeric" aria-label="Maximum servings for a range (optional)" placeholder="e.g. 4">
         </div>
-        <p class="field-help servings-hint" hidden>Max is optional.</p>
+        <p class="field-help servings-hint" hidden>For a range, add the higher number.</p>
         <p class="legacy-value" hidden></p>
       </fieldset>
       <fieldset class="measure-field">
@@ -233,7 +233,7 @@
       </div>
       <div class="dialog-actions create-paste-actions"><button id="create-manual" class="secondary-button" type="button">Fill in myself</button><button id="create-organise" class="primary-button" type="button">Organise recipe</button><button id="create-stop" class="secondary-button" type="button" hidden>Stop</button></div>
     </section>
-    <form id="create-form" class="sheet-panel" hidden>
+    <form id="create-form" class="sheet-panel" novalidate hidden>
       <div class="sheet-body">
         <div class="create-top-actions"><button id="create-edit-source" class="text-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="create-edit-source-label">Import options</span></button></div>
         <p id="create-review-help" class="create-review-help" hidden>Check the quantities and steps against your original recipe before saving.</p>
@@ -243,7 +243,11 @@
         <fieldset id="create-fields">
           <section class="create-section" aria-labelledby="create-details-heading">
             <h3 id="create-details-heading">Recipe details</h3>
-            <label class="field" for="create-title">Recipe name *<input id="create-title" type="text" required maxlength="240" autocomplete="off"></label>
+            <div class="field">
+              <label for="create-title">Recipe name *</label>
+              <input id="create-title" type="text" required maxlength="240" autocomplete="off" aria-describedby="create-title-error">
+              <small id="create-title-error" hidden></small>
+            </div>
             <div id="create-photo-tile"></div>
             <div id="create-metadata"></div>
             <div id="create-card-color"></div>
@@ -252,10 +256,10 @@
           <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading">Steps</h3><div id="create-steps"></div><button id="create-add-step" class="text-button" type="button">+ Add step</button></section>
           <section class="create-section create-note-section" aria-labelledby="create-notes-heading"><h3 id="create-notes-heading">Notes</h3><label class="field" for="create-notes"><span class="sr-only">Notes</span><textarea id="create-notes" rows="3" placeholder="Tips, substitutions or family notes"></textarea></label></section>
         </fieldset>
-        <p class="save-explanation">Adding a recipe saves it online for everyone with the link. Until then, this draft stays only in this open page.</p>
+        <p class="save-explanation">Anyone with the cookbook link can see recipes you add.</p>
         <p id="create-save-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
-      <div class="dialog-actions create-save-actions"><button id="create-save" class="primary-button" type="submit" disabled>Add recipe</button></div>
+      <div class="dialog-actions create-save-actions"><button id="create-save" class="primary-button needs-title" type="submit">Add recipe</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
