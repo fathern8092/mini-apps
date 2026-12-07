@@ -6,7 +6,7 @@
   const shell = home.closest(".app-shell");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   let edge = 0, pull = 0, rows = [], touch = null, wheelTimer;
-  const resistance = 95;
+  const resistance = 190; // Drag distance in CSS pixels for half of the available stretch.
   const stretch = 0.024;
 
   // Adapted from Ralph Thomas's Gravitas.js src/Spring.js, Copyright 2014 Ralph Thomas.
