@@ -34,7 +34,6 @@
     let aiWarning = "";
     let organised = false;
     let sortUndo = null;
-    let suggestionDismissed = false;
     let reachedStage = 0;
     let acceptedPlan = null;
     let aiStatus = "basic";
@@ -174,31 +173,26 @@
     function renderMatching() {
       const connected = aiAvailable();
       const eligible = remainingItems().some(item => !item.needsCheck);
-      const undo = $("shopping-ai-undo"), dismiss = $("shopping-ai-dismiss");
+      const undo = $("shopping-ai-undo");
       const status = $("shopping-ai-status");
       const oldFocus = matching.contains(document.activeElement) ? document.activeElement : null;
-      const mode = aiStatus === "done" ? "done" : !eligible || suggestionDismissed ? "hidden" :
+      const mode = aiStatus === "done" ? "done" : !eligible ? "hidden" :
         !connected ? "connect" : aiStatus;
       matching.hidden = mode === "hidden";
       matching.dataset.mode = mode;
-      matching.setAttribute("aria-busy", String(mode === "busy"));
+      $("shopping-items").setAttribute("aria-busy", String(mode === "busy"));
       const labels = {
-        busy: "Organising your list…",
-        done: "Sorted by aisle",
+        busy: "Cleaning up...",
+        done: "✔️ List cleaned",
         edited: "List edited",
-        failed: "Couldn’t organise list"
+        failed: "Couldn’t clean up list"
       };
       status.textContent = labels[mode] || "";
-      $("shopping-ai-title").hidden = mode !== "basic";
-      $("shopping-ai-description").hidden = mode !== "basic";
       cleanup.hidden = !["basic","failed","edited"].includes(mode);
-      cleanup.textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organise";
-      if (mode === "basic") cleanup.setAttribute("aria-describedby","shopping-ai-description");
-      else cleanup.removeAttribute("aria-describedby");
+      cleanup.querySelector("span").textContent = mode === "failed" ? "Retry" : "Clean up list";
       stop.hidden = mode !== "busy";
       connect.hidden = mode !== "connect";
       undo.hidden = mode !== "done" || !sortUndo;
-      dismiss.hidden = mode !== "basic";
       if (oldFocus?.hidden && dialog.open && phase === "result") {
         (matching.querySelector("button:not([hidden]), a:not([hidden])") || $("shopping-edit")).focus({ preventScroll:true });
       }
@@ -207,7 +201,6 @@
     function resetSorting() {
       organised = false;
       sortUndo = null;
-      suggestionDismissed = false;
       aiStatus = "basic";
       aiWarning = "";
     }
@@ -238,7 +231,6 @@
 
     function markListEdited() {
       sortUndo = null;
-      suggestionDismissed = false;
       aiStatus = organised ? "edited" : "basic";
       aiWarning = "";
       cancelMatching();
@@ -598,7 +590,6 @@
 
     function open(trigger) {
       if (!ready()) return;
-      suggestionDismissed = false;
       opener = trigger;
       if ($("options-dialog").open) $("options-dialog").close();
       if (items === null) chooseRecipes([]);
@@ -650,10 +641,6 @@
       if (step === 2) planner.returnToReview();
       if (step === 3) planner.openChecks();
       if (step === 4) planner.finish();
-    });
-    $("shopping-ai-dismiss").addEventListener("click",() => {
-      suggestionDismissed = true;
-      renderMatching();
     });
     $("shopping-ai-undo").addEventListener("click",() => {
       if (!sortUndo) return;

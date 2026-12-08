@@ -14,7 +14,7 @@
 #shopping-menu ol { margin: 0; padding-inline-start: 22px }
 #shopping-menu li { margin-bottom: 4px; overflow-wrap: anywhere }
 .shopping-list-card {
-  container-type: inline-size; padding: 8px clamp(10px, 3vw, 18px) 10px;
+  padding: 8px clamp(10px, 3vw, 18px) 10px;
   border: 1px solid #d9d7d0; border-radius: 18px; background: var(--paper);
   box-shadow: 0 2px 6px rgb(45 36 24 / 5%);
 }
@@ -32,26 +32,10 @@
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px;
   border: 0; border-radius: 999px; background: transparent; color: var(--ai-berry); font: inherit; font-weight: 680; text-decoration: none;
 }
-#shopping-matching[data-mode="basic"] {
-  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
-  grid-template-areas: "spark title dismiss" "description description action";
-  width: 100%; padding: 6px 10px 10px; gap: 0 7px; border-radius: 12px; background: var(--ai-blush-hover);
-}
-#shopping-matching[data-mode="basic"] > svg { grid-area: spark }
-#shopping-ai-title { grid-area: title; font-size: .98rem }
-#shopping-ai-description { grid-area: description; color: #604656; font-size: .8125rem }
-#shopping-matching[data-mode="basic"] #shopping-ai-retry {
-  grid-area: action; min-height: 40px; padding-inline: 14px; background: var(--ai-berry); color: #fff;
-}
+#shopping-matching[data-mode="basic"] { padding: 0 }
+#shopping-ai-retry, #shopping-connect-ai { gap: 6px }
+#shopping-matching[data-mode="basic"] #shopping-ai-retry { padding-inline: 16px; background: var(--ai-berry); color: #fff }
 #shopping-matching[data-mode="basic"] #shopping-ai-retry:hover { background: #612e52 }
-#shopping-matching #shopping-ai-dismiss { grid-area: dismiss; justify-self: end; width: 36px; min-height: 36px; font-size: 1.15rem; font-weight: 450 }
-@container (max-width: 350px) {
-  #shopping-matching[data-mode="basic"] {
-    grid-template-columns: auto minmax(0,1fr) auto auto;
-    grid-template-areas: "spark title action dismiss" "description description description description";
-    row-gap: 4px; column-gap: 4px;
-  }
-}
 #shopping-ai-status:empty { display: none }
 #shopping-matching:is([data-mode="done"],[data-mode="edited"]) #shopping-ai-status::after { content: " ·" }
 .shopping-warnings { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; color: var(--honey); background: var(--honey-soft); font-size: .85rem }

@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=planner-review">
+  <link rel="stylesheet" href="./shopping.css?v=cleanup-pill">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
@@ -19,7 +19,7 @@
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
   <script defer src="./meal-ui.js?v=planner-review"></script>
-  <script defer src="./shopping-ui.js?v=planner-review"></script>
+  <script defer src="./shopping-ui.js?v=cleanup-pill"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
@@ -341,15 +341,11 @@
             <button id="shopping-edit" class="text-button" type="button" aria-label="Edit shopping list">Edit</button>
           </div>
           <div id="shopping-matching" hidden>
-            <svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>
-            <strong id="shopping-ai-title" hidden>Organise with AI</strong>
-            <span id="shopping-ai-description" hidden>Sort by aisle and merge duplicate lines</span>
             <span id="shopping-ai-status" role="status"></span>
-            <button id="shopping-ai-retry" type="button" hidden>Organise</button>
+            <button id="shopping-ai-retry" type="button" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span>Clean up list</span></button>
             <button id="shopping-ai-undo" type="button" hidden>Undo</button>
             <button id="shopping-ai-stop" type="button" hidden>Stop</button>
-            <a id="shopping-connect-ai" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI to sort by aisle</a>
-            <button id="shopping-ai-dismiss" class="icon-button" type="button" aria-label="Dismiss aisle sorting suggestion" hidden>×</button>
+            <a id="shopping-connect-ai" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Connect AI to sort by aisle</a>
           </div>
           <aside id="shopping-warnings" class="shopping-warnings" aria-label="Needs review" hidden></aside>
           <details id="shopping-check-section" class="meal-details" hidden><summary>Check at home</summary><ul id="shopping-check-items" class="shopping-items"></ul></details>
