@@ -198,7 +198,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   font-size: 16px; line-height: 1; font-weight: 750;
 }
 #recipe-list [aria-checked="true"] { background: var(--card-selected) }
-#recipe-list [aria-checked="true"] .card-image::after { content: "✓"; background: var(--card-accent) }
+#recipe-list [aria-checked="true"] .card-image::after { content: "✓"; background: var(--tomato); border-color: currentColor }
 #recipe-list [aria-disabled="true"] { cursor: default }
 @media (forced-colors: active) {
   #recipe-list [aria-checked="true"] .card-image::after { background: Highlight; color: HighlightText; forced-color-adjust: none }
@@ -466,12 +466,13 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 #library-selection {
   position: fixed; z-index: 3; bottom: 0; inset-inline: 0; margin-inline: auto;
   width: 100%; max-width: 42rem; padding: 2px var(--gutter) max(8px, env(safe-area-inset-bottom));
-  background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgb(30 32 29 / 6%);
+  background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
 }
 .library-selection-row { display: flex; gap: 4px; align-items: center; font-size: .9rem }
 #library-selected-count { flex: 1; font-weight: 650 }
 #library-select-shown { padding-inline: 6px; font-size: inherit }
 .delete-recipes { color: var(--tomato-dark) }
+#library-delete { margin-inline-start: 8px; color: var(--muted) }
 #library-build { width: 100% }
 #library-selection-error { margin: 0 0 6px }
 #add-recipe {
