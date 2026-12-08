@@ -35,6 +35,8 @@
     const loosePack = cleaned.match(/^(?:half (?:a |an )?|(?:a |an |one )?)(?:bag|block|tub|pack|punnet|packet)(?: of)?\s+(.+)$/i);
     const localName = loosePack?.[1] || parsed.name;
     let name = (hint?.name || localName).trim();
+    if ((parsed.canonicalName === "garlic" && parsed.unit.key === "clove" && /^garlic (?:cloves?|clothes)$/i.test(name)) ||
+        (parsed.canonicalName === "celery" && parsed.unit.key === "stalk" && /^celery (?:stalks?|sticks?|ribs?)$/i.test(name))) name = parsed.name;
     for (const form of parsed.constraints.form) {
       if (form === "canned" && !/\b(?:canned|tinned)\b/i.test(name)) name = "tinned " + name;
       if (["ground","dried","fresh","frozen"].includes(form) && !name.toLowerCase().includes(form)) name = form + " " + name;
@@ -90,74 +92,53 @@
     const needsFruit = (/^(?:whole |fresh )?(?:lemon|lime)$/.test(line.key) && !/\bjuice\b/i.test(line.raw)) || /\b(?:wedges?|zest)\b/i.test(line.raw);
     return !(needsFruit && /\b(?:lemon|lime) juice\b/i.test(stock.raw) && !/\b(?:wedges?|zest)\b/i.test(stock.raw));
   }
-  function profile(recipe, pantry) {
-    const hits = new Map(), purchases = new Map(), knownUses = new Map();
-    for (const line of recipe.lines) {
-      const stocks = matching(line, pantry);
-      if (!stocks.length) {
-        if (!line.optional) purchases.set(line.key, line.perishable ? 3 : 1);
-        continue;
-      }
-      for (const stock of stocks) {
-        const weight = { optional: 1, garnish: 1, regular: 5, main: 9 }[line.role] + (line.perishable ? 1 : 0);
-        hits.set(stock.key, Math.max(hits.get(stock.key) || 0, weight));
-        if (line.key === stock.key && line.amount && stock.amount?.unit.key === line.amount.unit.key && stock.amount.min > 0 && !line.optional) {
-          knownUses.set(stock.key, (knownUses.get(stock.key) || 0) + line.amount.min / stock.amount.min);
-        }
-      }
-    }
-    return { recipe, hits, purchases, knownUses };
+  function rankRecipes(book, getMatch) {
+    return book.map(recipe => {
+      const match = getMatch(recipe);
+      const urgent = match.rows.filter(row => row.status !== "staple" && row.stocks.some(stock => stock.urgent)).length;
+      return { recipe, fraction: match.fraction, urgent };
+    }).sort((a,b) => (b.fraction ?? -1) - (a.fraction ?? -1) ||
+      b.urgent - a.urgent || a.recipe.title.localeCompare(b.recipe.title) || a.recipe.id.localeCompare(b.recipe.id));
   }
-  function compare(a, b) {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return b[i] - a[i];
-    return 0;
-  }
-  function recommend(book, pantry, nights, fixed = new Map(), omit = new Map()) {
+  function recommend(book, pantry, nights, fixed = new Map(), omit = new Map(), getMatch = recipe => recipeMatch(recipe,pantry)) {
     if (!book.length) return [];
-    const profiles = book.map(r => profile(r, pantry));
-    const urgentKeys = new Set(pantry.filter(p => p.urgent).map(p => p.key));
-    let beam = [{ meals: [], known: new Map(), counts: new Map(), hits: new Map(), buys: new Map(), score: [] }];
-    for (let day = 0; day < nights; day++) {
-      const next = [];
-      const reserved = new Set([...fixed].filter(([night]) => night > day).map(([,id]) => id));
-      for (const plan of beam) {
-        for (const item of profiles) {
-          const id = item.recipe.id;
-          if ((fixed.has(day) && fixed.get(day) !== id) || omit.get(day) === id) continue;
-          if (book.length >= nights && !fixed.has(day) && (plan.counts.has(id) || reserved.has(id))) continue;
-          const count = (plan.counts.get(id) || 0) + 1;
-          const counts = new Map(plan.counts).set(id, count);
-          const hits = new Map(plan.hits), buys = new Map(plan.buys);
-          for (const [key, value] of item.hits) hits.set(key, Math.max(value, hits.get(key) || 0));
-          for (const [key, value] of item.purchases) buys.set(key, value);
-          const urgentWeight = [...hits].reduce((sum,[key,v]) => sum + (urgentKeys.has(key) ? v : 0), 0);
-          const known = new Map(plan.known);
-          let reuse = 0;
-          for (const [key, share] of item.knownUses) {
-            known.set(key, (known.get(key) || 0) + share);
-          }
-          const largest = new Map(plan.largest);
-          for (const [key,share] of item.knownUses) largest.set(key, Math.max(largest.get(key) || 0,share));
-          for (const [key,share] of known) reuse += Math.min(1,share)-Math.min(1,largest.get(key));
-          const timing = (plan.timing || 0) + [...item.hits.keys()].filter(key => urgentKeys.has(key) && !plan.hits.has(key)).length * (nights-day);
-          const score = [counts.size, -Math.max(...counts.values()), urgentWeight, [...hits.values()].reduce((a,b)=>a+b,0),
-            reuse, -[...buys.values()].reduce((a,b)=>a+b,0), timing];
-          next.push({ meals: [...plan.meals,item.recipe], hits, buys, counts, known, largest, timing, score });
-        }
-      }
-      // Orders of the same dinners have identical future options. Keep the
-      // best urgent-first order before pruning the search.
-      next.sort((a,b) => compare(a.score,b.score));
-      const seen = new Set();
-      beam = [];
-      for (const candidate of next) {
-        const key = JSON.stringify(candidate.meals.map(r=>r.id).sort());
-        if (seen.has(key)) continue;
-        seen.add(key); beam.push(candidate);
-        if (beam.length === 10) break;
+    const ranked = rankRecipes(book,getMatch);
+    const meals = Array(nights).fill(null);
+    const uses = new Map(book.map(recipe => [recipe.id,0]));
+    for (const [day,id] of fixed) {
+      const recipe = book.find(candidate => candidate.id === id);
+      if (recipe && day >= 0 && day < nights) {
+        meals[day] = recipe;
+        uses.set(id,uses.get(id) + 1);
       }
     }
-    return beam[0]?.meals || [];
+    let openNights = meals.filter(meal => !meal).length;
+    const avoid = new Set(omit.values());
+    for (let day = 0; day < nights; day++) {
+      if (meals[day]) continue;
+      // Reserve locked dinners and use each recipe before repeating it.
+      const leastUsed = Math.min(...uses.values());
+      const pool = ranked.filter(({ recipe }) => uses.get(recipe.id) === leastUsed);
+      const positive = pool.filter(item => item.fraction > 0);
+      let choices = positive.length ? positive : pool.filter(item => item.fraction === pool[0].fraction);
+      if (avoid.size) {
+        const alternatives = choices.filter(({ recipe }) => !avoid.has(recipe.id));
+        // A request for suggestions must never trade a positive match for zero.
+        if (alternatives.length >= openNights || (!positive.length && alternatives.length)) choices = alternatives;
+      }
+      const selected = choices.length > 1 && choices[0].fraction === 0 ? choices[Math.floor(Math.random() * choices.length)] : choices[0];
+      meals[day] = selected.recipe;
+      uses.set(selected.recipe.id,leastUsed + 1);
+      openNights--;
+    }
+    if (nights > book.length) {
+      // Once repeats are necessary, still show the strongest unlocked nights first.
+      const scores = new Map(ranked.map(item => [item.recipe.id,item.fraction ?? -1]));
+      const open = meals.filter((_,day) => !fixed.has(day)).sort((a,b) => scores.get(b.id) - scores.get(a.id));
+      let index = 0;
+      return meals.map((meal,day) => fixed.has(day) ? meal : open[index++]);
+    }
+    return meals;
   }
   function displayProduct(name, single = false) {
     const endings = { tomato: "tomatoes", potato: "potatoes", leaf: "leaves", chilli: "chillies" };
@@ -314,7 +295,7 @@
     }
     return matched;
   }
-  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply, matchedPantry, recipeMatch };
+  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply, matchedPantry, recipeMatch, rankRecipes };
   root.MealModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

@@ -172,9 +172,8 @@
     }
     function chooseRecipe(day = null) {
       const adding = day === null;
-      const ranked = book.slice().sort((a,b) =>
-        (matchFor(b).fraction ?? -1) - (matchFor(a).fraction ?? -1) || a.title.localeCompare(b.title));
-      const options = ranked.map(recipe => {
+      const ranked = M.rankRecipes(book,matchFor);
+      const options = ranked.map(({recipe}) => {
         const full = originals.get(recipe.id);
         const item = node("li"), heading = node("div",null,"meal-option-heading");
         item.dataset.cardColor = full.cardColor || "";
@@ -259,9 +258,11 @@
         return li;
       }));
       $("meal-add-dinner").hidden = meals.length >= 7;
-      const replaceable = meals.length - locks.size;
-      $("meal-replan").disabled = book.length < 2 || !replaceable ||
-        (replaceable === 1 && meals.length === book.length);
+      const selectedIds = new Set(meals.map(meal => meal.id));
+      const unlocked = meals.filter((_,day) => !locks.has(day));
+      const hasFallback = unlocked.some(recipe => !matchFor(recipe).fraction);
+      $("meal-replan").disabled = !unlocked.length || !book.some(recipe =>
+        !selectedIds.has(recipe.id) && (matchFor(recipe).fraction > 0 || hasFallback));
     }
     function statusOf(row) { return overrides.get(row.signature) || row.status; }
     function setDecision(row,status) {
@@ -375,7 +376,7 @@
     }
     function recalculate() {
       matches.clear();
-      meals = M.recommend(book,pantry,meals.length,fixedMeals());
+      meals = M.recommend(book,pantry,meals.length,fixedMeals(),undefined,matchFor);
       renderReview();
     }
     function showUnmatched() {
@@ -479,7 +480,7 @@
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
         cancelReview();
         locks.clear(); overrides.clear();
-        meals = M.recommend(book,pantry,n);
+        meals = M.recommend(book,pantry,n,undefined,undefined,matchFor);
         $("meal-match-status").textContent = result.message || "";
         canAssess = !result.basic && result.allowCoverage !== false;
         $("meal-connection-settings").hidden = !result.settings;
@@ -497,9 +498,9 @@
     $("meal-add-dinner").addEventListener("click",() => chooseRecipe());
     $("meal-generate").addEventListener("click",generate);
     $("meal-replan").addEventListener("click",() => {
-      const day = meals.findIndex((_,i)=>!locks.has(i));
+      const day = meals.findLastIndex((_,i)=>!locks.has(i));
       if (day < 0) return;
-      meals = M.recommend(book,pantry,meals.length,fixedMeals(),new Map([[day,meals[day].id]]));
+      meals = M.recommend(book,pantry,meals.length,fixedMeals(),new Map([[day,meals[day].id]]),matchFor);
       renderReview();
     });
     $("meal-accept").addEventListener("click",async () => {

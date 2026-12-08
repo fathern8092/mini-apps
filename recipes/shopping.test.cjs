@@ -753,3 +753,35 @@ test("adds butter by its stated weight and recognises compound garlic & ginger p
   assert.equal(butter.sources[0].originalText, "113g butter (1 stick)");
   assert.equal(single("2 tbsp garlic & ginger paste", "2 tbsp garlic & ginger paste").quantity, "4 tbsp");
 });
+
+test("post-AI cleanup combines split garlic clove ranges and keeps fresh garlic with produce", () => {
+  for (const lines of [
+    ["7–10 cloves of garlic","2 cloves of garlic cloves"],
+    ["Garlic 7 to 10 cloves","Garlic cloves 2 cloves"],
+    ["Garlic 7–10 cloves","Garlic clothes 2 cloves"]
+  ]) {
+    const prepared = S.prepareListCleanup(["500 g rice",...lines,"2 carrots","1 tsp garlic powder","1 jar garlic paste","100 g frozen garlic"].map(text=>({text})));
+    const categories = ["cupboard","cupboard","other","produce","cupboard","cupboard","frozen"];
+    const groups = prepared.sources.map((s,i)=>({name:s.name,sourceIds:[s.id],category:categories[i]}));
+    const result = S.buildShoppingItems(prepared,{groups,cleanedSources:[]});
+    assert.deepEqual(result.items.map(item=>item.category),["produce","produce","cupboard","cupboard","cupboard","frozen"]);
+    assert.equal(result.items[0].text,"Garlic 9–12 cloves");
+    assert.deepEqual(result.items[0].sourceIds,["s2","s3"]);
+    assert.deepEqual(result.items[0].sources.map(s=>s.text),lines);
+    assert.equal(result.items[1].text,"Carrots x2");
+    assert.equal(result.uncategorizedCount,0);
+  }
+});
+
+test("celery sticks and stalks use a shopping count and distinguish heads, bunches and seeds", () => {
+  for (const text of ["1-2 celery stalks","1–2 sticks of celery","1–2 celery sticks","Celery x1–2"]) {
+    const prepared = S.prepareListCleanup([{text}]);
+    const source = prepared.sources[0];
+    const result = S.buildShoppingItems(prepared,{groups:[{name:source.name,sourceIds:[source.id],category:"cupboard"}],cleanedSources:[]});
+    assert.equal(result.items[0].text,"Celery x1–2");
+    assert.equal(result.items[0].category,"produce");
+  }
+  const list = S.buildForShopping([recipe("soup",["1 stick of celery","1–2 celery stalks","1 head of celery","1 bunch celery","1 tsp celery seeds"])]);
+  assert.equal(list.items[0].text,"Celery x2–3 + 1 head + 1 bunch");
+  assert.equal(list.items[1].text,"Celery seeds 1 tsp");
+});

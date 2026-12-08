@@ -252,6 +252,8 @@ The starting flatbread recipe preserves the supplied servings, ingredient amount
 
 Choose **Plan meals with AI** from the floating **+** or cookbook drawer. Enter the food at home and choose 1–7 nights. Ingredient interpretation uses the existing Mini Apps connection automatically. Without it the planner uses local matches. Review ingredient names and **Use soon** flags, lock or swap dinners, then make the list. Quantities use each recipe's original yield.
 
+Automatic suggestions rank distinct dinners by **Pantry match**, just like the **Add** and **Swap** pickers. Ties between positive matches favour ingredients marked **Use soon**. If more nights need filling, the planner draws from the zero-match recipes at random. Locked nights keep their recipes.
+
 Each dinner shows a **Pantry match** for that recipe alone. It counts distinct ingredient entries that are covered or have a pantry match with an uncertain amount. Known shortfalls remain in **Still needed**. Kitchen staples are excluded from the percentage. Expand the percentage for the breakdown, or tap the title for the full recipe. **Swap** and **Add a dinner** open the cookbook in descending match order. In **Pantry matches**, unmatched ingredients appear first and each entry can be corrected.
 
 **Check items** compares the combined needs of the selected dinners against the pantry. Known shortfalls go on the list once. For uncertain amounts, choose **Have it** or **Buy**, or add the remaining unchecked items together. Tick any kitchen staples to include. The final shopping list can be edited, copied or shared.

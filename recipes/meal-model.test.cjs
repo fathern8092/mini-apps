@@ -154,3 +154,41 @@ test("pantry match counts grouped ingredients for one dinner, including uncertai
   assert.equal(M.recipeMatch(menu[0],[]).percent,0);
   assert.equal(M.decisions(menu,pantry).find(row => row.name === "carrots").text,"1 carrot");
 });
+
+test("automatic dinners use the card scores, even when a zero-match recipe could use some urgent eggs", t => {
+  const menu = M.catalogue([recipe("Shakshuka","6 eggs","2 peppers"),recipe("Pie","1 aubergine","100 g feta"),
+    recipe("Risotto","100 g rice","2 carrots"),recipe("Fritters","2 carrots","chives","1 onion")]);
+  const pantry = M.localPantry("1 egg to use soon, 1 aubergine, 100 g rice, 2 carrots, chives");
+  const score = meal => M.recipeMatch(meal,pantry);
+  const ranked = M.rankRecipes(menu,score);
+  assert.deepEqual(ranked.map(item => score(item.recipe).percent),[100,67,50,0]);
+  t.mock.method(Math,"random",() => assert.fail("Positive matches must not be randomly selected"));
+  const chosen = M.recommend(menu,pantry,3);
+  assert.deepEqual(chosen,ranked.slice(0,3).map(item => item.recipe));
+  assert.deepEqual(M.recommend(menu,pantry,3,new Map(),new Map([[2,"Pie"]])),chosen);
+  assert.deepEqual(M.recommend(menu,pantry,3,new Map([[0,"Shakshuka"]])).map(r => r.id),["Shakshuka","Risotto","Fritters"]);
+});
+
+test("sample distinct zero-match fillers only after the positive matches run out", t => {
+  const menu = M.catalogue([recipe("Salad","1 carrot"),recipe("Bake","100 g feta"),recipe("Soup","2 onions"),recipe("Dip","1 lemon")]);
+  const pantry = M.localPantry("1 carrot");
+  const draw = t.mock.method(Math,"random",() => 0);
+  const first = M.recommend(menu,pantry,3);
+  draw.mock.mockImplementation(() => .9999);
+  const second = M.recommend(menu,pantry,3);
+  for (const meals of [first,second]) {
+    assert.equal(meals[0].id,"Salad");
+    assert.equal(new Set(meals.map(r=>r.id)).size,3);
+  }
+  assert.notEqual(first[1].id,second[1].id);
+  assert.deepEqual(M.recommend(menu.slice(0,2),pantry,3).map(r=>r.id),["Salad","Salad","Bake"]);
+});
+
+test("a product unit repeated in a semantic name keeps the same garlic or celery identity", () => {
+  const hints = new Map([["2 garlic cloves",{name:"garlic cloves"}],["1–2 celery stalks",{name:"celery sticks"}]]);
+  const menu = M.catalogue([recipe("Soup","2 garlic cloves","1–2 celery stalks"),recipe("Pie","7–10 cloves garlic")],hints);
+  const rows = M.decisions(menu,[]);
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(row=>row.name==="garlic").text,"9–12 cloves of garlic");
+  assert.equal(M.recipeMatch(menu[0],M.localPantry("1–2 celery sticks, 3 cloves garlic")).matched,1);
+});

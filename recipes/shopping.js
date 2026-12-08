@@ -152,11 +152,27 @@
     return { form: [...new Set(form)].sort(), variant: [...new Set(variant)].sort(), size, usage };
   }
 
+  // Read back product-first shopping labels without mistaking a bulb or bunch
+  // for a clove or stalk. Other products retain their original wording.
+  function produceAmountFirst(text) {
+    const match = text.match(/^(garlic(?: (?:cloves?|clothes))?|celery(?: (?:sticks?|stalks?|ribs?))?)\s+([x×]\s*)?(\d.*)$/i);
+    if (!match) return text;
+    const [, product, multiplier, amount] = match;
+    const parsed = readQuantity(amount);
+    if (!parsed) return text;
+    if (/^garlic/i.test(product) && /^cloves?$/i.test(parsed.rest)) return amount + " of " + product;
+    if (/^celery/i.test(product)) {
+      if (/^(?:sticks?|stalks?|ribs?)$/i.test(parsed.rest)) return amount.replace(/ribs?$/i,"stalks") + " of celery";
+      if (!parsed.rest && (multiplier || product.includes(" "))) return amount + " stalks of celery";
+    }
+    return text;
+  }
+
   function parseIngredient(text) {
     const original = String(text || ""), core = shoppingCore(original);
     // An explicit butter weight with its stick equivalent is one measurement.
     const measured = core.replace(/^(\d+(?:\.\d+)?\s*(?:g|oz)\s+(?:(?:un)?salted\s+)?butter)\s*\(\s*[\d½¼¾./ ]+\s*sticks?\s*\)$/i, "$1");
-    let value = normalizeNumbers(measured), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
+    let value = produceAmountFirst(normalizeNumbers(measured)), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
     value = clean(value.replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
     const usageMatch = value.match(/^(juice|zest)\s+of\s+/i);
     if (usageMatch) { usage = usageMatch[1].toLowerCase(); value = value.slice(usageMatch[0].length); }
@@ -226,6 +242,13 @@
     // Preserve size, but make garlic clove order consistent with "1 clove garlic".
     const sized = value.match(SIZE);
     if (sized && unit.kind === "count") { size = sized[1].toLowerCase(); value = value.slice(sized[0].length); }
+    if ((unit.key === "clove" || unit.key === "count") && /^garlic (?:cloves?|clothes)$/i.test(value)) {
+      unit = { kind: "count", key: "clove", label: "clove" }; value = "garlic";
+    }
+    if ((unit.key === "count" && /^celery (?:sticks?|stalks?|ribs?)$/i.test(value)) ||
+        (["stick","stalk"].includes(unit.key) && /^celery(?: (?:sticks?|stalks?|ribs?))?$/i.test(value))) {
+      unit = { kind: "count", key: "stalk", label: "stalk" }; value = "celery";
+    }
     if (unit.key === "count") {
       const garlic = value.match(/^garlic\s+cloves?\b\s*/i);
       if (garlic) { unit = { kind: "count", key: "clove", label: "clove" }; value = "garlic" + value.slice(garlic[0].length); }
@@ -525,7 +548,8 @@
     return range(amount) + (label ? " " + label : "");
   }
 
-  function shoppingAmountText(amount, unit) {
+  function shoppingAmountText(amount, unit, product) {
+    if (product === "celery" && unit.key === "stalk" && !amount.approximate && Number.isInteger(amount.min) && Number.isInteger(amount.max)) return "x" + range(amount);
     if (unit.package) return range(amount) + " " + (amount.max === 1 ? unit.label : plural(unit.label)) + " (" + formatNumber(unit.package.amount) + " " + unit.package.unit + " each)";
     const wholeCount = unit.kind === "count" && unit.key === "count" && !amount.approximate && Number.isInteger(amount.min) && Number.isInteger(amount.max);
     return (wholeCount ? "x" : "") + amountText(amount, unit);
@@ -545,14 +569,14 @@
     return "the ingredient wording could not be separated into a reliable name and amount";
   }
 
-  function combineCleanedGroups(groups) {
+  function combineIdenticalGroups(groups) {
     const result = [], byKey = new Map();
     for (const group of groups) {
       const first = group.sources[0];
       const eligible = group.sources.every(source => !source.opaque && !source.optional && !source.alternative && source.canonicalName === first.canonicalName);
       const key = eligible ? first.canonicalName + "|" + safetyKey(first) + "|" + (group.category || "") : "";
       const previous = key && byKey.get(key);
-      if (previous && (previous.sources.some(source => source.cleaned) || group.sources.some(source => source.cleaned))) {
+      if (previous) {
         previous.sources.push(...group.sources);
         previous.recovered ||= group.recovered;
       } else {
@@ -588,13 +612,14 @@
     const aiCategoriesApplied = groups.every(group => Object.hasOwn(group, "category"));
     if (options.shoppingOrder) {
       for (const group of groups) {
-        // The AI owns normal category choices. Local inference provides an
-        // immediate fallback and ensures explicitly frozen goods stay last.
         const local = group.sources.map(inferCategory);
-        group.category = local.includes("frozen") ? "frozen" : group.category || local.find(Boolean) || "other";
+        if (local.includes("frozen")) group.category = "frozen";
+        else if (group.sources.every((source,i) => local[i] === "produce" && source.unit.kind !== "pack" &&
+          /^(?:fresh )?(?:celery|garlic)$/.test(source.canonicalName))) group.category = "produce";
+        else group.category = group.category || local.find(Boolean) || "other";
       }
     }
-    if (plan && Object.hasOwn(plan, "cleanedSources")) groups = combineCleanedGroups(groups);
+    if (plan && (options.shoppingOrder || Object.hasOwn(plan, "cleanedSources"))) groups = combineIdenticalGroups(groups);
     const items = groups.map((group, index) => {
       const first = group.sources[0], amounts = new Map(), notes = new Set(), sourceIds = group.sources.map(source => source.id);
       for (const source of group.sources) {
@@ -611,7 +636,7 @@
       const quantity = completeAmount ? [...amounts.values()].map(amount => amountText(amount.quantity, amount.unit)).join(" + ") : "";
       const name = displayName(first.opaque ? first.name : group.name);
       const qualifiers = [first.constraints.size, first.constraints.usage, first.optional ? "optional" : ""].filter(Boolean);
-      const shoppingParts = [...amounts.values()].map(amount => shoppingAmountText(amount.quantity, amount.unit));
+      const shoppingParts = [...amounts.values()].map(amount => shoppingAmountText(amount.quantity, amount.unit, first.canonicalName));
       const text = first.opaque ? first.shoppingText || first.text : name + (qualifiers.length ? " (" + qualifiers.join(", ") + ")" : "") + (completeAmount && amounts.size ? " " + shoppingParts.join(" + ") : "");
       if (amounts.size > 1) warnings.push(name + ": different units or pack sizes (" + shoppingParts.join(" + ") + ") were kept separate because converting them into one total would require a guess.");
       for (const source of group.sources) {
