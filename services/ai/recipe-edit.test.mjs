@@ -30,3 +30,16 @@ test("only a valid prompt and recipe reach the edit task; incomplete or unsafe-s
   result = proposal; status = "incomplete";
   assert.equal((await worker.fetch(request(body), env)).status, 502);
 });
+
+test("rich-step clients send and receive inline styles without altering the legacy contract", async t => {
+  const runs = [{ text: "Cook ", bold: false, italic: false }, { text: "gently", bold: true, italic: true }];
+  const body = { richSteps: true, instruction: "Emphasise gently", recipe: { ...recipe, steps: [{ runs }] } };
+  const result = Object.fromEntries(editFields.map(key => [key, key === "steps" ? [{ runs }] : null]));
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    assert.deepEqual(JSON.parse(payload.input), body);
+    assert.match(payload.instructions, /inline bold and italic/);
+    return Response.json({ status: "completed", output: [{ content: [{ type: "output_text", text: JSON.stringify(result) }] }] });
+  });
+  assert.deepEqual(await (await worker.fetch(request(body), env)).json(), { proposal: result });
+});

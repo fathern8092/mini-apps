@@ -14,6 +14,14 @@ export const inputSchema = object({ instruction: text(2000, 1), recipe: object(f
 export const proposalSchema = object(Object.fromEntries(editFields.map(key =>
   [key, { anyOf: [fields[key], { type: "null" }] }])));
 
+// Installed clients still use the original first-line format.
+const richFields = { ...fields, steps: list(object({
+  runs: list(object({ text: text(4000), bold: { type: "boolean" }, italic: { type: "boolean" } }), 500)
+}), 150) };
+export const richInputSchema = object({ richSteps: { type: "boolean" }, instruction: text(2000, 1), recipe: object(richFields) });
+export const richProposalSchema = object(Object.fromEntries(editFields.map(key =>
+  [key, { anyOf: [richFields[key], { type: "null" }] }])));
+
 // Only the schema constructs above are used. Validate model responses at both boundaries.
 export function matches(value, schema) {
   if (schema.anyOf) return schema.anyOf.some(option => matches(value, option));
