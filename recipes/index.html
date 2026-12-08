@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=pantry-coverage">
+  <link rel="stylesheet" href="./shopping.css?v=dinner-review">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
@@ -18,14 +18,14 @@
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./meal-model.js?v=citrus-coverage"></script>
   <script defer src="./meal-ai.js?v=pantry-coverage"></script>
-  <script defer src="./meal-ui.js?v=pantry-coverage"></script>
-  <script defer src="./shopping-ui.js?v=meal-plan"></script>
+  <script defer src="./meal-ui.js?v=dinner-review"></script>
+  <script defer src="./shopping-ui.js?v=dinner-review"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=meal-plan"></script>
+  <script defer src="./app.js?v=dinner-review"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -252,12 +252,20 @@
       <div class="sheet-body meal-body">
         <p id="meal-match-status" class="field-help" role="status"></p>
         <a id="meal-connection-settings" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
-        <details class="meal-details"><summary>Your ingredients</summary><div id="meal-pantry-review"></div><datalist id="meal-products"></datalist></details>
         <ol id="meal-dinners"></ol>
-        <button type="button" id="meal-replan" class="meal-action">Suggest other dinners</button>
+        <div class="meal-plan-tools">
+          <button type="button" id="meal-replan" class="text-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-1l2 5M4 12l2 5a7 7 0 0 0 12-1"/></svg>Suggest other dinners</button>
+          <button type="button" id="meal-matches" class="text-button">Pantry matches</button>
+        </div>
         <div id="meal-decisions"></div>
       </div>
-      <div class="dialog-actions"><button id="meal-accept" class="primary-button" type="button">Make shopping list</button></div>
+      <div class="dialog-actions"><button id="meal-accept" aria-live="polite" class="primary-button" type="button">Make shopping list</button></div>
+    </section>
+    <section id="meal-inspect" class="sheet-panel" aria-label="Recipe preview" hidden>
+      <div id="meal-inspect-body" class="sheet-body"></div>
+    </section>
+    <section id="meal-matches-view" class="sheet-panel" aria-label="Pantry matches" hidden>
+      <div class="sheet-body"><div id="meal-pantry-review"></div><datalist id="meal-products"></datalist></div>
     </section>
     <section id="shopping-picker" class="sheet-panel" aria-label="Choose recipes" hidden>
       <div class="sheet-body">
@@ -286,10 +294,11 @@
         </div>
         <details id="shopping-menu" class="meal-details" hidden><summary>Your meals</summary><ol></ol><button id="shopping-copy-meals" class="text-button" type="button">Copy meals</button></details>
         <p id="shopping-ai-status" class="shopping-help" role="status"></p>
-        <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p></div>
+        <div class="shopping-list-toolbar"><p id="shopping-item-count" tabindex="-1" aria-live="polite"></p></div>
         <details id="shopping-warnings" class="shopping-warnings" hidden><summary>Check these ingredients</summary><ul id="shopping-warning-list"></ul></details>
+        <details id="shopping-check-section" class="meal-details" hidden><summary>Check at home</summary><ul id="shopping-check-items" class="shopping-items"></ul></details>
         <ul id="shopping-items" class="shopping-items"></ul>
-        <section id="shopping-check-section" hidden><h3>Check at home</h3><ul id="shopping-check-items" class="shopping-items"></ul></section>
+        <details id="shopping-staples" class="meal-details" hidden><summary>Kitchen staples</summary><ul class="shopping-items"></ul></details>
         <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit list to add an ingredient.</p>
         <details class="shopping-notes"><summary>About this list</summary>
           <p id="shopping-items-help" class="shopping-help"></p>

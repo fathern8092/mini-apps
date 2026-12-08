@@ -40,17 +40,73 @@
 .meal-details > summary::-webkit-details-marker { display: none }
 .meal-details > summary::before { content: ""; display: inline-block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); margin: 0 12px 2px 3px }
 .meal-details[open] > summary::before { transform: rotate(45deg) }
-#meal-dinners { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
-#meal-dinners li { background: var(--surface); border-radius: 16px; padding: 14px 16px }
-.meal-night small { color: var(--muted) }
-.meal-night h3 { margin-block: 3px 5px }
-.meal-actions { display: flex; flex-wrap: wrap; gap: 6px }
-.meal-action { border: 0; border-radius: 999px; background: var(--paper); color: var(--control-ink); font: inherit; font-weight: 600; padding: 7px 14px; min-height: 40px }
-.meal-action[aria-pressed="true"] { background: var(--brand-tint) }
+#meal-review .sheet-body {
+  padding-bottom: max(32px, env(safe-area-inset-bottom)); scroll-padding-block: 12px 32px;
+}
+#meal-dinners { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
+#meal-dinners > li { padding: 12px 14px; border-radius: 14px; background: var(--card-tint); color: var(--ink) }
+#meal-dinners > li[data-card-color=""] { box-shadow: inset 0 0 0 1px var(--line) }
+.meal-open {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+  gap: 11px; padding: 0; width: 100%; border: 0; border-radius: var(--radius);
+  background: transparent; text-align: start; font: inherit;
+}
+.meal-open .card-image { width: 56px; height: 56px; border-radius: 9px }
+.meal-card-heading { display: block; min-width: 0 }
+.meal-card-heading small { display: block; margin-bottom: 2px; font-size: .78rem; color: var(--card-accent); letter-spacing: 0 }
+.meal-card-heading .card-title { font-size: 1.075rem }
+.meal-card-heading .card-meta { margin-top: 3px; font-size: .8rem; font-weight: 450; letter-spacing: 0; color: var(--card-accent) }
+.meal-card-heading .card-meta:empty { display: none }
+.meal-chevron { width: 9px; height: 9px; border: solid var(--card-accent); border-width: 1.7px 1.7px 0 0; transform: rotate(45deg); margin-inline: 0 5px }
+.meal-uses { margin: 9px 0 4px; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere }
+.meal-card-footer, .meal-plan-tools, .meal-actions { display: flex; align-items: center; gap: 6px }
+.meal-card-footer { justify-content: space-between }
+.meal-card-footer .meal-actions { margin-inline-start: auto }
+.meal-buys { color: var(--card-accent); font-size: .8125rem; font-weight: 650 }
+.meal-action {
+  position: relative; display: inline-flex; justify-content: center; align-items: center; flex: none;
+  min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px;
+  color: inherit; background: transparent; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer;
+}
+.meal-action::after { content: ""; position: absolute; inset: -5px 0; border-radius: inherit }
+.meal-lock, .meal-ghost { border-color: color-mix(in srgb, currentColor 30%, transparent) }
+.meal-lock[aria-pressed="true"] { color: var(--paper); background: var(--card-accent) }
+.meal-swap { color: var(--card-accent); background: color-mix(in srgb, var(--card-accent) 14%, var(--card-tint)) }
+.meal-add { background: var(--brand-tint); color: var(--tomato-dark) }
+.meal-plan-tools { flex-wrap: wrap; justify-content: space-between; column-gap: 12px }
+.meal-plan-tools .text-button { min-height: 44px; padding: 4px 0; gap: 6px }
+#meal-replan { color: var(--tomato-dark) }
+#meal-replan svg { width: 17px; height: 17px }
+#meal-matches { color: var(--muted); font-weight: 500 }
+#meal-decisions:empty { display: none }
+#meal-decisions h3, #meal-inspect-body h4 { font-size: 1.125rem }
+#meal-decisions > .field-help { margin: 3px 0 8px }
+.meal-exception {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px;
+  min-height: 46px; padding-block: 6px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.meal-exception-copy strong { font-size: .9375rem; font-weight: 600 }
+.meal-exception-copy small { display: block; color: var(--muted); font-size: .8125rem }
+.meal-exception .meal-actions { justify-content: end; gap: 4px }
 .meal-row { border-block-start: 1px solid var(--line); padding-block: 10px; overflow-wrap: anywhere }
-.meal-row .meal-action { background: var(--surface) }
-.meal-uses, .meal-buys { margin: 6px 0; font-size: .9375rem; overflow-wrap: anywhere }
-.meal-buys { color: var(--muted) }
-.meal-night ~ .meal-actions { margin-top: 10px }
-#meal-replan { align-self: start; background: var(--control-tint) }
+#meal-accept { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; min-height: 50px }
+.meal-cta-count { font-size: .825rem; font-variant-numeric: tabular-nums; text-align: end; line-height: 1.25; font-weight: 550 }
+.meal-cta-count small { display: block; font-size: .75rem }
+#meal-inspect-body { background: var(--card-tint); color: var(--ink) }
+#meal-inspect-body h4 { margin: 20px 0 6px }
+#meal-inspect-body h5 { margin: 10px 0 4px; font-size: .9375rem }
+#meal-inspect-body .recipe-photo { margin: 14px auto 16px; max-height: 48svh }
+#meal-inspect-body ul, #meal-inspect-body ol { margin: 4px 0 16px; padding-inline-start: 1.5em }
+#meal-inspect-body li { margin: 6px 0; white-space: pre-line; overflow-wrap: anywhere }
+#meal-inspect-body .card-meta { margin-top: 8px }
+.planned-item, #shopping-staples .meal-exception { padding-block: 4px }
+.shopping-items .meal-exception:first-child { border-top: 0 }
+.planned-source > summary { font-size: .9375rem; line-height: 1.4; gap: 5px; overflow-wrap: anywhere }
+.planned-source ul { padding: 2px 0 8px 16px; margin: 0; list-style: none; color: var(--muted); font-size: .8125rem }
+.planned-source li { margin-bottom: 6px }
+.planned-source strong { display: block }
+.planned-item:has(.have-item input:checked) > :first-child { text-decoration: line-through; color: var(--muted) }
+.have-item:has(input:checked) { background: var(--surface); color: var(--muted) }
+.have-item:has(input:checked) > span::before { content: "✓ " }
+.have-item:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
 #meal-status:empty, #meal-match-status:empty { display: none }

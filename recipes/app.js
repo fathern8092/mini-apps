@@ -293,6 +293,14 @@
     return icon(VEGETABLE_ICONS[hash % VEGETABLE_ICONS.length]);
   }
 
+  function recipeThumbnail(recipe) {
+    const thumbnail = el("span", "card-image");
+    thumbnail.setAttribute("aria-hidden", "true");
+    thumbnail.append(recipePlaceholder(recipe.id));
+    updateThumbnail(thumbnail, recipe.photo);
+    return thumbnail;
+  }
+
   function recipeMetadata(recipe, tags) {
     const items = [];
     if (recipe.servings) {
@@ -329,9 +337,7 @@
         } else {
           card.href = "#recipe/" + encodeURIComponent(recipe.id);
         }
-        const thumbnail = el("span", "card-image");
-        thumbnail.setAttribute("aria-hidden", "true");
-        thumbnail.append(recipePlaceholder(recipe.id));
+        const thumbnail = recipeThumbnail(recipe);
         const copy = el(selectable ? "span" : "div", "card-copy");
         copy.append(el(selectable ? "span" : "h2", "card-title"), el("span", "card-meta"));
         card.append(thumbnail, copy);
@@ -1328,7 +1334,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser });
+  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser, recipeThumbnail, recipeMetadata });
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     confirmDiscard,
