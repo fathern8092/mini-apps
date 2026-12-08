@@ -56,7 +56,7 @@
       catch { return false; }
     }
 
-    const stages = { "meal-entry":1, "meal-review":2, "meal-inspect":2, "meal-matches-view":2, "meal-choices":2, "meal-checks":3, result:4, edit:4 };
+    const stages = { "meal-entry":1, "meal-review":2, "meal-inspect":2, "meal-choices":2, "meal-checks":3, result:4, edit:4 };
 
     function renderStages() {
       const step = stages[phase];
@@ -189,8 +189,12 @@
         failed: "Couldn’t organise list"
       };
       status.textContent = labels[mode] || "";
+      $("shopping-ai-title").hidden = mode !== "basic";
+      $("shopping-ai-description").hidden = mode !== "basic";
       cleanup.hidden = !["basic","failed","edited"].includes(mode);
-      cleanup.querySelector("span").textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organize with AI";
+      cleanup.textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organise";
+      if (mode === "basic") cleanup.setAttribute("aria-describedby","shopping-ai-description");
+      else cleanup.removeAttribute("aria-describedby");
       stop.hidden = mode !== "busy";
       connect.hidden = mode !== "connect";
       undo.hidden = mode !== "done" || !sortUndo;
@@ -217,10 +221,12 @@
       $("shopping-item-count").textContent = remaining + (remaining === 1 ? " item" : " items");
       $("shopping-copy").disabled = remaining === 0;
       const shareSupported = typeof navigator.share === "function";
+      $("shopping-share").className = shareSupported ? "primary-button" : "secondary-button";
+      $("shopping-copy").className = shareSupported ? "secondary-button" : "primary-button";
       $("shopping-share").disabled = remaining === 0 || !shareSupported;
       $("shopping-share").title = shareSupported ? "" : "Sharing is unavailable in this browser.";
-      $("shopping-no-items").hidden = !!items?.length;
-      $("shopping-no-items").textContent = dinnerMenu.length ? "You have everything for these meals." : "Your list is empty. Use Edit to add an ingredient.";
+      $("shopping-no-items").hidden = dinnerMenu.length ? remaining > 0 : !!items?.length;
+      $("shopping-no-items").textContent = dinnerMenu.length ? "Nothing left to buy." : "Your list is empty. Use Edit to add an ingredient.";
       $("shopping-manual-copy").hidden = true;
       say("shopping-export-status", "");
     }
@@ -258,27 +264,27 @@
     function plannedRow(item) {
       const li = element("li","meal-exception planned-item");
       const copy = element("div","meal-exception-copy");
-      copy.append(item.sources?.length ? ingredientSources(item,true) : element("span","",item.text));
+      copy.append(!item.have && item.sources?.length ? ingredientSources(item,true) : element("span","",item.text));
       if (item.needsCheck && item.pantryNote) copy.append(element("small","","You listed “" + item.pantryNote + "”"));
       li.append(copy);
       const actions = element("div","meal-actions");
-      const have = element("label","meal-action meal-ghost have-item");
-      const check = element("input","sr-only");
-      check.type = "checkbox";
-      check.checked = !!item.have;
-      check.setAttribute("aria-label","Already have " + item.text);
-      have.append(check,element("span","","Have it"));
+      const have = element("button","meal-action meal-ghost",item.have ? "Restore" : "Have it");
+      have.type = "button";
+      have.setAttribute("aria-label",have.textContent + " · " + item.text);
       actions.append(have);
       const add = element("button","meal-action meal-add","Add to list");
       add.type = "button";
       add.setAttribute("aria-label","Add to list · " + item.text);
-      if (item.needsCheck) actions.append(add);
-      add.hidden = !!item.have;
-      check.addEventListener("change", () => {
-        item.have = check.checked;
-        add.hidden = item.have;
+      if (item.needsCheck && !item.have) actions.append(add);
+      have.addEventListener("click", () => {
+        const list = li.parentElement;
+        const position = Array.from(list.children).indexOf(li);
+        item.have = !item.have;
         markManualChange();
-        updateExportControls();
+        renderItems();
+        const neighbour = list.children[position] || list.lastElementChild;
+        const fallback = $("shopping-removed").hidden ? $("shopping-item-count") : $("shopping-removed").querySelector("summary");
+        (neighbour?.querySelector(".meal-ghost") || fallback).focus({preventScroll:true});
       });
       add.addEventListener("click",() => {
         item.needsCheck = false;
@@ -294,10 +300,10 @@
       target.focus({preventScroll:true});
     }
     function renderItems() {
-      const fragment = document.createDocumentFragment(), checks = document.createDocumentFragment();
+      const fragment = document.createDocumentFragment(), checks = document.createDocumentFragment(), removed = document.createDocumentFragment();
       for (const item of items || []) {
         if (dinnerMenu.length) {
-          (item.needsCheck ? checks : fragment).append(plannedRow(item));
+          (item.have ? removed : item.needsCheck ? checks : fragment).append(plannedRow(item));
           continue;
         }
         const li = element("li", item.sources?.length ? "shopping-item has-sources" : "shopping-item");
@@ -320,6 +326,11 @@
       $("shopping-check-section").querySelector("summary").textContent = "Check at home · " + checks.childElementCount;
       $("shopping-check-items").replaceChildren(checks);
       $("shopping-items").replaceChildren(fragment);
+      const group = $("shopping-removed");
+      group.hidden = !removed.childElementCount;
+      if (group.hidden) group.open = false;
+      group.querySelector("summary").textContent = "Removed · " + removed.childElementCount;
+      group.querySelector("ul").replaceChildren(removed);
       updateExportControls();
     }
 
@@ -633,7 +644,7 @@
       if (phase === "edit") {
         if (!(await canLeaveEditor())) return;
         if (step === 4) { showResult("shopping-edit"); return; }
-      } else if (step === stages[phase] && !["meal-choices","meal-matches-view","meal-inspect"].includes(phase)) return;
+      } else if (step === stages[phase] && !["meal-choices","meal-inspect"].includes(phase)) return;
       cancelMatching();
       if (step === 1) planner.back();
       if (step === 2) planner.returnToReview();

@@ -3,38 +3,55 @@
 .shopping-selection-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px }
 .shopping-selection-bar .text-button { padding-inline: 8px; border-radius: 24px; font-size: .875rem }
 #shopping-selected-count { flex: 1; font-size: .9375rem; color: var(--muted) }
+#shopping-result > .sheet-body { background: #f8f7f4 }
 .shopping-context {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px;
-  margin-bottom: 14px; padding: 2px 8px 2px 12px; border-radius: 12px; background: var(--surface);
+  margin-bottom: 12px; padding: 2px 8px 2px 12px; border-radius: 12px; background: #eeece7;
   color: var(--muted); font-size: .875rem;
 }
 .shopping-context .text-button { padding-inline: 6px; font-size: inherit }
 #shopping-menu summary { gap: 5px; color: var(--ink); font-weight: 600 }
 #shopping-menu ol { margin: 0; padding-inline-start: 22px }
 #shopping-menu li { margin-bottom: 4px; overflow-wrap: anywhere }
-.shopping-list-card { padding: 4px 12px 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper) }
-.shopping-list-heading { display: grid; grid-template-columns: minmax(0,max-content) auto 1fr; align-items: center; gap: 5px; padding-block: 3px }
-.shopping-list-heading h3 { font-size: clamp(1rem, 4.3vw, 1.15rem) }
-#shopping-edit { justify-self: end; min-width: 36px; padding-inline: 2px }
-#shopping-item-count { border-radius: 999px; padding: 2px 6px; white-space: nowrap; background: var(--surface); color: var(--muted); font-size: .78rem; font-weight: 600 }
+.shopping-list-card {
+  container-type: inline-size; padding: 8px clamp(10px, 3vw, 18px) 10px;
+  border: 1px solid #d9d7d0; border-radius: 18px; background: var(--paper);
+  box-shadow: 0 2px 6px rgb(45 36 24 / 5%);
+}
+.shopping-list-heading { display: flex; align-items: center; gap: 6px; padding: 2px 0 7px }
+.shopping-list-heading h3 { margin: 0; font-size: clamp(1.15rem, 5vw, 1.45rem); font-weight: 750; line-height: 1.2 }
+#shopping-edit { flex: none; margin-inline-start: auto; padding-inline: 6px }
+#shopping-item-count { border-radius: 999px; padding: 3px 8px; white-space: nowrap; background: #eeede9; color: var(--muted); font-size: .78rem; font-weight: 650 }
 #shopping-matching {
   display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%;
-  padding: 0 10px; margin: 0 0 8px; border-radius: 999px; background: #faf5f8;
-  color: var(--ai-berry); font-size: .82rem; font-weight: 560; line-height: 1.35;
+  margin-bottom: 10px; padding-inline: 10px; border-radius: 999px; background: #faf5f8;
+  color: var(--ai-berry); font-size: .85rem; line-height: 1.35;
 }
-#shopping-matching[data-mode="basic"] { width: 100%; padding: 5px 4px 5px 9px; border-radius: 10px; background: var(--ai-blush-hover) }
-#shopping-matching[data-mode="basic"] > .ai-spark, #shopping-ai-retry .ai-spark { display: none }
-#shopping-matching[data-mode="basic"] #shopping-ai-retry .ai-spark { display: block }
-#shopping-matching .ai-spark { width: 16px; height: 16px }
+#shopping-matching .ai-spark { flex: none; width: 16px; height: 16px }
 #shopping-matching button, #shopping-connect-ai {
-  border: 0; border-radius: 999px; padding: 4px; min-height: 40px; background: transparent;
-  color: var(--ai-berry); font: inherit; font-weight: 680; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ai-berry); font: inherit; font-weight: 680; text-decoration: none;
 }
-#shopping-connect-ai { display: inline-flex; align-items: center }
+#shopping-matching[data-mode="basic"] {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: "spark title dismiss" "description description action";
+  width: 100%; padding: 6px 10px 10px; gap: 0 7px; border-radius: 12px; background: var(--ai-blush-hover);
+}
+#shopping-matching[data-mode="basic"] > svg { grid-area: spark }
+#shopping-ai-title { grid-area: title; font-size: .98rem }
+#shopping-ai-description { grid-area: description; color: #604656; font-size: .8125rem }
 #shopping-matching[data-mode="basic"] #shopping-ai-retry {
-  display: inline-flex; align-items: center; gap: 7px; flex: 1; padding-inline: 5px; text-align: start;
+  grid-area: action; min-height: 40px; padding-inline: 14px; background: var(--ai-berry); color: #fff;
 }
-#shopping-matching #shopping-ai-dismiss { width: 32px; font-size: 1.25rem; font-weight: 450 }
+#shopping-matching[data-mode="basic"] #shopping-ai-retry:hover { background: #612e52 }
+#shopping-matching #shopping-ai-dismiss { grid-area: dismiss; justify-self: end; width: 36px; min-height: 36px; font-size: 1.15rem; font-weight: 450 }
+@container (max-width: 350px) {
+  #shopping-matching[data-mode="basic"] {
+    grid-template-columns: auto minmax(0,1fr) auto auto;
+    grid-template-areas: "spark title action dismiss" "description description description description";
+    row-gap: 4px; column-gap: 4px;
+  }
+}
 #shopping-ai-status:empty { display: none }
 #shopping-matching:is([data-mode="done"],[data-mode="edited"]) #shopping-ai-status::after { content: " ·" }
 .shopping-warnings { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; color: var(--honey); background: var(--honey-soft); font-size: .85rem }
@@ -123,7 +140,8 @@
 .match-breakdown { padding-bottom: 8px }
 .match-breakdown .field-help { margin: 0; color: var(--card-accent) }
 .match-breakdown h4 { margin: 10px 0 2px; font-size: .9rem }
-.match-breakdown ul { margin: 0; padding-inline-start: 20px; font-size: .9rem; overflow-wrap: anywhere }
+.match-breakdown ul { list-style-type: disc; margin: 0; padding-inline-start: 20px; font-size: .9rem; overflow-wrap: anywhere }
+.match-breakdown li::marker { color: var(--muted); font-size: .8em }
 .match-breakdown li small { display: block; color: var(--card-accent) }
 #meal-add-dinner { align-self: flex-start }
 #meal-staples > .field-help { margin: 3px 0 8px }
@@ -144,10 +162,22 @@
 .meal-plan-tools .text-button { min-height: 44px; padding: 4px 0; gap: 6px }
 #meal-replan { color: var(--tomato-dark) }
 #meal-replan svg { width: 17px; height: 17px }
-#meal-matches { color: var(--muted); font-weight: 500 }
-#meal-entry-settings { display: inline-block; margin-block-start: 6px }
-#meal-entry-settings[hidden], #meal-generate svg[hidden] { display: none }
-#meal-match-warning .text-button { padding: 4px 0; gap: 8px }
+#meal-matches {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+  text-align: start; font-size: .95rem; font-weight: 620;
+}
+#meal-matches:hover { background: var(--surface) }
+#meal-matches .meal-chevron { margin-inline-start: auto; border-color: var(--muted) }
+#meal-match-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 12px; min-height: 40px; border-radius: 10px; background: var(--surface);
+  color: var(--muted); font-size: .875rem;
+}
+#meal-match-notice:has(a[hidden]) { padding-block: 6px }
+.meal-settings-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--control-ink); font-size: .875rem; font-weight: 650; text-decoration: none }
+#meal-connection-settings { flex: none }
+#meal-entry-mode p { margin: 0 }
 .unmatched-badge { padding: 3px 8px; border-radius: 999px; font-size: .8125rem; background: var(--brand-tint); color: var(--tomato-dark) }
 #meal-decisions:empty { display: none }
 #meal-decisions h3, #meal-inspect-body h4 { font-size: 1.125rem }
@@ -187,10 +217,8 @@
 .planned-source ul { padding: 2px 0 8px 16px; margin: 0; list-style: none; color: var(--muted); font-size: .8125rem }
 .planned-source li { margin-bottom: 6px }
 .planned-source strong { display: block }
-.planned-item:has(.have-item input:checked) > :first-child { text-decoration: line-through; color: var(--muted) }
-.have-item:has(input:checked) { background: var(--surface); color: var(--muted) }
-.have-item:has(input:checked) > span::before { content: "✓ " }
-.have-item:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
+#shopping-removed > summary { color: var(--muted); font-size: .875rem }
+#shopping-removed .shopping-items { border: 0 }
 #meal-status:empty, #meal-match-status:empty, #meal-check-status:empty { display: none }
 
 #staples-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; margin: 16px 0 8px }

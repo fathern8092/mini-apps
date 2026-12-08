@@ -288,7 +288,7 @@
       toggle.classList.add("meal-add","purchase-toggle");
       function syncToggle() {
         const added = statusOf(row) === "buy";
-        toggle.textContent = added ? "Added" : "Add to List";
+        toggle.textContent = added ? "Added" : "Add to list";
         toggle.setAttribute("aria-pressed",String(added));
         toggle.setAttribute("aria-label",toggle.textContent + " · " + row.text);
         toggle.title = added ? "Remove from the shopping list" : "Add to the shopping list";
@@ -364,9 +364,6 @@
       const count = pantry.filter(stock => !matched.has(stock)).length;
       $("meal-unmatched").hidden = !count;
       $("meal-unmatched").textContent = count ? count + " unmatched" : "";
-      const slot = count ? $("meal-match-warning") : $("meal-plan-tools");
-      if ($("meal-matches").parentElement !== slot) slot.append($("meal-matches"));
-      $("meal-match-warning").hidden = !count;
       const focused = $("meal-pantry-review").contains(document.activeElement) ? document.activeElement : null;
       for (const [stock,row] of pantryRows) {
         const list = matched.has(stock) ? $("pantry-matched-items") : $("pantry-unmatched-items");
@@ -461,7 +458,8 @@
         cancelReview();
         locks.clear(); overrides.clear();
         meals = M.recommend(book,pantry,n,undefined,undefined,matchFor);
-        $("meal-match-status").textContent = result.message || "";
+        $("meal-match-status").textContent = result.basic && entryIssue === "disconnected" ? "Basic matching active" : result.message || "";
+        $("meal-match-notice").hidden = !$("meal-match-status").textContent;
         canAssess = !result.basic && result.allowCoverage !== false;
         $("meal-connection-settings").hidden = !result.settings;
         $("meal-dinners").replaceChildren();

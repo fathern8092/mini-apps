@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=personal-staples">
+  <link rel="stylesheet" href="./shopping.css?v=planner-review">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
@@ -18,8 +18,8 @@
   <script defer src="./shopping-ai.js?v=products-2"></script>
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
-  <script defer src="./meal-ui.js?v=staple-match"></script>
-  <script defer src="./shopping-ui.js?v=semantic-staples"></script>
+  <script defer src="./meal-ui.js?v=planner-review"></script>
+  <script defer src="./shopping-ui.js?v=planner-review"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
@@ -259,7 +259,7 @@
     </nav>
     <section id="meal-entry" class="sheet-panel" aria-label="Meal planning" hidden>
       <div class="sheet-body meal-body">
-        <div id="meal-entry-mode"><p id="meal-entry-hint" class="field-help" role="status"></p><a id="meal-entry-settings" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a></div>
+        <div id="meal-entry-mode"><p id="meal-entry-hint" class="field-help" role="status"></p><a id="meal-entry-settings" class="meal-settings-link" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a></div>
         <label class="field" for="meal-pantry">What do you have at home?
           <textarea id="meal-pantry" rows="5" maxlength="4000" autocomplete="off" aria-describedby="meal-entry-hint" placeholder="2 aubergines, half a block of feta, coriander to use up…"></textarea>
         </label>
@@ -270,14 +270,15 @@
     </section>
     <section id="meal-review" class="sheet-panel" aria-label="Choose dinners" hidden>
       <div class="sheet-body meal-body">
-        <p id="meal-match-status" class="field-help" role="status"></p>
-        <a id="meal-connection-settings" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
-        <div id="meal-match-warning" hidden></div>
+        <div id="meal-match-notice" hidden>
+          <span id="meal-match-status" role="status"></span>
+          <a id="meal-connection-settings" class="meal-settings-link" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI</a>
+        </div>
+        <button type="button" id="meal-matches" aria-controls="meal-matches-view">Pantry matches <span id="meal-unmatched" class="unmatched-badge" hidden></span><span class="meal-chevron" aria-hidden="true"></span></button>
         <ol id="meal-dinners" class="meal-cards"></ol>
         <button type="button" id="meal-add-dinner" class="secondary-button">+ Add a dinner</button>
         <div id="meal-plan-tools" class="meal-plan-tools">
           <button type="button" id="meal-replan" class="text-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-1l2 5M4 12l2 5a7 7 0 0 0 12-1"/></svg>Suggest other dinners</button>
-          <button type="button" id="meal-matches" class="text-button">Pantry matches <span id="meal-unmatched" class="unmatched-badge" hidden></span></button>
         </div>
       </div>
       <div class="dialog-actions"><button id="meal-next" type="button" class="primary-button">Check items</button></div>
@@ -341,8 +342,10 @@
           </div>
           <div id="shopping-matching" hidden>
             <svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>
+            <strong id="shopping-ai-title" hidden>Organise with AI</strong>
+            <span id="shopping-ai-description" hidden>Sort by aisle and merge duplicate lines</span>
             <span id="shopping-ai-status" role="status"></span>
-            <button id="shopping-ai-retry" type="button" title="Sort by supermarket aisle and tidy quantities" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span>Organize with AI</span></button>
+            <button id="shopping-ai-retry" type="button" hidden>Organise</button>
             <button id="shopping-ai-undo" type="button" hidden>Undo</button>
             <button id="shopping-ai-stop" type="button" hidden>Stop</button>
             <a id="shopping-connect-ai" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI to sort by aisle</a>
@@ -352,6 +355,7 @@
           <details id="shopping-check-section" class="meal-details" hidden><summary>Check at home</summary><ul id="shopping-check-items" class="shopping-items"></ul></details>
           <ul id="shopping-items" class="shopping-items"></ul>
           <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit to add an ingredient.</p>
+          <details id="shopping-removed" class="meal-details" hidden><summary>Removed</summary><ul class="shopping-items"></ul></details>
         </section>
         <label id="shopping-manual-copy" class="field" hidden>Copy your shopping list<textarea id="shopping-copy-text" readonly rows="8"></textarea><span class="field-help">Select the text and choose Copy on your device.</span></label>
       </div>
