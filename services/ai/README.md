@@ -29,6 +29,7 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `POST /album-match` | `tasks/sleevenote.mjs` | Separate `plan`, `choose`, `taste` and `about` stages, with the existing schemas and cited research. |
 | `POST /game-scan` and `/game-scan/terra` | `tasks/kart-klub.mjs` | Terra game identification with optional console constraint. Both paths use the same task. |
 | `POST /shopping-list/normalize` | `tasks/kins-cookbook.mjs` | Bounded ingredient grouping and shopping categories in one model call. The browser computes quantities and retains its basic list on failure. |
+| `POST /recipes/edit` | `tasks/recipe-edit.mjs` | Suggest field replacements from the cook’s prompt for review before saving. |
 | `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
 
 All task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
@@ -56,6 +57,10 @@ The response is `{ "recipe": { "title", "servings", "tags", "ingredients", "step
 Source text is treated as untrusted data. The prompt preserves supplied quantities, fractions, ranges, temperatures, timings, optional choices, group headings and method order. Missing values remain empty for the user to fill in. It does not infer dietary tags, add ingredients mentioned only in a method, invent missing amounts, or silently merge several recipes. Ambiguities and missing content appear in review warnings. A human check is still required: structural validation cannot prove that a model copied every detail correctly.
 
 Validation limits are 240 characters for the title or ingredient-group heading, 100 for servings, 12 tags of 40 characters, 40 groups with at most 100 ingredient lines each and 300 lines total (500 characters per line), 100 steps of 2,000 characters, 8,000 characters of notes, and 8 warnings of 300 characters. Empty title/servings/ingredients/steps are permitted in a draft. Existing groups and list entries cannot be empty. Unexpected fields, invalid text, truncation, refusals, malformed output and provider responses over 512 KiB are rejected. Failed calls are not automatically retried; the browser retains the pasted text for retry or manual entry.
+
+### Recipe edit contract
+
+`POST /recipes/edit` accepts an instruction of up to 2,000 characters and the editable recipe text within a 128 KiB body. Each response field is either a complete replacement or null to keep the original. Steps carry text and a first-line formatting flag. The browser and Worker validate the same wire format in `shared/recipe-edit-format.mjs` at the repository root. Release changes to that contract together with the Worker task so the backend build watch path is triggered. The Worker has no cookbook write access.
 
 ## Shared transport and limits
 

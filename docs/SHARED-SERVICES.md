@@ -58,6 +58,7 @@ The backend preserves the existing HTTP paths so installed apps and older cached
 | `POST /album-match` | Plan/compare catalogue searches and research album context or taste fit. | `sleevenote.album-match` |
 | `POST /game-scan` and `/game-scan/terra` | Identify a game using Terra and the selected console constraint. | `kart-klub.scan` |
 | `POST /shopping-list/normalize` | Propose equivalent ingredient groups, cleaned shopping labels and categories, with quantity checks and arithmetic retained in the frontend. | `recipes.shopping-list` |
+| `POST /recipes/edit` | Propose revisions to an existing recipe from a written instruction. | `recipes.edit` |
 | `POST /recipes/parse` | Arrange pasted recipe text into an editable draft. The user reviews and saves through the existing cookbook API. | `recipes.parse` |
 
 Keep each task's model, output limits, reasoning, permitted tools, schema and prompt in its own server configuration or task module. Browser input must not select arbitrary models, prompts, tools or limits. The current intended game recognition behavior is the Terra implementation with console constraints; the old separate deployment copy had drifted and must not be restored wholesale.

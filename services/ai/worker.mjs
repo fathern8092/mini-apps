@@ -4,9 +4,11 @@ import { scanGame } from "./tasks/kart-klub.mjs";
 import { normalizeShoppingList } from "./tasks/kins-cookbook.mjs";
 import { parseRecipe } from "./tasks/recipe-parse.mjs";
 
+import { editRecipe } from "./tasks/recipe-edit.mjs";
+
 const origin = "https://fathern8092.github.io";
 const capabilities = Object.freeze([
-  "sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list", "recipes.parse"
+  "sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list", "recipes.parse", "recipes.edit"
 ]);
 const routes = Object.freeze({
   "/scan": { task: "sleevenote.scan", run: scanSleeve },
@@ -14,6 +16,7 @@ const routes = Object.freeze({
   "/game-scan": { task: "kart-klub.scan", run: scanGame },
   "/game-scan/terra": { task: "kart-klub.scan", run: scanGame },
   "/shopping-list/normalize": { task: "recipes.shopping-list", run: normalizeShoppingList },
+  "/recipes/edit": { task: "recipes.edit", run: editRecipe },
   "/recipes/parse": { task: "recipes.parse", run: parseRecipe }
 });
 
