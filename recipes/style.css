@@ -235,7 +235,7 @@ details[open] > summary::before { transform: rotate(45deg) }
 .step-copy { white-space: pre-line }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--control-ink)) }
 @media (forced-colors: none) {
-  :is(.recipe-card, .ingredient-line, .step-format) input[type="checkbox"]:not(:checked) {
+  :is(.recipe-card, .ingredient-line) input[type="checkbox"]:not(:checked) {
     appearance: none; border: 1.5px solid var(--card-accent, var(--control-ink)); border-radius: 3px; background: transparent;
   }
 }
@@ -315,7 +315,7 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .save-explanation, .field-help { color: var(--muted); font-size: .875rem; font-weight: 400 }
 .save-explanation { margin: 8px 0 16px }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 16px 0; font-size: .9375rem; font-weight: 600 }
-.field input, .field textarea {
+.field input, .field textarea, .field .step-input {
   display: block; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px;
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
@@ -351,8 +351,13 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--ink); outline-offset: 2px }
 .ingredient-editor + .ingredient-editor, .step-editor + .step-editor, .create-group + .create-group, .create-step + .create-step { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
 .editor-row-heading, .create-row-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; font-weight: 650 }
-.step-format { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-inline-start: auto; color: var(--muted); font-size: .875rem; font-weight: 400; cursor: pointer }
-.step-format input[type="checkbox"] { margin: 0 }
+.step-format { display: inline-flex; gap: 2px; margin-inline-start: auto }
+.step-format button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); font-size: 1.05rem }
+.step-format i { font-family: Georgia, serif }
+.step-format button:is(:hover, [aria-pressed="true"]) { background: var(--control-tint) }
+.step-format button[aria-pressed="true"] { color: var(--control-ink); box-shadow: inset 0 -2px currentColor }
+.field .step-input { min-height: 84px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55 }
+.step-input:empty::before, .step-input:has(> br:only-child)::before { content: attr(aria-placeholder); color: var(--muted); pointer-events: none; float: inline-start; height: 0 }
 .step-editor .field, .create-step .field { margin-top: 0 }
 .remove-item { min-height: 44px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--tomato); font-size: .875rem }
 .remove-item:hover { background: #fbefeb }

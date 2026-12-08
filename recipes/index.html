@@ -8,21 +8,21 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=ai-edit">
+  <link rel="stylesheet" href="./style.css?v=inline-steps">
   <link rel="stylesheet" href="./shopping.css?v=cookbook-controls">
-  <link rel="stylesheet" href="./create.css?v=cookbook-controls">
+  <link rel="stylesheet" href="./create.css?v=inline-steps">
   <script defer src="../shared/connection.js?v=ai-edit"></script>
-  <script defer src="./model.js?v=step-titles"></script>
+  <script defer src="./model.js?v=inline-steps"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js"></script>
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./shopping-ui.js?v=cookbook-controls"></script>
   <script defer src="./create-ai.js"></script>
-  <script defer src="./form-fields.js?v=step-titles"></script>
-  <script defer src="./create-ui.js?v=step-titles"></script>
+  <script defer src="./form-fields.js?v=inline-steps"></script>
+  <script defer src="./create-ui.js?v=inline-steps"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=ai-edit"></script>
+  <script defer src="./app.js?v=inline-steps"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -105,10 +105,13 @@
   <template id="recipe-step-fields">
     <div class="editor-row-heading">
       <span class="step-label"></span>
-      <label class="step-format"><input type="checkbox">Bold first line</label>
+      <div class="step-format" role="group" aria-label="Text formatting">
+        <button type="button" data-format="bold" aria-label="Bold" title="Bold" aria-pressed="false" aria-keyshortcuts="Control+B Meta+B"><b aria-hidden="true">B</b></button>
+        <button type="button" data-format="italic" aria-label="Italic" title="Italic" aria-pressed="false" aria-keyshortcuts="Control+I Meta+I"><i aria-hidden="true">I</i></button>
+      </div>
       <button class="remove-item" type="button">Remove</button>
     </div>
-    <div class="field"><textarea class="create-step-text" rows="3"></textarea></div>
+    <div class="field"><div class="step-input" role="textbox" aria-multiline="true" contenteditable="true" spellcheck="true"></div></div>
   </template>
   <template id="recipe-metadata-fields">
     <div class="recipe-measures">

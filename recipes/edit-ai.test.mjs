@@ -18,18 +18,19 @@ const deps = apiRequest => ({ model, apiRequest, acceptCatalogue() {}, storedPho
 
 test("suggestions send the editable text and formatting flags, preserving the full original recipe", async () => {
   const signal = new AbortController().signal;
-  const steps = [{ text: "Simmer\nHeat gently.", boldFirstLine: true }, { text: "Blend until smooth.", boldFirstLine: false }];
+  const steps = [{ runs: [{ text: "Heat ", bold: false, italic: false }, { text: "gently.", bold: true, italic: true }] }, { runs: model.stepRuns("Blend until smooth.") }];
   const result = await suggestEdits(base, "  Break up the step.  ", signal, {
     async request(path, options) {
       assert.equal(path, "/recipes/edit");
       assert.equal(options.signal, signal);
       assert.equal(options.body.instruction, "Break up the step.");
       assert.deepEqual(Object.keys(options.body.recipe).sort(), [...editFields].sort());
-      assert.deepEqual(options.body.recipe.steps, [{ text: "Simmer and blend.", boldFirstLine: false }]);
+      assert.equal(options.body.richSteps, true);
+      assert.deepEqual(options.body.recipe.steps, [{ runs: model.stepRuns("Simmer and blend.") }]);
       return Response.json({ proposal: { ...keep, steps } });
     }
   }, model);
-  assert.deepEqual(result, { ...base, steps: [steps[0], steps[1].text] });
+  assert.deepEqual(result, { ...base, steps: [steps[0], "Blend until smooth."] });
   assert.deepEqual(base.steps, ["Simmer and blend."]);
 });
 

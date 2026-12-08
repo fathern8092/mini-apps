@@ -189,6 +189,7 @@
     if (!editorContext) return;
     const busy = editorContext.saving;
     $("editor-fields").querySelectorAll("input, textarea, button").forEach(input => { input.disabled = busy || unavailable; });
+    $("editor-fields").inert = busy || unavailable;
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
     $("open-ai-edit").disabled = $("save-editor").disabled || !!editorContext.openingAI;
     $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
@@ -548,11 +549,7 @@
 
   function stepCopy(step) {
     const copy = el("span", "step-copy");
-    if (step.boldFirstLine) {
-      const [title, ...body] = step.text.split(/\r\n?|\n/);
-      copy.append(el("strong", "", title));
-      if (body.length) copy.append("\n" + body.join("\n"));
-    } else copy.textContent = step;
+    RecipeFields.renderStep(copy, step);
     return copy;
   }
 
@@ -763,7 +760,7 @@
       block.remove();
       RecipeFields.numberSteps($("step-editors"));
       editorContext.dirty = true;
-      next?.querySelector("textarea").focus();
+      next?.querySelector(".step-input").focus();
     });
     $("step-editors").append(block);
     RecipeFields.numberSteps($("step-editors"));
@@ -868,7 +865,7 @@
       else addStepEditor();
       const add = el("button", "secondary-button", "+ Add step");
       add.type = "button";
-      add.addEventListener("click", () => { addStepEditor(); editorContext.dirty = true; steps.lastElementChild.querySelector("textarea").focus(); });
+      add.addEventListener("click", () => { addStepEditor(); editorContext.dirty = true; steps.lastElementChild.querySelector(".step-input").focus(); });
       $("editor-fields").append(add);
     }
     if (name === "notes") {
@@ -1037,7 +1034,7 @@
     context.openingAI = true;
     updateEditorAvailability();
     try {
-      const { openEditAI } = await import("./edit-ai.mjs");
+      const { openEditAI } = await import("./edit-ai.mjs?v=inline-steps");
       if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
       const original = context.aiOriginal;
       const draft = { ...original };

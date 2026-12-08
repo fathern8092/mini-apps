@@ -206,28 +206,121 @@
     };
   }
 
+  function renderStep(host, step) {
+    for (const run of M.stepRuns(step)) {
+      if (!run.text) continue;
+      let node = document.createTextNode(run.text);
+      for (const tag of [run.italic && "em", run.bold && "strong"]) {
+        if (!tag) continue;
+        const wrapper = document.createElement(tag);
+        wrapper.append(node);
+        node = wrapper;
+      }
+      host.append(node);
+    }
+  }
+
+  function readStep(area) {
+    // Browsers wrap new paragraphs in divs or paragraphs and may use a final
+    // br as a caret placeholder. Only text, line breaks and the two marks persist.
+    const runs = [];
+    function append(text, bold, italic) {
+      const last = runs.at(-1);
+      if (last && last.bold === bold && last.italic === italic) last.text += text;
+      else if (text) runs.push({ text, bold, italic });
+    }
+    function visit(parent, bold, italic) {
+      let previousBlock = false;
+      for (const node of parent.childNodes) {
+        const block = node.nodeName === "DIV" || node.nodeName === "P";
+        if (node.previousSibling && (block || previousBlock)) append("\n", false, false);
+        previousBlock = block;
+        if (node.nodeType === Node.TEXT_NODE) {
+          append(node.data, bold, italic);
+        } else if (node.nodeName === "BR") {
+          // A br at the end of an inline mark still breaks the line if text follows that mark.
+          let tail = node;
+          while (!tail.nextSibling && tail.parentNode !== area && !["DIV", "P"].includes(tail.parentNode.nodeName)) {
+            tail = tail.parentNode;
+          }
+          if (tail.nextSibling) append("\n", bold, italic);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          const weight = node.style.fontWeight, style = node.style.fontStyle;
+          const nextBold = weight ? weight === "bold" || Number(weight) >= 600 : bold || ["B", "STRONG"].includes(node.tagName);
+          const nextItalic = style ? style === "italic" : italic || ["I", "EM"].includes(node.tagName);
+          visit(node, nextBold, nextItalic);
+        }
+      }
+    }
+    visit(area, false, false);
+    return { runs };
+  }
+
+  const stepSelections = new WeakMap();
+  function rememberSelection(area) {
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !area.contains(selection.anchorNode) || !area.contains(selection.focusNode)) return;
+    stepSelections.set(area, selection.getRangeAt(0).cloneRange());
+    for (const button of area.closest(".step-editor, .create-step").querySelectorAll("[data-format]")) {
+      button.setAttribute("aria-pressed", String(document.queryCommandState(button.dataset.format)));
+    }
+  }
+  document.addEventListener("selectionchange", () => {
+    const area = document.activeElement;
+    if (area?.matches(".step-input")) rememberSelection(area);
+  });
+
   function stepField(block, step, onRemove) {
     block.append(document.getElementById("recipe-step-fields").content.cloneNode(true));
-    block.querySelector("textarea").value = step.text ?? step;
-    block.querySelector("input").checked = !!step.boldFirstLine;
+    const area = block.querySelector(".step-input");
+    renderStep(area, step);
+    area.addEventListener("focusout", () => rememberSelection(area));
+    area.addEventListener("paste", event => {
+      event.preventDefault();
+      document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+    });
+    area.addEventListener("drop", event => {
+      event.preventDefault();
+      const text = event.dataTransfer.getData("text/plain");
+      if (text) {
+        area.focus();
+        const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+        if (caret && area.contains(caret.offsetNode)) window.getSelection().collapse(caret.offsetNode, caret.offset);
+        document.execCommand("insertText", false, text);
+      }
+    });
+    for (const button of block.querySelectorAll("[data-format]")) {
+      button.addEventListener("pointerdown", event => event.preventDefault());
+      button.addEventListener("click", () => {
+        if (!area.isContentEditable) return;
+        if (document.activeElement !== area) {
+          const range = stepSelections.get(area);
+          area.focus();
+          const selection = window.getSelection();
+          if (range && area.contains(range.commonAncestorContainer)) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+          } else selection.collapse(area, area.childNodes.length);
+        }
+        // Native editing keeps the selection, typing style and browser undo stack together.
+        document.execCommand(button.dataset.format);
+        rememberSelection(area);
+      });
+    }
     block.querySelector(".remove-item").addEventListener("click", onRemove);
   }
 
   function readSteps(container) {
-    return Array.from(container.children, block => {
-      const text = block.querySelector("textarea").value;
-      return block.querySelector("input").checked ? { text, boldFirstLine: true } : text;
-    });
+    return Array.from(container.querySelectorAll(".step-input"), readStep);
   }
 
   function numberSteps(container) {
     Array.from(container.children).forEach((block, index) => {
       const name = "Step " + (index + 1);
       block.querySelector(".step-label").textContent = name;
-      block.querySelector(".step-format input").setAttribute("aria-label", "Bold first line of step " + (index + 1));
-      const area = block.querySelector("textarea");
+      const area = block.querySelector(".step-input");
       area.setAttribute("aria-label", name);
-      area.placeholder = index === 0 ? "Heat the oil in a large pan over medium heat." : "Describe the next step.";
+      area.setAttribute("aria-placeholder", index === 0 ? "Heat the oil in a large pan over medium heat." : "Describe the next step.");
       const remove = block.querySelector(".remove-item");
       remove.hidden = container.childElementCount === 1;
       remove.setAttribute("aria-label", "Remove step " + (index + 1));
@@ -251,5 +344,5 @@
     root.addEventListener("resize", () => document.querySelectorAll(".recipe-sheet[open]").forEach(fitTextareas));
   }
 
-  root.RecipeFields = { metadata, photoTile, stepField, readSteps, numberSteps, fitTextareas, rememberTags };
+  root.RecipeFields = { metadata, photoTile, renderStep, stepField, readSteps, numberSteps, fitTextareas, rememberTags };
 })(globalThis);

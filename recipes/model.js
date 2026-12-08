@@ -37,15 +37,58 @@
   // The v1 service stores strings. This invisible prefix keeps titled steps readable
   // on older clients. Literal text starting with EMPTY_PREFIX is already escaped.
   const TITLED_STEP = EMPTY_PREFIX + "\u2060";
+  // Inline style switches stay invisible on older clients that display v1 step strings.
+  const INLINE_STEP = EMPTY_PREFIX + "\u2062";
+  const BOLD = "\u2060", ITALIC = "\u2062";
+
+  function stepRuns(step) {
+    if (step.runs) return step.runs;
+    const body = step.text ?? step;
+    if (!step.boldFirstLine) return [{ text: body, bold: false, italic: false }];
+    const title = body.split(/[\r\n]/, 1)[0];
+    return [{ text: title, bold: true, italic: false }, { text: body.slice(title.length), bold: false, italic: false }];
+  }
+
+  function encodeRuns(runs) {
+    let bold = false, italic = false, result = INLINE_STEP;
+    for (const run of runs) {
+      if (bold !== run.bold) result += BOLD;
+      if (italic !== run.italic) result += ITALIC;
+      result += run.text.replace(/[\u2060\u2062\u2063]/g, EMPTY_PREFIX + "$&");
+      bold = run.bold;
+      italic = run.italic;
+    }
+    return result;
+  }
+
+  function decodeRuns(value) {
+    const runs = [];
+    let bold = false, italic = false, part = "";
+    for (let i = INLINE_STEP.length; i < value.length; i++) {
+      const char = value[i];
+      if (char === EMPTY_PREFIX && i + 1 < value.length) part += value[++i];
+      else if (char === BOLD || char === ITALIC) {
+        if (part) runs.push({ text: part, bold, italic });
+        part = "";
+        if (char === BOLD) bold = !bold;
+        else italic = !italic;
+      } else part += char;
+    }
+    if (part) runs.push({ text: part, bold, italic });
+    return { runs };
+  }
+
   function sharedItems(items, section, writing) {
     const steps = section === "steps";
     const marker = EMPTY_PREFIX + (steps ? "No steps added yet." : "No ingredients added yet.");
     if (writing && !items.length) return [marker];
     if (writing) return items.map(item => {
+      if (steps && item.runs) return encodeRuns(item.runs);
       if (steps && item.boldFirstLine) return TITLED_STEP + item.text;
       return item.startsWith(EMPTY_PREFIX) ? EMPTY_PREFIX + item : item;
     });
     return items.filter(item => item !== marker).map(item => {
+      if (steps && item.startsWith(INLINE_STEP)) return decodeRuns(item);
       if (steps && item.startsWith(TITLED_STEP)) return { text: item.slice(TITLED_STEP.length), boldFirstLine: true };
       return item.startsWith(EMPTY_PREFIX + EMPTY_PREFIX) ? item.slice(1) : item;
     });
@@ -186,10 +229,45 @@
     return value.map(item => normalizeItem(item, label)).filter(Boolean);
   }
 
+  function normalizeRuns(value) {
+    if (!Array.isArray(value) || value.length > MAX_TEXT_LENGTH) throw new Error("Invalid step formatting.");
+    const runs = [];
+    let length = 0;
+    for (const run of value) {
+      if (typeof run?.text !== "string" || typeof run.bold !== "boolean" || typeof run.italic !== "boolean") {
+        throw new Error("Invalid step formatting.");
+      }
+      length += run.text.length;
+      if (length > MAX_TEXT_LENGTH) throw new Error("This step is too long. Split it into two steps.");
+      const part = runs.length ? run.text : run.text.trimStart();
+      if (!part) continue;
+      const last = runs.at(-1);
+      if (last && last.bold === run.bold && last.italic === run.italic) last.text += part;
+      else runs.push({ text: part, bold: run.bold, italic: run.italic });
+    }
+    while (runs.length) {
+      const last = runs.at(-1);
+      last.text = last.text.trimEnd();
+      if (last.text) break;
+      runs.pop();
+    }
+    if (!runs.length) return "";
+    const [first, rest] = runs;
+    if (runs.length === 1 && !first.bold && !first.italic) return first.text;
+    // Keep the familiar wire representation when the marks describe an old step title.
+    if (first.bold && !first.italic && !/[\r\n]/.test(first.text) &&
+        (runs.length === 1 || (runs.length === 2 && !rest.bold && !rest.italic && /^[\r\n]/.test(rest.text)))) {
+      return normalizeStep({ text: first.text + (rest?.text || ""), boldFirstLine: true }, "Step");
+    }
+    if (encodeRuns(runs).length > MAX_TEXT_LENGTH) throw new Error("This step is too long. Split it into two steps.");
+    return { runs };
+  }
+
   function normalizeStep(step, label) {
     if (typeof step === "string") return text(step, label);
     record(step, "Step");
-    if (typeof step.boldFirstLine !== "boolean") throw new Error("Choose whether the first line of the step should be bold.");
+    if (Object.hasOwn(step, "runs")) return normalizeRuns(step.runs);
+    if (typeof step.boldFirstLine !== "boolean") throw new Error("Invalid step formatting.");
     const body = text(step.text, label);
     if (!body || !step.boldFirstLine) return body;
     if (body.length + TITLED_STEP.length > MAX_TEXT_LENGTH) throw new Error("This step is too long. Split it into two steps.");
@@ -283,7 +361,7 @@
       const haystack = fold([
         recipe.title, recipe.servings, recipe.totalTime, ...recipe.tags,
         ...recipe.ingredients.flatMap(group => [group.title, ...group.items]),
-        ...recipe.steps.map(step => step.text ?? step), recipe.notes
+        ...recipe.steps.map(step => step.runs ? step.runs.map(run => run.text).join("") : step.text ?? step), recipe.notes
       ].join(" "));
       return words.every(word => haystack.includes(word));
     });
@@ -336,7 +414,7 @@
     });
   }
 
-  const api = { CARD_COLORS, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
+  const api = { CARD_COLORS, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

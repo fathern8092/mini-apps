@@ -68,7 +68,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "tagName", "timeMinutes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
@@ -229,4 +229,24 @@ test("servings, durations and tag aliases preserve the meaning of legacy fields"
     assert.deepEqual(model.sortRecipes(recipes, key + "-asc").map(r => r.id), ["b", "a", "c"]);
     assert.deepEqual(model.sortRecipes(recipes, key + "-desc").map(r => r.id), ["a", "b", "c"]);
   }
+});
+
+test("inline step formatting and literal punctuation survive storage, backups and search", () => {
+  const step = { runs: [
+    { text: "Add ", bold: false, italic: false },
+    { text: "olive", bold: true, italic: false },
+    { text: " oil", bold: true, italic: true },
+    { text: "\nStir **well** <b> & \u2060\u2062\u2063.", bold: false, italic: false }
+  ] };
+  const literal = "\u2063\u2062normal";
+  const source = { ...recipe, steps: [step, literal] };
+  const wire = model.forSharedApi(source);
+  assert.ok(wire.steps.every(value => typeof value === "string"));
+  const decoded = model.normalizeCatalogue({ schemaVersion: 1, recipes: [wire] }, { shared: true });
+  assert.deepEqual(decoded.recipes[0].steps, source.steps);
+  assert.deepEqual(model.normalizeCatalogue(clone(decoded)), decoded);
+  assert.equal(model.filterRecipes(decoded.recipes, "olive oil").length, 1);
+  const title = { text: "Prepare\nWarm the pan.", boldFirstLine: true };
+  assert.deepEqual(model.normalizeSection("steps", [{ runs: model.stepRuns(title) }]), [title]);
+  assert.throws(() => model.normalizeSection("steps", [{ runs: [{ text: "Oops", bold: "true" }] }]), /formatting/);
 });

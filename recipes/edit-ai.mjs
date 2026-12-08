@@ -1,4 +1,4 @@
-import { editFields, inputSchema, matches, proposalSchema } from "../shared/recipe-edit-format.mjs";
+import { editFields, richInputSchema, matches, richProposalSchema } from "../shared/recipe-edit-format.mjs?v=inline-steps";
 
 const labels = {
   title: "Recipe name", servings: "Serves", totalTime: "Total time", tags: "Tags",
@@ -8,9 +8,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export async function suggestEdits(draft, instruction, signal, connection, model) {
   const recipe = Object.fromEntries(editFields.map(key => [key, draft[key] ?? ""]));
-  recipe.steps = draft.steps.map(step => ({ text: step.text ?? step, boldFirstLine: !!step.boldFirstLine }));
-  const body = { recipe, instruction: instruction.trim() };
-  if (!matches(body, inputSchema) || new TextEncoder().encode(JSON.stringify(body)).length > 128 * 1024)
+  recipe.steps = draft.steps.map(step => ({ runs: model.stepRuns(step).filter(run => run.text) }));
+  const body = { recipe, richSteps: true, instruction: instruction.trim() };
+  if (!matches(body, richInputSchema) || new TextEncoder().encode(JSON.stringify(body)).length > 128 * 1024)
     throw new Error("This recipe or instruction is too long for AI editing. You can still edit it by hand.");
   const response = await connection.request("/recipes/edit", { method: "POST", body, signal, timeoutMs: 55000 });
   if (!response.ok) {
@@ -20,7 +20,7 @@ export async function suggestEdits(draft, instruction, signal, connection, model
     throw Object.assign(new Error(errors[response.status] || "AI couldn’t suggest changes this time. Try again."), { status: response.status });
   }
   const { proposal } = await response.json();
-  if (!matches(proposal, proposalSchema)) throw new Error("AI returned an incomplete edit. Try adjusting your instruction.");
+  if (!matches(proposal, richProposalSchema)) throw new Error("AI returned an incomplete edit. Try adjusting your instruction.");
   const changes = Object.fromEntries(editFields.filter(key => proposal[key] !== null).map(key => [key, proposal[key]]));
   return model.normalizeRecipe({ ...draft, ...changes });
 }
@@ -72,10 +72,7 @@ function comparisonValue(key, value, model) {
     const list = element("ol");
     for (const step of value) {
       const row = element("li");
-      if (step.boldFirstLine) {
-        const [title, ...lines] = step.text.split(/\r\n?|\n/);
-        row.append(element("strong", title), lines.length ? "\n" + lines.join("\n") : "");
-      } else row.textContent = step;
+      window.RecipeFields.renderStep(row, step);
       list.append(row);
     }
     if (list.childElementCount) box.append(list);

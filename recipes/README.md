@@ -43,7 +43,7 @@ The v1 storage API requires nonempty ingredient and step lists. The app represen
 
 The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canonical Cloudflare backend. It sends only the pasted text and accepts at most 30,000 characters / 128 KiB of JSON. Its independent task configuration uses `gpt-6-luna`, no reasoning effort, structured JSON, no tools, a 10,000-token output ceiling and `store: false`. There is one request per Organise action and no paid automatic retry. Output is validated on both server and browser before preview; empty source fields remain editable drafts, while malformed output is rejected without losing the source. OpenAI processes the submitted text; `store: false` is not a claim of zero service retention.
 
-In a new recipe, paste review or **Edit steps**, turn on **Bold first line** for any step that needs a title. Enter the title, press Enter and write the instructions on the next line. Each step starts with plain text.
+In a new recipe, paste review or **Edit steps**, select any words and tap **B** for bold or *I* for italic. You can combine the two or tap a style before typing. Ctrl/Cmd+B and Ctrl/Cmd+I also work. Existing bold step titles open with their emphasis intact.
 
 From any recipe pencil, choose **Edit with AI** and describe the change you want. For example, ask it to split a long step or group the ingredients by component. **Suggest changes** sends the current recipe text and your instruction through your Mini Apps AI connection. Compare the current and suggested values, untick anything you want to keep as it is, then choose **Save selected changes**. The back arrow lets you revise your instruction. Closing the review returns to the manual editor with your draft intact.
 
@@ -151,7 +151,7 @@ Do not update `recipes.json` as a substitute for publishing through the API. Kee
 - `cardColor` is optional. Under **Card colour**, choose Coral, Orange, Yellow, Light green, Mint, Light blue, Blue, Purple, Pink, Beige or Grey. Selecting a swatch previews the colour throughout the form. Saving applies it to the homepage card, the open recipe and its section editors. **None** is the default and omits the field. Existing recipes and imports map Tomato to Coral, Basil to Light green, Honey to Yellow and Plum to Purple when opened or listed. Exports and new saves use the new colour names in lowercase, with spaces replaced by hyphens.
 - Preserve quantities, ranges, units, oven settings and serving information as text. Do not infer scaling rules or invent preparation time, cooking time, total time, nutrition or missing quantities.
 - Preserve ingredient groups in order. Each group has a `title` and an `items` array of strings. Use an empty group title when the recipe has no ingredient headings.
-- Store method steps as separate strings in their intended order. Do not include step numbers in the strings; the app supplies them.
+- Store method steps in their intended order. Plain steps are strings. Formatted steps can contain a `runs` array with `text`, `bold` and `italic` on each run. Older first-line titles keep their compact representation. The app supplies step numbers.
 - Store notes as a string, using newline characters for paragraphs if needed. Use an empty string when there are no notes.
 - Use `tags` for useful, supported labels; leave the array empty if none are needed.
 - The server sets `updatedAt` when a recipe is saved. Preserve it in exports; it may be omitted from newly prepared recipes. It is maintenance metadata, not the recipe's original creation date.

@@ -127,6 +127,7 @@
       $("create-ai-connection-copy").textContent = !online ? "Connect to the internet to organise this recipe. You can still fill it in yourself." : "Connect AI once in Mini Apps settings, or fill in the recipe yourself.";
       $("create-connect-ai").hidden = connected;
       $("create-fields").disabled = saving || photoBusy;
+      $("create-fields").inert = saving || photoBusy;
       updateSaveButton();
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
@@ -207,11 +208,11 @@
         block.remove();
         markEdited();
         renumber();
-        (next?.querySelector("textarea") || $("create-add-step")).focus();
+        (next?.querySelector(".step-input") || $("create-add-step")).focus();
       });
       $("create-steps").append(block);
       renumber();
-      if (focus) block.querySelector("textarea").focus();
+      if (focus) block.querySelector(".step-input").focus();
     }
 
     function populate(recipe, warnings = []) {
