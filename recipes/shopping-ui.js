@@ -24,7 +24,7 @@
     const browser = options.recipeBrowser($("shopping-library-tools"), pickerList, $("shopping-picker-empty"), updateSelection);
     const replaceDialog = $("replace-shopping");
     let listRecipeIds = [];
-    let dinnerMenu = [], kitchenStaples = [];
+    let dinnerMenu = [];
     let returnToList = false;
     let opener;
     let entryUrl;
@@ -62,15 +62,18 @@
       $("shopping-picker").hidden = next !== "picker";
       $("shopping-result").hidden = next !== "result";
       $("shopping-edit-view").hidden = next !== "edit";
-      $("meal-entry").hidden = next !== "meal-entry";
-      $("meal-review").hidden = next !== "meal-review";
-      $("meal-inspect").hidden = next !== "meal-inspect";
-      $("meal-matches-view").hidden = next !== "meal-matches-view";
-      const planSubpage = next === "meal-inspect" || next === "meal-matches-view";
-      const titles = { "meal-inspect":"Recipe preview", "meal-matches-view":"Pantry matches", "meal-entry": "Plan meals", "meal-review": "Your dinner plan", picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
+      const plannerPanels = ["meal-entry","meal-review","meal-inspect","meal-matches-view","meal-choices","meal-checks"];
+      for (const id of plannerPanels) $(id).hidden = next !== id;
+      const planSubpage = ["meal-inspect","meal-matches-view","meal-choices","meal-checks"].includes(next);
+      const titles = { "meal-inspect":"Recipe preview", "meal-matches-view":"Pantry matches", "meal-entry":"Your pantry",
+        "meal-review":"Choose dinners", "meal-checks":"Check items", "meal-choices":"Choose a recipe",
+        picker:"Choose recipes", result:"Shopping list", edit:"Edit shopping list" };
       $("shopping-title").textContent = titles[next];
+      const step = { "meal-entry":1, "meal-review":2, "meal-choices":2, "meal-checks":3, result:dinnerMenu.length ? 4 : 0 }[next];
+      $("meal-stage").hidden = !step;
+      $("meal-stage").textContent = step ? "Step " + step + " of 4" : "";
       $("shopping-back").hidden = !(planSubpage || next === "meal-review" || next === "edit" || (next === "picker" && returnToList));
-      const backLabel = planSubpage ? "Back to dinner plan" : next === "meal-review" ? "Back to pantry" : "Back to shopping list";
+      const backLabel = planSubpage ? "Back to chosen dinners" : next === "meal-review" ? "Back to pantry" : "Back to shopping list";
       $("shopping-back").setAttribute("aria-label", backLabel);
       $("shopping-back").title = backLabel;
       $("close-shopping").setAttribute("aria-label", next.startsWith("meal-") ? "Close meal planner" : "Close shopping list");
@@ -249,27 +252,6 @@
       const target = $(id).querySelector("button:not([hidden]), input") || $("shopping-item-count");
       target.focus({preventScroll:true});
     }
-    function renderStaples() {
-      const group = $("shopping-staples");
-      group.hidden = !kitchenStaples.length;
-      group.querySelector("summary").textContent = "Kitchen staples · " + kitchenStaples.length;
-      const list = group.querySelector("ul");
-      list.replaceChildren(...kitchenStaples.map(item => {
-        const li = element("li","meal-exception");
-        const add = element("button","meal-action meal-add","Add to list");
-        add.type = "button";
-        add.setAttribute("aria-label","Add to list · " + item.text);
-        add.addEventListener("click",() => {
-          kitchenStaples = kitchenStaples.filter(staple => staple !== item);
-          items.push(item);
-          markManualChange();
-          renderItems();
-          (group.querySelector("button") || $("shopping-item-count")).focus({preventScroll:true});
-        });
-        li.append(element("span","",item.text),add);
-        return li;
-      }));
-    }
     function renderItems() {
       const fragment = document.createDocumentFragment(), checks = document.createDocumentFragment();
       for (const item of items || []) {
@@ -297,7 +279,6 @@
       $("shopping-check-section").querySelector("summary").textContent = "Check at home · " + checks.childElementCount;
       $("shopping-check-items").replaceChildren(checks);
       $("shopping-items").replaceChildren(fragment);
-      renderStaples();
       updateExportControls();
     }
 
@@ -378,7 +359,7 @@
       // Finish the new list before replacing any edits or stopping a previous request.
       const list = root.RecipeShopping.buildForShopping(recipes);
       cancelMatching();
-      dinnerMenu = []; kitchenStaples = [];
+      dinnerMenu = [];
       listRecipeIds = recipes.map(recipe => recipe.id);
       acceptList(list);
       hasManualChanges = false;
@@ -487,12 +468,11 @@
 
     const planner = root.MealUI.create({
       getRecipes: options.getRecipes, setPhase, recipeThumbnail:options.recipeThumbnail, recipeMetadata:options.recipeMetadata,
-      async accept(menu, groceries, staples) {
+      async accept(menu, groceries) {
         if (hasManualChanges && !(await options.confirmDiscard("This meal plan will replace your edited shopping list.", "Replace shopping list?", "Replace list"))) return false;
-        if (!dialog.open || phase !== "meal-review") return false;
+        if (!dialog.open || phase !== "meal-checks") return false;
         cancelMatching();
-        dinnerMenu = menu; kitchenStaples = staples;
-        $("shopping-staples").open = false;
+        dinnerMenu = menu;
         $("shopping-check-section").open = false;
         listRecipeIds = [...new Set(menu.map(meal => meal.id))];
         acceptList({ items: groceries });
@@ -528,7 +508,7 @@
         if ($("shopping-edit-text").value !== original && !(await options.confirmDiscard("Your edits to the shopping list will be lost."))) return;
       }
       if (stepBack && !$("shopping-back").hidden) {
-        if (phase === "meal-inspect" || phase === "meal-matches-view") { planner.returnToReview(); return; }
+        if (phase.startsWith("meal-") && phase !== "meal-review") { planner.returnToReview(); return; }
         if (phase === "meal-review") { planner.back(); return; }
         showResult(phase === "edit" ? "shopping-edit" : "shopping-change-recipes");
       } else {
@@ -557,7 +537,7 @@
     });
     $("shopping-back").addEventListener("click", () => close(true));
     $("close-shopping").addEventListener("click", () => close());
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(phase === "meal-inspect" || phase === "meal-matches-view"); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(phase.startsWith("meal-") && phase !== "meal-entry"); });
     // Browser Back returns to the previous step and runs the same discard check as the header controls.
     window.addEventListener("popstate", event => {
       if (event.state?.cookbookShopping) {

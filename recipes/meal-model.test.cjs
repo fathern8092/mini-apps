@@ -141,3 +141,16 @@ test("the measured juice across dinners can prove a shortfall even with extra un
   assert.equal(row.sources.length,3);
   assert.equal(results(M.catalogue([recipe("Paneer","2 tbsp rapeseed (canola) oil")]),"garlic")[0].status,"staple");
 });
+
+test("pantry match counts grouped ingredients for one dinner, including uncertain amounts but excluding shortfalls and staples", () => {
+  const menu = M.catalogue([recipe("Soup","1 carrot","1 carrot","100 g feta","2 onions","1 lemon","Salt"),
+    recipe("Sauce","1 carrot","Salt"),recipe("Seasoning","Salt","Black pepper")]);
+  const pantry = M.localPantry("2 carrots, half a block of feta, 1 onion");
+  const [soup,sauce,staples] = menu.map(meal => M.recipeMatch(meal,pantry));
+  assert.deepEqual([soup.matched,soup.total,soup.percent],[2,4,50]);
+  assert.deepEqual(soup.rows.map(row => row.status),["covered","check","buy","buy","staple"]);
+  assert.equal(sauce.percent,100);
+  assert.deepEqual([staples.total,staples.percent],[0,null]);
+  assert.equal(M.recipeMatch(menu[0],[]).percent,0);
+  assert.equal(M.decisions(menu,pantry).find(row => row.name === "carrots").text,"1 carrot");
+});

@@ -124,7 +124,7 @@
         for (const item of profiles) {
           const id = item.recipe.id;
           if ((fixed.has(day) && fixed.get(day) !== id) || omit.get(day) === id) continue;
-          if (book.length >= nights && (plan.counts.has(id) || reserved.has(id))) continue;
+          if (book.length >= nights && !fixed.has(day) && (plan.counts.has(id) || reserved.has(id))) continue;
           const count = (plan.counts.get(id) || 0) + 1;
           const counts = new Map(plan.counts).set(id, count);
           const hits = new Map(plan.hits), buys = new Map(plan.buys);
@@ -296,6 +296,15 @@
       return { id, signature, status, text, required, exact, exhausted, weightUncertain, buyDay, stocks, pantryNote: stocks.map(s=>s.raw).join(", "), sources: lines, name };
     });
   }
+  // Compare recipes individually. Only the later menu-wide check allocates shared stock.
+  function recipeMatch(recipe, pantry) {
+    const rows = decisions([recipe], pantry);
+    const ingredients = rows.filter(row => row.status !== "staple");
+    const matched = ingredients.filter(row => row.status === "covered" || row.status === "check").length;
+    const fraction = ingredients.length ? matched / ingredients.length : null;
+    return { rows, matched, total: ingredients.length, fraction,
+      percent: fraction === null ? null : Math.round(100 * fraction) };
+  }
   function matchedPantry(book, pantry) {
     const matched = new Set();
     for (const recipe of book) for (const line of recipe.lines) {
@@ -305,7 +314,7 @@
     }
     return matched;
   }
-  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply, matchedPantry };
+  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply, matchedPantry, recipeMatch };
   root.MealModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
