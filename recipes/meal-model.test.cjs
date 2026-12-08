@@ -60,3 +60,9 @@ test("explicit ingredient choices carry their sources and cannot omit another re
   assert.equal(rows[0].sources[0].originalText,"4 flatbreads or pittas");
   assert.equal(rows[1].text,"butter");
 });
+test("a package weight cannot guarantee the same drained weight", () => {
+  const menu=M.catalogue([recipe("Dinner","400g tinned chickpeas, drained")]);
+  const [row]=results(menu,"1 x 400g tin chickpeas");
+  assert.equal(row.status,"check");
+  assert.match(row.required,/drained weight/);
+});

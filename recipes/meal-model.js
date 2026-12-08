@@ -201,6 +201,8 @@
             product = /(?:tomato|potato)$/.test(single) ? single + "es" : single + "s";
           }
         }
+        if (first.size) product = first.size + " " + product;
+        if (first.form.includes("drained-weight")) product += " (drained weight)";
         return shopping.amountText(amount,amount.unit) + " " + product + (first.optional ? " (optional)" : "");
       }
       const requirements = [...new Set(lines.map(line=>line.raw))].map(raw => {
@@ -212,7 +214,8 @@
       let status = stocks.length ? "check" : "buy", text = required;
       if (stocks.length && !balances.has(first.key)) balances.set(first.key, stock && { ...stock });
       const available = balances.get(first.key);
-      if (stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
+      const sameWeightBasis = stocks.every(stock => stock.form.includes("drained-weight") === first.form.includes("drained-weight"));
+      if (sameWeightBasis && stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
         const min = Math.max(0,demand.min-available.max), max = Math.max(0,demand.max-available.min);
         status = max === 0 ? "covered" : "buy";
         if (max) text = describe({ ...demand,min,max });
