@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=pantry-groups">
+  <link rel="stylesheet" href="./shopping.css?v=list-actions">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
@@ -19,7 +19,7 @@
   <script defer src="./meal-model.js?v=pantry-review"></script>
   <script defer src="./meal-ai.js?v=pantry-review"></script>
   <script defer src="./meal-ui.js?v=pantry-groups"></script>
-  <script defer src="./shopping-ui.js?v=pantry-review"></script>
+  <script defer src="./shopping-ui.js?v=list-actions"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
@@ -312,15 +312,13 @@
         <ul id="shopping-items" class="shopping-items"></ul>
         <details id="shopping-staples" class="meal-details" hidden><summary>Kitchen staples</summary><ul class="shopping-items"></ul></details>
         <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit list to add an ingredient.</p>
-        <details class="shopping-notes"><summary>About this list</summary>
-          <p id="shopping-items-help" class="shopping-help"></p>
-          <p class="shopping-help">This list stays here for this page session.</p>
-          <p id="shopping-share-help" class="shopping-help"></p>
-        </details>
-        <button id="shopping-copy" class="secondary-button" type="button">Copy list</button>
         <label id="shopping-manual-copy" class="field" hidden>Copy your shopping list<textarea id="shopping-copy-text" readonly rows="8"></textarea><span class="field-help">Select the text and choose Copy on your device.</span></label>
       </div>
-      <div class="dialog-actions"><p id="shopping-export-status" class="shopping-export-status" role="status" hidden></p><button id="shopping-export" class="primary-button" type="button">Copy list</button></div>
+      <div class="dialog-actions shopping-export-actions">
+        <p id="shopping-export-status" class="shopping-export-status" role="status" hidden></p>
+        <button id="shopping-copy" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg>Copy list</button>
+        <button id="shopping-share" class="primary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10.5 8-5m-8 8 8 5"/><circle cx="5.5" cy="12" r="2.7"/><circle cx="18.5" cy="4.5" r="2.7"/><circle cx="18.5" cy="19.5" r="2.7"/></svg>Share list</button>
+      </div>
     </section>
     <section id="shopping-edit-view" class="sheet-panel" aria-label="Edit your shopping list" hidden>
       <div class="sheet-body">

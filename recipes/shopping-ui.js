@@ -36,7 +36,6 @@
     let recoveredGroups = false;
     let cleanedCount = 0;
     let uncategorizedCount = 0;
-    let omittedSourceCount = 0;
     let aiStatus = "basic";
     let aiMessage = "";
     let generation = 0;
@@ -179,18 +178,11 @@
       const checks = remainingItems().filter(item => item.needsCheck).length;
       $("shopping-item-count").textContent = (remaining-checks) + " to buy" + (checks ? " · " + checks + " to check" : "") + (have ? " · " + have + " already have" : "");
       $("shopping-copy").disabled = remaining === 0;
-      $("shopping-export").disabled = remaining === 0;
       const shareSupported = typeof navigator.share === "function";
-      $("shopping-export").textContent = shareSupported ? "Share list" : "Copy list";
-      $("shopping-copy").hidden = !shareSupported;
-      $("shopping-share-help").textContent = shareSupported ? "For Google Keep, choose it from Share or paste a copy." : "Paste the copied list into Google Keep or another notes app.";
+      $("shopping-share").disabled = remaining === 0 || !shareSupported;
+      $("shopping-share").title = shareSupported ? "" : "Sharing is unavailable in this browser.";
       $("shopping-no-items").hidden = !!items?.length;
       $("shopping-no-items").textContent = dinnerMenu.length ? "You have everything for these meals." : "Your list is empty. Use Edit list to add an ingredient.";
-      const help = $("shopping-items-help");
-      const tickingHelp = "Tick anything you already have. Only unticked items are copied or shared.";
-      const omissionHelp = "Generated lists omit salt, seasoning pepper, water and cooking oils.";
-      help.textContent = [items?.length ? tickingHelp : "", omittedSourceCount ? omissionHelp : ""].filter(Boolean).join(" ");
-      help.hidden = !help.textContent;
       $("shopping-manual-copy").hidden = true;
       say("shopping-export-status", "");
     }
@@ -388,7 +380,6 @@
       cancelMatching();
       dinnerMenu = []; kitchenStaples = [];
       listRecipeIds = recipes.map(recipe => recipe.id);
-      omittedSourceCount = list.omittedSourceCount;
       acceptList(list);
       hasManualChanges = false;
       aiStatus = "basic";
@@ -428,7 +419,7 @@
         $("shopping-copy-text").value = text;
         $("shopping-manual-copy").hidden = false;
         root.RecipeFields.fitTextareas($("shopping-manual-copy"));
-        say("shopping-export-status", "Automatic copy isn’t available. Select and copy the text below.");
+        say("shopping-export-status", "Automatic copy isn’t available. Copy the selected text.");
         $("shopping-copy-text").focus();
         $("shopping-copy-text").select();
       }
@@ -504,7 +495,6 @@
         $("shopping-staples").open = false;
         $("shopping-check-section").open = false;
         listRecipeIds = [...new Set(menu.map(meal => meal.id))];
-        omittedSourceCount = 0;
         acceptList({ items: groceries });
         aiStatus = "basic";
         aiMessage = "";
@@ -610,7 +600,7 @@
     $("shopping-edit").addEventListener("click", editList);
     $("shopping-edit-save").addEventListener("click", saveEdits);
     $("shopping-copy").addEventListener("click", () => { void copy(); });
-    $("shopping-export").addEventListener("click", () => { void (typeof navigator.share === "function" ? share() : copy()); });
+    $("shopping-share").addEventListener("click", share);
     window.addEventListener("focus", refresh);
     root.MiniAppsConnection?.onChange(() => {
       planner.connectionChanged();

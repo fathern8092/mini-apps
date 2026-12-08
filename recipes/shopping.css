@@ -11,7 +11,7 @@
 .shopping-help:empty { display: none }
 .shopping-warnings { color: var(--honey) }
 .shopping-warnings ul { margin: 0; padding: 0 0 12px 24px; overflow-wrap: anywhere; font-size: .875rem }
-.shopping-warnings summary, .shopping-notes summary { font-size: .9375rem; font-weight: 600 }
+.shopping-warnings summary { font-size: .9375rem; font-weight: 600 }
 .shopping-list-toolbar { border-top: 1px solid var(--line); padding: 12px 0 6px }
 #shopping-item-count { font-size: 1.125rem; font-weight: 650; letter-spacing: -.02em }
 .shopping-items { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line) }
@@ -27,8 +27,8 @@
 .shopping-source ul { margin: 0; padding: 4px 8px 8px 39px; list-style: none }
 .shopping-source li { margin-bottom: 8px; overflow-wrap: anywhere }
 .shopping-source strong { display: block; color: var(--ink) }
-.shopping-notes { margin-block: 8px }
-.shopping-export-status { width: 100%; margin: 0; padding: 4px 8px; color: var(--control-ink); background: var(--control-tint) }
+.shopping-export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.shopping-export-status { grid-column: 1 / -1; margin: 0; padding: 4px 8px; color: var(--control-ink); background: var(--control-tint) }
 #shopping-edit-text, #shopping-copy-text { min-height: 200px }
 
 .meal-body { display: flex; flex-direction: column; gap: 16px }

@@ -2,11 +2,11 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v87";
+const CACHE_NAME = CACHE_PREFIX + "v88";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./", "./index.html", "./style.css", "./style.css?v=no-pinch", "./model.js", "./model.js?v=inline-steps", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=pantry-groups", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=inline-steps", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
-  "./shopping.css", "./shopping.css?v=pantry-groups", "./shopping.js", "./shopping.js?v=pantry-review", "./meal-model.js?v=pantry-review", "./meal-ai.js?v=pantry-review", "./meal-ui.js?v=pantry-groups", "./shopping-ai.js", "./shopping-ui.js", "./shopping-ui.js?v=pantry-review",
+  "./shopping.css", "./shopping.css?v=list-actions", "./shopping.js", "./shopping.js?v=pantry-review", "./meal-model.js?v=pantry-review", "./meal-ai.js?v=pantry-review", "./meal-ui.js?v=pantry-groups", "./shopping-ai.js", "./shopping-ui.js", "./shopping-ui.js?v=list-actions",
   // Existing installed pages can still request the unversioned stylesheet.
   "./create.css", "./create.css?v=focus-ring", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=meal-plan", "./form-fields.js", "./form-fields.js?v=inline-steps",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",
