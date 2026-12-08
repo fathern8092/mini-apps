@@ -262,7 +262,7 @@
     return refreshPromise;
   }
 
-  function updateThumbnail(thumbnail, photo) {
+  function updateThumbnail(thumbnail, photo, loading = "lazy") {
     const current = thumbnail.querySelector("img");
     if (current?.getAttribute("src") === photo?.src) return;
     current?.remove();
@@ -271,7 +271,7 @@
 
     const img = new Image();
     img.alt = "";
-    img.loading = "lazy";
+    img.loading = loading;
     img.decoding = "async";
     img.addEventListener("load", () => {
       if (img.parentNode === thumbnail) thumbnail.classList.add("has-photo");
@@ -293,11 +293,11 @@
     return icon(VEGETABLE_ICONS[hash % VEGETABLE_ICONS.length]);
   }
 
-  function recipeThumbnail(recipe) {
+  function recipeThumbnail(recipe, loading = "lazy") {
     const thumbnail = el("span", "card-image");
     thumbnail.setAttribute("aria-hidden", "true");
     thumbnail.append(recipePlaceholder(recipe.id));
-    updateThumbnail(thumbnail, recipe.photo);
+    updateThumbnail(thumbnail, recipe.photo, loading);
     return thumbnail;
   }
 

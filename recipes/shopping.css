@@ -44,14 +44,14 @@
   padding-bottom: max(32px, env(safe-area-inset-bottom)); scroll-padding-block: 12px 32px;
 }
 #meal-dinners { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
-#meal-dinners > li { padding: 12px 14px; border-radius: 14px; background: var(--card-tint); color: var(--ink) }
+#meal-dinners > li { padding: 12px; border-radius: 12px; background: var(--card-tint, var(--paper)); color: var(--ink) }
 #meal-dinners > li[data-card-color=""] { box-shadow: inset 0 0 0 1px var(--line) }
+#meal-dinners > li[data-card-color=""] .card-image { background: var(--honey-soft); color: var(--honey) }
 .meal-open {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   gap: 11px; padding: 0; width: 100%; border: 0; border-radius: var(--radius);
   background: transparent; text-align: start; font: inherit;
 }
-.meal-open .card-image { width: 56px; height: 56px; border-radius: 9px }
 .meal-card-heading { display: block; min-width: 0 }
 .meal-card-heading small { display: block; margin-bottom: 2px; font-size: .78rem; color: var(--card-accent); letter-spacing: 0 }
 .meal-card-heading .card-title { font-size: 1.075rem }
@@ -82,7 +82,6 @@
 #meal-entry-settings[hidden], #meal-generate svg[hidden] { display: none }
 #meal-match-warning .text-button { padding: 4px 0; gap: 8px }
 .unmatched-badge { padding: 3px 8px; border-radius: 999px; font-size: .8125rem; background: var(--brand-tint); color: var(--tomato-dark) }
-.unmatched-note { color: var(--tomato-dark); font-weight: 500 }
 #meal-decisions:empty { display: none }
 #meal-decisions h3, #meal-inspect-body h4 { font-size: 1.125rem }
 #meal-decisions > .field-help { margin: 3px 0 8px }
@@ -93,7 +92,19 @@
 .meal-exception-copy strong { font-size: .9375rem; font-weight: 600 }
 .meal-exception-copy small { display: block; color: var(--muted); font-size: .8125rem }
 .meal-exception .meal-actions { justify-content: end; gap: 4px }
-.meal-row { border-block-start: 1px solid var(--line); padding-block: 10px; overflow-wrap: anywhere }
+.pantry-group:not([hidden]) + .pantry-group { margin-block-start: 24px }
+.pantry-group h3 { display: flex; align-items: baseline; gap: 8px; margin-block: 0 6px; font-size: 1.075rem }
+#pantry-unmatched-title { color: var(--tomato-dark) }
+#pantry-unmatched-count { padding-inline: 7px; border-radius: 999px; background: var(--brand-tint); color: inherit }
+.pantry-item { border-block-start: 1px solid var(--line); overflow-wrap: anywhere }
+.pantry-item > summary { padding-block: 6px }
+.pantry-name { min-width: 0; font-weight: 550 }
+.pantry-name::first-letter { text-transform: uppercase }
+.pantry-priority { flex: none; margin-inline-start: auto; font-size: .8125rem; color: var(--honey) }
+.pantry-edit { display: grid; gap: 10px; padding: 0 2px 12px 24px }
+.pantry-edit > :is(p, .field) { margin: 0 }
+.pantry-edit-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.pantry-edit-actions .ingredient-line { align-items: center; padding-inline: 0 }
 #meal-accept { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; min-height: 50px }
 .meal-cta-count { font-size: .825rem; font-variant-numeric: tabular-nums; text-align: end; line-height: 1.25; font-weight: 550 }
 .meal-cta-count small { display: block; font-size: .75rem }

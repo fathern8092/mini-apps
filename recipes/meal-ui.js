@@ -21,6 +21,7 @@
     let controller = null, sequence = 0;
     let entryController = null, entryIssue = "";
     let originals = new Map(), reviewScroll = 0, inspectedDay = null;
+    const pantryRows = new Map();
     function stop() {
       controller?.abort();
       controller = null;
@@ -45,7 +46,8 @@
       $("meal-status").textContent = "";
       $("meal-match-status").textContent = "";
       $("meal-nights").value = "3";
-      for (const id of ["meal-pantry-review","meal-dinners","meal-decisions","meal-products"]) $(id).replaceChildren();
+      pantryRows.clear();
+      for (const id of ["pantry-matched-items","pantry-unmatched-items","meal-dinners","meal-decisions","meal-products"]) $(id).replaceChildren();
       originals.clear();
       $("meal-inspect-body").replaceChildren();
       inspectedDay = null; reviewScroll = 0;
@@ -135,10 +137,12 @@
       openSubpage("meal-inspect",day);
     }
     function renderDinners() {
-      $("meal-dinners").replaceChildren(...meals.map((recipe,day) => {
+      const list = $("meal-dinners");
+      list.replaceChildren(...meals.map((recipe,day) => {
         const full = originals.get(recipe.id);
         const li = node("li"), heading = node("h3"), actions = node("div",null,"meal-actions");
         li.dataset.cardColor = full.cardColor || "";
+        li.dataset.recipeId = full.id;
         const open = button("",() => inspect(full,day),"View recipe · " + recipe.title);
         open.className = "meal-open";
         const title = node("span",null,"meal-card-heading");
@@ -149,7 +153,9 @@
         meta.id = "meal-meta-" + day;
         open.setAttribute("aria-describedby",night.id + " " + meta.id);
         title.append(night,node("span",recipe.title,"card-title"),meta);
-        open.append(recipeThumbnail(full),title,node("span",null,"meal-chevron"));
+        const previous = list.children[day];
+        const thumbnail = previous?.dataset.recipeId === full.id ? previous.querySelector(".card-image") : recipeThumbnail(full,"eager");
+        open.append(thumbnail,title,node("span",null,"meal-chevron"));
         heading.append(open);
         const lock = button(locks.has(day) ? "Locked" : "Lock", () => {
           if (locks.has(day)) locks.delete(day); else locks.add(day);
@@ -187,7 +193,7 @@
       if (remaining) count.append(node("small",remaining + " to check"));
       $("meal-accept").replaceChildren(node("span","Make shopping list"),count);
       if (!checks.length) return;
-      container.append(node("h3","Quick checks"),node("p",remaining ?
+      container.append(node("h3","Check at home"),node("p",remaining ?
         remaining + (remaining === 1 ? " item can" : " items can") + " be checked later in Shopping list." :
         "All checks resolved.","field-help"));
       for (const [index,row] of checks.slice(0,2).entries()) {
@@ -263,35 +269,69 @@
       const slot = count ? $("meal-match-warning") : $("meal-plan-tools");
       if ($("meal-matches").parentElement !== slot) slot.append($("meal-matches"));
       $("meal-match-warning").hidden = !count;
-      const flags = $("meal-pantry-review").querySelectorAll(".unmatched-note");
-      pantry.forEach((stock,i) => { flags[i].hidden = matched.has(stock); });
+      const focused = $("meal-pantry-review").contains(document.activeElement) ? document.activeElement : null;
+      for (const [stock,row] of pantryRows) {
+        const list = matched.has(stock) ? $("pantry-matched-items") : $("pantry-unmatched-items");
+        if (row.parentElement !== list) list.append(row);
+      }
+      for (const group of ["unmatched","matched"]) {
+        const list = $("pantry-" + group + "-items");
+        list.parentElement.hidden = !list.childElementCount;
+        $("pantry-" + group + "-count").textContent = list.childElementCount;
+      }
+      if (focused && focused !== document.activeElement) focused.focus({preventScroll:true});
     }
     function renderPantry() {
       const names = [...new Set(book.flatMap(recipe=>recipe.lines.map(line=>M.displayProduct(line.name))))].sort();
       $("meal-products").replaceChildren(...names.map(name=>{const item=node("option");item.value=name;return item;}));
-      $("meal-pantry-review").replaceChildren(...pantry.map(stock => {
-        const row = node("div",null,"meal-row");
-        const label = node("label",stock.raw,"field");
-        const input = node("input"); input.type = "text"; input.maxLength = 120; input.value = M.displayProduct(stock.name);
+      $("pantry-matched-items").replaceChildren();
+      $("pantry-unmatched-items").replaceChildren();
+      pantryRows.clear();
+      for (const stock of pantry) {
+        const row = node("details",null,"pantry-item");
+        const summary = node("summary"), name = node("span",M.displayProduct(stock.name),"pantry-name");
+        const priority = node("span","Use soon","pantry-priority");
+        priority.hidden = !stock.urgent;
+        summary.append(name,priority);
+        const form = node("form",null,"pantry-edit");
+        const label = node("label","Cookbook ingredient","field");
+        const input = node("input"); input.type = "text"; input.maxLength = 120;
         input.setAttribute("list","meal-products");
-        input.setAttribute("aria-label","Ingredient match for " + stock.raw);
-        input.addEventListener("change",() => {
-          if (!input.value.trim()) { input.value = M.displayProduct(stock.name); return; }
-          const updated = M.ingredient(stock.raw,{ ...stock, confirmed: true, name: input.value.trim() });
-          Object.assign(stock,updated,{ urgent: stock.urgent });
-          overrides.clear();
-          recalculate();
-        });
-        const unmatched = node("small","No cookbook match","unmatched-note");
-        unmatched.hidden = true;
-        label.append(input,unmatched);
+        input.placeholder = "Find an ingredient";
+        label.append(input);
         const flag = node("label",null,"ingredient-line");
-        const check = node("input"); check.type="checkbox"; check.checked=stock.urgent;
-        check.addEventListener("change",()=>{ stock.urgent=check.checked; recalculate(); });
+        const check = node("input"); check.type="checkbox";
         flag.append(check,node("span","Use soon"));
-        row.append(label,flag);
-        return row;
-      }));
+        const save = node("button","Save","secondary-button");
+        save.type = "submit";
+        const actions = node("div",null,"pantry-edit-actions");
+        actions.append(flag,save);
+        form.append(node("p","You listed “" + stock.raw + "”","field-help"),label,actions);
+        row.append(summary,form);
+        summary.addEventListener("click",() => {
+          if (row.open) return;
+          input.value = row.parentElement === $("pantry-matched-items") ? M.displayProduct(stock.name) : "";
+          check.checked = stock.urgent;
+        });
+        form.addEventListener("submit",event => {
+          event.preventDefault();
+          const chosen = input.value.trim();
+          if (chosen && chosen !== M.displayProduct(stock.name)) {
+            Object.assign(stock,M.ingredient(stock.raw,{...stock, confirmed:true, name:chosen}));
+            name.textContent = M.displayProduct(stock.name);
+            overrides.clear();
+          }
+          stock.urgent = check.checked;
+          priority.hidden = !stock.urgent;
+          const previousGroup = row.parentElement;
+          const neighbour = row.nextElementSibling || row.previousElementSibling;
+          row.open = false;
+          recalculate();
+          const next = row.parentElement !== previousGroup && neighbour ? neighbour.querySelector("summary") : summary;
+          next.focus({preventScroll:true});
+        });
+        pantryRows.set(stock,row);
+      }
     }
     async function generate() {
       if (controller || $("meal-generate").disabled) return;
@@ -313,11 +353,13 @@
         if (sequence !== current) return;
         book = result.book; pantry = result.pantry;
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
+        cancelReview();
         locks.clear(); overrides.clear();
         meals = M.recommend(book,pantry,n);
         matchMessage = result.message || "";
         canAssess = !result.basic && result.allowCoverage !== false;
         $("meal-connection-settings").hidden = !result.settings;
+        $("meal-dinners").replaceChildren();
         renderPantry(); renderReview();
         setPhase("meal-review");
         $("shopping-title").focus();
@@ -325,10 +367,7 @@
         if (sequence === current) $("meal-status").textContent = "Planning stopped. Your ingredients are still here.";
       } finally { if (sequence === current) stop(); }
     }
-    $("meal-matches").addEventListener("click",() => {
-      openSubpage("meal-matches-view");
-      $("meal-pantry-review").querySelector(".unmatched-note:not([hidden])")?.closest(".meal-row").scrollIntoView({block:"start"});
-    });
+    $("meal-matches").addEventListener("click",() => openSubpage("meal-matches-view"));
     $("meal-generate").addEventListener("click",generate);
     $("meal-replan").addEventListener("click",() => {
       const day = meals.findIndex((_,i)=>!locks.has(i));
