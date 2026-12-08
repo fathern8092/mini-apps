@@ -85,7 +85,7 @@ test("shared purchases count once on the night they first need buying", () => {
   assert.equal(rows.find(r => r.name === "onions").status,"covered");
   assert.equal(rows.find(r => r.name === "chickpeas").text,"300 g chickpeas");
   const overrides = new Map();
-  assert.deepEqual(M.nightSummary(rows,0,pantry,overrides),{uses:"Uses aubergines (use soon), onions",purchases:1});
+  assert.deepEqual(M.nightSummary(rows,0,pantry,overrides),{uses:"Uses aubergines (use soon), onions, salt, black pepper",purchases:1});
   assert.equal(M.nightSummary(rows,1,pantry,overrides).purchases,2);
   overrides.set(rows.find(r => r.name === "chickpeas").signature,"covered");
   assert.equal(M.nightSummary(rows,0,pantry,overrides).purchases,0);
@@ -142,16 +142,16 @@ test("the measured juice across dinners can prove a shortfall even with extra un
   assert.equal(results(M.catalogue([recipe("Paneer","2 tbsp rapeseed (canola) oil")],undefined,["rapeseed (canola) oil"]),"garlic")[0].status,"staple");
 });
 
-test("pantry match counts grouped ingredients for one dinner, including uncertain amounts but excluding shortfalls and staples", () => {
+test("pantry match counts grouped ingredients for one dinner, including uncertain amounts and staples and excluding shortfalls from matches", () => {
   const menu = M.catalogue([recipe("Soup","1 carrot","1 carrot","100 g feta","2 onions","1 lemon","Salt"),
     recipe("Sauce","1 carrot","Salt"),recipe("Seasoning","Salt","Black pepper")],undefined,["salt","black pepper"]);
   const pantry = M.localPantry("2 carrots, half a block of feta, 1 onion");
   const [soup,sauce,staples] = menu.map(meal => M.recipeMatch(meal,pantry));
-  assert.deepEqual([soup.matched,soup.total,soup.percent],[2,4,50]);
+  assert.deepEqual([soup.matched,soup.total,soup.percent],[3,5,60]);
   assert.deepEqual(soup.rows.map(row => row.status),["covered","check","buy","buy","staple"]);
   assert.equal(sauce.percent,100);
-  assert.deepEqual([staples.total,staples.percent],[0,null]);
-  assert.equal(M.recipeMatch(menu[0],[]).percent,0);
+  assert.deepEqual([staples.matched,staples.total,staples.percent],[2,2,100]);
+  assert.equal(M.recipeMatch(menu[0],[]).percent,20);
   assert.equal(M.decisions(menu,pantry).find(row => row.name === "carrots").text,"1 carrot");
 });
 
@@ -199,9 +199,24 @@ test("personal staples govern both dinner ranking and checks without changing re
   const match = staples => M.recipeMatch(M.catalogue([dinner],undefined,staples)[0],pantry);
   assert.equal(match([]).percent,20);
   const configured = match(["salt","tinned chickpeas"]);
-  assert.equal(configured.percent,33);
+  assert.equal(configured.percent,60);
   assert.deepEqual(configured.rows.filter(r => r.status === "staple").map(r => r.text),["salt","tinned chickpeas"]);
   const pepper = configured.rows.find(r => /pepper/i.test(r.text));
   assert.equal(pepper.status,"buy");
   assert.equal(pepper.sources[0].originalText,"Salt and black pepper");
+});
+
+test("a saved staple counts once across the pantry note and recipe and can change the suggested dinner", () => {
+  const dinners = [recipe("Carrot soup","1 carrot","1 onion"),recipe("Rice bowl","100g rice","1 egg","1 tbsp olive oil","1 tsp olive oil","1 tomato")];
+  const pantry = M.localPantry("1 carrot, 1 egg, olive oil");
+  const score = meal => M.recipeMatch(meal,pantry);
+  const base = M.catalogue(dinners);
+  assert.equal(M.recommend(base,pantry,1)[0].title,"Carrot soup");
+  const menu = M.catalogue(dinners,undefined,["rice","olive oil","salt"]);
+  const bowl = score(menu[1]);
+  assert.deepEqual([bowl.matched,bowl.total,bowl.percent],[3,4,75]);
+  assert.equal(M.nightSummary(bowl.rows,0,pantry,new Map()).uses,"Uses eggs, olive oil, rice");
+  assert.deepEqual(M.rankRecipes(menu,score).map(r=>r.recipe.title),["Rice bowl","Carrot soup"]);
+  assert.equal(M.recommend(menu,pantry,1)[0].title,"Rice bowl");
+  assert.deepEqual(bowl.rows.filter(r=>r.status==="staple").map(r=>r.text),["rice","olive oil"]);
 });

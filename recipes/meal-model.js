@@ -100,7 +100,7 @@
   function rankRecipes(book, getMatch) {
     return book.map(recipe => {
       const match = getMatch(recipe);
-      const urgent = match.rows.filter(row => row.status !== "staple" && row.stocks.some(stock => stock.urgent)).length;
+      const urgent = match.rows.filter(row => row.stocks.some(stock => stock.urgent)).length;
       return { recipe, fraction: match.fraction, urgent };
     }).sort((a,b) => (b.fraction ?? -1) - (a.fraction ?? -1) ||
       b.urgent - a.urgent || a.recipe.title.localeCompare(b.recipe.title) || a.recipe.id.localeCompare(b.recipe.id));
@@ -151,16 +151,18 @@
       word => single ? word : endings[word.toLowerCase()] || word + "s");
   }
   function nightSummary(rows, day, pantry, overrides) {
-    const used = new Set();
+    const used = new Set(), staples = new Set();
     let purchases = 0;
     for (const row of rows) {
       if (row.sources.some(source => source.day === day)) {
         for (const stock of row.stocks) used.add(stock);
+        if (row.status === "staple" && !row.stocks.length) staples.add(row.text);
       }
       if (row.buyDay === day && (overrides.get(row.signature) || row.status) === "buy") purchases++;
     }
     const ordered = pantry.filter(stock => used.has(stock)).sort((a,b) => Number(b.urgent)-Number(a.urgent));
-    const names = [...new Set(ordered.map(stock => displayProduct(stock.name) + (stock.urgent ? " (use soon)" : "")))];
+    const pantryNames = ordered.map(stock => displayProduct(stock.name) + (stock.urgent ? " (use soon)" : ""));
+    const names = [...new Set([...pantryNames,...staples])];
     return { uses: names.length ? "Uses " + names.join(", ") : "No matches from your pantry", purchases };
   }
   // Use whole citrus as one supply for all its fresh preparations. A bottle
@@ -266,10 +268,9 @@
   // Compare recipes individually. Only the later menu-wide check allocates shared stock.
   function recipeMatch(recipe, pantry) {
     const rows = decisions([recipe], pantry);
-    const ingredients = rows.filter(row => row.status !== "staple");
-    const matched = ingredients.filter(row => row.status === "covered" || row.status === "check").length;
-    const fraction = ingredients.length ? matched / ingredients.length : null;
-    return { rows, matched, total: ingredients.length, fraction,
+    const matched = rows.filter(row => row.status === "covered" || row.status === "check" || row.status === "staple").length;
+    const fraction = rows.length ? matched / rows.length : null;
+    return { rows, matched, total: rows.length, fraction,
       percent: fraction === null ? null : Math.round(100 * fraction) };
   }
   function matchedPantry(book, pantry) {

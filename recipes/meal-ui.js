@@ -150,13 +150,13 @@
       const ring = node("span",null,"match-ring");
       ring.setAttribute("aria-hidden","true");
       ring.style.setProperty("--match-angle",(match.fraction || 0) + "turn");
-      summary.append(ring,node("span",match.percent === null ? "Staples only" : match.percent + "% pantry match"));
+      summary.append(ring,node("span",match.percent === null ? "No ingredients to match" : match.percent + "% pantry match"));
       const body = node("div",null,"match-breakdown");
       details.append(summary,body);
       details.addEventListener("toggle",() => {
         if (!details.open || body.childElementCount) return;
         if (match.total) body.append(node("p",match.matched + " of " + match.total +
-          " ingredients matched for this recipe. Uncertain amounts count as matches. Staples are separate.","field-help"));
+          (match.total === 1 ? " ingredient" : " ingredients") + " matched. Saved staples and pantry items with uncertain amounts count toward this match.","field-help"));
         for (const [status,label] of [["covered","Have enough"],["check","Check amount"],["buy","Still needed"],["staple","Kitchen staples"]]) {
           const group = match.rows.filter(row => row.status === status);
           if (!group.length) continue;
