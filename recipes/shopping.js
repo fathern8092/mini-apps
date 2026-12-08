@@ -682,7 +682,106 @@
     return { sources, recipeTitles };
   }
 
+  // A numeric witness can occur before or after the product. Check the
+  // entire amount, including ranges; never turn a quoted subtotal into a total.
+  function productMeasure(source, part) {
+    if (source.optional || source.alternative) return null;
+    if (part.amount === null) {
+      // The basic parser already verifies some complex measures, including
+      // labelled pack sizes. Reuse those when the full quantity is known.
+      if (source.quantity && !source.opaque && !source.notes.length && (source.unit.package ||
+          source.unit.kind === "mass" && /\([^)]*\)/.test(source.text))) return { quantity: source.quantity, unit: source.unit };
+      return null;
+    }
+    const raw = source.text, amount = part.amount.trim(), unitText = part.unit.trim();
+    if (/(?:\b(?:about|approx(?:imately)?|roughly(?! chopped)|heaped|heaping|scant|level|extra|plus|to taste|as needed|a few|some|splash|drizzle)\b|[~+])/i.test(raw)) return null;
+    if (!amount) {
+      return !hasSuppliedAmount(source) && !source.quantity && !source.notes.length ? { unspecified: true } : null;
+    }
+    const index = raw.indexOf(amount);
+    if (index < 0 || (/^[a-z]/i.test(amount) && /[a-z]/i.test(raw[index-1] || "")) ||
+        (/[a-z]$/i.test(amount) && /[a-z]/i.test(raw[index+amount.length] || ""))) return null;
+    const remainder = raw.slice(0,index) + " " + raw.slice(index + amount.length);
+    if (/[\d¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|dozen)\b/i.test(remainder)) return null;
+    const parsed = readQuantity(normalizeNumbers(amount));
+    if (!parsed || parsed.rest || source.unit.package) return null;
+    let unit = { kind: "count", key: "count", label: "" }, factor = 1;
+    if (unitText) {
+      const words = unitText.toLowerCase();
+      if (!/^[\p{L}]+(?:[ .-][\p{L}]+)*\.?$/u.test(words) ||
+          !new RegExp("(?<![\\p{L}])" + words.replace(/\./g,"\\.") + "(?![\\p{L}])","iu").test(remainder)) return null;
+      const known = readUnit(words);
+      if (known && !known.rest) ({ unit, factor } = known);
+      else {
+        // Preserve unfamiliar source units at their stated scale. Only identical
+        // units aggregate without guessing a conversion between containers.
+        const label = words.endsWith("s") && !words.endsWith("ss") ? words.slice(0,-1) : words;
+        unit = { kind: "count", key: "literal:" + label, label };
+      }
+    }
+    const quantity = { min: parsed.quantity.min * factor, max: parsed.quantity.max * factor, approximate: false };
+    // A reliable physical measurement is an extra cross-check. The local
+    // parser's guess about a product name or count noun is not authoritative.
+    if (source.quantity && (source.quantity.approximate || source.quantity.min !== quantity.min || source.quantity.max !== quantity.max ||
+        (!["count","unknown"].includes(source.unit.kind) && source.unit.key !== unit.key))) return null;
+    const adjacent = readUnit(raw.slice(index + amount.length).trimStart());
+    if (adjacent && (adjacent.unit.key !== unit.key || adjacent.factor !== factor)) return null;
+    if (!unitText && source.quantity && source.unit.key !== "count") return null;
+    return { quantity, unit };
+  }
+
+  function buildProductList(prepared, products) {
+    const originals = new Map(prepared.sources.map((source,i) => [source.id,{source,i}]));
+    const warnings = [], entries = new Map();
+    for (const product of products) {
+      for (const part of product.parts) {
+        const original = originals.get(part.id);
+        if (!original) throw new Error("An ingredient reference is unknown or repeated.");
+        originals.delete(part.id);
+        const {source,i} = original;
+        const key = source.optional || source.alternative ? "source:" + source.id :
+          product.category + ":" + product.name.trim().toLowerCase();
+        if (!entries.has(key)) entries.set(key, { name: product.name.trim(), category: product.category, first: i, parts: [] });
+        const entry = entries.get(key);
+        entry.first = Math.min(entry.first,i);
+        entry.parts.push({source,part});
+      }
+    }
+    if (originals.size) throw new Error("The shopping result left out an ingredient.");
+    const ordered = [...entries.values()].sort((a,b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || a.first - b.first);
+    const items = ordered.map(({name,category,parts},i) => {
+      const totals = new Map(), verbatim = [], sources = parts.map(({source}) => source);
+      let unspecified = false;
+      for (const {source,part} of parts) {
+        const measure = productMeasure(source,part);
+        if (!measure) {
+          verbatim.push(source.text);
+          if (part.amount && !source.optional && !source.alternative) warnings.push(source.text + ": kept the original measure.");
+        } else if (measure.unspecified) {
+          unspecified = true;
+        } else {
+          const {quantity,unit} = measure;
+          if (!totals.has(unit.key)) totals.set(unit.key,{unit,quantity:{min:0,max:0,approximate:false}});
+          const total = totals.get(unit.key).quantity;
+          total.min += quantity.min;
+          total.max += quantity.max;
+        }
+      }
+      const amounts = [...totals.values()];
+      const labels = amounts.map(({quantity,unit}) => shoppingAmountText(quantity,unit));
+      if (unspecified && (labels.length || verbatim.length)) labels.push("an unspecified amount");
+      const text = !labels.length && verbatim.length === 1 ? verbatim[0] :
+        name + (labels.length || verbatim.length ? " · " + [...labels,...verbatim].join(" + ") : "");
+      if (category === "other") warnings.push(name + ": check the shopping aisle.");
+      return { id: "item-" + (i+1), name, category, text, amounts, sources, sourceIds: sources.map(source => source.id) };
+    });
+    return { items, warnings, recipeTitles: prepared.recipeTitles, sourceCount: prepared.sources.length,
+      planApplied: true, categoriesApplied: true, aiCategoriesApplied: true,
+      uncategorizedCount: items.filter(item => item.category === "other").length };
+  }
+
   function buildShoppingItems(prepared, plan) {
+    if (plan?.products) return buildProductList(prepared,plan.products);
     return buildPrepared(prepared, plan, { recoverUnsafe: true, shoppingOrder: true });
   }
 

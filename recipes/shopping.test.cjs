@@ -785,3 +785,49 @@ test("celery sticks and stalks use a shopping count and distinguish heads, bunch
   assert.equal(list.items[0].text,"Celery x2–3 + 1 head + 1 bunch");
   assert.equal(list.items[1].text,"Celery seeds 1 tsp");
 });
+
+function productShopping(specs) {
+  const lines = specs.flatMap(product => product.lines.map(([text]) => ({text})));
+  const prepared = S.prepareListCleanup(lines);
+  let i = 0;
+  const products = specs.map(({name,category,lines}) => ({
+    name,category,parts:lines.map(([,amount,unit=""]) => ({id:prepared.sources[i++].id,amount,unit}))
+  }));
+  return S.buildShoppingItems(prepared,{products});
+}
+
+test("semantic cleanup groups by the purchase, traces repeated sources and uses quoted quantities in either order", () => {
+  const list = productShopping([
+    {name:"Garlic paste",category:"cupboard",lines:[["Garlic paste 2 tsp","2","tsp"]]},
+    {name:"Garlic",category:"produce",lines:[["7–10 cloves of garlic","7–10","cloves"],["Garlic clothes 2 cloves","2","cloves"]]},
+    {name:"Celery",category:"produce",lines:[["1–2 celery sticks","1–2","sticks"]]},
+    {name:"Fresh rocket",category:"produce",lines:[["2 cups rocket leaves","2","cups"],["baby arugula, 1 cup","1","cup"],["baby arugula, 1 cup","1","cup"]]},
+    {name:"Greek yoghurt",category:"dairy",lines:[["half a tub of Greek yoghurt","half","tub"],["Greek yogurt 100g","100","g"]]},
+    {name:"Frozen greens",category:"frozen",lines:[["500 g frozen mixed greens","500","g"]]}
+  ]);
+  assert.deepEqual(list.items.map(i => i.text),["Garlic · 9–12 cloves","Celery · 1–2 sticks","Fresh rocket · 4 cups","Greek yoghurt · ½ tub + 100 g","Garlic paste · 2 tsp","Frozen greens · 500 g"]);
+  assert.equal(list.items[2].sources.length,3);
+  assert.deepEqual(list.warnings,[]);
+  assert.equal(S.formatText(list),list.items.map(r => r.text).join("\n"));
+});
+
+test("semantic cleanup never turns a partial, missing or invented amount into the total", () => {
+  for (const [text,amount,unit] of [
+    ["Garlic 7–10 cloves","7","cloves"],["12 apples","2",""],["200 g flour","200","kg"],
+    ["100 g flour plus extra","100","g"],["1–2 bags (400 g each) of greens","1–2","bags"],
+    ["a handful of peas",null,""],["some thyme","", ""],["papaya","a",""],["250 g spinach","250",""]
+  ]) {
+    assert.equal(productShopping([{name:"Shopping item",category:"produce",lines:[[text,amount,unit]]}]).items[0].text,text);
+  }
+  const list = productShopping([{name:"Greek yoghurt",category:"dairy",lines:[["250 g Greek yoghurt","250","g"],["Greek yoghurt","",""]]}]);
+  assert.equal(list.items[0].text,"Greek yoghurt · 250 g + an unspecified amount");
+});
+
+test("semantic cleanup handles cookbook equivalents, printed pack sizes and unresolved alternatives", () => {
+  const list = productShopping([
+    {name:"Butter",category:"dairy",lines:[["113g butter (1 stick)",null],["80 g butter","80","g"]]},
+    {name:"Tinned tomatoes",category:"cupboard",lines:[["2 × 400g tins chopped tomatoes",null],["1 tin (800 g) chopped tomatoes",null]]},
+    {name:"Flatbreads or pittas",category:"bread_eggs",lines:[["4 flatbreads or pittas","4"]]}
+  ]);
+  assert.deepEqual(list.items.map(r => r.text),["Butter · 193 g","4 flatbreads or pittas","Tinned tomatoes · 2 tins (400 g each) + 1 tin (800 g each)"]);
+});

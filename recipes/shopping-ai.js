@@ -134,7 +134,7 @@
     try {
       const response = await environment.MiniAppsConnection.request("/shopping-list/normalize", {
         connection: settings, method: "POST", timeoutMs: TIMEOUT_MS,
-        signal: options.signal, body: { sources: input, presentationVersion: 1 }
+        signal: options.signal, body: { sources: input, presentationVersion: 2 }
       });
       if (response.status === 404) throw failure("AI_UPDATE_REQUIRED", "Your mini-app AI connection needs the shopping-list update. The combined list below is ready to use.");
       if (response.status === 401 || response.status === 403) throw failure("AI_CONNECTION", "Check your AI connection in Mini Apps settings. The combined list below is ready to use.");
@@ -154,6 +154,11 @@
       try { value = await response.json(); }
       catch { throw failure("AI_RESULT", "AI matching returned an unreadable result. Your combined list is still available."); }
       if (options.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+      if (object(value) && Object.hasOwn(value, "products")) {
+        const { checkProducts } = await import("../shared/shopping-products.mjs");
+        try { return checkProducts(value,input); }
+        catch (error) { throw failure("AI_RESULT", error.message + " Your original list is still available."); }
+      }
       return validatePlan(value, input);
     } catch (error) {
       if (options.signal?.aborted) throw new DOMException("Cancelled", "AbortError");

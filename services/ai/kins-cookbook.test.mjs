@@ -380,7 +380,7 @@ test("new clients accept 400-character names and larger bounded bodies without b
     const stream = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(100000)); controller.enqueue(new Uint8Array(100000)); controller.close(); } });
     const streamed = new Request("https://worker.test/shopping-list/normalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: stream, duplex: "half" });
     await assert.rejects(normalizeShoppingList(streamed, env), error => error.status === 413);
-    for (const version of [0, 2, "1", null, true])
+    for (const version of [0, 3, "1", null, true])
       await assert.rejects(normalizeShoppingList(request({ sources, presentationVersion: version }), env), error => error.status === 400);
     assert.equal(calls(), 1);
   });
@@ -476,4 +476,38 @@ test("named validation errors are sanitized and bounded while server logs never 
       assert(!logs.join().includes(env.OPENAI_API_KEY));
     } finally { console.info = previousInfo; }
   });
+});
+
+test("version 2 asks once for distinct purchases across original lines, independently of parser names", async () => {
+  const input = [source("s1","2 cups rocket","unparsed line",{opaque:true}),source("s2","1 cup arugula","arugula")];
+  const output = { products: [{ name:"Fresh rocket",category:"produce",parts:[
+    {id:"s1",amount:"2",unit:"cups"},{id:"s2",amount:"1",unit:"cup"}
+  ]}] };
+  await mockFetch(async (_,options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.model,"gpt-6-luna");
+    assert.equal(body.text.format.name,"shopping_products");
+    assert.equal(body.text.format.strict,true);
+    assert.deepEqual(JSON.parse(body.input).sources,input.map(({id,text,optional,alternative}) => ({id,text,optional,alternative})));
+    assert(!body.text.format.schema.properties.products.items.properties.name.enum);
+    return completed(output);
+  },async calls => {
+    assert.deepEqual(await normalizeShoppingList(request({sources:input,presentationVersion:2}),env),output);
+    assert.equal(calls(),1);
+  });
+});
+
+test("version 2 rejects incomplete or repeated sources and preserves independent alternatives", async () => {
+  const part = id => ({id,amount:"1",unit:""});
+  const product = parts => ({name:"Vegetables",category:"produce",parts});
+  for (const products of [
+    [product([part("s1")])], [product([part("s1"),part("s1"),part("s2")])],
+    [product([part("s1"),part("elsewhere")])], [product([part("s1"),part("s2")])],
+    [product([part("s1")]),product([{id:"s2",amount:null,unit:"g"}])]
+  ]) {
+    const input = [sources[0],{...sources[1],alternative:true}];
+    await mockFetch(async () => completed({products}),async () => {
+      await assert.rejects(normalizeShoppingList(request({sources:input,presentationVersion:2}),env),e => e.status === 502);
+    });
+  }
 });

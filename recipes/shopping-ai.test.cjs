@@ -31,7 +31,7 @@ test("uses the shared authenticated connection and sends no model or arithmetic 
   assert.equal(request.options.credentials, "omit");
   assert.equal(request.options.redirect, "error");
   assert.equal(request.options.cache, "no-store");
-  assert.deepEqual(JSON.parse(request.options.body), { sources: sources.map(s => ({ ...s, optional: false, alternative: false, opaque: false })), presentationVersion: 1 });
+  assert.deepEqual(JSON.parse(request.options.body), { sources: sources.map(s => ({ ...s, optional: false, alternative: false, opaque: false })), presentationVersion: 2 });
 });
 
 test("preserves every supported shopping category from a complete plan", async () => {
@@ -118,7 +118,7 @@ test("accepts wordy 400-character source names without changing their spelling o
   assert.deepEqual(await ai.normalize(input), proposed);
   assert.equal(sent.sources[0].name, name);
   assert.equal(sent.sources[0].text, text);
-  assert.equal(sent.presentationVersion, 1);
+  assert.equal(sent.presentationVersion, 2);
   assert.deepEqual(input, [{ id: "long", text, name, opaque: true }]);
 });
 
@@ -222,4 +222,16 @@ test("a request timeout is a retryable failure rather than a silent user cancell
   const pending = ai.normalize(sources);
   context.mock.timers.tick(45000);
   await assert.rejects(pending, error => error.code === "AI_TIMEOUT");
+});
+
+test("accepts semantic product names and checks every reference even on an untrusted response", async () => {
+  const proposed = {products:[{name:"Fresh onions",category:"produce",parts:[{id:"s1",amount:"1",unit:""},{id:"s2",amount:"2",unit:""}]}]};
+  let reply = proposed;
+  const ai = createAI(environment(async () => Response.json(reply)));
+  assert.deepEqual(await ai.normalize(sources),proposed);
+  for (const id of ["s1","invented"]) {
+    reply = structuredClone(proposed);
+    reply.products[0].parts[1].id = id;
+    await assert.rejects(ai.normalize(sources),e => e.code === "AI_RESULT");
+  }
 });
