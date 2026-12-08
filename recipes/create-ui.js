@@ -421,6 +421,9 @@
       }
       setPhase("form", "create-title");
     });
+    $("choice-plan").addEventListener("click", async () => {
+      if (await close()) options.openPlanner(opener);
+    });
     $("choice-shopping").addEventListener("click", async () => {
       if (await close()) options.openShopping(opener);
     });

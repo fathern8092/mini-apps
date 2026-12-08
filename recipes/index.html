@@ -9,20 +9,23 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=cookbook-controls">
+  <link rel="stylesheet" href="./shopping.css?v=meal-plan">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
-  <script defer src="../shared/connection.js?v=ai-edit"></script>
+  <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
-  <script defer src="./shopping.js"></script>
+  <script defer src="./shopping.js?v=meal-plan"></script>
   <script defer src="./shopping-ai.js"></script>
-  <script defer src="./shopping-ui.js?v=discard-dialog"></script>
+  <script defer src="./meal-model.js?v=meal-plan"></script>
+  <script defer src="./meal-ai.js?v=meal-plan"></script>
+  <script defer src="./meal-ui.js?v=meal-plan"></script>
+  <script defer src="./shopping-ui.js?v=meal-plan"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
-  <script defer src="./create-ui.js?v=discard-dialog"></script>
+  <script defer src="./create-ui.js?v=meal-plan"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=no-pinch"></script>
+  <script defer src="./app.js?v=meal-plan"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -46,7 +49,7 @@
     <main id="main" tabindex="-1">
       <section id="home-view" aria-labelledby="home-title">
         <h1 id="home-title" class="sr-only">Recipes</h1>
-        <button id="add-recipe" class="primary-button" type="button" aria-label="Add recipe or open shopping list" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="add-recipe" class="primary-button" type="button" aria-label="Add recipe, plan meals or open shopping list" aria-haspopup="dialog" aria-controls="create-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <div id="cookbook-results">
           <div id="recipe-list" class="recipe-list"></div>
           <div id="empty-state" class="empty-state" role="status" hidden></div>
@@ -207,6 +210,7 @@
       <button id="menu-home" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4.5c3.1-1 6.4-.7 9 1.1 2.6-1.8 5.9-2.1 9-1.1v14c-3.1-1-6.4-.7-9 1.1-2.6-1.8-5.9-2.1-9-1.1zM12 5.6v14"/></svg></span>Recipes</button>
       <button id="start-selection" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></span><span>Select recipes</span></button>
       <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add recipe</span></button>
+      <button id="menu-plan" class="menu-button" type="button"><span class="menu-icon"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span>Plan meals with AI</span></button>
       <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span>Shopping list</span></button>
     </div>
     <div class="menu-actions">
@@ -234,6 +238,27 @@
   </dialog>
   <dialog id="shopping-dialog" class="shopping-dialog recipe-sheet" aria-labelledby="shopping-title">
     <div class="dialog-heading"><button id="shopping-back" class="icon-button sheet-back" type="button" aria-label="Back to shopping list" title="Back to shopping list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><h2 id="shopping-title" tabindex="-1">Shopping list</h2><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
+    <section id="meal-entry" class="sheet-panel" aria-label="Meal planning" hidden>
+      <div class="sheet-body meal-body">
+        <label class="field" for="meal-pantry">What do you have at home?<span class="field-help">AI matches your ingredients to recipes in your cookbook.</span>
+          <textarea id="meal-pantry" rows="5" maxlength="4000" autocomplete="off" placeholder="2 aubergines, half a block of feta, coriander to use up…"></textarea>
+        </label>
+        <label class="field" for="meal-nights">Nights to plan<select id="meal-nights"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+        <p id="meal-status" class="field-help" role="status"></p>
+      </div>
+      <div class="dialog-actions"><button id="meal-generate" type="button" class="primary-button ai-primary"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Plan meals</button></div>
+    </section>
+    <section id="meal-review" class="sheet-panel" aria-label="Review dinners" hidden>
+      <div class="sheet-body meal-body">
+        <p id="meal-match-status" class="field-help" role="status"></p>
+        <details class="meal-details"><summary>Your ingredients</summary><div id="meal-pantry-review"></div><datalist id="meal-products"></datalist></details>
+        <ol id="meal-dinners"></ol>
+        <button type="button" id="meal-replan" class="secondary-button">Suggest other dinners</button>
+        <details id="meal-choices" class="meal-details" hidden><summary>Ingredient choices</summary><div></div></details>
+        <div id="meal-decisions"></div>
+      </div>
+      <div class="dialog-actions"><button id="meal-accept" class="primary-button" type="button">Make shopping list</button></div>
+    </section>
     <section id="shopping-picker" class="sheet-panel" aria-label="Choose recipes" hidden>
       <div class="sheet-body">
         <div id="shopping-library-tools" class="cookbook-tools"></div>
@@ -259,10 +284,12 @@
             <a id="shopping-connect-ai" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Connect AI to clean up list</a>
           </div>
         </div>
+        <details id="shopping-menu" class="meal-details" hidden><summary>Your meals</summary><ol></ol><button id="shopping-copy-meals" class="text-button" type="button">Copy meals</button></details>
         <p id="shopping-ai-status" class="shopping-help" role="status"></p>
         <div class="shopping-list-toolbar"><p id="shopping-item-count" aria-live="polite"></p></div>
         <details id="shopping-warnings" class="shopping-warnings" hidden><summary>Check these ingredients</summary><ul id="shopping-warning-list"></ul></details>
         <ul id="shopping-items" class="shopping-items"></ul>
+        <section id="shopping-check-section" hidden><h3>Check at home</h3><ul id="shopping-check-items" class="shopping-items"></ul></section>
         <p id="shopping-no-items" class="empty-state" hidden>Your list is empty. Use Edit list to add an ingredient.</p>
         <details class="shopping-notes"><summary>About this list</summary>
           <p id="shopping-items-help" class="shopping-help"></p>
@@ -288,6 +315,7 @@
     <section id="create-choice" aria-label="Cookbook actions">
       <button id="create-paste-choice" type="button"><span class="ai-pill ai-outline"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>AI recipe</span></button>
       <button id="create-blank-choice" type="button"><span class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg>Blank recipe</span></button>
+      <button id="choice-plan" type="button"><span class="ai-pill ai-outline"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Plan meals with AI</span></button>
       <button id="choice-shopping" type="button" disabled><span class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg>Shopping list</span></button>
     </section>
     <section id="create-paste" class="sheet-panel" aria-label="Paste a recipe" hidden>

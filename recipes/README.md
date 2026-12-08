@@ -247,3 +247,11 @@ Keep the service-worker migration consistent with online-only recipe loading; ne
 ## First recipe transcription
 
 The starting flatbread recipe preserves the supplied servings, ingredient amounts, all nine method steps and the full final tip. Formatting was tidied, the empty ingredient bullet removed, and step 7 spacing corrected. Optional pomegranate seeds were added to the serving ingredients because they already appear in the supplied final method step; no amount was invented. No photo was supplied.
+
+## Plan meals with AI
+
+Choose **Plan meals with AI** from the floating **+** or cookbook drawer. Enter the food at home and choose 1–7 nights. Ingredient interpretation uses the existing Mini Apps connection automatically. Without it the planner uses local matches. Review ingredient names and **Use soon** flags, lock or swap dinners, then make the list. Quantities use each recipe's original yield.
+
+Planner lists include all required ingredients, including staples. Measured shortfalls go under **To buy**. Incompatible units or uncertain portions appear under **Check at home**. Review decisions are optional. Copying or sharing includes outstanding checks. **Your meals** holds the ordered dinners and a separate copy action.
+
+Only interpretations of cookbook ingredient lines are cached on the device. Pantry input and corrections are discarded on acceptance, cancellation or reload. The accepted menu and shopping list are kept for the current page session.

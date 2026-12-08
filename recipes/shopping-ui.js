@@ -24,6 +24,7 @@
     const browser = options.recipeBrowser($("shopping-library-tools"), pickerList, $("shopping-picker-empty"), updateSelection);
     const replaceDialog = $("replace-shopping");
     let listRecipeIds = [];
+    let dinnerMenu = [];
     let returnToList = false;
     let opener;
     let entryUrl;
@@ -62,10 +63,15 @@
       $("shopping-picker").hidden = next !== "picker";
       $("shopping-result").hidden = next !== "result";
       $("shopping-edit-view").hidden = next !== "edit";
-      const titles = { picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
+      $("meal-entry").hidden = next !== "meal-entry";
+      $("meal-review").hidden = next !== "meal-review";
+      const titles = { "meal-entry": "Plan meals with AI", "meal-review": "Your dinner plan", picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
       $("shopping-title").textContent = titles[next];
-      $("shopping-back").hidden = !(next === "edit" || (next === "picker" && returnToList));
-      $("close-shopping").setAttribute("aria-label", "Close shopping list");
+      $("shopping-back").hidden = !(next === "meal-review" || next === "edit" || (next === "picker" && returnToList));
+      const backLabel = next === "meal-review" ? "Back to pantry" : "Back to shopping list";
+      $("shopping-back").setAttribute("aria-label", backLabel);
+      $("shopping-back").title = backLabel;
+      $("close-shopping").setAttribute("aria-label", next.startsWith("meal-") ? "Close meal planner" : "Close shopping list");
       const panel = dialog.querySelector(".sheet-panel:not([hidden])");
       panel.querySelector(".sheet-body").scrollTop = 0;
       root.RecipeFields.fitTextareas(panel);
@@ -137,7 +143,7 @@
 
     function renderMatching() {
       const connected = aiAvailable();
-      const eligible = remainingItems().length > 0;
+      const eligible = remainingItems().some(item => !item.needsCheck);
       const messages = {
         basic: "",
         busy: "Tidying and grouping ingredients…",
@@ -167,7 +173,8 @@
     function updateExportControls() {
       const remaining = remainingItems().length;
       const have = (items || []).length - remaining;
-      $("shopping-item-count").textContent = remaining + " to buy" + (have ? " · " + have + " already have" : "");
+      const checks = remainingItems().filter(item => item.needsCheck).length;
+      $("shopping-item-count").textContent = (remaining-checks) + " to buy" + (checks ? " · " + checks + " to check" : "") + (have ? " · " + have + " already have" : "");
       $("shopping-copy").disabled = remaining === 0;
       $("shopping-export").disabled = remaining === 0;
       const shareSupported = typeof navigator.share === "function";
@@ -175,6 +182,7 @@
       $("shopping-copy").hidden = !shareSupported;
       $("shopping-share-help").textContent = shareSupported ? "For Google Keep, choose it from Share or paste a copy." : "Paste the copied list into Google Keep or another notes app.";
       $("shopping-no-items").hidden = !!items?.length;
+      $("shopping-no-items").textContent = dinnerMenu.length ? "You have everything for these meals." : "Your list is empty. Use Edit list to add an ingredient.";
       const help = $("shopping-items-help");
       const tickingHelp = "Tick anything you already have. Only unticked items are copied or shared.";
       const omissionHelp = "Generated lists omit salt, seasoning pepper, water and cooking oils.";
@@ -193,7 +201,7 @@
     }
 
     function renderItems() {
-      const fragment = document.createDocumentFragment();
+      const fragment = document.createDocumentFragment(), checks = document.createDocumentFragment();
       for (const item of items || []) {
         const li = element("li", item.sources?.length ? "shopping-item has-sources" : "shopping-item");
         const label = element("label", "ingredient-line shopping-item-check");
@@ -224,8 +232,10 @@
           source.append(list);
           li.append(source);
         }
-        fragment.append(li);
+        (item.needsCheck ? checks : fragment).append(li);
       }
+      $("shopping-check-section").hidden = !checks.childElementCount;
+      $("shopping-check-items").replaceChildren(checks);
       $("shopping-items").replaceChildren(fragment);
       updateExportControls();
     }
@@ -238,6 +248,9 @@
     }
 
     function renderResult() {
+      $("shopping-menu").hidden = !dinnerMenu.length;
+      $("shopping-menu").querySelector("ol").replaceChildren(...dinnerMenu.map(meal => element("li","",meal.title)));
+      $("shopping-change-recipes").textContent = dinnerMenu.length ? "Plan again" : "Change recipes";
       const recipeCount = listRecipeIds.length;
       $("shopping-recipe-summary").textContent = "Ingredients from " + recipeCount + " recipe" + (recipeCount === 1 ? "" : "s");
       renderMatching();
@@ -267,11 +280,19 @@
       renderMatching();
       renderWarnings();
       try {
-        const prepared = root.RecipeShopping.prepareListCleanup(items);
+        const eligible = items.filter(item => !item.have && !item.needsCheck);
+        // A planned row's recipe sources describe the whole meal. Cleanup must
+        // consume its residual shopping text; keep recipe provenance for display.
+        const prepared = root.RecipeShopping.prepareListCleanup(dinnerMenu.length ?
+          eligible.map(item => ({ ...item, sources: [] })) : eligible);
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         const cleaned = root.RecipeShopping.buildShoppingItems(prepared, plan);
-        const checked = items.filter(item => item.have);
+        if (dinnerMenu.length) {
+          const provenance = new Map(prepared.sources.map((source,i) => [source.id,eligible[i].sources || []]));
+          for (const item of cleaned.items) item.sources = item.sourceIds.flatMap(id => provenance.get(id) || []);
+        }
+        const checked = items.filter(item => item.have || item.needsCheck);
         acceptList(cleaned);
         items.push(...checked);
         aiStatus = "done";
@@ -296,6 +317,7 @@
       // Finish the new list before replacing any edits or stopping a previous request.
       const list = root.RecipeShopping.buildForShopping(recipes);
       cancelMatching();
+      dinnerMenu = [];
       listRecipeIds = recipes.map(recipe => recipe.id);
       omittedSourceCount = list.omittedSourceCount;
       acceptList(list);
@@ -316,19 +338,22 @@
     }
 
     function exportText() {
-      return "Shopping list\n\n" + remainingItems().map(item => item.text.trim()).join("\n");
+      const remaining = remainingItems();
+      const buy = remaining.filter(item => !item.needsCheck).map(item => item.text);
+      const checks = remaining.filter(item => item.needsCheck).map(item => item.text);
+      return ["Shopping list",buy.join("\n"),checks.length ? "Check at home\n" + checks.join("\n") : ""].filter(Boolean).join("\n\n");
     }
 
-    async function copy() {
-      if (!remainingItems().length) return;
+    async function copy(mealsOnly = false) {
+      if (!(mealsOnly ? dinnerMenu : remainingItems()).length) return;
       if (aiStatus === "busy") cancelMatching();
       const ownGeneration = generation;
-      const text = exportText();
+      const text = mealsOnly ? dinnerMenu.map((meal,i) => "Night " + (i+1) + " · " + meal.title).join("\n") : exportText();
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(text);
         if (ownGeneration !== generation || !dialog.open || phase !== "result") return;
-        say("shopping-export-status", "Shopping list copied.");
+        say("shopping-export-status", mealsOnly ? "Meals copied." : "Shopping list copied.");
       } catch {
         if (ownGeneration !== generation || !dialog.open || phase !== "result") return;
         $("shopping-copy-text").value = text;
@@ -357,9 +382,15 @@
       }
     }
 
+    function editableLines() {
+      if (!dinnerMenu.length || !items.some(item => item.needsCheck)) return (items || []).map(item => item.text).join("\n");
+      return [...items.filter(item => !item.needsCheck).map(item => item.text), "", "Check at home",
+        ...items.filter(item => item.needsCheck).map(item => item.text)].join("\n").trim();
+    }
+
     function editList() {
       cancelMatching("AI stopped while you edit. Your list is ready to use.");
-      $("shopping-edit-text").value = (items || []).map(item => item.text).join("\n");
+      $("shopping-edit-text").value = editableLines();
       say("shopping-edit-error", "");
       setPhase("edit");
       $("shopping-edit-text").focus({ preventScroll: true });
@@ -372,10 +403,12 @@
         return;
       }
       const old = [...(items || [])];
-      items = lines.map((text, index) => {
+      let needsCheck = false;
+      items = lines.flatMap((text, index) => {
+        if (dinnerMenu.length && text === "Check at home") { needsCheck = true; return []; }
         const match = old.findIndex(item => item.text === text);
-        if (match >= 0) return old.splice(match, 1)[0];
-        return { id: "edited-" + index, text, sources: [], have: false };
+        if (match >= 0) return { ...old.splice(match, 1)[0], needsCheck };
+        return { id: "edited-" + index, text, sources: [], have: false, needsCheck };
       });
       hasManualChanges = true;
       aiStatus = "stopped";
@@ -392,6 +425,34 @@
       $(focus).focus({ preventScroll: true });
     }
 
+    const planner = root.MealUI.create({
+      getRecipes: options.getRecipes, setPhase,
+      async accept(menu, groceries) {
+        if (hasManualChanges && !(await options.confirmDiscard("This meal plan will replace your edited shopping list.", "Replace shopping list?", "Replace list"))) return false;
+        if (!dialog.open || phase !== "meal-review") return false;
+        cancelMatching();
+        dinnerMenu = menu;
+        listRecipeIds = [...new Set(menu.map(meal => meal.id))];
+        omittedSourceCount = 0;
+        acceptList({ items: groceries });
+        aiStatus = "basic";
+        aiMessage = "";
+        hasManualChanges = false;
+        $("shopping-menu").open = false;
+        showResult("shopping-title");
+        return true;
+      }
+    });
+
+    function openPlanner(trigger) {
+      opener = trigger;
+      if ($("options-dialog").open) $("options-dialog").close();
+      cancelMatching();
+      planner.start();
+      showShopping();
+      $("shopping-title").focus({ preventScroll: true });
+    }
+
     function open(trigger) {
       if (!ready()) return;
       opener = trigger;
@@ -402,13 +463,15 @@
 
     async function close(stepBack = false) {
       if (phase === "edit") {
-        const original = items.map(item => item.text).join("\n");
+        const original = editableLines();
         if ($("shopping-edit-text").value !== original && !(await options.confirmDiscard("Your edits to the shopping list will be lost."))) return;
       }
       if (stepBack && !$("shopping-back").hidden) {
+        if (phase === "meal-review") { planner.back(); return; }
         showResult(phase === "edit" ? "shopping-edit" : "shopping-change-recipes");
       } else {
         cancelMatching();
+        planner.clear();
         dialog.close();
         if (history.state?.cookbookShopping) history.back();
         if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -417,11 +480,14 @@
 
     function refresh() {
       const available = ready();
+      for (const id of ["menu-plan","choice-plan"]) $(id).disabled = !options.isReady();
       for (const id of ["menu-shopping", "choice-shopping", "start-selection"]) $(id).disabled = !available;
       if (dialog.open && phase === "picker") browser.render();
       if (dialog.open && phase === "result") renderMatching();
     }
 
+    $("menu-plan").addEventListener("click", () => openPlanner($("open-menu")));
+    $("shopping-copy-meals").addEventListener("click", () => { void copy(true); });
     $("menu-shopping").addEventListener("click", () => open($("open-menu")));
     $("start-selection").addEventListener("click", () => {
       $("options-dialog").close();
@@ -466,7 +532,7 @@
     });
     $("confirm-shopping").addEventListener("click", build);
     $("keep-shopping").addEventListener("click", () => replaceDialog.close());
-    $("shopping-change-recipes").addEventListener("click", () => chooseRecipes(listRecipeIds));
+    $("shopping-change-recipes").addEventListener("click", () => dinnerMenu.length ? openPlanner(opener) : chooseRecipes(listRecipeIds));
     $("shopping-ai-stop").addEventListener("click", () => cancelMatching());
     $("shopping-ai-retry").addEventListener("click", () => { void refine(); });
     $("shopping-edit").addEventListener("click", editList);
@@ -475,11 +541,12 @@
     $("shopping-export").addEventListener("click", () => { void (typeof navigator.share === "function" ? share() : copy()); });
     window.addEventListener("focus", refresh);
     root.MiniAppsConnection?.onChange(() => {
+      planner.connectionChanged();
       cancelMatching("The AI connection changed. Your current list is still here; try AI cleanup again when you’re connected.");
       refresh();
     });
     refresh();
-    return { refresh, chooseFromLibrary, open };
+    return { refresh, chooseFromLibrary, open, openPlanner };
   }
 
   root.RecipeShoppingUI = { init };

@@ -30,3 +30,24 @@
 .shopping-notes { margin-block: 8px }
 .shopping-export-status { width: 100%; margin: 0; padding: 4px 8px; color: var(--control-ink); background: var(--control-tint) }
 #shopping-edit-text, #shopping-copy-text { min-height: 200px }
+
+.meal-body { display: flex; flex-direction: column; gap: 16px }
+.meal-body > * { flex: none }
+.meal-body select { font: inherit; color: inherit; padding: 8px 12px; background: var(--paper); border: 1px solid var(--control-line); border-radius: var(--radius) }
+#meal-nights { width: 6rem }
+.meal-details { border-block-start: 1px solid var(--line); padding-block: 8px }
+.meal-details > summary { cursor: pointer; list-style: none; padding-block: 8px; font-weight: 650 }
+.meal-details > summary::-webkit-details-marker { display: none }
+.meal-details > summary::before { content: ""; display: inline-block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); margin: 0 12px 2px 3px }
+.meal-details[open] > summary::before { transform: rotate(45deg) }
+#meal-dinners { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+#meal-dinners li { background: var(--surface); border-radius: 16px; padding: 14px 16px }
+.meal-night small { color: var(--muted) }
+.meal-night h3 { margin-block: 3px 5px }
+.meal-actions { display: flex; flex-wrap: wrap; gap: 6px }
+.meal-action { border: 0; border-radius: 999px; background: var(--paper); color: var(--control-ink); font: inherit; font-weight: 600; padding: 7px 14px; min-height: 40px }
+.meal-action[aria-pressed="true"] { background: var(--brand-tint) }
+.meal-row { border-block-start: 1px solid var(--line); padding-block: 10px; overflow-wrap: anywhere }
+.meal-row .meal-action { background: var(--surface) }
+#meal-replan { align-self: start }
+#meal-status:empty, #meal-match-status:empty { display: none }

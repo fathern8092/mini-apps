@@ -1332,6 +1332,7 @@
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     confirmDiscard,
+    openPlanner: trigger => shoppingUI.openPlanner(trigger),
     openShopping: trigger => shoppingUI.open(trigger),
     preparePhoto,
     getRecipes: () => catalogue.recipes,

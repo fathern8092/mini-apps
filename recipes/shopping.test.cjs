@@ -478,7 +478,7 @@ test("cleanup cannot discard ingredients, product details, quantities, choices o
 });
 
 test("only conservative shopping notes disappear; meaningful parentheses and composite ingredients survive locally", () => {
-  for (const text of ["113g butter (1 stick)", "30g flour (¼ cup)", "237ml white wine (1 cup, very optional)", "About 60ml olive oil (¼ cup)", "olive oil, chilli flakes and a garlic clove for garnish"]) {
+  for (const text of ["30g flour (¼ cup)", "237ml white wine (1 cup, very optional)", "About 60ml olive oil (¼ cup)", "olive oil, chilli flakes and a garlic clove for garnish"]) {
     const item = single(text);
     assert.equal(item.text, text);
     assert.equal(item.sources[0].originalText, text);
@@ -489,11 +489,11 @@ test("only conservative shopping notes disappear; meaningful parentheses and com
 });
 
 test("named warnings explain incompatible units and ambiguous supplied amounts while missing amounts stay silent", () => {
-  const recipes = [recipe("a", ["1 cup milk", "250ml milk", "Sugar", "113g butter (1 stick)"])];
+  const recipes = [recipe("a", ["1 cup milk", "250ml milk", "Sugar", "30g flour (¼ cup)"])];
   const list = S.buildForShopping(recipes);
   assert(list.warnings.some(warning => /Milk:.*1 cup \+ 250 ml.*guess/.test(warning)));
   assert(!list.warnings.some(warning => /Sugar:.*amount/.test(warning)));
-  assert(list.warnings.some(warning => /113g butter \(1 stick\):.*additional amount in brackets/.test(warning)));
+  assert(list.warnings.some(warning => /30g flour \(¼ cup\):.*additional amount in brackets/.test(warning)));
   assert(!list.warnings.some(warning => /^(?:Some ingredient|Different units|Unspecified amounts)/.test(warning)));
 });
 
@@ -730,4 +730,11 @@ test("cleanup uses the current unticked list and keeps source quantities and man
   assert.equal(list.items[2].text, "a few bananas");
   assert.equal(list.items[3].text.toLowerCase(), "salt");
   assert.deepEqual(rows, before);
+});
+
+test("adds butter by its stated weight and recognises compound garlic & ginger paste", () => {
+  const butter = single("113g butter (1 stick)", "80g butter");
+  assert.equal(butter.quantity, "193 g");
+  assert.equal(butter.sources[0].originalText, "113g butter (1 stick)");
+  assert.equal(single("2 tbsp garlic & ginger paste", "2 tbsp garlic & ginger paste").quantity, "4 tbsp");
 });

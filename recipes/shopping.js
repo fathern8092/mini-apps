@@ -144,7 +144,9 @@
 
   function parseIngredient(text) {
     const original = String(text || ""), core = shoppingCore(original);
-    let value = normalizeNumbers(core), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
+    // An explicit butter weight with its stick equivalent is one measurement.
+    const measured = core.replace(/^(\d+(?:\.\d+)?\s*(?:g|oz)\s+(?:(?:un)?salted\s+)?butter)\s*\(\s*[\d½¼¾./ ]+\s*sticks?\s*\)$/i, "$1");
+    let value = normalizeNumbers(measured), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
     value = clean(value.replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
     const usageMatch = value.match(/^(juice|zest)\s+of\s+/i);
     if (usageMatch) { usage = usageMatch[1].toLowerCase(); value = value.slice(usageMatch[0].length); }
@@ -229,7 +231,8 @@
     const amountPrep = prep.replace(/\broughly\s+(?=(?:chopped|diced|sliced|cut|grated|crushed)\b)/gi, "");
     // A quantity shared by several ingredients cannot be reassigned to one
     // component. Likewise, product mixtures keep their complete description.
-    const composite = /\band\b(?!\/or)|\bwith\b|[&+,]/i.test(value);
+    const compoundPaste = /^(?:garlic\s*(?:&|and)\s*ginger|ginger\s*(?:&|and)\s*garlic) paste$/i.test(value);
+    const composite = !compoundPaste && /\band\b(?!\/or)|\bwith\b|[&+,]/i.test(value);
     if (!value || (!parsed && /^\d/.test(value)) || unresolvedAmount(value) || unresolvedAmount(amountPrep) || composite || quantity && (extra || unit.key === "count" && !confidentCountName(value))) opaque = true;
     if (opaque) {
       value = core; quantity = null; unit = { kind: "unknown", key: "unknown", label: "" };
@@ -645,7 +648,7 @@
     return buildShoppingItems(prepareForShopping(recipes), plan);
   }
 
-  const api = { prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, formatText };
+  const api = { prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, amountText, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
