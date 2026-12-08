@@ -93,3 +93,15 @@ test("shared purchases count once on the night they first need buying", () => {
   assert.equal(M.displayProduct("chive"),"chives");
   assert.equal(M.displayProduct("tinned chickpea"),"tinned chickpeas");
 });
+
+test("the measured juice across dinners can prove a shortfall even with extra unmeasured wedges", () => {
+  const meals = M.catalogue([recipe("Flatbreads","Juice of ½ lemon","Lemon wedges"),recipe("Paneer","Juice of 1 lemon")],
+    new Map([["Juice of ½ lemon",{name:"lemon juice"}],["Juice of 1 lemon",{name:"lemon juice"}]]));
+  const [row] = results(meals,"1 lemon");
+  assert.equal(row.status,"buy");
+  assert.equal(row.text,"At least ½ lemon");
+  assert.equal(row.exact,true);
+  assert.equal(row.buyDay,1);
+  assert.equal(row.sources.length,3);
+  assert.equal(results(M.catalogue([recipe("Paneer","2 tbsp rapeseed (canola) oil")]),"garlic")[0].status,"staple");
+});

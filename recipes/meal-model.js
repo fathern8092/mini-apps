@@ -181,7 +181,7 @@
     if (/^\s*salt\s+(?:and|&)\s+(?:freshly ground\s+)?(?:black\s+)?pepper(?:,?\s+to taste)?\s*$/i.test(raw)) return "salt and pepper";
     if (/\b(?:or|and)\b|[&+]/i.test(raw)) return raw;
     if (/\boils?\b/i.test(raw)) {
-      const oil = raw.match(/\b((?:extra[ -]virgin )?olive|vegetable|sunflower|rapeseed|canola|neutral|cooking) oil\b/i);
+      const oil = raw.replace(/\s*\((?:rapeseed|canola)\)/ig,"").match(/\b((?:extra[ -]virgin )?olive|vegetable|sunflower|rapeseed|canola|neutral|cooking) oil\b/i);
       return oil ? oil[0].toLowerCase() : /^oil$/i.test(shopping.parseIngredient(raw).name) ? "cooking oil" : "";
     }
     if (/\bwater\b/i.test(raw)) return "water";
@@ -202,7 +202,7 @@
       const key = fruit?.key || original.key;
       const staples = staple === "salt and pepper" ? ["salt","seasoning pepper"] : [staple];
       for (const label of staples) {
-        const line = { ...original, key, staple: label, day, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw };
+        const line = { ...original, key, fruit: fruit?.key.replace(/^(?:whole |fresh )+/,""), staple: label, day, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw };
         const group = JSON.stringify(label ? ["staple",label] : [key, line.optional, line.alternative && line.raw, line.form.includes("drained-weight")]);
         if (!groups.has(group)) groups.set(group, []);
         groups.get(group).push(line);
@@ -213,8 +213,9 @@
       const first = lines[0], demand = total(lines), stocks = matching(first,pantry);
       const name = (first.staple || displayProduct(first.name)) + (first.optional ? " (optional)" : "");
       function describe(amount) {
-        const single = amount.unit.key === "count" && amount.max === 1;
-        let product = displayProduct(single ? identity(first.name) : first.name, single);
+        const single = amount.unit.key === "count" && amount.max <= 1;
+        const productName = first.fruit && amount.unit.key === "count" ? first.fruit : first.name;
+        let product = displayProduct(single ? identity(productName) : productName, single);
         if (amount.unit.key === "clove" && /^garlic$/i.test(product)) product = "of garlic";
         if (first.size) product = first.size + " " + product;
         if (first.form.includes("drained-weight")) product += " (drained weight)";
@@ -244,6 +245,25 @@
         if (max) text = describe({ ...demand,min,max });
         available.min = Math.max(0,available.min-demand.max);
         available.max = Math.max(0,available.max-demand.min);
+      } else if (first.fruit && available?.unit.key === "count" && !first.optional) {
+        // Juice of two whole fruits is a count even if a further garnish has no
+        // amount. Report the proven minimum without estimating a wedge yield.
+        let needed = 0;
+        for (const line of lines) {
+          if (line.fruit !== first.fruit || line.amount?.unit.key !== "count") continue;
+          const before = needed;
+          needed += line.amount.min;
+          if (before <= available.max && needed > available.max) buyDay = line.day;
+        }
+        if (needed > available.max) {
+          exact = true;
+          status = "buy";
+          const missing = needed - available.max;
+          text = "At least " + describe({min:missing, max:missing, unit:available.unit});
+          available.min = available.max = 0;
+        } else {
+          balances.set(first.key,null);
+        }
       } else if (stocks.length) {
         // Ambiguous use may consume any of these stocks. Don't promise them twice.
         for (const stock of stocks) balances.set(stock.key,null);
