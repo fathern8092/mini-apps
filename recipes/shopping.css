@@ -63,8 +63,33 @@
 
 .meal-body { display: flex; flex-direction: column; gap: 16px }
 .meal-body > * { flex: none }
-.meal-body select { font: inherit; color: inherit; padding: 8px 12px; background: var(--paper); border: 1px solid var(--control-line); border-radius: var(--radius) }
-#meal-nights { width: 6rem }
+.pantry-note, .pantry-note .field-help { margin: 0 }
+.pantry-note textarea {
+  appearance: none; min-height: calc(6lh + 22px); margin-top: 4px;
+  border: 1px solid var(--control-line); box-shadow: none;
+}
+#meal-nights { margin: 0; padding: 0; border: 0; min-width: 0 }
+#meal-nights legend { padding: 0; font-size: .9375rem; font-weight: 600 }
+.night-options { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 23rem; margin-top: 4px }
+.night-options label { position: relative; display: grid; align-items: center; min-height: 44px; cursor: pointer }
+.night-options span {
+  display: grid; place-items: center; min-height: 36px; border: 1px solid var(--line);
+  border-radius: 999px; font-weight: 550; font-variant-numeric: tabular-nums;
+}
+.night-options input:checked + span { border-color: var(--tomato); background: var(--brand-tint); color: var(--tomato-dark); font-weight: 700 }
+.night-options input:focus-visible + span { outline: var(--focus-ring); outline-offset: 1px }
+#meal-nights:disabled label { opacity: .65; cursor: default }
+.pantry-staples, #meal-entry-mode {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: .875rem; color: var(--muted);
+}
+.pantry-staples { border-top: 1px solid var(--line) }
+#meal-saved-staples { flex: 1; min-width: 0 }
+#meal-saved-staples p, #meal-staple-names { margin: 0 0 6px; padding: 0 }
+#meal-staple-names { display: flex; flex-wrap: wrap; gap: 6px; list-style: none }
+#meal-staple-names li { padding: 2px 9px; border-radius: 999px; background: var(--surface); overflow-wrap: anywhere; max-width: 100% }
+#meal-edit-staples { padding-inline: 8px; font-size: inherit }
+#meal-entry-mode { flex-wrap: wrap; justify-content: flex-start; gap: 0 8px }
 .meal-details { border-block-start: 1px solid var(--line); padding-block: 8px }
 .meal-details > summary { cursor: pointer; list-style: none; padding-block: 8px; font-weight: 650 }
 .meal-details > summary::-webkit-details-marker { display: none }
@@ -161,7 +186,6 @@
 #meal-match-notice:has(a[hidden]) { padding-block: 6px }
 .meal-settings-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--control-ink); font-size: .875rem; font-weight: 650; text-decoration: none }
 #meal-connection-settings { flex: none }
-#meal-entry-mode p { margin: 0 }
 .unmatched-badge { padding: 3px 8px; border-radius: 999px; font-size: .8125rem; background: var(--brand-tint); color: var(--tomato-dark) }
 #meal-decisions:empty { display: none }
 #meal-decisions h3, #meal-inspect-body h4 { font-size: 1.125rem }

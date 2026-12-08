@@ -1142,6 +1142,7 @@
       if (add && names.some(same)) { feedback.textContent = name + " is already a staple."; return false; }
       localStorage.setItem(STAPLES_KEY,JSON.stringify(add ? [...names,name] : names.filter(entry => entry !== name)));
       renderStaples();
+      shoppingUI?.refresh();
       feedback.textContent = name + (add ? " added." : " removed.");
       return true;
     } catch {
@@ -1158,6 +1159,7 @@
     staplesDialog.showModal();
   }
   $("menu-staples").addEventListener("click",openStaples);
+  $("meal-edit-staples").addEventListener("click",openStaples);
   if (history.state?.cookbookStaples) openStaples();
   function closeStaples() {
     if (history.state?.cookbookStaples) history.back();
@@ -1165,13 +1167,20 @@
   }
   $("close-staples").addEventListener("click",closeStaples);
   staplesDialog.addEventListener("cancel",event => { event.preventDefault(); closeStaples(); });
-  staplesDialog.addEventListener("close",() => $("open-menu").focus({preventScroll:true}));
+  staplesDialog.addEventListener("close",() => {
+    const fromPantry = $("shopping-dialog").open && !$("meal-entry").hidden;
+    if (!fromPantry || document.activeElement === document.body) {
+      $(fromPantry ? "meal-edit-staples" : "open-menu").focus({preventScroll:true});
+    }
+  });
   window.addEventListener("popstate",event => {
     if (event.state?.cookbookStaples && !staplesDialog.open) openStaples();
     else if (!event.state?.cookbookStaples && staplesDialog.open) staplesDialog.close();
   });
   window.addEventListener("storage",event => {
-    if (staplesDialog.open && (event.key === STAPLES_KEY || event.key === null)) renderStaples();
+    if (event.key !== STAPLES_KEY && event.key !== null) return;
+    if (staplesDialog.open) renderStaples();
+    shoppingUI?.refresh();
   });
   $("staples-form").addEventListener("submit",event => {
     event.preventDefault();

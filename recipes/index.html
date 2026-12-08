@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=recipe-delete">
-  <link rel="stylesheet" href="./shopping.css?v=cleanup-pill">
+  <link rel="stylesheet" href="./shopping.css?v=pantry-entry">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=recipe-delete"></script>
@@ -18,14 +18,14 @@
   <script defer src="./shopping-ai.js?v=products-2"></script>
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
-  <script defer src="./meal-ui.js?v=planner-review"></script>
-  <script defer src="./shopping-ui.js?v=recipe-delete"></script>
+  <script defer src="./meal-ui.js?v=pantry-entry"></script>
+  <script defer src="./shopping-ui.js?v=pantry-entry"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=recipe-delete"></script>
+  <script defer src="./app.js?v=pantry-entry"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -260,14 +260,38 @@
     </nav>
     <section id="meal-entry" class="sheet-panel" aria-label="Meal planning" hidden>
       <div class="sheet-body meal-body">
-        <div id="meal-entry-mode"><p id="meal-entry-hint" class="field-help" role="status"></p><a id="meal-entry-settings" class="meal-settings-link" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a></div>
-        <label class="field" for="meal-pantry">What do you have at home?
-          <textarea id="meal-pantry" rows="5" maxlength="4000" autocomplete="off" aria-describedby="meal-entry-hint" placeholder="2 aubergines, half a block of feta, coriander to use up…"></textarea>
-        </label>
-        <label class="field" for="meal-nights">Nights to plan<select id="meal-nights"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+        <div class="field pantry-note">
+          <label for="meal-pantry">What do you have at home?</label>
+          <p id="meal-entry-hint" class="field-help">List what’s in your fridge or cupboard, and mention anything to use up first.</p>
+          <textarea id="meal-pantry" rows="6" maxlength="4000" autocomplete="off" aria-describedby="meal-entry-hint" placeholder="2 aubergines, half a block of feta, coriander to use up…"></textarea>
+        </div>
+        <fieldset id="meal-nights">
+          <legend>Nights to plan</legend>
+          <div class="night-options">
+            <label><input class="sr-only" type="radio" name="meal-nights" value="1"><span>1</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="2"><span>2</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="3" checked><span>3</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="4"><span>4</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="5"><span>5</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="6"><span>6</span></label>
+            <label><input class="sr-only" type="radio" name="meal-nights" value="7"><span>7</span></label>
+          </div>
+        </fieldset>
+        <div class="pantry-staples">
+          <details id="meal-saved-staples">
+            <summary id="meal-staple-count">No saved kitchen staples</summary>
+            <ul id="meal-staple-names"></ul>
+            <p id="meal-staples-empty">Add ingredients you usually have so they count towards your pantry match.</p>
+          </details>
+          <button id="meal-edit-staples" class="text-button" type="button" aria-label="Edit kitchen staples" aria-haspopup="dialog" aria-controls="staples-dialog">Edit</button>
+        </div>
+        <div id="meal-entry-mode" hidden>
+          <span id="meal-entry-connection" role="status"></span>
+          <a id="meal-entry-settings" class="meal-settings-link" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
+        </div>
         <p id="meal-status" class="field-help" role="status"></p>
       </div>
-      <div class="dialog-actions"><button id="meal-generate" type="button" class="primary-button ai-primary"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Plan meals</button></div>
+      <div class="dialog-actions"><button id="meal-generate" type="button" disabled class="primary-button ai-primary"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Plan meals</button></div>
     </section>
     <section id="meal-review" class="sheet-panel" aria-label="Choose dinners" hidden>
       <div class="sheet-body meal-body">

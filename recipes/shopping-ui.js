@@ -635,6 +635,7 @@
       for (const id of ["menu-plan","choice-plan"]) $(id).disabled = !options.isReady();
       for (const id of ["menu-shopping", "choice-shopping"]) $(id).disabled = !canOpenList();
       $("start-selection").disabled = !available;
+      if (dialog.open && phase === "meal-entry") planner.refreshEntry();
       if (dialog.open && phase === "picker") browser.render();
       if (dialog.open && phase === "result") renderMatching();
     }

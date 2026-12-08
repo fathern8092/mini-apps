@@ -20,15 +20,39 @@
     let reviewController, reviewKey = "", canAssess = false;
     let controller = null, sequence = 0, generatedInput = "";
     let entryController = null, entryIssue = "";
+    let hasRecipes = false, shownStaples = null;
     let originals = new Map(), reviewScroll = 0, reviewFocus = null;
     const pantryRows = new Map(), matches = new Map();
+    function updateEntryControls() {
+      const busy = Boolean(controller);
+      const hasInput = /[^\s,;]/.test($("meal-pantry").value);
+      $("meal-generate").disabled = busy || Boolean(entryController) || !hasRecipes || !hasInput;
+      $("meal-pantry").readOnly = busy;
+      $("meal-nights").disabled = busy;
+      $("meal-edit-staples").disabled = busy;
+    }
+    function refreshEntry() {
+      hasRecipes = getRecipes().some(recipe => recipe.ingredients.some(group => group.items.length));
+      const noRecipes = "Add a recipe with ingredients to plan your dinners.";
+      if (!hasRecipes) $("meal-status").textContent = noRecipes;
+      else if ($("meal-status").textContent === noRecipes) $("meal-status").textContent = "";
+      updateEntryControls();
+
+      const staples = getStaples();
+      if (shownStaples && staples.length === shownStaples.length && staples.every((name,i) => name === shownStaples[i])) return;
+      shownStaples = staples;
+      if (generatedInput) limitStage(1);
+      const count = staples.length;
+      $("meal-staple-count").textContent = count ? "Using " + count + " saved kitchen staple" + (count === 1 ? "" : "s") : "No saved kitchen staples";
+      $("meal-staple-names").replaceChildren(...staples.map(name => node("li",name)));
+      $("meal-staple-names").hidden = !count;
+      $("meal-staples-empty").hidden = Boolean(count);
+    }
     function stop() {
       controller?.abort();
       controller = null;
       sequence++;
-      $("meal-generate").disabled = false;
-      $("meal-pantry").readOnly = false;
-      $("meal-nights").disabled = false;
+      updateEntryControls();
     }
     function cancelReview() {
       reviewController?.abort();
@@ -40,13 +64,14 @@
       entryController?.abort();
       entryController = null;
       cancelReview();
+      $("meal-pantry").value = "";
       stop();
       generatedInput = "";
       book = []; pantry = []; meals = []; rows = []; locks.clear(); overrides.clear();
-      $("meal-pantry").value = "";
       $("meal-status").textContent = "";
       $("meal-match-status").textContent = "";
-      $("meal-nights").value = "3";
+      $("meal-nights").querySelector("input[checked]").checked = true;
+      $("meal-saved-staples").open = false;
       pantryRows.clear(); matches.clear();
       for (const id of ["pantry-matched-items","pantry-unmatched-items","meal-dinners","meal-decisions","meal-products","meal-staples","meal-options"]) $(id).replaceChildren();
       originals.clear();
@@ -54,36 +79,38 @@
       reviewFocus = null; reviewScroll = 0;
 
     }
-    function entryMode(issue, pending = false) {
+    function entryMode(issue) {
       entryIssue = issue;
       const basic = Boolean(issue);
-      const hint = issue === "disconnected" ? "AI isn’t connected." : root.MealAI.errorMessage({reason:issue});
-      $("meal-entry-hint").textContent = pending ? "Checking AI connection…" : basic
-        ? hint + " For basic matching, enter short ingredients separated by commas, such as 2 aubergines, feta, garlic."
-        : "AI can match a pantry note to your cookbook. Mention anything you want to use first.";
+      const pending = Boolean(entryController);
+      $("meal-entry-mode").hidden = !basic && !pending;
+      const reason = issue === "disconnected" ? "AI isn’t connected." : root.MealAI.errorMessage({reason:issue});
+      $("meal-entry-connection").textContent = pending ? "Checking AI connection…" : basic
+        ? reason + " For basic matching, separate ingredients with commas." : "";
       $("meal-entry-settings").hidden = !basic;
       $("meal-generate").classList.toggle("ai-primary",!basic && !pending);
       $("meal-generate").querySelector("svg").toggleAttribute("hidden",basic || pending);
-      const hasRecipes = getRecipes().some(recipe => recipe.ingredients.some(g => g.items.length));
-      $("meal-generate").disabled = pending || !hasRecipes;
-      if (!hasRecipes) $("meal-status").textContent = "Add a recipe with ingredients to plan your dinners.";
+      updateEntryControls();
     }
     async function checkEntry() {
       entryController?.abort();
+      entryController = null;
       const connection = root.MiniAppsConnection?.read();
       if (!connection) { entryMode("disconnected"); return; }
       const task = new AbortController();
       entryController = task;
-      entryMode("",true);
-      try {
-        const issue = await root.MealAI.checkConnection(connection,task.signal);
-        if (!task.signal.aborted) entryMode(issue);
-      } catch (error) { if (!task.signal.aborted) entryMode("service"); }
-      finally { if (entryController === task) entryController = null; }
+      entryMode("");
+      let issue;
+      try { issue = await root.MealAI.checkConnection(connection,task.signal); }
+      catch { issue = "service"; }
+      if (entryController !== task) return;
+      entryController = null;
+      entryMode(issue);
     }
     function enterPantry() {
       if (reviewController) cancelReview();
       setPhase("meal-entry");
+      refreshEntry();
       checkEntry();
     }
     function start() {
@@ -432,7 +459,7 @@
       if (controller || $("meal-generate").disabled) return;
       const text = $("meal-pantry").value.trim();
       if (!text) { $("meal-status").textContent = "Enter what you have at home to plan meals."; $("meal-pantry").focus(); return; }
-      const n = Number($("meal-nights").value);
+      const n = Number($("meal-nights").querySelector(":checked").value);
       const staples = getStaples();
       const inputKey = JSON.stringify([text,n,staples]);
       if (generatedInput === inputKey) {
@@ -443,9 +470,7 @@
       const current = ++sequence;
       controller = new AbortController();
       $("meal-status").textContent = "Checking cookbook ingredients…";
-      $("meal-generate").disabled = true;
-      $("meal-pantry").readOnly = true;
-      $("meal-nights").disabled = true;
+      updateEntryControls();
       try {
         const recipes = getRecipes();
         originals = new Map(recipes.map(recipe => [recipe.id,recipe]));
@@ -465,6 +490,7 @@
         $("meal-dinners").replaceChildren();
         renderPantry(); renderReview();
         generatedInput = inputKey;
+        $("meal-status").textContent = "";
         setPhase("meal-review");
         $("shopping-title").focus();
       } catch {
@@ -495,8 +521,9 @@
       await accept(menu,groceries);
     }
     $("meal-accept").addEventListener("click",finish);
-    for (const id of ["meal-pantry","meal-nights"]) $(id).addEventListener("input",() => limitStage(1));
-    return { start, clear, returnToReview, openChecks, finish, back() { stop(); enterPantry(); $("meal-pantry").focus(); },
+    $("meal-pantry").addEventListener("input",() => { limitStage(1); updateEntryControls(); });
+    $("meal-nights").addEventListener("change",() => limitStage(1));
+    return { start, clear, refreshEntry, returnToReview, openChecks, finish, back() { stop(); enterPantry(); $("meal-pantry").focus(); },
       connectionChanged() {
         generatedInput = "";
         if (reviewController) {
