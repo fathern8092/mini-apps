@@ -89,10 +89,10 @@
 .create-dialog[data-layout="choice"] {
   --card-edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --card-block-edge: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
-  --choice-width: min(11rem, calc(100% - 2 * var(--card-edge)));
+  --choice-width: min(14rem, calc(100% - 2 * var(--card-edge)));
   --choice-gap: max(var(--card-block-edge), var(--choice-offset));
   inset: auto clamp(var(--card-edge), var(--choice-right), calc(100% - var(--choice-width) - var(--card-edge))) var(--choice-gap) auto;
-  width: var(--choice-width); height: fit-content; max-height: calc(100dvh - var(--choice-gap) - var(--card-block-edge));
+  width: max-content; max-width: var(--choice-width); height: fit-content; max-height: calc(100dvh - var(--choice-gap) - var(--card-block-edge));
   gap: 8px; align-items: flex-end; overflow-y: auto; background: transparent;
 }
 .create-dialog[data-layout="choice"][data-side="below"] { top: var(--choice-gap); bottom: auto }
@@ -108,7 +108,7 @@
 #create-choice { display: grid; justify-items: end; gap: 8px }
 #create-close svg { transform: rotate(45deg) }
 .create-dialog[data-layout="choice"] #create-close svg { width: 34px; height: 34px; stroke-width: 2.25 }
-#create-choice button { min-height: 48px; padding-inline: 18px; border-radius: 999px }
+#create-choice button { white-space: nowrap; min-height: 48px; padding-inline: 18px; border-radius: 999px }
 /* Older cached pages paint the pill on the button itself. */
 #create-choice button:has(> span) { display: grid; padding: 0; border: 0; background: transparent }
 #create-choice button > span { min-height: 48px; padding-inline: 18px; border-radius: inherit; pointer-events: none }

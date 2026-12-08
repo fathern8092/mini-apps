@@ -264,7 +264,7 @@
       setPhase("choice");
       dialog.showModal();
       positionChoices();
-      $("create-paste-choice").focus();
+      $("create-choice").querySelector("button:enabled").focus({ preventScroll: true });
     }
 
     async function discardDraft() {

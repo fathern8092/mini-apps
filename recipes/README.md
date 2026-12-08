@@ -28,7 +28,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Add a recipe in the app
 
-Tap the floating **+** to open **AI recipe**, **Blank recipe** and **Shopping list**. You can also choose **Add recipe** from the menu to the left of the home search bar.
+Tap the floating **+** to open **Shopping list**, **AI meal plan**, **AI recipe** and **Blank recipe**. You can also choose **Add recipe** from the menu to the left of the home search bar.
 
 - Choose **AI recipe**, paste the recipe text and tap **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
 - **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.
@@ -256,7 +256,7 @@ The starting flatbread recipe preserves the supplied servings, ingredient amount
 
 ## Plan meals with AI
 
-Choose **Plan meals with AI** from the floating **+** or cookbook drawer. Enter the food at home and choose 1–7 nights. Ingredient interpretation uses the existing Mini Apps connection automatically. Without it the planner uses local matches. Review ingredient names and **Use soon** flags, lock or swap dinners, then make the list. Quantities use each recipe's original yield.
+Choose **AI meal plan** from the floating **+** or **Plan meals with AI** from the cookbook drawer. Enter the food at home and choose 1–7 nights. Ingredient interpretation uses the existing Mini Apps connection automatically. Without it the planner uses local matches. Review ingredient names and **Use soon** flags, lock or swap dinners, then make the list. Quantities use each recipe's original yield.
 
 Automatic suggestions rank distinct dinners by **Pantry match**, just like the **Add** and **Swap** pickers. Ties between positive matches favour ingredients marked **Use soon**. If more nights need filling, the planner draws from the zero-match recipes at random. Locked nights keep their recipes.
 
