@@ -28,6 +28,12 @@
     return error?.reason || ({ AI_NETWORK: "network", AI_TIMEOUT: "timeout", AI_RESULT: "invalid",
       AI_INPUT: "update", AI_NOT_CONNECTED: "disconnected" })[error?.code] || "service";
   }
+  async function requestMeal(body, connection, signal) {
+    const res = await root.MiniAppsConnection.request("/meal-plan/ingredients", { connection, method: "POST", timeoutMs: 55000, signal, body });
+    if (!res.ok) throw failure(({ 400:"input", 401:"connection", 403:"connection", 404:"update", 413:"input",
+      408:"timeout", 422:"invalid", 429:"busy", 504:"timeout" })[res.status] || "service");
+    try { return await res.json(); } catch { throw failure("invalid"); }
+  }
   async function interpret(recipes, text, signal, progress) {
     const M = root.MealModel;
     const lines = new Set(recipes.flatMap(r => r.ingredients.flatMap(g => g.items)));
@@ -42,11 +48,7 @@
     if (!book.length) return { book, pantry, basic: true };
     if (!connection) return fallback("disconnected");
     async function request(body) {
-      const res = await root.MiniAppsConnection.request("/meal-plan/ingredients", { connection, method: "POST", timeoutMs: 55000, signal, body });
-      if (!res.ok) throw failure(({ 400:"input", 401:"connection", 403:"connection", 404:"update", 413:"input",
-        408:"timeout", 422:"invalid", 429:"busy", 504:"timeout" })[res.status] || "service");
-      let result;
-      try { result = await res.json(); } catch { throw failure("invalid"); }
+      const result = await requestMeal(body, connection, signal);
       if (!Array.isArray(result?.rows) || !result.rows.every(valid)) throw failure("invalid");
       return result.rows;
     }
@@ -103,7 +105,34 @@
     }
     book = M.catalogue(recipes,cache);
     const message = issue ? "AI matched your pantry. Some cookbook ingredients use basic matches. " + reasons[issue] : "";
-    return { book, pantry, basic: false, message };
+    return { book, pantry, basic: false, message, allowCoverage: !issue || issue === "invalid" };
   }
-  root.MealAI = { interpret };
+  async function assess(rows, pantry, signal) {
+    const groceries = rows.filter(row => row.status !== "staple");
+    if (!groceries.some(row => !row.exact) || !pantry.length) return rows;
+    const body = { mode: "coverage", pantry: pantry.map(({raw,name}) => ({raw,name})),
+      groceries: groceries.map(row => ({ lines: row.sources.map(source => source.originalText), exact: row.exact ? row.status : null })) };
+    const { matches } = await requestMeal(body, root.MiniAppsConnection.read(), signal);
+    signal.throwIfAborted();
+    if (!Array.isArray(matches) || matches.length > groceries.length) throw failure("invalid");
+    const reviewed = new Map();
+    const exhausted = new Set(rows.filter(row => row.exhausted).flatMap(row => row.stocks));
+    for (const match of matches) {
+      const { row: index, stock, status } = match || {};
+      const row = groceries[index];
+      if (!Number.isInteger(index) || !row || reviewed.has(row) || !["check","covered"].includes(status) ||
+          !Array.isArray(stock) || !stock.length || new Set(stock).size !== stock.length ||
+          !stock.every(i => Number.isInteger(i) && i >= 0 && i < pantry.length)) throw failure("invalid");
+      const stocks = stock.map(i => pantry[i]);
+      if (row.sources.some(line => !stocks.some(stock => root.MealModel.compatibleSupply(line,stock)))) {
+        reviewed.set(row,row);
+        continue;
+      }
+      let decision = status;
+      if (stocks.every(s => exhausted.has(s)) || row.weightUncertain) decision = "check";
+      reviewed.set(row, row.exact ? row : { ...row, status: decision, stocks, pantryNote: stocks.map(s=>s.raw).join(", ") });
+    }
+    return rows.map(row => reviewed.get(row) || row);
+  }
+  root.MealAI = { interpret, assess, errorMessage: err => reasons[reasonFor(err)] };
 })(window);

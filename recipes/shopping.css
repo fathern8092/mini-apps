@@ -49,5 +49,8 @@
 .meal-action[aria-pressed="true"] { background: var(--brand-tint) }
 .meal-row { border-block-start: 1px solid var(--line); padding-block: 10px; overflow-wrap: anywhere }
 .meal-row .meal-action { background: var(--surface) }
-#meal-replan { align-self: start }
+.meal-uses, .meal-buys { margin: 6px 0; font-size: .9375rem; overflow-wrap: anywhere }
+.meal-buys { color: var(--muted) }
+.meal-night ~ .meal-actions { margin-top: 10px }
+#meal-replan { align-self: start; background: var(--control-tint) }
 #meal-status:empty, #meal-match-status:empty { display: none }

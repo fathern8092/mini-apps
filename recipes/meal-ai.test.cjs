@@ -17,7 +17,8 @@ function setup(reply, connected = true) {
   vm.runInNewContext(fs.readFileSync(require.resolve("./meal-ai.js"),"utf8"),{window,localStorage:{
     getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)
   }});
-  return { run:(book,text,signal=new AbortController().signal)=>window.MealAI.interpret(book,text,signal,()=>{}),storage,calls };
+  return { run:(book,text,signal=new AbortController().signal)=>window.MealAI.interpret(book,text,signal,()=>{}),
+    assess:(rows,pantry)=>window.MealAI.assess(rows,pantry,new AbortController().signal),storage,calls };
 }
 const row = (source,name,quote="")=>({source,name,quote,role:"regular",urgent:false,perishable:true});
 const recipe = (id,line)=>({id:String(id),title:"Dinner "+id,ingredients:[{items:[line]}]});
@@ -102,4 +103,43 @@ test("unavailable or invalid matching offers a local plan, cancellation returns 
   assert.equal((await run(books,"half a block of feta")).basic,true);
   const controller=new AbortController();controller.abort();
   await assert.rejects(run(books,"feta",controller.signal));
+});
+
+test("AI can clear household surpluses while exact shortfalls, uncertain groceries and sources survive", async () => {
+  const needs = ["1 onion","400 g tinned chickpeas","3 tbsp Greek yoghurt","5–7 cloves garlic",
+    "100–150 g feta","1 lb mushrooms","3 aubergines","4 flatbreads or pittas","1 tsp olive oil"];
+  const foods = [["a couple of onions","onion"],["2 tins of chickpeas","tinned chickpea"],
+    ["half a tub of Greek yoghurt","Greek yoghurt"],["a bulb of garlic","garlic"],["half a block of feta","feta"],
+    ["a big punnet of mushrooms","mushroom"],["2 aubergines","aubergine"]];
+  const pantry = foods.map(([raw,name])=>M.ingredient(raw,{name}));
+  const menu = M.catalogue([{ id:"menu",title:"Dinner",ingredients:[{items:needs}] }]);
+  const rows = M.decisions(menu,pantry);
+  const { assess,storage } = setup(body => {
+    assert.equal(body.mode,"coverage");
+    assert.equal(body.groceries.length,8);
+    assert.equal(body.groceries[6].exact,"buy");
+    assert.equal(body.groceries[7].lines[0],"4 flatbreads or pittas");
+    const matches = foods.map((_,i) => ({row:i,stock:[i],status:i === 4 || i === 5 ? "check" : "covered"}));
+    return {matches};
+  });
+  const reviewed = await assess(rows,pantry);
+  assert.deepEqual(Array.from(reviewed,r=>r.status),["covered","covered","covered","covered","check","check","buy","buy","staple"]);
+  assert.equal(reviewed[6].text,"1 aubergine");
+  assert.equal(reviewed[5].text,"1 lb mushrooms");
+  assert.equal(reviewed[4].pantryNote,"half a block of feta");
+  assert.equal(reviewed[7].sources[0].originalText,needs[7]);
+  assert.equal(storage.size,0);
+});
+
+test("coverage cannot spend exhausted stock twice, promote known weight conflicts or erase a bottled/whole distinction", async () => {
+  const raw = ["1 aubergine","aubergine, optional","400 g tinned chickpeas, drained","Lemon wedges"];
+  const menu = M.catalogue([{id:"d",title:"D",ingredients:[{items:raw}]}]);
+  const pantry = M.localPantry("1 aubergine, 1 × 400 g tin chickpeas, bottled lemon juice");
+  const rows = M.decisions(menu,pantry);
+  const {assess} = setup(() => ({matches:rows.map((r,i) => ({row:i,stock:[r.sources[0].raw.includes("chickpeas") ? 1 :
+    r.sources[0].raw.includes("Lemon") ? 2 : 0],status:"covered"}))}));
+  const results = await assess(rows,pantry);
+  assert.equal(results.find(r => r.sources[0].optional).status,"check");
+  assert.equal(results.find(r => r.sources[0].raw.includes("chickpeas")).status,"check");
+  assert.equal(results.find(r => r.sources[0].raw.includes("Lemon")).status,"buy");
 });

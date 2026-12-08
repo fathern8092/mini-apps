@@ -300,8 +300,8 @@
     return /^(?:(?:cooking|neutral|flavoured|flavored|olive|extra|virgin|light|mild|pure|refined|unrefined|cold|pressed|cold-pressed|rapeseed|canola|sunflower|vegetable|coconut|avocado|sesame|toasted|peanut|groundnut|corn|maize|grapeseed|grape|seed|safflower|soybean|soya|soy|rice|bran|walnut|almond|hazelnut|flaxseed|linseed|mustard|palm|kernel|cottonseed|chilli|garlic|truffle|lemon) )*oils?$/.test(name);
   }
 
-  function isOmittedStaple(source) {
-    const text = stapleCore(source.text);
+  function isOmittedStaple(text) {
+    text = stapleCore(text);
     // A composite/alternative may be omitted only when every component is a
     // staple. In particular, "garlic, oil" is not the product "garlic oil".
     const parts = text.split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
@@ -310,7 +310,7 @@
 
   function prepareForShopping(recipes) {
     const prepared = prepare(recipes);
-    const sources = prepared.sources.filter(source => !isOmittedStaple(source));
+    const sources = prepared.sources.filter(source => !isOmittedStaple(source.text));
     // Filter after assigning IDs so AI plans, provenance and later rebuilding
     // all refer to the same original sources, including gaps such as s2/s5.
     return { ...prepared, sources, omittedSourceCount: prepared.sources.length - sources.length };
@@ -648,7 +648,7 @@
     return buildShoppingItems(prepareForShopping(recipes), plan);
   }
 
-  const api = { prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, amountText, formatText };
+  const api = { isOmittedStaple, prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, amountText, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

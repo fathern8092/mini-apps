@@ -9,16 +9,16 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=meal-plan">
+  <link rel="stylesheet" href="./shopping.css?v=pantry-coverage">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
-  <script defer src="./shopping.js?v=meal-plan"></script>
+  <script defer src="./shopping.js?v=pantry-coverage"></script>
   <script defer src="./shopping-ai.js"></script>
-  <script defer src="./meal-model.js?v=meal-balance"></script>
-  <script defer src="./meal-ai.js?v=meal-recovery"></script>
-  <script defer src="./meal-ui.js?v=meal-recovery"></script>
+  <script defer src="./meal-model.js?v=pantry-coverage"></script>
+  <script defer src="./meal-ai.js?v=pantry-coverage"></script>
+  <script defer src="./meal-ui.js?v=pantry-coverage"></script>
   <script defer src="./shopping-ui.js?v=meal-plan"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
@@ -254,8 +254,7 @@
         <a id="meal-connection-settings" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
         <details class="meal-details"><summary>Your ingredients</summary><div id="meal-pantry-review"></div><datalist id="meal-products"></datalist></details>
         <ol id="meal-dinners"></ol>
-        <button type="button" id="meal-replan" class="secondary-button">Suggest other dinners</button>
-        <details id="meal-choices" class="meal-details" hidden><summary>Ingredient choices</summary><div></div></details>
+        <button type="button" id="meal-replan" class="meal-action">Suggest other dinners</button>
         <div id="meal-decisions"></div>
       </div>
       <div class="dialog-actions"><button id="meal-accept" class="primary-button" type="button">Make shopping list</button></div>

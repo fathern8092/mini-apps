@@ -252,6 +252,6 @@ The starting flatbread recipe preserves the supplied servings, ingredient amount
 
 Choose **Plan meals with AI** from the floating **+** or cookbook drawer. Enter the food at home and choose 1–7 nights. Ingredient interpretation uses the existing Mini Apps connection automatically. Without it the planner uses local matches. Review ingredient names and **Use soon** flags, lock or swap dinners, then make the list. Quantities use each recipe's original yield.
 
-Planner lists include all required ingredients, including staples. Measured shortfalls go under **To buy**. Incompatible units or uncertain portions appear under **Check at home**. Review decisions are optional. Copying or sharing includes outstanding checks. **Your meals** holds the ordered dinners and a separate copy action.
+Each night lists the pantry foods it uses and how many new purchases it adds. A shared grocery counts once. The AI reviews the combined needs of the chosen dinners against the pantry wording. Clear surpluses are covered, measurable shortfalls keep their calculated quantities, and uncertain portions go under **Check at home**. **Have it** removes a purchase and **Undo** restores it. **Kitchen staples** can be added individually. Recipe alternatives keep their original wording. Copying the list includes outstanding checks.
 
 Only interpretations of cookbook ingredient lines are cached on the device. Pantry input and corrections are discarded on acceptance, cancellation or reload. The accepted menu and shopping list are kept for the current page session.

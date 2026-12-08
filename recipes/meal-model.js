@@ -6,7 +6,7 @@
   const supporting = /^(?:garlic|onion|salt|(?:black )?pepper|oil|olive oil|water|flour|sugar|chilli flakes|soy sauce|ground .+)$/i;
   const perishables = /\b(?:mushroom|aubergine|onion|leek|carrot|pepper|tomato|spinach|feta|paneer|milk|yoghurt|cream|egg|coriander|parsley|basil|chives|lettuce|celery|cucumber|courgette|lemon|lime|cheese|potato)\b/i;
   function identity(value) {
-    return shopping.canonicalName(value).replace(/\b(?:finely |roughly |thinly )?(?:chopped|sliced|diced|grated)\b/g, "").trim();
+    return shopping.canonicalName(value).replace(/\b(chive|shallot)s\b/g, "$1").replace(/\b(?:finely |roughly |thinly )?(?:chopped|sliced|diced|grated)\b/g, "").trim();
   }
   function perishableCandidate(key) {
     return perishables.test(key) && !/\b(?:dried|ground|tinned|canned|powder)\b/.test(key);
@@ -15,7 +15,7 @@
     const text = raw.trim().replace(/^(?:[-•]\s*|(?:I(?:'ve| have)|we have|there is)\s+)/i, "");
     // Both forms give the same ingredient's amount. Keep the leading measure
     // and retain the exact source, including its alternate measure, for review.
-    const cleaned = text.replace(/(\b(?:g|kg|oz|ml|lb|cups?)\b)\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?|sticks?)\s*\)/i, "$1")
+    const cleaned = text.replace(/^a couple (?:of )?/i, "2 ").replace(/(\b(?:g|kg|oz|ml|lb|cups?)\b)\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?|sticks?)\s*\)/i, "$1")
       .replace(/(\d(?:g|kg|oz|ml|lb))\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?)\s*\)/i, "$1")
       .replace(/\s+(?:that (?:I )?need[s]? (?:to use|using)|(?:to )?use (?:up|soon|first)|needs? using|going off|wilting)\b.*$/i, "")
       .replace(/,\s*(?:cut into|finely chopped|roughly chopped|chopped|diced|sliced)(?:\s+[\d.]+(?:cm|mm|in)?(?:\s*\([^)]*\))?\s+(?:cubes|pieces|slices))?\s*$/i, "");
@@ -50,22 +50,6 @@
       form: parsed.constraints.form, size: parsed.constraints.size };
   }
 
-  function alternatives(line) {
-    if (!line.alternative) return [];
-    const match = line.raw.match(/^(.+?)\s*\(or\s+(.+)\)\s*$/i);
-    const parts = match ? [match[1], ...match[2].split(/,?\s+or\s+/i)] : line.raw.split(/\s+or\s+/i);
-    // Preparation choices ("crushed or finely grated") aren't product choices.
-    if (parts.length < 2 || parts.length > 5 || parts.some(part => /[,;()]|\b(?:grated|sliced|finely|chopped|diced|peeled|crushed|garnish|using|desired)\b/i.test(part))) return [];
-    const first = shopping.parseIngredient(parts[0]);
-    return parts.map((part,i) => {
-      let text = part.trim();
-      if (i && !match && first.quantity && first.unit.key === "count" && !/\d/.test(text)) {
-        const counted = shopping.amountText(first.quantity,first.unit) + " " + text;
-        if (!shopping.parseIngredient(counted).opaque) text = counted;
-      }
-      return text;
-    });
-  }
   function localPantry(text) {
     // Preserve named mixtures when splitting an informal paragraph.
     return text.replace(/(garlic|ginger)\s+and\s+(ginger|garlic)\s+paste/gi, "$1 & $2 paste")
@@ -82,9 +66,14 @@
     return pantry.filter(stock => {
       const match = line.key === stock.key || (line.alternative && line.key.split(/\s+or\s+|\s*\/\s*/).includes(stock.key));
       if (!match) return false;
-      const forms = [...line.form, ...stock.form];
-      return ![["dried","fresh"],["ground","fresh"],["canned","fresh"],["cooked","uncooked"]].some(pair => pair.every(form => forms.includes(form)));
+      return compatibleSupply(line,stock);
     });
+  }
+  function compatibleSupply(line, stock) {
+    const forms = new Set([...line.form,...stock.form]);
+    if ([["dried","fresh"],["ground","fresh"],["canned","fresh"],["cooked","uncooked"]].some(pair => pair.every(form => forms.has(form)))) return false;
+    const needsFruit = (/^(?:whole |fresh )?(?:lemon|lime)$/.test(line.key) && !/\bjuice\b/i.test(line.raw)) || /\b(?:wedges?|zest)\b/i.test(line.raw);
+    return !(needsFruit && /\b(?:lemon|lime) juice\b/i.test(stock.raw) && !/\b(?:wedges?|zest)\b/i.test(stock.raw));
   }
   function profile(recipe, pantry) {
     const hits = new Map(), purchases = new Map(), knownUses = new Map();
@@ -155,52 +144,78 @@
     }
     return beam[0]?.meals || [];
   }
-  function reason(recipe, pantry, earlier = []) {
-    const { hits } = profile(recipe, pantry);
-    const stocks = pantry.filter(p => hits.has(p.key)).sort((a,b) => Number(b.urgent)-Number(a.urgent) || hits.get(b.key)-hits.get(a.key));
-    if (earlier.length && stocks.length) {
-      const used = earlier.flatMap(meal => meal.lines);
-      for (const stock of stocks) {
-        const prior = used.filter(line => matching(line,[stock]).length);
-        if (!prior.length) return "Uses " + stock.name + (stock.urgent ? " you want to use soon." : ".");
-        const demand = total(prior);
-        if (!demand || !stock.amount || demand.unit.key !== stock.amount.unit.key) {
-          return "Also uses " + stock.name + ". Check the amount for these dinners together.";
-        }
-        if (demand.max < stock.amount.min) return "Also uses the remaining " + stock.name + ".";
+  function displayProduct(name, single = false) {
+    const endings = { tomato: "tomatoes", potato: "potatoes", leaf: "leaves", chilli: "chillies" };
+    return name.replace(/\b(aubergine|bean|carrot|chickpea|chilli|chive|clove|courgette|cucumber|egg|flatbread|leek|lemon|lentil|lime|mushroom|onion|pea|pitta|potato|seed|shallot|tomato|leaf)$/i,
+      word => single ? word : endings[word.toLowerCase()] || word + "s");
+  }
+  function nightSummary(rows, day, pantry, overrides) {
+    const used = new Set();
+    let purchases = 0;
+    for (const row of rows) {
+      if (row.sources.some(source => source.day === day)) {
+        for (const stock of row.stocks) used.add(stock);
       }
-      return "Mostly uses groceries to buy.";
+      if (row.buyDay === day && (overrides.get(row.signature) || row.status) === "buy") purchases++;
     }
-    const first = stocks[0];
-    return first ? "Uses " + first.name + (first.urgent ? " you want to use soon." : ".") : "Mostly uses groceries to buy.";
+    const ordered = pantry.filter(stock => used.has(stock)).sort((a,b) => Number(b.urgent)-Number(a.urgent));
+    const names = [...new Set(ordered.map(stock => displayProduct(stock.name) + (stock.urgent ? " (use soon)" : "")))];
+    return { uses: names.length ? "Uses " + names.join(", ") : "No matches from your pantry", purchases };
+  }
+  // Use whole citrus as one supply for all its fresh preparations. A bottle
+  // of juice cannot supply wedges, so the relationship is directional.
+  function citrusSupply(line, pantry) {
+    if (line.alternative) return null;
+    const raw = line.raw.toLowerCase();
+    const fruit = raw.match(/\b(lemon|lime)s?\b/)?.[1];
+    if (!fruit) return null;
+    // A composite such as "tahini with lemon juice" still needs tahini.
+    const words = raw.match(/[a-z]+/g) || [];
+    const citrusWords = /^(?:lemons?|limes?|juice[ds]?|wedges?|zest(?:ed)?|rind|and|of|the|a|half|one|two|fresh(?:ly)?|squeezed|grated|finely|cut|into|to|for|serve|serving|taste|slices?|sliced|whole|small|large|medium|tbsp|tsp|tablespoons?|teaspoons?|ml|cups?)$/;
+    if (!words.every(word => citrusWords.test(word))) return null;
+    return pantry.find(stock => stock.key.replace(/^(?:whole |fresh )+/,"") === fruit);
+  }
+
+  function kitchenStaple(raw) {
+    if (!shopping.isOmittedStaple(raw)) return "";
+    if (/^\s*salt\s+(?:and|&)\s+(?:freshly ground\s+)?(?:black\s+)?pepper(?:,?\s+to taste)?\s*$/i.test(raw)) return "salt and pepper";
+    if (/\b(?:or|and)\b|[&+]/i.test(raw)) return raw;
+    if (/\boils?\b/i.test(raw)) {
+      const oil = raw.match(/\b((?:extra[ -]virgin )?olive|vegetable|sunflower|rapeseed|canola|neutral|cooking) oil\b/i);
+      return oil ? oil[0].toLowerCase() : /^oil$/i.test(shopping.parseIngredient(raw).name) ? "cooking oil" : "";
+    }
+    if (/\bwater\b/i.test(raw)) return "water";
+    if (/\b(?:celery|garlic|onion|smoked) salt\b/i.test(raw)) return "";
+    if (/\bsalt\b/i.test(raw)) return "salt";
+    return "seasoning pepper";
   }
   function total(lines) {
     const first = lines[0]?.amount;
     if (!first || lines.some(line => !line.amount || line.amount.unit.key !== first.unit.key || line.size !== lines[0].size)) return null;
     return { unit: first.unit, min: lines.reduce((n,l)=>n+l.amount.min,0), max: lines.reduce((n,l)=>n+l.amount.max,0) };
   }
-  function decisions(meals, pantry, choices = new Map()) {
+  function decisions(meals, pantry) {
     const groups = new Map();
-    for (const meal of meals) for (const original of meal.lines) {
-      const choice = choices.get(original.raw);
-      const line = choice && alternatives(original).includes(choice) ? { ...ingredient(choice), optional: original.optional } : original;
-      const key = JSON.stringify([line.key, line.optional, line.alternative, line.form.includes("drained-weight")]);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ ...line, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw });
+    for (const [day,meal] of meals.entries()) for (const original of meal.lines) {
+      const staple = kitchenStaple(original.raw);
+      const fruit = citrusSupply(original,pantry);
+      const key = fruit?.key || original.key;
+      const staples = staple === "salt and pepper" ? ["salt","seasoning pepper"] : [staple];
+      for (const label of staples) {
+        const line = { ...original, key, staple: label, day, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw };
+        const group = JSON.stringify(label ? ["staple",label] : [key, line.optional, line.alternative && line.raw, line.form.includes("drained-weight")]);
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(line);
+      }
     }
     const balances = new Map();
     return [...groups].sort((a,b) => Number(a[1][0].optional) - Number(b[1][0].optional)).map(([id,lines]) => {
       const first = lines[0], demand = total(lines), stocks = matching(first,pantry);
-      const name = first.name + (first.optional ? " (optional)" : "");
+      const name = (first.staple || displayProduct(first.name)) + (first.optional ? " (optional)" : "");
       function describe(amount) {
-        let product = first.name;
-        if (amount.unit.key === "count") {
-          const single = shopping.canonicalName(product);
-          if (amount.max === 1) product = single;
-          else if (single !== product.toLowerCase() || /(?:aubergine|courgette|onion|carrot|egg|mushroom|pepper|lime|lemon|cucumber|tomato|potato|pitta|flatbread)$/.test(single)) {
-            product = /(?:tomato|potato)$/.test(single) ? single + "es" : single + "s";
-          }
-        }
+        const single = amount.unit.key === "count" && amount.max === 1;
+        let product = displayProduct(single ? identity(first.name) : first.name, single);
+        if (amount.unit.key === "clove" && /^garlic$/i.test(product)) product = "of garlic";
         if (first.size) product = first.size + " " + product;
         if (first.form.includes("drained-weight")) product += " (drained weight)";
         return shopping.amountText(amount,amount.unit) + " " + product + (first.optional ? " (optional)" : "");
@@ -208,14 +223,22 @@
       const requirements = [...new Set(lines.map(line=>line.raw))].map(raw => {
         const count = lines.filter(line=>line.raw===raw).length;
         return count > 1 ? count + " × (" + raw + ")" : raw;
-      }).join(" + ");
-      const required = demand ? describe(demand) : requirements;
+      }).join(" · ");
+      const required = first.staple || (demand && !first.alternative ? describe(demand) : requirements);
       const stock = total(stocks);
-      let status = stocks.length ? "check" : "buy", text = required;
+      let status = stocks.length ? "check" : "buy", text = required, exact = false, buyDay = first.day;
       if (stocks.length && !balances.has(first.key)) balances.set(first.key, stock && { ...stock });
       const available = balances.get(first.key);
       const sameWeightBasis = stocks.every(stock => stock.form.includes("drained-weight") === first.form.includes("drained-weight"));
-      if (sameWeightBasis && stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
+      if (first.staple) {
+        status = "staple";
+      } else if (sameWeightBasis && stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
+        exact = true;
+        let remaining = available.min;
+        for (const line of lines) {
+          remaining -= line.amount.max;
+          if (remaining < 0) { buyDay = line.day; break; }
+        }
         const min = Math.max(0,demand.min-available.max), max = Math.max(0,demand.max-available.min);
         status = max === 0 ? "covered" : "buy";
         if (max) text = describe({ ...demand,min,max });
@@ -225,11 +248,13 @@
         // Ambiguous use may consume any of these stocks. Don't promise them twice.
         for (const stock of stocks) balances.set(stock.key,null);
       }
+      const exhausted = exact && available.max === 0;
+      const weightUncertain = !sameWeightBasis && demand && stock && demand.unit.key === stock.unit.key && stock.max <= demand.max;
       const signature = JSON.stringify([id,required,lines.map(l=>l.raw).sort(),stocks.map(s=>s.raw).sort()]);
-      return { id, signature, status, text, required, pantryNote: stocks.map(s=>s.raw).join(", "), sources: lines, name };
+      return { id, signature, status, text, required, exact, exhausted, weightUncertain, buyDay, stocks, pantryNote: stocks.map(s=>s.raw).join(", "), sources: lines, name };
     });
   }
-  const api = { ingredient, localPantry, catalogue, recommend, reason, decisions, identity, alternatives };
+  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply };
   root.MealModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

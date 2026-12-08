@@ -16,7 +16,8 @@
     return el;
   }
   function create({ getRecipes, setPhase, accept }) {
-    let book = [], pantry = [], meals = [], rows = [], locks = new Set(), overrides = new Map(), choices = new Map();
+    let book = [], pantry = [], meals = [], rows = [], locks = new Set(), overrides = new Map();
+    let reviewController, reviewKey = "", canAssess = false, matchMessage = "";
     let controller = null, sequence = 0;
     function stop() {
       controller?.abort();
@@ -26,17 +27,23 @@
       $("meal-pantry").readOnly = false;
       $("meal-nights").disabled = false;
     }
+    function cancelReview() {
+      reviewController?.abort();
+      reviewController = null;
+      reviewKey = "";
+      $("meal-accept").disabled = false;
+    }
     function clear() {
+      cancelReview();
       stop();
-      book = []; pantry = []; meals = []; rows = []; locks.clear(); overrides.clear(); choices.clear();
+      book = []; pantry = []; meals = []; rows = []; locks.clear(); overrides.clear();
       $("meal-pantry").value = "";
       $("meal-status").textContent = "";
       $("meal-match-status").textContent = "";
       $("meal-nights").value = "3";
       for (const id of ["meal-pantry-review","meal-dinners","meal-decisions","meal-products"]) $(id).replaceChildren();
       $("meal-review").querySelector("details").open = false;
-      $("meal-choices").open = false;
-      $("meal-choices").querySelector("div").replaceChildren();
+
     }
     function start() {
       clear();
@@ -65,64 +72,83 @@
         swap.disabled = locks.has(day) || !book.some(r => r.id !== recipe.id &&
           (book.length < meals.length || !meals.some(other => other.id === r.id)));
         actions.append(lock,swap);
-        li.append(top,node("p",M.reason(recipe,pantry,meals.slice(0,day)),"field-help"),actions);
+        const summary = M.nightSummary(rows,day,pantry,overrides);
+        li.append(top,node("p",summary.uses,"meal-uses"));
+        if (!reviewController) li.append(node("p","+" + summary.purchases + " to buy","meal-buys"));
+        li.append(actions);
         return li;
       }));
       const replaceable = meals.length - locks.size;
       $("meal-replan").disabled = book.length < 2 || !replaceable ||
         (replaceable === 1 && meals.length === book.length);
     }
-    function renderDecisions() {
-      rows = M.decisions(meals,pantry,choices);
-      const active = new Set(rows.map(r=>r.signature));
-      for (const key of overrides.keys()) if (!active.has(key)) overrides.delete(key);
+    function renderDecisions(focusStatus) {
+      const previouslyOpen = new Map([...$("meal-decisions").children].map(group => [group.dataset.status,group.open]));
       const fragment = document.createDocumentFragment();
-      for (const [status,label] of [["check","Check at home"],["buy","To buy"],["covered","Covered"]]) {
+      for (const [status,label] of [["buy","To buy"],["check","Check at home"],["staple","Kitchen staples"],["covered","Covered"]]) {
         const entries = rows.filter(row => (overrides.get(row.signature) || row.status) === status);
         if (!entries.length) continue;
         const group = node("details",null,"meal-details");
-        group.open = status === "check";
+        group.dataset.status = status;
+        group.open = previouslyOpen.get(status) ?? (status === "check");
         group.append(node("summary",label + " · " + entries.length));
         for (const row of entries) {
           const line = node("div",null,"meal-row");
           line.append(node("strong",row.text));
-          if (row.status === "check") {
-            line.append(node("p","You listed “" + row.pantryNote + "”","field-help"));
-            const actions = node("div",null,"meal-actions");
-            const choices = status === "check" ? [["covered","Have enough"],["buy","Add to list"]] : [["check","Undo"]];
-            for (const [value,title] of choices) actions.append(button(title, () => {
-              if (value === "check") overrides.delete(row.signature); else overrides.set(row.signature,value);
-              renderDecisions();
-              $("meal-decisions").querySelector("summary")?.focus();
+          if (status === "check") line.append(node("p","You listed “" + row.pantryNote + "”","field-help"));
+          const actions = node("div",null,"meal-actions");
+          function move(title, next) {
+            actions.append(button(title, () => {
+              if (next === row.status) overrides.delete(row.signature);
+              else overrides.set(row.signature,next);
+              renderDinners(); renderDecisions(status);
             },title + " · " + row.name));
-            line.append(actions);
           }
+          if (status === "check") { move("Have enough","covered"); move("Add to list","buy"); }
+          if (status === "buy") move("Have it","covered");
+          if (status === "staple") move("Add to list","buy");
+          if (overrides.has(row.signature)) move("Undo",row.status);
+          if (actions.childElementCount) line.append(actions);
           group.append(line);
         }
         fragment.append(group);
       }
       $("meal-decisions").replaceChildren(fragment);
-    }
-    function renderReview() {
-      renderDinners();
-      const controls = new Map();
-      for (const line of meals.flatMap(meal => meal.lines)) {
-        const options = M.alternatives(line);
-        if (!options.length || controls.has(line.raw)) continue;
-        const label = node("label",line.raw,"field meal-row");
-        const select = node("select");
-        const either = node("option","Leave as a choice"); either.value = "";
-        select.append(either,...options.map(text=>{const option=node("option",text);option.value=text;return option;}));
-        select.value = choices.get(line.raw) || "";
-        select.addEventListener("change",()=>{
-          if (select.value) choices.set(line.raw,select.value); else choices.delete(line.raw);
-          renderDecisions();
-        });
-        label.append(select); controls.set(line.raw,label);
+      if (focusStatus) {
+        const target = $("meal-decisions").querySelector('[data-status="' + focusStatus + '"] summary') ||
+          $("meal-decisions").querySelector("summary");
+        target?.focus({preventScroll:true});
       }
-      for (const key of choices.keys()) if (!controls.has(key)) choices.delete(key);
-      $("meal-choices").hidden = !controls.size;
-      $("meal-choices").querySelector("div").replaceChildren(...controls.values());
+    }
+    async function renderReview() {
+      const key = JSON.stringify([meals.map(m => m.id),pantry.map(p => [p.raw,p.name])]);
+      if (key === reviewKey) { renderDinners(); return; }
+      cancelReview();
+      reviewKey = key;
+      rows = M.decisions(meals,pantry);
+      const active = new Set(rows.map(row => row.signature));
+      for (const key of overrides.keys()) if (!active.has(key)) overrides.delete(key);
+      $("meal-match-status").textContent = matchMessage;
+      if (canAssess && rows.some(row => !row.exact && row.status !== "staple")) {
+        const task = new AbortController();
+        reviewController = task;
+        $("meal-accept").disabled = true;
+        $("meal-decisions").replaceChildren();
+        $("meal-match-status").textContent = "Checking what you have for these dinners…";
+        renderDinners();
+        try {
+          const result = await root.MealAI.assess(rows,pantry,task.signal);
+          if (task.signal.aborted) return;
+          rows = result;
+          $("meal-match-status").textContent = matchMessage;
+        } catch (error) {
+          if (task.signal.aborted) return;
+          $("meal-match-status").textContent = "Using basic shopping estimates. " + root.MealAI.errorMessage(error);
+        } finally {
+          if (reviewController === task) { reviewController = null; $("meal-accept").disabled = false; }
+        }
+      }
+      renderDinners();
       renderDecisions();
     }
     function recalculate() {
@@ -130,18 +156,19 @@
       renderReview();
     }
     function renderPantry() {
-      const names = [...new Set(book.flatMap(recipe=>recipe.lines.map(line=>line.name)))].sort();
+      const names = [...new Set(book.flatMap(recipe=>recipe.lines.map(line=>M.displayProduct(line.name))))].sort();
       $("meal-products").replaceChildren(...names.map(name=>{const item=node("option");item.value=name;return item;}));
       $("meal-pantry-review").replaceChildren(...pantry.map(stock => {
         const row = node("div",null,"meal-row");
         const label = node("label",stock.raw,"field");
-        const input = node("input"); input.type = "text"; input.maxLength = 120; input.value = stock.name;
+        const input = node("input"); input.type = "text"; input.maxLength = 120; input.value = M.displayProduct(stock.name);
         input.setAttribute("list","meal-products");
         input.setAttribute("aria-label","Ingredient match for " + stock.raw);
         input.addEventListener("change",() => {
-          if (!input.value.trim()) { input.value = stock.name; return; }
+          if (!input.value.trim()) { input.value = M.displayProduct(stock.name); return; }
           const updated = M.ingredient(stock.raw,{ ...stock, confirmed: true, name: input.value.trim() });
           Object.assign(stock,updated,{ urgent: stock.urgent });
+          overrides.clear();
           recalculate();
         });
         label.append(input);
@@ -171,9 +198,10 @@
         if (sequence !== current) return;
         book = result.book; pantry = result.pantry;
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
-        locks.clear(); overrides.clear(); choices.clear();
+        locks.clear(); overrides.clear();
         meals = M.recommend(book,pantry,n);
-        $("meal-match-status").textContent = result.message || "";
+        matchMessage = result.message || "";
+        canAssess = !result.basic && result.allowCoverage !== false;
         $("meal-connection-settings").hidden = !result.settings;
         renderPantry(); renderReview();
         setPhase("meal-review");
@@ -193,14 +221,19 @@
       const menu = meals.map(({ id,title })=>({ id,title }));
       const items = rows.flatMap((row,i) => {
         const status = overrides.get(row.signature) || row.status;
-        if (status === "covered") return [];
+        if (status === "covered" || status === "staple") return [];
         return [{ id: "meal-"+i, text: row.text, needsCheck: status === "check", have: false,
           sources: row.sources.map(({ recipeId,recipeTitle,originalText })=>({ recipeId,recipeTitle,originalText })) }];
       });
       if (await accept(menu,items)) clear();
     });
-    return { start, clear, back() { stop(); setPhase("meal-entry"); $("meal-pantry").focus(); },
-      connectionChanged() { if (controller) { stop(); $("meal-status").textContent="AI connection changed. Tap Plan meals to try again."; } } };
+    return { start, clear, back() { cancelReview(); stop(); setPhase("meal-entry"); $("meal-pantry").focus(); },
+      connectionChanged() {
+        if (reviewController) {
+          cancelReview(); canAssess = false; renderDinners(); renderDecisions();
+          $("meal-match-status").textContent = "AI connection changed. Using basic shopping estimates.";
+        }
+        if (controller) { stop(); $("meal-status").textContent="AI connection changed. Tap Plan meals to try again."; } } };
   }
   root.MealUI = { create };
 })(window);
