@@ -173,7 +173,8 @@
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
         locks.clear(); overrides.clear(); choices.clear();
         meals = M.recommend(book,pantry,n);
-        $("meal-match-status").textContent = result.basic ? "Using basic matches. AI matching is unavailable." : "";
+        $("meal-match-status").textContent = result.message || "";
+        $("meal-connection-settings").hidden = !result.settings;
         renderPantry(); renderReview();
         setPhase("meal-review");
         $("shopping-title").focus();

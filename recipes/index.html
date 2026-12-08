@@ -17,8 +17,8 @@
   <script defer src="./shopping.js?v=meal-plan"></script>
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./meal-model.js?v=meal-balance"></script>
-  <script defer src="./meal-ai.js?v=meal-plan"></script>
-  <script defer src="./meal-ui.js?v=meal-plan"></script>
+  <script defer src="./meal-ai.js?v=meal-recovery"></script>
+  <script defer src="./meal-ui.js?v=meal-recovery"></script>
   <script defer src="./shopping-ui.js?v=meal-plan"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
@@ -251,6 +251,7 @@
     <section id="meal-review" class="sheet-panel" aria-label="Review dinners" hidden>
       <div class="sheet-body meal-body">
         <p id="meal-match-status" class="field-help" role="status"></p>
+        <a id="meal-connection-settings" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
         <details class="meal-details"><summary>Your ingredients</summary><div id="meal-pantry-review"></div><datalist id="meal-products"></datalist></details>
         <ol id="meal-dinners"></ol>
         <button type="button" id="meal-replan" class="secondary-button">Suggest other dinners</button>
