@@ -8,12 +8,12 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=step-titles">
+  <link rel="stylesheet" href="./style.css?v=ai-edit">
   <link rel="stylesheet" href="./shopping.css?v=cookbook-controls">
   <link rel="stylesheet" href="./create.css?v=cookbook-controls">
-  <script defer src="../shared/connection.js"></script>
+  <script defer src="../shared/connection.js?v=ai-edit"></script>
   <script defer src="./model.js?v=step-titles"></script>
-  <script defer src="./create-save.js"></script>
+  <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js"></script>
   <script defer src="./shopping-ai.js"></script>
   <script defer src="./shopping-ui.js?v=cookbook-controls"></script>
@@ -22,7 +22,7 @@
   <script defer src="./create-ui.js?v=step-titles"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=step-titles"></script>
+  <script defer src="./app.js?v=ai-edit"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -162,11 +162,41 @@
           <details open><summary>Latest online version</summary><pre id="conflict-latest"></pre><img id="conflict-photo" class="conflict-photo" alt="" hidden></details>
           <div class="conflict-actions"><button id="reload-latest-section" class="secondary-button" type="button">Load latest section</button><button id="keep-draft" class="secondary-button" type="button">Keep my draft</button></div>
         </section>
+        <button id="open-ai-edit" class="ai-pill ai-outline" type="button" aria-haspopup="dialog" aria-controls="ai-edit-dialog"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Edit with AI</button>
         <div id="editor-fields"></div>
         <p id="editor-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
       <div class="dialog-actions"><button class="primary-button" id="save-editor" type="submit">Save changes</button></div>
     </form>
+  </dialog>
+  <dialog id="ai-edit-dialog" class="recipe-sheet" aria-labelledby="ai-edit-title">
+    <div class="dialog-heading">
+      <button id="ai-edit-back" class="icon-button sheet-back" type="button" aria-label="Edit your instruction" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <h2 id="ai-edit-title" tabindex="-1">Edit with AI</h2>
+      <button id="ai-edit-close" class="icon-button" type="button" aria-label="Return to manual editor">×</button>
+    </div>
+    <div class="sheet-panel">
+      <div id="ai-edit-body" class="sheet-body">
+        <p id="ai-edit-name"></p>
+        <div id="ai-edit-prompt-panel">
+          <label class="field" for="ai-edit-prompt"><span>What would you like to change?</span>
+            <textarea id="ai-edit-prompt" rows="4" maxlength="2000" placeholder="e.g. Split the method into shorter steps and group the ingredients by sauce and filling."></textarea>
+          </label>
+          <a id="ai-edit-connect" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span id="ai-edit-connect-label">Connect AI to edit recipes</span></a>
+        </div>
+        <p id="ai-edit-status" class="notice" role="status" hidden></p>
+        <div id="ai-edit-review" hidden>
+          <p id="ai-edit-manual-note" class="field-help" hidden>This comparison includes your manual edits.</p>
+          <p id="ai-edit-help">Choose which changes to save.</p>
+          <fieldset id="ai-edit-choices" aria-labelledby="ai-edit-help"></fieldset>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="ai-edit-suggest" class="primary-button ai-primary" type="button"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Suggest changes</button>
+        <button id="ai-edit-stop" class="ai-pill ai-outline" type="button" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Stop suggesting</button>
+        <button id="ai-edit-save" class="primary-button" type="button" hidden>Save selected changes</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title"><img src="./icon-192.png?v=tomato-1" width="28" height="28" alt=""><span>Kin's Cookbook</span></h2><button id="close-menu" class="icon-button" aria-label="Close cookbook menu">×</button></div>

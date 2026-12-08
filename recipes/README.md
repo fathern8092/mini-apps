@@ -45,6 +45,8 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 In a new recipe, paste review or **Edit steps**, turn on **Bold first line** for any step that needs a title. Enter the title, press Enter and write the instructions on the next line. Each step starts with plain text.
 
+From any recipe pencil, choose **Edit with AI** and describe the change you want. For example, ask it to split a long step or group the ingredients by component. **Suggest changes** sends the current recipe text and your instruction through your Mini Apps AI connection. Compare the current and suggested values, untick anything you want to keep as it is, then choose **Save selected changes**. The back arrow lets you revise your instruction. Closing the review returns to the manual editor with your draft intact.
+
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
 ## Shopping lists

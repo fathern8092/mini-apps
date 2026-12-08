@@ -544,3 +544,23 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-card-motion="return"]::view-transition-new(root) { animation-direction: reverse }
   @keyframes recipe-scrim { from { filter: brightness(1) } to { filter: brightness(.8) } }
 }
+
+#open-ai-edit { margin: 0 0 12px }
+#ai-edit-name { margin: 0 0 16px; font-weight: 600; overflow-wrap: anywhere }
+#ai-edit-choices { min-width: 0; padding: 0; margin: 0; border: 0 }
+#ai-edit-help { margin: 0 0 8px; color: var(--muted) }
+#ai-edit-choices section { padding-block: 6px 16px; border-top: 1px solid var(--line) }
+#ai-edit-choices label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; cursor: pointer }
+#ai-edit-choices input { width: 20px; height: 20px; margin: 0; accent-color: var(--tomato) }
+.edit-comparison { display: grid; gap: 8px }
+.edit-comparison > div { min-width: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere }
+.edit-comparison > div:last-child { background: var(--paper); box-shadow: inset 3px 0 var(--ai-berry) }
+.edit-comparison h4 { margin: 0 0 4px; color: var(--muted); font-size: .875rem }
+.edit-comparison :is(ol, ul) { margin: 0; padding-inline-start: 1.45em }
+.edit-comparison li + li, .edit-comparison ul + strong { margin-top: 4px }
+.edit-comparison h4 + div { white-space: pre-line }
+.edit-comparison img { max-width: 100%; max-height: 140px; object-fit: contain }
+#ai-edit-dialog .dialog-actions:not(:has(button:not([hidden]))) { display: none }
+@media (min-width: 600px) {
+  .edit-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

@@ -190,6 +190,7 @@
     const busy = editorContext.saving;
     $("editor-fields").querySelectorAll("input, textarea, button").forEach(input => { input.disabled = busy || unavailable; });
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
+    $("open-ai-edit").disabled = $("save-editor").disabled || !!editorContext.openingAI;
     $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
     $("close-editor").disabled = busy;
     $("reload-latest-section").disabled = busy || unavailable;
@@ -644,7 +645,7 @@
 
   function syncStatusBarColor() {
     // The floating Add recipe chooser leaves the page header visible.
-    const sheet = document.querySelector('.options-dialog[open], .recipe-sheet[open]:not([data-layout="choice"])');
+    const sheet = document.querySelector("#ai-edit-dialog[open]") || document.querySelector('.options-dialog[open], .recipe-sheet[open]:not([data-layout="choice"])');
     themeColor.content = getComputedStyle(sheet || document.documentElement).backgroundColor;
   }
 
@@ -883,7 +884,7 @@
     const recipe = recipes().find(item => item.id === id);
     if (!recipe || !canEdit()) { toast("Connect to the internet to edit the shared cookbook."); return; }
     editorContext = {
-      id, section: name, originalSection: sharedSection(id, name),
+      id, section: name, originalSection: sharedSection(id, name), aiOriginal: storedRecipe(id),
       dirty: false, photo: recipe.photo, photoGeneration: 0,
       photoBusy: false, saving: false, conflict: false, reviewedSection: null
     };
@@ -892,11 +893,17 @@
     message("editor-error", "");
     $("editor-conflict").hidden = true;
     populateEditor(recipe);
+    editorContext.formBaseline = editorValue();
     updateEditorAvailability();
     $("editor").showModal();
     RecipeFields.fitTextareas($("editor"));
     $("editor").querySelector(".sheet-body").scrollTop = 0;
     if (focusPhoto) $("edit-photo-file").focus();
+  }
+
+  function storedRecipe(id) {
+    const raw = sharedRecipes.find(item => item.id === id);
+    return M.normalizeCatalogue({ schemaVersion: 1, recipes: [raw] }, { shared: true }).recipes[0];
   }
 
   // Compare the exact stored section, including tag order from older clients.
@@ -925,6 +932,7 @@
     context.conflict = true;
     context.reviewedSection = M.getSection(current, context.section);
     context.reviewedBase = sharedSection(context.id, context.section);
+    context.reviewedRecipe = storedRecipe(context.id);
     $("conflict-latest").replaceChildren(sectionPreview(context.section, context.reviewedSection));
     const photo = context.section === "details" && context.reviewedSection.photo;
     $("conflict-photo").hidden = !photo;
@@ -1023,6 +1031,42 @@
     const bounds = event.currentTarget.getBoundingClientRect();
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
+  $("open-ai-edit").addEventListener("click", async () => {
+    const context = editorContext;
+    if (!context || $("open-ai-edit").disabled || !$("editor-form").reportValidity()) return;
+    context.openingAI = true;
+    updateEditorAvailability();
+    try {
+      const { openEditAI } = await import("./edit-ai.mjs");
+      if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
+      const original = context.aiOriginal;
+      const draft = { ...original };
+      if (context.dirty) {
+        const value = M.normalizeSection(context.section, editorValue());
+        const initial = M.normalizeSection(context.section, context.formBaseline);
+        if (context.section === "details") {
+          validatePhotoSize(value);
+          for (const key of new Set([...Object.keys(initial), ...Object.keys(value)])) {
+            if (JSON.stringify(value[key]) !== JSON.stringify(initial[key])) draft[key] = value[key];
+          }
+        } else if (JSON.stringify(value) !== JSON.stringify(initial)) {
+          draft[context.section] = value;
+        }
+      }
+      message("editor-error", "");
+      openEditAI({ original, draft, model: M, apiRequest, acceptCatalogue,
+        storedPhoto: photo => RecipeCreateSave.storedPhoto(photo, API_BASE), onSaved() {
+        closeEditor(true);
+        render();
+        toast("Recipe changes saved");
+      } });
+    } catch (error) {
+      if (editorContext === context) message("editor-error", error.message || "Couldn’t open the AI editor. Try again.");
+    } finally {
+      context.openingAI = false;
+      if (editorContext === context) updateEditorAvailability();
+    }
+  });
   $("close-editor").addEventListener("click", () => closeEditor());
   $("editor").addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
   $("editor-form").addEventListener("input", () => { if (editorContext) editorContext.dirty = true; });
@@ -1071,9 +1115,11 @@
     const recipe = context.section === "details" ? context.reviewedSection
       : { cardColor: recipes().find(item => item.id === context.id)?.cardColor, [context.section]: context.reviewedSection };
     context.originalSection = context.reviewedBase;
+    context.aiOriginal = context.reviewedRecipe;
     context.conflict = false;
     context.dirty = false;
     populateEditor(recipe);
+    context.formBaseline = editorValue();
     $("editor-conflict").hidden = true;
     message("editor-error", "");
     updateEditorAvailability();
@@ -1082,7 +1128,9 @@
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
     // An explicit review accepts the shown base, but does not publish the draft.
+    context.formBaseline = context.reviewedSection;
     context.originalSection = context.reviewedBase;
+    context.aiOriginal = context.reviewedRecipe;
     context.conflict = false;
     $("editor-conflict").hidden = true;
     message("editor-error", "Your draft is still below. Review your changes, then Save changes to update the online section.");
@@ -1199,7 +1247,7 @@
     });
   });
   window.addEventListener("beforeunload", event => {
-    if (editorContext?.dirty || editorContext?.saving || menuBusy) { event.preventDefault(); event.returnValue = ""; }
+    if (editorContext?.dirty || editorContext?.saving || ($("ai-edit-dialog").open && $("ai-edit-prompt").value.trim()) || menuBusy) { event.preventDefault(); event.returnValue = ""; }
   });
   window.addEventListener("online", () => {
     for (const img of $("recipe-list").querySelectorAll("img")) {

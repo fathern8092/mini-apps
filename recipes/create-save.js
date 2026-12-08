@@ -2,6 +2,17 @@
 (function (root) {
   "use strict";
 
+  // The server stores uploads by content hash. Match their saved URLs after a lost response.
+  async function storedPhoto(photo, apiBase) {
+    if (!photo || !/^data:/i.test(photo.src)) return photo;
+    const match = /^data:image\/(jpeg|png|webp);base64,(.+)$/i.exec(photo.src);
+    const bytes = Uint8Array.from(atob(match[2]), character => character.charCodeAt(0));
+    const digest = await root.crypto.subtle.digest("SHA-256", bytes);
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    const extension = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+    return { ...photo, src: new URL("/api/photos/" + hash + "." + extension, apiBase).href };
+  }
+
   function create({ model, apiRequest, onlineCatalogue, acceptCatalogue, apiBase }) {
     let busy = false;
     const attempts = new Map();
@@ -9,16 +20,7 @@
     async function fingerprint(value) {
       const recipe = model.normalizeRecipe(value);
       delete recipe.updatedAt;
-      if (recipe.photo && /^data:/i.test(recipe.photo.src)) {
-        // The cookbook stores uploads by content hash. Compare its HTTPS photo
-        // with the same upload after an interrupted save without uploading twice.
-        const match = /^data:image\/(jpeg|png|webp);base64,(.+)$/i.exec(recipe.photo.src);
-        const bytes = Uint8Array.from(atob(match[2]), character => character.charCodeAt(0));
-        const digest = await root.crypto.subtle.digest("SHA-256", bytes);
-        const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
-        const extension = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
-        recipe.photo.src = new URL("/api/photos/" + hash + "." + extension, apiBase).href;
-      }
+      recipe.photo = await storedPhoto(recipe.photo, apiBase);
       return JSON.stringify(recipe);
     }
 
@@ -88,6 +90,6 @@
     };
   }
 
-  root.RecipeCreateSave = Object.freeze({ create });
+  root.RecipeCreateSave = Object.freeze({ create, storedPhoto });
   if (typeof module === "object" && module.exports) module.exports = root.RecipeCreateSave;
 })(globalThis);
