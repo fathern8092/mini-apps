@@ -89,9 +89,45 @@ test("shared purchases count once on the night they first need buying", () => {
   assert.equal(M.nightSummary(rows,1,pantry,overrides).purchases,2);
   overrides.set(rows.find(r => r.name === "chickpeas").signature,"covered");
   assert.equal(M.nightSummary(rows,0,pantry,overrides).purchases,0);
-  assert.equal(rows.filter(r => r.status === "staple").length,4);
+  assert.deepEqual(rows.filter(r => r.status === "staple").map(r => r.text),["salt","black pepper","olive oil"]);
   assert.equal(M.displayProduct("chive"),"chives");
   assert.equal(M.displayProduct("tinned chickpea"),"tinned chickpeas");
+});
+
+test("conversational pantry entries retain their wording, quantities and use-soon flags", () => {
+  const pantry = M.localPantry("Got 2 carrots that are starting to go a bit soft. Also have a big punnet of mushrooms, chives on their last legs. In the cupboard I’ve got 3 or 4 tins of chickpeas, a pack of paneer (about 225g), a bit of butter left, plus a couple of onions and a jar of garlic and ginger paste");
+  assert.deepEqual(pantry.map(s => s.key),["carrot","mushroom","chive","canned chickpea","paneer","butter","onion","garlic and ginger paste"]);
+  assert.deepEqual(pantry.filter(s => s.urgent).map(s => s.key),["carrot","chive"]);
+  assert.equal(pantry[0].amount.min,2);
+  assert.equal(pantry[4].amount,null);
+  assert.equal(pantry[6].amount.min,2);
+  assert.equal(pantry[7].raw,"a jar of garlic and ginger paste");
+  const meals = M.catalogue([recipe("Soup","2 carrots","100 g mushrooms","1 clove garlic","chives")]);
+  assert.deepEqual([...M.matchedPantry(meals,pantry)].map(s=>s.key),["carrot","mushroom","chive"]);
+  assert.equal(M.decisions(meals,pantry)[0].status,"covered");
+});
+
+test("household product names can match a recipe variety without promising an exact supply", () => {
+  const meals = M.catalogue([recipe("Pasta","20 g salty crackers","20 g salted crunchy peanut butter","20 g unsalted butter","3 tbsp chilli crisp oil*, plus extra to serve")]);
+  const rows = results(meals,"20 g peanut butter, 20 g butter, a jar of chilli crisp");
+  assert.deepEqual(rows.map(row=>row.status),["buy","check","check","check"]);
+  assert.equal(rows[3].text,"3 tbsp chilli crisp oil, plus extra to serve");
+  assert.equal(rows[3].sources[0].originalText,"3 tbsp chilli crisp oil*, plus extra to serve");
+});
+
+test("shopping rows combine equivalent tins and report both spring onion measures", () => {
+  const meals=M.catalogue([recipe("First","1 × 400g tin chickpeas, drained and dried","1 bunch green onions (any onion is fine)"),
+    recipe("Second","1 14 oz (400g) can chickpeas","½ cup finely sliced spring onions (scallions)")]);
+  const rows=results(meals,"2 tins of chickpeas");
+  assert.deepEqual(rows.map(r=>r.text),["800 g tinned chickpeas","spring onions · 1 bunch + ½ cup"]);
+  assert.equal(rows[0].pantryNote,"2 tins of chickpeas");
+  assert(rows.every(row=>row.sources.length===2));
+  assert.equal(rows[0].status,"check");
+});
+
+test("drop plain water while preserving products and choices that mention water", () => {
+  const rows=results(M.catalogue([recipe("Stew","Water, to taste","½ cup cold tap water","Boiling water for the pasta","200 ml coconut water","Stock or water","Sparkling water","1 tsp white pepper","Salt and black pepper")]),"");
+  assert.deepEqual(rows.map(row=>row.text),["200 ml coconut water","Stock or water","Sparkling water","white pepper","salt","black pepper"]);
 });
 
 test("the measured juice across dinners can prove a shortfall even with extra unmeasured wedges", () => {

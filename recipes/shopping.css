@@ -78,6 +78,11 @@
 #meal-replan { color: var(--tomato-dark) }
 #meal-replan svg { width: 17px; height: 17px }
 #meal-matches { color: var(--muted); font-weight: 500 }
+#meal-entry-settings { display: inline-block; margin-block-start: 6px }
+#meal-entry-settings[hidden], #meal-generate svg[hidden] { display: none }
+#meal-match-warning .text-button { padding: 4px 0; gap: 8px }
+.unmatched-badge { padding: 3px 8px; border-radius: 999px; font-size: .8125rem; background: var(--brand-tint); color: var(--tomato-dark) }
+.unmatched-note { color: var(--tomato-dark); font-weight: 500 }
 #meal-decisions:empty { display: none }
 #meal-decisions h3, #meal-inspect-body h4 { font-size: 1.125rem }
 #meal-decisions > .field-help { margin: 3px 0 8px }

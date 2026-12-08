@@ -2,20 +2,32 @@
 (function (root) {
   "use strict";
   const shopping = root.RecipeShopping || require("./shopping.js");
-  const urgent = /\b(?:use (?:up|soon|first)|using up|needs? using|going off|use by|wilting|expir\w+)\b/i;
+  const urgent = /\b(?:use (?:(?:those|these|it|them) )?(?:up|soon|first)|using up|needs? using|going off|go(?:ing)? (?:a (?:bit|little) )?soft|on (?:their|its) last legs|use by|wilting|expir\w+)\b/i;
   const supporting = /^(?:garlic|onion|salt|(?:black )?pepper|oil|olive oil|water|flour|sugar|chilli flakes|soy sauce|ground .+)$/i;
   const perishables = /\b(?:mushroom|aubergine|onion|leek|carrot|pepper|tomato|spinach|feta|paneer|milk|yoghurt|cream|egg|coriander|parsley|basil|chives|lettuce|celery|cucumber|courgette|lemon|lime|cheese|potato)\b/i;
   function identity(value) {
-    return shopping.canonicalName(value).replace(/\b(chive|shallot)s\b/g, "$1").replace(/\b(?:finely |roughly |thinly )?(?:chopped|sliced|diced|grated)\b/g, "").trim();
+    return shopping.canonicalName(value).replace(/\b(chive|shallot)s\b/g, "$1").replace(/\b(?:finely |roughly |thinly )?(?:chopped|sliced|diced|grated)\b/g, "")
+      .replace(/\bgreek[- ]style yoghurt\b/g, "greek yoghurt").replace(/^chilli crisp oil$/, "chilli crisp").replace(/\s+/g," ").trim();
   }
   function perishableCandidate(key) {
     return perishables.test(key) && !/\b(?:dried|ground|tinned|canned|powder)\b/.test(key);
   }
+  function pantryWording(raw) {
+    return raw.trim().replace(/^(?:(?:in (?:the|my|our) (?:cupboard|fridge|pantry)(?:[, ]+|$))|(?:also|plus|and)\s+|(?:(?:I|we)(?:['’]ve| have)?\s+)?(?:have(?: got)?|got)\s+|there(?: is| are|['’]s)\s+)+/i, "")
+      .replace(/\s+(?:(?:(?:that|which) (?:are|is) )?(?:(?:starting to )?go(?:ing)? (?:a (?:bit|little) )?soft|on (?:their|its) last legs))\b.*$/i, "")
+      .replace(/\s+left[.!]?$/i, "").replace(/^a (?:bit|little) of\s+/i, "")
+      .replace(/^(\d+) or (\d+)\b/i, "$1–$2")
+      .replace(/^(?:a|an) (?:pack|block|bag|tub|punnet) of (.+?)\s*\(((?:about |approx\.? )?\d+(?:\.\d+)?\s*(?:g|kg|oz|ml|l))\)$/i, "$2 $1")
+      .replace(/^(a|an) (?:big|small|large) (?=(?:pack|block|bag|tub|punnet) of )/i, "$1 ");
+  }
   function ingredient(raw, hint, title = "", first = false) {
-    const text = raw.trim().replace(/^(?:[-•]\s*|(?:I(?:'ve| have)|we have|there is)\s+)/i, "");
+    const text = (title ? raw.trim() : pantryWording(raw)).replace(/^[-•]\s*/, "");
     // Both forms give the same ingredient's amount. Keep the leading measure
     // and retain the exact source, including its alternate measure, for review.
-    const cleaned = text.replace(/^a couple (?:of )?/i, "2 ").replace(/(\b(?:g|kg|oz|ml|lb|cups?)\b)\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?|sticks?)\s*\)/i, "$1")
+    const shoppingText = shopping.shoppingWording(text);
+    const cleaned = shoppingText.replace(/^a couple (?:of )?/i, "2 ")
+      .replace(/^(\d+) blocks?\s*\((\d+)\s*g?\s*[–-]\s*(\d+)\s*g\)\s+/i, (match, packs, low, high) => Number(packs)*low + "–" + Number(packs)*high + " g ")
+      .replace(/(\b(?:g|kg|oz|ml|lb|cups?)\b)\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?|sticks?)\s*\)/i, "$1")
       .replace(/(\d(?:g|kg|oz|ml|lb))\s*\(\s*[\d¼½¾⅓⅔][\d¼½¾⅓⅔./\s-]*\s*(?:g|kg|kilo|oz|ml|lb|cups?)\s*\)/i, "$1")
       .replace(/\s+(?:that (?:I )?need[s]? (?:to use|using)|(?:to )?use (?:up|soon|first)|needs? using|going off|wilting)\b.*$/i, "")
       .replace(/,\s*(?:cut into|finely chopped|roughly chopped|chopped|diced|sliced)(?:\s+[\d.]+(?:cm|mm|in)?(?:\s*\([^)]*\))?\s+(?:cubes|pieces|slices))?\s*$/i, "");
@@ -33,7 +45,7 @@
     // cannot corroborate the product. It cannot silently cover that purchase.
     const confirmedIdentity = !hint || hint.confirmed === true || sameProduct(localName);
     const optional = parsed.optional || hint?.role === "optional" || /\bif (?:the |using|desired)/i.test(text);
-    const alternative = parsed.alternative || /\bor\b/i.test(text);
+    const alternative = parsed.alternative || /\bor\b/i.test(cleaned);
     const role = optional ? "optional" : hint?.role || (/\b(?:for garnish|to garnish|to serve)\b/i.test(text) ? "garnish" :
       (title && identity(title).split(/\W+/).includes(key)) || (first && perishableCandidate(key) && !supporting.test(key)) ? "main" : "regular");
     const perishable = hint?.perishable ?? perishableCandidate(key);
@@ -46,25 +58,28 @@
         amount = { min: amount.min * size, max: amount.max * size, unit: { key: unit, label: unit, kind: unit === "g" ? "mass" : "volume" } };
       } else if (parsed.unit.kind === "pack") amount = null;
     }
-    return { raw, name, key, amount, confirmedIdentity, optional, alternative, role, perishable, urgent: hint?.urgent || urgent.test(raw), opaque: parsed.opaque,
+    return { raw, shoppingText, name, key, amount, confirmedIdentity, optional, alternative, role, perishable, urgent: hint?.urgent || urgent.test(raw), opaque: parsed.opaque,
       form: parsed.constraints.form, size: parsed.constraints.size };
   }
 
   function localPantry(text) {
     // Preserve named mixtures when splitting an informal paragraph.
-    return text.replace(/(garlic|ginger)\s+and\s+(ginger|garlic)\s+paste/gi, "$1 & $2 paste")
-      .split(/[\n;,]+|\s+and\s+|[.!?]\s+(?=[a-z])/i).map(line => line.trim()).filter(Boolean).map(line => ingredient(line));
+    return text.split(/[\n;,]+|\s+and\s+(?!(?:ginger|garlic)\s+paste\b)|[.!?]\s+(?=[a-z])/i)
+      .map(line => line.trim()).filter(line => pantryWording(line)).map(line => ingredient(line));
   }
   function catalogue(recipes, hints = new Map()) {
     return recipes.flatMap(recipe => {
-      const lines = recipe.ingredients.flatMap(group => group.items).filter(text => text && !/^No ingredients added yet\.?$/i.test(text));
+      const lines = recipe.ingredients.flatMap(group => group.items).filter(text => text && !/^No ingredients added yet\.?$/i.test(text) && !shopping.isTapWater(text));
       if (!lines.length) return [];
       return [{ id: recipe.id, title: recipe.title, servings: recipe.servings, lines: lines.map((raw,i) => ingredient(raw, hints.get(raw), recipe.title, i === 0)) }];
     });
   }
   function matching(line, pantry) {
     return pantry.filter(stock => {
-      const match = line.key === stock.key || (line.alternative && line.key.split(/\s+or\s+|\s*\/\s*/).includes(stock.key));
+      // A generic pantry entry is a candidate for a specified variety. Only
+      // identical products can be subtracted without checking that variety.
+      const generic = line.key.replace(/^(?:unsalted |salted |crunchy |smooth )+(?=(?:peanut )?butter$)/,"");
+      const match = line.key === stock.key || generic === stock.key || (line.alternative && line.key.split(/\s+or\s+|\s*\/\s*/).includes(stock.key));
       if (!match) return false;
       return compatibleSupply(line,stock);
     });
@@ -86,7 +101,7 @@
       for (const stock of stocks) {
         const weight = { optional: 1, garnish: 1, regular: 5, main: 9 }[line.role] + (line.perishable ? 1 : 0);
         hits.set(stock.key, Math.max(hits.get(stock.key) || 0, weight));
-        if (line.amount && stock.amount?.unit.key === line.amount.unit.key && stock.amount.min > 0 && !line.optional) {
+        if (line.key === stock.key && line.amount && stock.amount?.unit.key === line.amount.unit.key && stock.amount.min > 0 && !line.optional) {
           knownUses.set(stock.key, (knownUses.get(stock.key) || 0) + line.amount.min / stock.amount.min);
         }
       }
@@ -184,10 +199,12 @@
       const oil = raw.replace(/\s*\((?:rapeseed|canola)\)/ig,"").match(/\b((?:extra[ -]virgin )?olive|vegetable|sunflower|rapeseed|canola|neutral|cooking) oil\b/i);
       return oil ? oil[0].toLowerCase() : /^oil$/i.test(shopping.parseIngredient(raw).name) ? "cooking oil" : "";
     }
-    if (/\bwater\b/i.test(raw)) return "water";
+    if (/\bwater\b/i.test(raw)) return raw;
     if (/\b(?:celery|garlic|onion|smoked) salt\b/i.test(raw)) return "";
     if (/\bsalt\b/i.test(raw)) return "salt";
-    return "seasoning pepper";
+    if (/\bwhite\s+pepper\b/i.test(raw)) return "white pepper";
+    if (/\bpeppercorns?\b/i.test(raw)) return shopping.parseIngredient(raw).name;
+    return /\bpepper\b/i.test(raw) ? "black pepper" : raw;
   }
   function total(lines) {
     const first = lines[0]?.amount;
@@ -200,7 +217,7 @@
       const staple = kitchenStaple(original.raw);
       const fruit = citrusSupply(original,pantry);
       const key = fruit?.key || original.key;
-      const staples = staple === "salt and pepper" ? ["salt","seasoning pepper"] : [staple];
+      const staples = staple === "salt and pepper" ? ["salt","black pepper"] : [staple];
       for (const label of staples) {
         const line = { ...original, key, fruit: fruit?.key.replace(/^(?:whole |fresh )+/,""), staple: label, day, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw };
         const group = JSON.stringify(label ? ["staple",label] : [key, line.optional, line.alternative && line.raw, line.form.includes("drained-weight")]);
@@ -221,11 +238,16 @@
         if (first.form.includes("drained-weight")) product += " (drained weight)";
         return shopping.amountText(amount,amount.unit) + " " + product + (first.optional ? " (optional)" : "");
       }
-      const requirements = [...new Set(lines.map(line=>line.raw))].map(raw => {
-        const count = lines.filter(line=>line.raw===raw).length;
-        return count > 1 ? count + " × (" + raw + ")" : raw;
+      const requirements = [...new Set(lines.map(line=>line.shoppingText))].map(text => {
+        const count = lines.filter(line=>line.shoppingText===text).length;
+        return count > 1 ? count + " × (" + text + ")" : text;
       }).join(" · ");
-      const required = first.staple || (demand && !first.alternative ? describe(demand) : requirements);
+      let required = first.staple || (demand && !first.alternative ? describe(demand) : requirements);
+      if (!demand && !first.staple && !first.alternative && lines.every(line => line.amount && line.size === first.size) && !first.fruit) {
+        const units = [...new Set(lines.map(line => line.amount.unit.key))];
+        const subtotals = units.map(key => total(lines.filter(line => line.amount.unit.key === key)));
+        required = [first.size, name].filter(Boolean).join(" ") + " · " + subtotals.map(amount => shopping.amountText(amount,amount.unit)).join(" + ");
+      }
       const stock = total(stocks);
       let status = stocks.length ? "check" : "buy", text = required, exact = false, buyDay = first.day;
       if (stocks.length && !balances.has(first.key)) balances.set(first.key, stock && { ...stock });
@@ -233,7 +255,7 @@
       const sameWeightBasis = stocks.every(stock => stock.form.includes("drained-weight") === first.form.includes("drained-weight"));
       if (first.staple) {
         status = "staple";
-      } else if (sameWeightBasis && stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
+      } else if (sameWeightBasis && stocks.length && demand && available && lines.every(line => line.confirmedIdentity) && stocks.every(stock => stock.confirmedIdentity && stock.key === first.key) && !first.alternative && first.size === stocks[0].size && demand.unit.key === available.unit.key) {
         exact = true;
         let remaining = available.min;
         for (const line of lines) {
@@ -274,7 +296,16 @@
       return { id, signature, status, text, required, exact, exhausted, weightUncertain, buyDay, stocks, pantryNote: stocks.map(s=>s.raw).join(", "), sources: lines, name };
     });
   }
-  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply };
+  function matchedPantry(book, pantry) {
+    const matched = new Set();
+    for (const recipe of book) for (const line of recipe.lines) {
+      for (const stock of matching(line,pantry)) matched.add(stock);
+      const fruit = citrusSupply(line,pantry);
+      if (fruit) matched.add(fruit);
+    }
+    return matched;
+  }
+  const api = { ingredient, localPantry, catalogue, recommend, nightSummary, decisions, identity, displayProduct, compatibleSupply, matchedPantry };
   root.MealModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

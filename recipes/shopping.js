@@ -111,7 +111,17 @@
   }
 
   function shoppingCore(value, stripPrep = false) {
-    let text = clean(value), previous;
+    let text = clean(value).replace(/(\p{L})\*+(?=[\s,;.)]|$)/gu, "$1")
+      // The two weights describe one tin. Use the printed metric size.
+      .replace(/^(\d+)\s+(?:\d+(?:\.\d+)?\s*oz)\s*\((\d+(?:\.\d+)?\s*g)\)\s+(cans?|tins?)\b/i, "$1 × $2 $3")
+      .replace(/\b(?:(?:finely|thinly|roughly) sliced )?(?:spring onions?|green onions?|scallions?)(?:\s*\((?:scallions?|green onions?|spring onions?|any onion is fine)\))?/gi, "spring onions")
+      .replace(/\b(cheese|fresh herbs?|spices)(?: for garnish)?\s*\((?:([\p{L} -]+) is traditional,\s*)?I used ([\p{L} ,’-]+)\)$/iu,
+        (_, product, traditional, example) => {
+          if (traditional) return product + " (" + traditional + " or " + example + ")";
+          return /^spices$/i.test(product) ? "Spices of choice" : product + " (e.g. " + example + ")";
+        })
+      .replace(/\s*\(any pepper is fine\)$/i, "");
+    let previous;
     do {
       previous = text;
       const parenthesis = text.match(/\s*\(([^()]*)\)\s*$/);
@@ -282,6 +292,12 @@
     return value;
   }
 
+  function isTapWater(text) {
+    if (!/\bwater\b/i.test(text)) return false;
+    const core = stapleCore(text).replace(/[ ,]*(?:for (?:the )?(?:pasta|sauce|dough|rice)|to (?:thin|loosen)(?: the sauce)?)\s*$/i,"");
+    return /^(?:(?:plain|cold|ice|ice-cold|iced|hot|warm|lukewarm|boiling|boiled|room|temperature|tap|filtered|drinking|fresh|still) )*water$/.test(cleanupParts(core).words.join(" "));
+  }
+
   function pureStaple(text) {
     const name = cleanupParts(text).words.join(" ");
     if (/^(?:(?:sea|table|kosher|rock|flaky|flake|fine|finely|coarse|coarsely|ground|pink|himalayan|maldon|smoked|celery|garlic|onion|iodised|iodized|non-iodised|non-iodized) )*salt(?: (?:flakes?|crystals?))?$/.test(name) || /^(?:fleur de sel|sel gris)$/.test(name)) return true;
@@ -302,6 +318,7 @@
 
   function isOmittedStaple(text) {
     text = stapleCore(text);
+    if (isTapWater(text)) return true;
     // A composite/alternative may be omitted only when every component is a
     // staple. In particular, "garlic, oil" is not the product "garlic oil".
     const parts = text.split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
@@ -504,7 +521,7 @@
     if (unit.kind === "volume") return range(amount, amount.min >= 1000 ? 1000 : 1) + (amount.min >= 1000 ? " l" : " ml");
     if (unit.kind === "imperial-mass") return range(amount, amount.min >= 16 ? 16 : 1) + (amount.min >= 16 ? " lb" : " oz");
     let label = unit.label;
-    if (["count", "loose", "pack", "cup"].includes(unit.kind) && label && amount.max !== 1) label = plural(label);
+    if (["count", "loose", "pack", "cup"].includes(unit.kind) && label && (amount.max > 1 || amount.max === 0)) label = plural(label);
     return range(amount) + (label ? " " + label : "");
   }
 
@@ -648,7 +665,7 @@
     return buildShoppingItems(prepareForShopping(recipes), plan);
   }
 
-  const api = { isOmittedStaple, prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, canonicalName, formatNumber, amountText, formatText };
+  const api = { isOmittedStaple, isTapWater, prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, shoppingWording: shoppingCore, canonicalName, formatNumber, amountText, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

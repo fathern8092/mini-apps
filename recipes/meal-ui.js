@@ -19,6 +19,7 @@
     let book = [], pantry = [], meals = [], rows = [], locks = new Set(), overrides = new Map();
     let reviewController, reviewKey = "", canAssess = false, matchMessage = "";
     let controller = null, sequence = 0;
+    let entryController = null, entryIssue = "";
     let originals = new Map(), reviewScroll = 0, inspectedDay = null;
     function stop() {
       controller?.abort();
@@ -35,6 +36,8 @@
       $("meal-accept").disabled = false;
     }
     function clear() {
+      entryController?.abort();
+      entryController = null;
       cancelReview();
       stop();
       book = []; pantry = []; meals = []; rows = []; locks.clear(); overrides.clear();
@@ -48,13 +51,40 @@
       inspectedDay = null; reviewScroll = 0;
 
     }
+    function entryMode(issue, pending = false) {
+      entryIssue = issue;
+      const basic = Boolean(issue);
+      const hint = issue === "disconnected" ? "AI isn’t connected." : root.MealAI.errorMessage({reason:issue});
+      $("meal-entry-hint").textContent = pending ? "Checking AI connection…" : basic
+        ? hint + " For basic matching, enter short ingredients separated by commas, such as 2 aubergines, feta, garlic."
+        : "AI can match a pantry note to your cookbook. Mention anything you want to use first.";
+      $("meal-entry-settings").hidden = !basic;
+      $("meal-generate").classList.toggle("ai-primary",!basic && !pending);
+      $("meal-generate").querySelector("svg").toggleAttribute("hidden",basic || pending);
+      const hasRecipes = getRecipes().some(recipe => recipe.ingredients.some(g => g.items.length));
+      $("meal-generate").disabled = pending || !hasRecipes;
+      if (!hasRecipes) $("meal-status").textContent = "Add a recipe with ingredients to plan your dinners.";
+    }
+    async function checkEntry() {
+      entryController?.abort();
+      const connection = root.MiniAppsConnection?.read();
+      if (!connection) { entryMode("disconnected"); return; }
+      const task = new AbortController();
+      entryController = task;
+      entryMode("",true);
+      try {
+        const issue = await root.MealAI.checkConnection(connection,task.signal);
+        if (!task.signal.aborted) entryMode(issue);
+      } catch (error) { if (!task.signal.aborted) entryMode("service"); }
+      finally { if (entryController === task) entryController = null; }
+    }
+    function enterPantry() {
+      setPhase("meal-entry");
+      checkEntry();
+    }
     function start() {
       clear();
-      setPhase("meal-entry");
-      if (!getRecipes().some(recipe=>recipe.ingredients.some(g=>g.items.length))) {
-        $("meal-status").textContent = "Add a recipe with ingredients to plan your dinners.";
-        $("meal-generate").disabled = true;
-      }
+      enterPantry();
     }
     function fixedMeals(except, keepAll = false) {
       return new Map(meals.flatMap((r,i) => i !== except && (keepAll || locks.has(i)) ? [[i,r.id]] : []));
@@ -187,7 +217,7 @@
       if (focusIndex !== undefined) container.querySelectorAll(".meal-exception")[focusIndex]?.querySelector("button")?.focus({preventScroll:true});
     }
     async function renderReview() {
-      const key = JSON.stringify([meals.map(m => m.id),pantry.map(p => [p.raw,p.name])]);
+      const key = JSON.stringify([meals.map(m => m.id),pantry.map(p => [p.raw,p.name,p.confirmedIdentity])]);
       if (key === reviewKey) { renderDinners(); return; }
       cancelReview();
       reviewKey = key;
@@ -196,6 +226,7 @@
       for (const key of overrides.keys()) if (!active.has(key)) overrides.delete(key);
       $("meal-match-status").textContent = matchMessage;
       if (canAssess && rows.some(row => !row.exact && row.status !== "staple")) {
+        showUnmatched();
         const task = new AbortController();
         reviewController = task;
         $("meal-accept").disabled = true;
@@ -217,10 +248,23 @@
       }
       renderDinners();
       renderDecisions();
+      showUnmatched();
     }
     function recalculate() {
       meals = M.recommend(book,pantry,meals.length,fixedMeals());
       renderReview();
+    }
+    function showUnmatched() {
+      const matched = M.matchedPantry(book,pantry);
+      for (const row of rows) for (const stock of row.stocks) matched.add(stock);
+      const count = pantry.filter(stock => !matched.has(stock)).length;
+      $("meal-unmatched").hidden = !count;
+      $("meal-unmatched").textContent = count ? count + " unmatched" : "";
+      const slot = count ? $("meal-match-warning") : $("meal-plan-tools");
+      if ($("meal-matches").parentElement !== slot) slot.append($("meal-matches"));
+      $("meal-match-warning").hidden = !count;
+      const flags = $("meal-pantry-review").querySelectorAll(".unmatched-note");
+      pantry.forEach((stock,i) => { flags[i].hidden = matched.has(stock); });
     }
     function renderPantry() {
       const names = [...new Set(book.flatMap(recipe=>recipe.lines.map(line=>M.displayProduct(line.name))))].sort();
@@ -238,7 +282,9 @@
           overrides.clear();
           recalculate();
         });
-        label.append(input);
+        const unmatched = node("small","No cookbook match","unmatched-note");
+        unmatched.hidden = true;
+        label.append(input,unmatched);
         const flag = node("label",null,"ingredient-line");
         const check = node("input"); check.type="checkbox"; check.checked=stock.urgent;
         check.addEventListener("change",()=>{ stock.urgent=check.checked; recalculate(); });
@@ -248,7 +294,7 @@
       }));
     }
     async function generate() {
-      if (controller) return;
+      if (controller || $("meal-generate").disabled) return;
       const text = $("meal-pantry").value.trim();
       if (!text) { $("meal-status").textContent = "Enter what you have at home to plan meals."; $("meal-pantry").focus(); return; }
       const n = Number($("meal-nights").value);
@@ -263,7 +309,7 @@
         originals = new Map(recipes.map(recipe => [recipe.id,recipe]));
         const result = await root.MealAI.interpret(recipes,text,controller.signal, message => {
           if (sequence === current) $("meal-status").textContent = message;
-        });
+        },entryIssue);
         if (sequence !== current) return;
         book = result.book; pantry = result.pantry;
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
@@ -279,7 +325,10 @@
         if (sequence === current) $("meal-status").textContent = "Planning stopped. Your ingredients are still here.";
       } finally { if (sequence === current) stop(); }
     }
-    $("meal-matches").addEventListener("click",() => openSubpage("meal-matches-view"));
+    $("meal-matches").addEventListener("click",() => {
+      openSubpage("meal-matches-view");
+      $("meal-pantry-review").querySelector(".unmatched-note:not([hidden])")?.closest(".meal-row").scrollIntoView({block:"start"});
+    });
     $("meal-generate").addEventListener("click",generate);
     $("meal-replan").addEventListener("click",() => {
       const day = meals.findIndex((_,i)=>!locks.has(i));
@@ -294,18 +343,21 @@
         const status = statusOf(row);
         if (status === "covered") continue;
         const item = { id: "meal-"+i, text: row.text, needsCheck: status === "check", have: false,
+          pantryNote: status === "check" ? row.pantryNote : "",
           sources: row.sources.map(({ recipeId,recipeTitle,originalText })=>({ recipeId,recipeTitle,originalText })) };
         (status === "staple" ? staples : groceries).push(item);
       }
       if (await accept(menu,groceries,staples)) clear();
     });
-    return { start, clear, returnToReview, back() { cancelReview(); stop(); setPhase("meal-entry"); $("meal-pantry").focus(); },
+    return { start, clear, returnToReview, back() { cancelReview(); stop(); enterPantry(); $("meal-pantry").focus(); },
       connectionChanged() {
         if (reviewController) {
           cancelReview(); canAssess = false; renderDinners(); renderDecisions();
           $("meal-match-status").textContent = "AI connection changed. Using basic shopping estimates.";
         }
-        if (controller) { stop(); $("meal-status").textContent="AI connection changed. Tap Plan meals to try again."; } } };
+        if (controller) { stop(); $("meal-status").textContent="AI connection changed. Tap Plan meals to try again."; }
+        if ($("shopping-dialog").open && !$("meal-entry").hidden) checkEntry();
+      } };
   }
   root.MealUI = { create };
 })(window);

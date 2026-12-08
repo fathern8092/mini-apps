@@ -4,10 +4,10 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const M = require("./meal-model.js");
 
-function setup(reply, connected = true) {
+function setup(reply, connected = true, check) {
   const storage = new Map(), calls = [];
   const window = { MealModel:M, MiniAppsConnection:{
-    read:()=>connected ? {} : null,
+    read:()=>connected ? {} : null, check,
     request:async (_,options) => {
       calls.push(options.body);
       const result = await reply(options.body);
@@ -17,11 +17,26 @@ function setup(reply, connected = true) {
   vm.runInNewContext(fs.readFileSync(require.resolve("./meal-ai.js"),"utf8"),{window,localStorage:{
     getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)
   }});
-  return { run:(book,text,signal=new AbortController().signal)=>window.MealAI.interpret(book,text,signal,()=>{}),
+  return { run:(book,text,signal=new AbortController().signal,issue)=>window.MealAI.interpret(book,text,signal,()=>{},issue),
+    checkConnection:signal=>window.MealAI.checkConnection({},signal),
     assess:(rows,pantry)=>window.MealAI.assess(rows,pantry,new AbortController().signal),storage,calls };
 }
 const row = (source,name,quote="")=>({source,name,quote,role:"regular",urgent:false,perishable:true});
 const recipe = (id,line)=>({id:String(id),title:"Dinner "+id,ingredients:[{items:[line]}]});
+test("entry checks the saved connection and skips model calls after a failed check",async()=>{
+  const signal=new AbortController().signal;
+  for (const [reply,issue] of [[{ready:true},""],[{capabilities:["recipes.meal-plan"]},""],[{capabilities:["recipes.parse"]},"update"]]) {
+    const app=setup(undefined,true,async()=>reply);
+    assert.equal(await app.checkConnection(signal),issue);
+    assert.deepEqual(app.calls,[]);
+  }
+  const rejected=setup(undefined,true,async()=>{ throw Object.assign(new Error(),{code:"AI_CONNECTION"}); });
+  const issue=await rejected.checkConnection(signal);
+  assert.equal(issue,"connection");
+  const result=await rejected.run([recipe(1,"2 eggs")],"2 eggs",signal,issue);
+  assert.equal(result.settings,true); assert.equal(result.basic,true);
+  assert.deepEqual(rejected.calls,[]);
+});
 test("100-recipe interpretation is bounded, reused by exact source, and pantry input never enters storage",async()=>{
   const books=Array.from({length:100},(_,i)=>recipe(i,i+" g sample"));
   const note="my last bag of mushrooms";

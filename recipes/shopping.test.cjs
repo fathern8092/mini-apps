@@ -623,9 +623,24 @@ test("missing and unmeasured amounts show only names and meaningful qualifiers w
 test("unquantified wordy or composite lines do not trigger an ambiguous-amount warning", () => {
   const lines = ["Sugar, if the tomatoes aren’t sweet enough", "cheese for garnish (feta is traditional, I used gorgonzola)", "mint and parsley"];
   const list = S.buildForShopping([recipe("a", lines)]);
-  assert.deepEqual(list.items.map(item => item.text).sort(), [...lines].sort());
+  assert.deepEqual(list.items.map(item => item.text).sort(), ["Cheese (feta or gorgonzola)",lines[0],lines[2]].sort());
+  assert.deepEqual(list.items.flatMap(item=>item.sources.map(s=>s.originalText)).sort(),[...lines].sort());
   assert(!list.warnings.some(warning => /amount|quantity|could not be parsed/.test(warning)));
   assert.equal(list.sourceCount, 3);
+});
+
+test("grocery wording and clipboard keep the product, with the cook's examples in sources", () => {
+  const lines=["1 × 400g tin chickpeas, drained and dried","1 14 oz (400g) can chickpeas","1 bunch green onions (any onion is fine)",
+    "1½ cups finely sliced spring onions (scallions)","spices (I used whole cumin and fennel seeds, smoked paprika and black pepper)",
+    "3 tbsp chilli crisp oil*, plus extra to serve","Fresh herb for garnish (I used mint)"];
+  const list=S.buildForShopping([recipe("supper",lines)]);
+  assert.equal(list.items.length,5);
+  const clip=S.formatText(list);
+  assert.match(clip,/2 tins \(400 g each\)/);
+  assert.match(clip,/Spring onions 1 bunch \+ 1½ cups/);
+  assert.doesNotMatch(clip,/\*|I used|any onion is fine/);
+  assert.match(clip,/Spices of choice/);
+  assert.deepEqual(list.items.flatMap(row=>row.sources.map(s=>s.originalText)).sort(),[...lines].sort());
 });
 
 test("mixed measured and unmeasured sources hide incomplete totals but retain arithmetic and every source", () => {

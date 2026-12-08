@@ -25,7 +25,7 @@
   };
   function failure(reason) { return Object.assign(new Error(reasons[reason]), { reason }); }
   function reasonFor(error) {
-    return error?.reason || ({ AI_NETWORK: "network", AI_TIMEOUT: "timeout", AI_RESULT: "invalid",
+    return error?.reason || ({ AI_NETWORK: "network", AI_TIMEOUT: "timeout", AI_RESULT: "invalid", AI_CONNECTION: "connection", AI_BUSY: "busy",
       AI_INPUT: "update", AI_NOT_CONNECTED: "disconnected" })[error?.code] || "service";
   }
   async function requestMeal(body, connection, signal) {
@@ -34,7 +34,16 @@
       408:"timeout", 422:"invalid", 429:"busy", 504:"timeout" })[res.status] || "service");
     try { return await res.json(); } catch { throw failure("invalid"); }
   }
-  async function interpret(recipes, text, signal, progress) {
+  async function checkConnection(connection, signal) {
+    try {
+      const info = await root.MiniAppsConnection.check(connection, {signal, timeoutMs:5000});
+      return info.capabilities && !info.capabilities.includes("recipes.meal-plan") ? "update" : "";
+    } catch (error) {
+      signal.throwIfAborted();
+      return reasonFor(error);
+    }
+  }
+  async function interpret(recipes, text, signal, progress, entryIssue = "") {
     const M = root.MealModel;
     const lines = new Set(recipes.flatMap(r => r.ingredients.flatMap(g => g.items)));
     const cache = readRecipeCache(lines);
@@ -46,7 +55,7 @@
     }
     signal.throwIfAborted();
     if (!book.length) return { book, pantry, basic: true };
-    if (!connection) return fallback("disconnected");
+    if (!connection || entryIssue) return fallback(connection ? entryIssue : "disconnected");
     async function request(body) {
       const result = await requestMeal(body, connection, signal);
       if (!Array.isArray(result?.rows) || !result.rows.every(valid)) throw failure("invalid");
@@ -134,5 +143,5 @@
     }
     return rows.map(row => reviewed.get(row) || row);
   }
-  root.MealAI = { interpret, assess, errorMessage: err => reasons[reasonFor(err)] };
+  root.MealAI = { interpret, assess, checkConnection, errorMessage: err => reasons[reasonFor(err)] };
 })(window);

@@ -68,7 +68,7 @@
       $("meal-inspect").hidden = next !== "meal-inspect";
       $("meal-matches-view").hidden = next !== "meal-matches-view";
       const planSubpage = next === "meal-inspect" || next === "meal-matches-view";
-      const titles = { "meal-inspect":"Recipe preview", "meal-matches-view":"Pantry matches", "meal-entry": "Plan meals with AI", "meal-review": "Your dinner plan", picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
+      const titles = { "meal-inspect":"Recipe preview", "meal-matches-view":"Pantry matches", "meal-entry": "Plan meals", "meal-review": "Your dinner plan", picker: "Choose recipes", result: "Shopping list", edit: "Edit shopping list" };
       $("shopping-title").textContent = titles[next];
       $("shopping-back").hidden = !(planSubpage || next === "meal-review" || next === "edit" || (next === "picker" && returnToList));
       const backLabel = planSubpage ? "Back to dinner plan" : next === "meal-review" ? "Back to pantry" : "Back to shopping list";
@@ -221,7 +221,10 @@
 
     function plannedRow(item) {
       const li = element("li","meal-exception planned-item");
-      li.append(item.sources?.length ? ingredientSources(item,true) : element("span","",item.text));
+      const copy = element("div","meal-exception-copy");
+      copy.append(item.sources?.length ? ingredientSources(item,true) : element("span","",item.text));
+      if (item.needsCheck && item.pantryNote) copy.append(element("small","","You listed “" + item.pantryNote + "”"));
+      li.append(copy);
       const actions = element("div","meal-actions");
       const have = element("label","meal-action meal-ghost have-item");
       const check = element("input","sr-only");
