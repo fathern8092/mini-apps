@@ -478,36 +478,66 @@ test("named validation errors are sanitized and bounded while server logs never 
   });
 });
 
-test("version 2 asks once for distinct purchases across original lines, independently of parser names", async () => {
-  const input = [source("s1","2 cups rocket","unparsed line",{opaque:true}),source("s2","1 cup arugula","arugula")];
-  const output = { products: [{ name:"Fresh rocket",category:"produce",parts:[
-    {id:"s1",amount:"2",unit:"cups"},{id:"s2",amount:"1",unit:"cup"}
-  ]}] };
+const assignment = (name, category, amount, unit = "") => ({ name, category, amount, unit });
+
+test("version 2 gives every source a required schema key and maps replies back to the original IDs", async () => {
+  const input = [source("s2","2 cups rocket","unparsed line",{opaque:true}),source("s9","1 cup arugula","arugula")];
   await mockFetch(async (_,options) => {
     const body = JSON.parse(options.body);
     assert.equal(body.model,"gpt-6-luna");
-    assert.equal(body.text.format.name,"shopping_products");
+    assert.equal(body.text.format.name,"shopping_assignments");
     assert.equal(body.text.format.strict,true);
-    assert.deepEqual(JSON.parse(body.input).sources,input.map(({id,text,optional,alternative}) => ({id,text,optional,alternative})));
-    assert(!body.text.format.schema.properties.products.items.properties.name.enum);
-    return completed(output);
+    const schema = body.text.format.schema;
+    assert.deepEqual(schema.required,["s1","s2"]);
+    assert.equal(schema.additionalProperties,false);
+    assert.deepEqual(schema.properties,{s1:{$ref:"#/$defs/assignment"},s2:{$ref:"#/$defs/assignment"}});
+    assert.deepEqual(schema.$defs.assignment.required,["name","category","amount","unit"]);
+    assert.deepEqual(JSON.parse(body.input),{s1:{text:"2 cups rocket",optional:false,alternative:false},
+      s2:{text:"1 cup arugula",optional:false,alternative:false}});
+    return completed({s2:assignment("Fresh rocket","produce","1","cup"),s1:assignment("Fresh rocket","produce","2","cups")});
   },async calls => {
-    assert.deepEqual(await normalizeShoppingList(request({sources:input,presentationVersion:2}),env),output);
+    assert.deepEqual(await normalizeShoppingList(request({sources:input,presentationVersion:2}),env),{products:[
+      {name:"Fresh rocket",category:"produce",parts:[{id:"s2",amount:"2",unit:"cups"},{id:"s9",amount:"1",unit:"cup"}]}
+    ]});
     assert.equal(calls(),1);
   });
 });
 
-test("version 2 rejects incomplete or repeated sources and preserves independent alternatives", async () => {
-  const part = id => ({id,amount:"1",unit:""});
-  const product = parts => ({name:"Vegetables",category:"produce",parts});
-  for (const products of [
-    [product([part("s1")])], [product([part("s1"),part("s1"),part("s2")])],
-    [product([part("s1"),part("elsewhere")])], [product([part("s1"),part("s2")])],
-    [product([part("s1")]),product([{id:"s2",amount:null,unit:"g"}])]
-  ]) {
-    const input = [sources[0],{...sources[1],alternative:true}];
-    await mockFetch(async () => completed({products}),async () => {
-      await assert.rejects(normalizeShoppingList(request({sources:input,presentationVersion:2}),env),e => e.status === 502);
+test("compound quantities and alternatives survive a 25-line cleanup, with each original counted once", async () => {
+  const lines = ["1-2 carrots · 1 carrot finely chopped","butter","cognac (or white wine, or water/stock + a little balsamic vinegar)",
+    "parmesan or pecorino cheese","black pepper","350 g Quorn Mince","400 g tinned chopped tomatoes",
+    "1 vegetable stock cube dissolved in 200ml boiling water","2 garlic cloves","7–10 cloves garlic","2 cloves of garlic (optional)",
+    "1 onion","100 g Greek yoghurt","1 lemon","2 peppers","400 g chickpeas","3 shallots","1 leek","50 g flour",
+    "1 tsp paprika","175 g rice","2 celery sticks","3 potatoes","1 aubergine","1 egg"];
+  const input = lines.map((text,i) => source("source-"+i,text,text,{optional:i===10,alternative:i===2 || i===3}));
+  const rows = Object.fromEntries(lines.map((text,i)=>["s"+(i+1),assignment(text,"other",null)]));
+  rows.s1 = assignment("Carrots","produce",null);
+  rows.s8 = assignment("Vegetable stock cube","cupboard",null,"ml"); // unclear measure left verbatim
+  rows.s9 = assignment("Garlic","produce","2","cloves");
+  rows.s10 = assignment("Garlic","produce","7–10","cloves");
+  rows.s11 = assignment("Garlic","produce","2","cloves");
+  await mockFetch(async (_,options) => {
+    const schema = JSON.parse(options.body).text.format.schema;
+    assert.equal(schema.required.length,25);
+    return completed(rows);
+  },async () => {
+    const {products} = await normalizeShoppingList(request({sources:input,presentationVersion:2}),env);
+    const parts = products.flatMap(product => product.parts);
+    assert.equal(parts.length,25);
+    assert.deepEqual(new Set(parts.map(part => part.id)),new Set(input.map(s=>s.id)));
+    assert.deepEqual(products.filter(p=>p.name==="Garlic").map(p=>p.parts.length),[2,1]);
+    assert.deepEqual(parts.find(p=>p.id==="source-7"),{id:"source-7",amount:null,unit:""});
+    assert.equal(products[0].parts[0].amount,null);
+  });
+});
+
+test("version 2 rejects empty, extra, missing or unanchored assignments without retrying", async () => {
+  const row = assignment("Fresh onions","produce","1");
+  for (const candidate of [{},{products:[]},[row,row],{s1:row},{s1:row,s2:row,s3:row},{s1:row,s3:row}]) {
+    await mockFetch(async () => completed(candidate), async calls => {
+      await assert.rejects(normalizeShoppingList(request({sources,presentationVersion:2}),env),
+        error => error.status === 502 && /one entry for each shopping-list ingredient/.test(error.message));
+      assert.equal(calls(),1);
     });
   }
 });
