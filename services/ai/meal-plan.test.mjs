@@ -47,3 +47,35 @@ test("meal interpretation keeps source identities and rejects omissions, repeate
     await assert.rejects(call({mode: "recipe", lines: Array(33).fill("feta")}), { status: 400 });
   } finally { globalThis.fetch = original; }
 });
+
+test("menu coverage submits all uses together and only accepts decisions tied to real stock and groceries", async () => {
+  const env = { OPENAI_API_KEY: "mock" };
+  const body = { mode: "coverage", pantry: [{ raw: "a bulb of garlic", name: "garlic" }],
+    groceries: [{ lines: ["3 cloves garlic", "2–4 garlic cloves"], exact: null }, { lines: ["1 tbsp lime juice"], exact: null }] };
+  const call = (data = body) => interpretIngredients(new Request("https://example.test/meal-plan/ingredients", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }), env);
+  let matches = [{ row: 0, stock: [0], status: "covered" }], calls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_,options) => {
+    const payload = JSON.parse(options.body);
+    const sent = JSON.parse(payload.input);
+    assert.equal(payload.store,false);
+    assert.equal(payload.text.format.name,"menu_coverage");
+    assert.deepEqual(sent.groceries[0].lines,body.groceries[0].lines);
+    assert.equal(sent.pantry[0].raw,body.pantry[0].raw);
+    calls++;
+    return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify({matches})}]}]});
+  };
+  try {
+    assert.deepEqual(await call(),{matches});
+    for (const invalid of [[{row:4,stock:[0],status:"check"}],[{row:0,stock:[],status:"covered"}],
+      [{row:1,stock:[1],status:"covered"}],[...matches,...matches],[{row:0,stock:[0],status:"buy"}]]) {
+      matches = invalid;
+      await assert.rejects(call(),{status:422});
+    }
+    const before = calls;
+    await assert.rejects(call({...body,pantry:[]}),{status:400});
+    assert.equal(calls,before);
+  } finally { globalThis.fetch = original; }
+});
