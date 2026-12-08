@@ -9,6 +9,7 @@
   --control-line: #a1a59c;
   --tomato: #ac402d;
   --tomato-dark: #8b3122;
+  --focus-ring: 2px solid var(--tomato-dark);
   --brand-tint: color-mix(in srgb, var(--tomato) 12%, transparent);
   --control-ink: var(--tomato-dark);
   --control-tint: var(--brand-tint);
@@ -48,7 +49,10 @@ button:disabled { cursor: not-allowed; opacity: .5 }
 [aria-busy="true"] button:disabled { cursor: wait }
 a { color: inherit }
 [hidden] { display: none !important }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+@media (forced-colors: none) {
+  :root[data-pointer-focus] { --focus-ring: none }
+}
+:focus-visible { outline: var(--focus-ring); outline-offset: 2px }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere }
 h1, h2, h3 { line-height: 1.2; letter-spacing: -.035em }
 h1 { font-size: clamp(1.9rem, 4vw, 2.65rem); font-weight: 700 }
@@ -108,7 +112,7 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .search-box input { flex: 1; width: 100%; min-width: 0; height: 52px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box input::-webkit-search-cancel-button { display: none }
-.search-box:has(input:focus-visible) { outline: 2px solid var(--menu-ink); outline-offset: 1px }
+.search-box:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 1px }
 .search-action { height: 44px; border-radius: 50% }
 .search-action svg { width: 21px; height: 21px }
 .search-action:hover { background: var(--surface) }
@@ -187,7 +191,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-card:has(> input) { grid-template-columns: 20px auto minmax(0, 1fr); cursor: pointer }
 .recipe-card > input[type="checkbox"] { margin: 0 }
 .recipe-card:has(> :checked) { background: var(--card-selected) }
-.recipe-card:has(> :focus-visible) { outline: 2px solid var(--card-accent); outline-offset: 2px }
+.recipe-card:has(> :focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
+.recipe-card > input:focus-visible { outline: none }
 .recipe-card:has(> :disabled) { cursor: default }
 
 .back-link { margin: 0 auto 0 -8px; padding-inline: 8px }
@@ -244,7 +249,7 @@ input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0;
 .step-number { display: grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: 4px; background: var(--card-hover, #f9e8e2); color: var(--card-accent, var(--tomato)); font-size: .875rem; font-weight: 650 }
 .step-line input:checked + .step-number { background: var(--card-accent, var(--control-ink)); color: white; font-size: 0 }
 .step-line input:checked + .step-number::after { content: "✓"; font-size: .875rem }
-.step-line input:focus-visible + .step-number { outline: 2px solid var(--ink); outline-offset: 2px }
+.step-line input:focus-visible + .step-number { outline: var(--focus-ring); outline-offset: 2px }
 .notes-copy { padding: 12px 16px; background: var(--honey-soft); white-space: pre-wrap; overflow-wrap: anywhere }
 .notes-copy.empty, .intro { color: var(--muted) }
 .intro { margin: 12px 0 }
@@ -356,7 +361,7 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .card-color-swatch[data-card-color=""]::before { content: ""; width: 100%; border-top: 1.5px solid currentColor; transform: rotate(-45deg) }
 .card-color-option input:checked + .card-color-swatch { border: 2px solid var(--ink) }
 .card-color-option input:checked + .card-color-swatch:not([data-card-color=""])::after { content: "✓"; font-weight: 700 }
-.card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--ink); outline-offset: 2px }
+.card-color-option input:focus-visible + .card-color-swatch { outline: var(--focus-ring); outline-offset: 2px }
 .ingredient-editor + .ingredient-editor, .step-editor + .step-editor, .create-group + .create-group, .create-step + .create-step { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
 .editor-row-heading, .create-row-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; font-weight: 650 }
 .step-format { display: inline-flex; gap: 2px; margin-inline-start: auto }
@@ -372,7 +377,7 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .photo-actions, .conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
 .photo-action { min-height: 46px; position: relative; overflow: hidden; cursor: pointer }
 .photo-action input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
-.photo-action:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
+.photo-action:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
 .photo-action:has(input:disabled) { opacity: .5; cursor: not-allowed }
 #photo-feedback { margin: 4px 0 }
 .dialog-actions { position: sticky; bottom: calc(-1 * var(--dialog-pad)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 20px calc(0px - var(--dialog-pad)) calc(0px - var(--dialog-pad)); padding: 12px var(--dialog-pad); border-top: 1px solid var(--line); background: var(--paper) }
@@ -483,6 +488,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 }
 
 @media (forced-colors: active) {
+  :root { --focus-ring: 2px solid Highlight }
   .ai-outline, .ai-primary { border-color: ButtonText }
   .ai-spark { fill: currentColor }
   .ai-primary:disabled { color: GrayText; border-color: GrayText }

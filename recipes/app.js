@@ -30,6 +30,19 @@
   const sectionStates = new Map();
   const cookingTicks = new Map();
 
+  // A dialog can inherit :focus-visible from a text field after a tap or system Back.
+  // Typing into that field alone doesn't mean the cook is navigating by keyboard.
+  document.addEventListener("pointerdown", () => {
+    document.documentElement.setAttribute("data-pointer-focus", "");
+  }, { capture: true, passive: true });
+  document.addEventListener("keydown", event => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    // Arrow keys navigate radio groups or move focus to a tag suggestion.
+    const arrowNavigation = event.key.startsWith("Arrow") &&
+      (event.target.type === "radio" || event.target !== document.activeElement);
+    if (event.key === "Tab" || arrowNavigation) document.documentElement.removeAttribute("data-pointer-focus");
+  });
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
