@@ -2,10 +2,10 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v77";
+const CACHE_NAME = CACHE_PREFIX + "v78";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./style.css?v=focus-ring", "./model.js", "./model.js?v=inline-steps", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=focus-ring", "../shared/connection.js", "../shared/connection.js?v=ai-edit", "./edit-ai.mjs", "./edit-ai.mjs?v=inline-steps", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
+  "./", "./index.html", "./style.css", "./style.css?v=mobile-zoom", "./model.js", "./model.js?v=inline-steps", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=focus-ring", "../shared/connection.js", "../shared/connection.js?v=ai-edit", "./edit-ai.mjs", "./edit-ai.mjs?v=inline-steps", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
   "./shopping.css", "./shopping.css?v=cookbook-controls", "./shopping.js", "./shopping-ai.js", "./shopping-ui.js", "./shopping-ui.js?v=discard-dialog",
   // Existing installed pages can still request the unversioned stylesheet.
   "./create.css", "./create.css?v=focus-ring", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=discard-dialog", "./form-fields.js", "./form-fields.js?v=inline-steps",

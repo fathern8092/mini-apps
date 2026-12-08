@@ -43,7 +43,7 @@
 * { box-sizing: border-box }
 body { margin: 0; -webkit-tap-highlight-color: transparent }
 button, input, textarea { font: inherit }
-button, a, input, textarea, summary { touch-action: manipulation }
+:root, dialog { touch-action: manipulation }
 button { cursor: pointer; color: inherit }
 button:disabled { cursor: not-allowed; opacity: .5 }
 [aria-busy="true"] button:disabled { cursor: wait }
