@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=recipe-delete">
+  <link rel="stylesheet" href="./style.css?v=library-selection">
   <link rel="stylesheet" href="./shopping.css?v=pantry-entry">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
@@ -19,13 +19,13 @@
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
   <script defer src="./meal-ui.js?v=pantry-entry"></script>
-  <script defer src="./shopping-ui.js?v=pantry-entry"></script>
+  <script defer src="./shopping-ui.js?v=library-selection"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
-  <script defer src="./home-selection.js"></script>
+  <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=pantry-entry"></script>
+  <script defer src="./app.js?v=library-selection"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -56,6 +56,16 @@
           <div id="empty-state" class="empty-state" role="status" hidden></div>
           <button id="retry-load" class="secondary-button" hidden>Try loading again</button>
         </div>
+        <section id="library-selection" aria-label="Recipe selection" hidden>
+          <div class="library-selection-row">
+            <button id="selection-cancel" class="icon-button" type="button" aria-label="Cancel recipe selection">×</button>
+            <span id="library-selected-count" role="status">0 selected</span>
+            <button id="library-select-shown" class="text-button" type="button">Select shown</button>
+            <button id="library-delete" class="icon-button delete-recipes" type="button" title="Delete selected recipes" aria-label="Delete selected recipes" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button>
+          </div>
+          <p id="library-selection-error" class="form-error" role="alert" hidden></p>
+          <button id="library-build" class="primary-button" type="button" disabled>Make shopping list</button>
+        </section>
       </section>
       <article id="recipe-view" hidden></article>
     </main>
@@ -251,7 +261,7 @@
     </div>
   </dialog>
   <dialog id="shopping-dialog" class="shopping-dialog recipe-sheet" aria-labelledby="shopping-title">
-    <div class="dialog-heading"><button id="shopping-back" class="icon-button sheet-back" type="button" aria-label="Back to shopping list" title="Back to shopping list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><div class="shopping-heading-copy"><h2 id="shopping-title" tabindex="-1">Shopping list</h2></div><button id="picker-delete" class="icon-button delete-recipes" type="button" title="Delete selected recipes" aria-label="Delete selected recipes" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
+    <div class="dialog-heading"><button id="shopping-back" class="icon-button sheet-back" type="button" aria-label="Back to shopping list" title="Back to shopping list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><div class="shopping-heading-copy"><h2 id="shopping-title" tabindex="-1">Shopping list</h2></div><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
     <nav id="meal-stage" aria-label="Meal planning progress" hidden>
       <button type="button" data-step="1">Pantry</button>
       <button type="button" data-step="2">Dinners</button>

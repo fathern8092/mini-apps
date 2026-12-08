@@ -26,7 +26,9 @@
     let listRecipeIds = [];
     let dinnerMenu = [];
     let returnToList = false;
-    let librarySelection = false;
+    const libraryList = $("recipe-list");
+    let building = false;
+    let browseScrollRestoration;
     let deleting = false;
     let opener;
     let entryUrl;
@@ -83,10 +85,10 @@
     }
 
     function setPhase(next) {
+      if (phase === "library") leaveLibrarySelection();
       dialog.toggleAttribute("data-phase-change", dialog.open);
       phase = next;
       $("shopping-picker").hidden = next !== "picker";
-      $("picker-delete").hidden = next !== "picker" || !librarySelection;
       $("shopping-result").hidden = next !== "result";
       $("shopping-edit-view").hidden = next !== "edit";
       const plannerPanels = ["meal-entry","meal-review","meal-inspect","meal-matches-view","meal-choices","meal-checks"];
@@ -94,7 +96,7 @@
       const planSubpage = ["meal-inspect","meal-matches-view","meal-choices","meal-checks"].includes(next);
       const titles = { "meal-inspect":"Recipe preview", "meal-matches-view":"Pantry matches", "meal-entry":"Your pantry",
         "meal-review":"Choose dinners", "meal-checks":"Check items", "meal-choices":"Choose a recipe",
-        picker:librarySelection ? "Select recipes" : "Choose recipes", result:"Shopping list", edit:"Edit shopping list" };
+        picker:"Choose recipes", result:"Shopping list", edit:"Edit shopping list" };
       $("shopping-title").textContent = titles[next];
       if (reachedStage && stages[next]) reachedStage = Math.max(reachedStage,stages[next]);
       renderStages();
@@ -113,14 +115,15 @@
       generation++;
       if (controller) controller.abort();
       controller = null;
-      if (!deleting && $("shopping-picker").querySelector(".sheet-body").inert) setBuilding(false);
+      if (building) setBuilding(false);
       if (aiStatus === "busy") aiStatus = organised ? "edited" : "basic";
       renderMatching();
     }
 
     function setBuilding(active) {
-      $("shopping-picker").querySelector(".sheet-body").inert = active;
-      $("shopping-build").textContent = active ? "Matching kitchen staples…" : "Make shopping list";
+      building = active;
+      $("shopping-picker").querySelector(".sheet-body").inert = active && phase === "picker";
+      $(phase === "library" ? "library-build" : "shopping-build").textContent = active ? "Matching kitchen staples…" : "Make shopping list";
       updateSelection();
     }
 
@@ -129,54 +132,100 @@
     }
 
     function updateSelection() {
-      const available = new Set();
-      let canSelectShown = false;
-      for (const card of pickerList.children) available.add(card.dataset.id);
+      const home = phase === "library";
+      const cards = (home ? libraryList : pickerList).children;
+      const available = new Set(Array.from(cards, card => card.dataset.id));
       for (const id of selected) if (!available.has(id)) selected.delete(id);
-      const full = selected.size === MAX_RECIPES;
-      for (const card of pickerList.children) {
-        const check = card.querySelector("input");
-        check.checked = selected.has(card.dataset.id);
-        check.disabled = full && !check.checked;
-        if (!card.hidden && !check.checked) canSelectShown = true;
+      const full = selected.size >= MAX_RECIPES;
+      let canSelectShown = false;
+      for (const card of cards) {
+        const checked = selected.has(card.dataset.id);
+        const disabled = (full && !checked) || deleting || building;
+        if (home) {
+          card.removeAttribute("href");
+          card.tabIndex = 0;
+          card.setAttribute("role", "checkbox");
+          card.setAttribute("aria-checked", String(checked));
+          card.setAttribute("aria-disabled", String(disabled));
+        } else {
+          const check = card.querySelector("input");
+          check.checked = checked;
+          check.disabled = disabled;
+        }
+        if (!card.hidden && !checked && !disabled) canSelectShown = true;
       }
-      $("shopping-selected-count").textContent = selected.size + " selected" + (full ? " (maximum)" : "");
-      $("shopping-build").disabled = !selected.size || !ready() || $("shopping-picker").querySelector(".sheet-body").inert;
-      $("picker-delete").disabled = $("shopping-build").disabled || !options.canEdit();
-      $("shopping-clear-selection").disabled = !selected.size;
-      $("shopping-select-shown").disabled = full || !canSelectShown;
+      const prefix = home ? "library-" : "shopping-";
+      $(prefix + "selected-count").textContent = selected.size + " selected" + (full ? " (maximum)" : "");
+      $(prefix + "select-shown").disabled = !canSelectShown;
+      $(prefix + "build").disabled = !selected.size || !ready() || building || deleting;
+      if (home) {
+        $("library-delete").disabled = $("library-build").disabled || !options.canEdit();
+        $("selection-cancel").disabled = deleting;
+      } else $("shopping-clear-selection").disabled = !selected.size;
     }
 
     function showShopping() {
       if (dialog.open) return;
       entryUrl = location.href;
-      if (!history.state?.cookbookShopping) history.pushState({ cookbookShopping: true }, "");
+      if (history.state?.cookbookSelecting) history.replaceState({ cookbookShopping: true }, "");
+      else if (!history.state?.cookbookShopping) history.pushState({ cookbookShopping: true }, "");
       dialog.showModal();
     }
 
-    function chooseRecipes(ids, fromLibrary = false, pressedCard) {
+    function chooseRecipes(ids) {
       cancelMatching();
       returnToList = dialog.open && phase === "result";
+      setPhase("picker");
       selected.clear();
       for (const id of ids) selected.add(id);
-      librarySelection = fromLibrary;
-      browser.reset(fromLibrary);
+      browser.reset();
       say("shopping-picker-error", "");
-      setPhase("picker");
       showShopping();
-      if (pressedCard) {
-        const check = Array.from(pickerList.querySelectorAll("input")).find(input => input.value === pressedCard.dataset.id);
-        check?.focus({ preventScroll: true });
-        check?.closest("label").scrollIntoView({ block: "nearest" });
-      } else {
-        $("shopping-title").focus({ preventScroll: true });
-      }
+      $("shopping-title").focus({ preventScroll: true });
     }
 
     function chooseFromLibrary(card) {
-      if (!ready() || dialog.open) return;
+      if (!ready() || phase === "library" || $("home-view").hidden || dialog.open) return;
+      cancelMatching();
       opener = card || $("open-menu");
-      chooseRecipes(card ? [card.dataset.id] : [], true, card);
+      selected.clear();
+      if (card) selected.add(card.dataset.id);
+      phase = "library";
+      if (!history.state?.cookbookSelecting) {
+        // Returning to the same grid should keep even the scrolling done during selection.
+        browseScrollRestoration = history.scrollRestoration;
+        history.scrollRestoration = "manual";
+        history.pushState({ cookbookSelecting: true }, "");
+        history.scrollRestoration = browseScrollRestoration;
+      }
+      $("library-selection").hidden = false;
+      say("library-selection-error", "");
+      updateSelection();
+      (card || $("selection-cancel")).focus({ preventScroll: true });
+    }
+
+    function leaveLibrarySelection() {
+      cancelMatching();
+      $("library-selection").hidden = true;
+      for (const card of libraryList.children) {
+        card.href = "#recipe/" + encodeURIComponent(card.dataset.id);
+        for (const attr of ["tabindex", "role", "aria-checked", "aria-disabled"]) card.removeAttribute(attr);
+      }
+      selected.clear();
+      phase = "result";
+    }
+
+    function cancelLibrarySelection() {
+      if (phase !== "library" || deleting) return;
+      leaveLibrarySelection();
+      (opener?.isConnected && !opener.hidden ? opener : $("open-menu")).focus({ preventScroll: true });
+      if (history.state?.cookbookSelecting) history.back();
+    }
+
+    function refreshLibrarySelection() {
+      if (phase !== "library") return;
+      if ($("home-view").hidden) leaveLibrarySelection();
+      else updateSelection();
     }
 
     function renderMatching() {
@@ -433,7 +482,7 @@
         try {
           const result = await root.MealAI.matchStaples(prepared.sources.map(s => s.text),staples,
             root.MiniAppsConnection?.read(),task.signal,() => setBuilding(true));
-          if (task.signal.aborted || phase !== "picker" || !dialog.open) return;
+          if (task.signal.aborted) return;
           prepared = root.RecipeShopping.prepareForShopping(recipes,options.getStaples(),result.aliases);
           stapleIssue = result.issue;
         } catch (error) {
@@ -457,13 +506,14 @@
     }
 
     async function build() {
-      if (controller && phase === "picker") return;
+      if (controller || deleting || !["picker", "library"].includes(phase)) return;
+      const errorSlot = phase === "library" ? "library-selection-error" : "shopping-picker-error";
       if (replaceDialog.open) replaceDialog.close();
-      say("shopping-picker-error", "");
+      say(errorSlot, "");
       try {
-        await buildList(selected);
+        await buildList(new Set(selected));
       } catch (error) {
-        say("shopping-picker-error", error.message || "This list could not be created. Choose your recipes again.");
+        say(errorSlot, error.message || "This list could not be created. Choose your recipes again.");
       }
     }
 
@@ -635,6 +685,7 @@
       for (const id of ["menu-plan","choice-plan"]) $(id).disabled = !options.isReady();
       for (const id of ["menu-shopping", "choice-shopping"]) $(id).disabled = !canOpenList();
       $("start-selection").disabled = !available;
+      refreshLibrarySelection();
       if (dialog.open && phase === "meal-entry") planner.refreshEntry();
       if (dialog.open && phase === "picker") browser.render();
       if (dialog.open && phase === "result") renderMatching();
@@ -680,7 +731,29 @@
     });
     // Browser Back returns to the previous step and runs the same discard check as the header controls.
     window.addEventListener("popstate", event => {
-      if (event.state?.cookbookShopping) {
+      if (phase === "library" && !event.state?.cookbookSelecting) {
+        const overlay = $("discard-dialog").open ? $("discard-dialog") : document.querySelector("dialog[open]");
+        if (overlay || deleting) {
+          if (overlay?.requestClose) overlay.requestClose();
+          else if (overlay?.dispatchEvent(new Event("cancel", { cancelable: true }))) overlay.close();
+          history.pushState({ cookbookSelecting: true }, "");
+          return;
+        }
+        cancelLibrarySelection();
+      }
+      if (browseScrollRestoration && !event.state?.cookbookSelecting && !event.state?.cookbookShopping) {
+        // The browser applies the destination entry's scroll policy after popstate.
+        const entry = location.href;
+        setTimeout(() => {
+          if (location.href === entry && !history.state?.cookbookSelecting && !history.state?.cookbookShopping) {
+            history.scrollRestoration = browseScrollRestoration;
+            browseScrollRestoration = undefined;
+          }
+        }, 0);
+      }
+      if (event.state?.cookbookSelecting) {
+        chooseFromLibrary();
+      } else if (event.state?.cookbookShopping) {
         if (!dialog.open && canOpenList()) {
           opener = $("add-recipe");
           if (items === null) chooseRecipes([]);
@@ -701,41 +774,63 @@
       else selected.delete(check.value);
       updateSelection();
     });
-    $("shopping-select-shown").addEventListener("click", () => {
-      for (const card of pickerList.children) {
+    function selectShown() {
+      for (const card of (phase === "library" ? libraryList : pickerList).children) {
         if (!card.hidden && selected.size < MAX_RECIPES) selected.add(card.dataset.id);
       }
       updateSelection();
+    }
+    $("shopping-select-shown").addEventListener("click", selectShown);
+    $("library-select-shown").addEventListener("click", selectShown);
+    $("selection-cancel").addEventListener("click", cancelLibrarySelection);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && phase === "library" && !document.querySelector("dialog[open]")) {
+        event.preventDefault();
+        cancelLibrarySelection();
+      }
     });
-    $("picker-delete").addEventListener("click", async () => {
-      if (!librarySelection || phase !== "picker" || $("picker-delete").disabled) return;
-      const body = $("shopping-picker").querySelector(".sheet-body");
-      say("shopping-picker-error", "");
+    function toggleLibraryCard(event) {
+      const card = event.target.closest('[role="checkbox"]');
+      if (phase !== "library" || !card) return;
+      event.preventDefault();
+      if (card.getAttribute("aria-disabled") === "true" || event.repeat) return;
+      if (selected.has(card.dataset.id)) selected.delete(card.dataset.id);
+      else selected.add(card.dataset.id);
+      updateSelection();
+    }
+    libraryList.addEventListener("click", toggleLibraryCard, true);
+    libraryList.addEventListener("keydown", event => {
+      if (event.key === " " || event.key === "Enter") toggleLibraryCard(event);
+    });
+    $("library-delete").addEventListener("click", async () => {
+      if (phase !== "library" || $("library-delete").disabled) return;
+      say("library-selection-error", "");
       try {
         const deleted = await options.deleteRecipes([...selected], () => {
-          deleting = body.inert = true;
-          $("close-shopping").disabled = true;
+          deleting = true;
+          $("library-tools").inert = $("open-menu").disabled = true;
           updateSelection();
         });
         if (deleted) {
           deleting = false;
-          await close();
-          $("open-menu").focus({ preventScroll: true });
+          $("open-menu").disabled = false;
+          cancelLibrarySelection();
         }
       } catch (error) {
-        say("shopping-picker-error", error.message);
-        $("shopping-picker-error").scrollIntoView({ block: "nearest" });
+        say("library-selection-error", error.message);
       } finally {
-        deleting = body.inert = false;
-        $("close-shopping").disabled = false;
-        updateSelection();
+        deleting = false;
+        $("library-tools").inert = $("open-menu").disabled = false;
+        refreshLibrarySelection();
       }
     });
     $("shopping-clear-selection").addEventListener("click", () => { selected.clear(); updateSelection(); });
-    $("shopping-build").addEventListener("click", () => {
+    function requestBuild() {
       if (hasManualChanges) replaceDialog.showModal();
       else build();
-    });
+    }
+    $("shopping-build").addEventListener("click", requestBuild);
+    $("library-build").addEventListener("click", requestBuild);
     $("confirm-shopping").addEventListener("click", build);
     $("keep-shopping").addEventListener("click", () => replaceDialog.close());
     $("shopping-change-recipes").addEventListener("click", () => dinnerMenu.length ? openPlanner(opener) : chooseRecipes(listRecipeIds));
@@ -752,7 +847,7 @@
       refresh();
     });
     refresh();
-    return { refresh, chooseFromLibrary, open, openPlanner };
+    return { refresh, refreshLibrarySelection, chooseFromLibrary, open, openPlanner };
   }
 
   root.RecipeShoppingUI = { init };

@@ -8,7 +8,7 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 
 | Component | Cookbook convention |
 | --- | --- |
-| Task container | Anchor the Add recipe choices beside their trigger. Open writing, review, recipe selection and shopping tasks full screen. Keep the heading and footer in view while the body scrolls. |
+| Task container | Anchor the Add recipe choices beside their trigger. Keep browse multi-select on the library. Open writing, review and shopping tasks full screen. Keep the heading and footer in view while the body scrolls. |
 | Navigation | Use one × in the header. Closing a shopping subtask returns to its checklist. Ask before discarding edits or replacing an edited list. Hide the Add recipe button under any overlay. |
 | Actions | Put one full-width terracotta action in the footer. Use outlined buttons for alternatives, text links for inline navigation, and a red action for removal. |
 | AI actions | Use the same sparkle throughout. Organise recipe uses white on a 110° terracotta-to-berry fill (`#B04632` to `#763864`). AI recipe and cleanup use a gradient outline with aubergine text (`#52243F`) on blush (`#FAF5F8`). A single connection link replaces cleanup when a connection is needed. |
@@ -53,7 +53,7 @@ On an open recipe, tap **Share** to share its link or copy it on browsers withou
 
 The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Open Sort to see the current order or sort by name, date added, total time or servings. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
-Hold a recipe or open **Cookbook menu → Select recipes**, choose up to 20 recipes, then tap **Make shopping list**. All shopping entry points open **Choose recipes**, with the same cards, search, filter and sort controls as the library. Search keeps your selections. Use × to leave the picker. Replacing an edited list asks for confirmation.
+Hold a recipe or open **Cookbook menu → Select recipes** to select up to 20 recipes in the library. Checkmarks appear on the thumbnails. The bottom bar shows the count and lets you select shown recipes, delete the selection, or make a shopping list. Use × to leave selection. Opening **Shopping list** directly still offers the full-screen **Choose recipes** picker for a new list. Both views keep selections when you search or filter. Replacing an edited list asks for confirmation.
 
 Choose **Shopping list** from the floating **+** menu to start a list or return to the current checklist. **Change recipes** reopens the picker with the recipes used for that list checked. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 

@@ -535,7 +535,8 @@
         else if (selected.length || search.value.trim()) empty.textContent = "No matching recipes. Try another search or filter.";
         else empty.textContent = "Your cookbook is ready for its first recipe. Choose Add recipe to get started.";
       }
-      onSelectionRender?.();
+      if (selectable) onSelectionRender();
+      else shoppingUI?.refreshLibrarySelection();
     }
     control("search-form").addEventListener("submit", event => event.preventDefault());
     search.addEventListener("input", render);
@@ -546,15 +547,13 @@
       render();
     });
     control("clear-search").addEventListener("click", () => { search.value = ""; render(); search.focus(); });
-    function reset(fromLibrary) {
-      if (revision !== catalogue.revision) refreshTags(catalogue.recipes);
-      const selected = fromLibrary ? library.filterValues() : new Set();
-      for (const input of filterSheet.querySelectorAll("input")) input.checked = selected.has(input.value);
-      search.value = fromLibrary ? $("search").value : "";
+    function reset() {
+      clearFilters();
+      search.value = "";
       sort.value = $("home-sort").value;
       render();
     }
-    return { render, reset, clearFilters, filterValues: () => new Set(checkedFilters().map(input => input.value)) };
+    return { render, reset, clearFilters };
   }
 
   function tickSet(id, section) {

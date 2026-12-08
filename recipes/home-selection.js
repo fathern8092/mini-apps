@@ -15,7 +15,7 @@
       stopPress();
       consumedPress = false;
       const card = event.target.closest(".recipe-card");
-      if (!card || !list.contains(card) || !event.isPrimary || event.button !== 0 ||
+      if (!card || card.hasAttribute("aria-checked") || !list.contains(card) || !event.isPrimary || event.button !== 0 ||
           event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       press = { id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType !== "mouse" };
       press.timer = setTimeout(() => {
