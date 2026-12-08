@@ -232,9 +232,10 @@ details[open] > summary::before { transform: rotate(45deg) }
 .ingredient-list li + li, .steps-list li + li { border-top: 1px solid var(--line) }
 .ingredient-line, .step-line { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 8px; background: var(--card-tint, var(--paper)); cursor: pointer }
 .ingredient-line span, .step-copy { min-width: 0; overflow-wrap: anywhere }
+.step-copy { white-space: pre-line }
 input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--card-accent, var(--control-ink)) }
 @media (forced-colors: none) {
-  :is(.recipe-card, .ingredient-line) input[type="checkbox"]:not(:checked) {
+  :is(.recipe-card, .ingredient-line, .step-format) input[type="checkbox"]:not(:checked) {
     appearance: none; border: 1.5px solid var(--card-accent, var(--control-ink)); border-radius: 3px; background: transparent;
   }
 }
@@ -350,6 +351,8 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .card-color-option input:focus-visible + .card-color-swatch { outline: 2px solid var(--ink); outline-offset: 2px }
 .ingredient-editor + .ingredient-editor, .step-editor + .step-editor, .create-group + .create-group, .create-step + .create-step { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
 .editor-row-heading, .create-row-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; font-weight: 650 }
+.step-format { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-inline-start: auto; color: var(--muted); font-size: .875rem; font-weight: 400; cursor: pointer }
+.step-format input[type="checkbox"] { margin: 0 }
 .step-editor .field, .create-step .field { margin-top: 0 }
 .remove-item { min-height: 44px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--tomato); font-size: .875rem }
 .remove-item:hover { background: #fbefeb }

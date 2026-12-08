@@ -200,16 +200,9 @@
       if (focus) title.input.focus();
     }
 
-    function addStep(text = "", focus = false) {
+    function addStep(step = "", focus = false) {
       const block = element("div", "create-step");
-      const heading = element("div", "create-row-heading");
-      const remove = element("button", "remove-item", "Remove");
-      remove.type = "button";
-      heading.append(element("span", "step-label"), remove);
-      const value = field("Method step", "textarea", text, "create-step-text");
-      value.caption.className = "sr-only";
-      block.append(heading, value.label);
-      remove.addEventListener("click", () => {
+      root.RecipeFields.stepField(block, step, () => {
         const next = block.nextElementSibling || block.previousElementSibling;
         block.remove();
         markEdited();
@@ -218,7 +211,7 @@
       });
       $("create-steps").append(block);
       renumber();
-      if (focus) value.input.focus();
+      if (focus) block.querySelector("textarea").focus();
     }
 
     function populate(recipe, warnings = []) {
@@ -365,7 +358,7 @@
         title: group.querySelector(".create-group-title").value,
         items: group.querySelector(".create-group-items").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
       }));
-      const steps = [...$("create-steps").querySelectorAll("textarea")].map(input => input.value.trim()).filter(Boolean);
+      const steps = root.RecipeFields.readSteps($("create-steps"));
       return root.RecipeModel.normalizeRecipe({
         id: draftId(), title: $("create-title").value, ...readMetadata(),
         cardColor: $("create-form").elements.cardColor.value,

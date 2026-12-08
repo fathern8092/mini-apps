@@ -43,6 +43,8 @@ The v1 storage API requires nonempty ingredient and step lists. The app represen
 
 The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canonical Cloudflare backend. It sends only the pasted text and accepts at most 30,000 characters / 128 KiB of JSON. Its independent task configuration uses `gpt-6-luna`, no reasoning effort, structured JSON, no tools, a 10,000-token output ceiling and `store: false`. There is one request per Organise action and no paid automatic retry. Output is validated on both server and browser before preview; empty source fields remain editable drafts, while malformed output is rejected without losing the source. OpenAI processes the submitted text; `store: false` is not a claim of zero service retention.
 
+In a new recipe, paste review or **Edit steps**, turn on **Bold first line** for any step that needs a title. Enter the title, press Enter and write the instructions on the next line. Each step starts with plain text.
+
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
 ## Shopping lists

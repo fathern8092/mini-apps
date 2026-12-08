@@ -545,16 +545,26 @@
     return content;
   }
 
+  function stepCopy(step) {
+    const copy = el("span", "step-copy");
+    if (step.boldFirstLine) {
+      const [title, ...body] = step.text.split(/\r\n?|\n/);
+      copy.append(el("strong", "", title));
+      if (body.length) copy.append("\n" + body.join("\n"));
+    } else copy.textContent = step;
+    return copy;
+  }
+
   function stepsContent(recipe) {
     const list = el("ol", "steps-list");
-    recipe.steps.forEach((text, index) => {
+    recipe.steps.forEach((step, index) => {
       const row = el("li");
       const label = el("label", "step-line");
       const input = el("input", "sr-only");
       input.type = "checkbox";
       input.checked = tickSet(recipe.id, "steps").has(index);
       input.addEventListener("change", () => updateTick(recipe, "steps", index, input.checked));
-      label.append(input, el("span", "step-number", String(index + 1)), el("span", "step-copy", text));
+      label.append(input, el("span", "step-number", String(index + 1)), stepCopy(step));
       row.append(label);
       list.append(row);
     });
@@ -745,22 +755,15 @@
     updateIngredientEditors();
   }
 
-  function addStepEditor(text = "") {
+  function addStepEditor(step = "") {
     const block = el("div", "step-editor");
-    const heading = el("div", "editor-row-heading");
-    const remove = el("button", "remove-item", "Remove");
-    remove.type = "button";
-    remove.addEventListener("click", () => {
+    RecipeFields.stepField(block, step, () => {
       const next = block.nextElementSibling || block.previousElementSibling;
       block.remove();
       RecipeFields.numberSteps($("step-editors"));
       editorContext.dirty = true;
       next?.querySelector("textarea").focus();
     });
-    heading.append(el("span", "step-label"), remove);
-    const value = field("", "textarea", text);
-    value.input.rows = 3;
-    block.append(heading, value.label);
     $("step-editors").append(block);
     RecipeFields.numberSteps($("step-editors"));
   }
@@ -903,7 +906,11 @@
 
   function sectionPreview(name, value) {
     if (name === "notes") return value || "No notes.";
-    if (name === "steps") return value.map((text, index) => (index + 1) + ". " + text).join("\n\n");
+    if (name === "steps") {
+      const preview = document.createDocumentFragment();
+      value.forEach((step, index) => preview.append((index ? "\n\n" : "") + (index + 1) + ". ", stepCopy(step)));
+      return preview;
+    }
     if (name === "ingredients") return value.map(group => [group.title, ...group.items.map(text => "• " + text)].filter(Boolean).join("\n")).join("\n\n");
     return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), "Card colour: " + (M.CARD_COLORS[value.cardColor] || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
   }
@@ -918,7 +925,7 @@
     context.conflict = true;
     context.reviewedSection = M.getSection(current, context.section);
     context.reviewedBase = sharedSection(context.id, context.section);
-    $("conflict-latest").textContent = sectionPreview(context.section, context.reviewedSection);
+    $("conflict-latest").replaceChildren(sectionPreview(context.section, context.reviewedSection));
     const photo = context.section === "details" && context.reviewedSection.photo;
     $("conflict-photo").hidden = !photo;
     if (photo) { $("conflict-photo").src = photo.src; $("conflict-photo").alt = photo.alt || "Latest recipe photo"; }
@@ -938,7 +945,7 @@
       };
     }
     if (editorContext.section === "ingredients") return [...document.querySelectorAll(".ingredient-editor")].map(group => ({ title: group.querySelector(".group-title").value, items: group.querySelector(".group-items").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) }));
-    if (editorContext.section === "steps") return [...document.querySelectorAll(".step-editor textarea")].map(input => input.value);
+    if (editorContext.section === "steps") return RecipeFields.readSteps($("step-editors"));
     return $("edit-notes").value;
   }
 

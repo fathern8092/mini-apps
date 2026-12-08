@@ -206,10 +206,25 @@
     };
   }
 
+  function stepField(block, step, onRemove) {
+    block.append(document.getElementById("recipe-step-fields").content.cloneNode(true));
+    block.querySelector("textarea").value = step.text ?? step;
+    block.querySelector("input").checked = !!step.boldFirstLine;
+    block.querySelector(".remove-item").addEventListener("click", onRemove);
+  }
+
+  function readSteps(container) {
+    return Array.from(container.children, block => {
+      const text = block.querySelector("textarea").value;
+      return block.querySelector("input").checked ? { text, boldFirstLine: true } : text;
+    });
+  }
+
   function numberSteps(container) {
     Array.from(container.children).forEach((block, index) => {
       const name = "Step " + (index + 1);
       block.querySelector(".step-label").textContent = name;
+      block.querySelector(".step-format input").setAttribute("aria-label", "Bold first line of step " + (index + 1));
       const area = block.querySelector("textarea");
       area.setAttribute("aria-label", name);
       area.placeholder = index === 0 ? "Heat the oil in a large pan over medium heat." : "Describe the next step.";
@@ -236,5 +251,5 @@
     root.addEventListener("resize", () => document.querySelectorAll(".recipe-sheet[open]").forEach(fitTextareas));
   }
 
-  root.RecipeFields = { metadata, photoTile, numberSteps, fitTextareas, rememberTags };
+  root.RecipeFields = { metadata, photoTile, stepField, readSteps, numberSteps, fitTextareas, rememberTags };
 })(globalThis);

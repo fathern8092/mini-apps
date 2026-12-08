@@ -20,6 +20,20 @@ const recipe = {
 const catalogue = { schemaVersion: 1, recipes: [recipe] };
 const clone = value => JSON.parse(JSON.stringify(value));
 
+test("optional first-line bold survives shared saves, search and portable exports", () => {
+  const titled = { text: "Make the dressing\nWhisk in the lemon juice.", boldFirstLine: true };
+  const literal = "\u2063\u2060Keep these literal characters.";
+  const steps = [titled, "**Serve**\nGarnish to taste.", literal];
+  const saved = model.forSharedApi({ ...recipe, steps });
+  assert.ok(saved.steps.every(step => typeof step === "string"));
+  assert.equal(saved.steps[1], steps[1]);
+  const online = model.normalizeCatalogue({ ...catalogue, recipes: [saved] }, { shared: true });
+  assert.deepEqual(online.recipes[0].steps, steps);
+  assert.deepEqual(model.normalizeCatalogue(clone(online)), online);
+  assert.equal(model.filterRecipes(online.recipes, "dressing lemon").length, 1);
+  assert.deepEqual(model.normalizeSection("steps", [{ text: "Plain", boldFirstLine: false }, { text: " ", boldFirstLine: true }]), ["Plain"]);
+});
+
 test("recipe normalization preserves ranges, quantities and temperatures", () => {
   const incoming = clone(catalogue);
   incoming.recipes[0].title = "  " + recipe.title + "  ";

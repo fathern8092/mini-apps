@@ -2,13 +2,13 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v72";
+const CACHE_NAME = CACHE_PREFIX + "v73";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./style.css?v=recipe-info", "./model.js", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=recipe-info", "../shared/connection.js",
+  "./", "./index.html", "./style.css", "./style.css?v=step-titles", "./model.js", "./model.js?v=step-titles", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=step-titles", "../shared/connection.js",
   "./shopping.css", "./shopping.css?v=cookbook-controls", "./shopping.js", "./shopping-ai.js", "./shopping-ui.js", "./shopping-ui.js?v=cookbook-controls",
   // Existing installed pages can still request the unversioned stylesheet.
-  "./create.css", "./create.css?v=cookbook-controls", "./create-ai.js", "./create-save.js", "./create-ui.js", "./create-ui.js?v=cookbook-controls", "./form-fields.js",
+  "./create.css", "./create.css?v=cookbook-controls", "./create-ai.js", "./create-save.js", "./create-ui.js", "./create-ui.js?v=step-titles", "./form-fields.js", "./form-fields.js?v=step-titles",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",
   "./icon-maskable-512.png?v=tomato-1"
 ].map(path => new URL(path, SCOPE).href);
