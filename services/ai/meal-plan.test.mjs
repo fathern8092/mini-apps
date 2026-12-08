@@ -79,3 +79,28 @@ test("menu coverage submits all uses together and only accepts decisions tied to
     assert.equal(calls,before);
   } finally { globalThis.fetch = original; }
 });
+
+test("staple matching requires a decision tied to each recipe line and a real saved staple", async t => {
+  const input = {mode:"staples",lines:["400 g tinned chopped tomatoes","1 fresh tomato"],staples:["chopped tomatoes"]};
+  const call = body => interpretIngredients(new Request("https://example.test/meal-plan/ingredients", {
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  }),{OPENAI_API_KEY:"mock"});
+  let reply = {i0:0,i1:-1};
+  const provider = t.mock.method(globalThis,"fetch",async (_,options) => {
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.model,"gpt-6-luna");
+    assert.equal(payload.store,false);
+    assert.deepEqual(JSON.parse(payload.input),{staples:input.staples,ingredients:{i0:input.lines[0],i1:input.lines[1]}});
+    assert.deepEqual(payload.text.format.schema.$defs.staple.enum,[-1,0]);
+    return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(reply)}]}]});
+  });
+  assert.deepEqual(await call(input),{matches:[0,-1]});
+  for (reply of [{i0:0},{i0:0,i1:1},{i0:"chopped tomatoes",i1:-1},{i0:0,i1:-1,i2:0}]) {
+    await assert.rejects(call(input),{status:422});
+  }
+  const before = provider.mock.callCount();
+  for (const bad of [{lines:[]},{staples:[]},{staples:Array(81).fill("salt")},{lines:Array(49).fill("salt")}]) {
+    await assert.rejects(call({...input,...bad}),{status:400});
+  }
+  assert.equal(provider.mock.callCount(),before);
+});

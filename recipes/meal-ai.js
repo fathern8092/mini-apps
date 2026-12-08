@@ -43,13 +43,74 @@
       return reasonFor(error);
     }
   }
+
+  // Cache grocery identity only. The exact recipe wording and current set of
+  // saved staples define the decision; pantry notes and quantities on hand do not.
+  const stapleCacheKey = "kins-cookbook.staple-matches.v1";
+  async function matchStaples(lines, staples, connection, signal, progress) {
+    signal.throwIfAborted();
+    const names = [...new Set(staples)].filter(name => name.trim() && name.length <= 120).sort();
+    const scope = JSON.stringify(names);
+    const aliases = new Map();
+    if (!names.length) return { aliases };
+    try {
+      const saved = JSON.parse(localStorage.getItem(stapleCacheKey));
+      if (saved?.scope === scope) {
+        for (const [line,name] of saved.entries) {
+          if (typeof line === "string" && (name === null || names.includes(name))) aliases.set(line,name);
+        }
+      }
+    } catch { /* An unavailable cache just means checking the lines again. */ }
+    if (!connection) return { aliases };
+    const pending = [...new Set(lines)].filter(line => line.trim() && line.length <= 4000 && !aliases.has(line));
+    if (!pending.length) return { aliases };
+    progress?.("Matching kitchen staples…");
+    let issue;
+    try {
+      for (let start = 0; start < pending.length;) {
+        // Bound both the line count and encoded request size for long recipes.
+        const batch = [];
+        let length = 0;
+        while (start < pending.length && batch.length < 48 && length < 10000) {
+          const line = pending[start++];
+          length += JSON.stringify(line).length;
+          batch.push(line);
+        }
+        const decisions = new Map();
+        for (let offset = 0; offset < names.length && decisions.size < batch.length; offset += 80) {
+          const choices = names.slice(offset,offset+80);
+          const unresolved = batch.filter(line => !decisions.has(line));
+          const result = await requestMeal({mode:"staples",staples:choices,lines:unresolved},connection,signal);
+          signal.throwIfAborted();
+          if (!Array.isArray(result?.matches) || result.matches.length !== unresolved.length ||
+              !result.matches.every(i => Number.isInteger(i) && i >= -1 && i < choices.length)) throw failure("invalid");
+          result.matches.forEach((i,index) => {
+            if (i < 0) return;
+            const line = unresolved[index], name = choices[i], model = root.MealModel;
+            if (model.compatibleSupply(model.ingredient(line),model.ingredient(name))) decisions.set(line,name);
+          });
+        }
+        for (const line of batch) aliases.set(line,decisions.get(line) ?? null);
+        try { localStorage.setItem(stapleCacheKey,JSON.stringify({scope,entries:[...aliases].slice(-4000)})); }
+        catch { /* The current match remains usable without persistent storage. */ }
+      }
+    } catch (err) {
+      signal.throwIfAborted();
+      issue = reasonFor(err);
+    }
+    return { aliases, issue };
+  }
+
   async function interpret(recipes, text, signal, progress, entryIssue = "", staples = []) {
     const M = root.MealModel;
     const lines = new Set(recipes.flatMap(r => r.ingredients.flatMap(g => g.items)));
     const cache = readRecipeCache(lines);
     let book = M.catalogue(recipes, cache, staples), pantry = M.localPantry(text);
     const connection = root.MiniAppsConnection?.read();
-    function fallback(reason) {
+    const unmatched = book.flatMap(recipe => recipe.lines.filter(line => !line.staple).map(line => line.raw));
+    async function fallback(reason) {
+      const { aliases } = await matchStaples(unmatched,staples,null,signal);
+      book = M.catalogue(recipes,cache,staples,aliases);
       return { book, pantry, basic: true, message: "Using basic pantry matches. " + reasons[reason],
         settings: reason === "disconnected" || reason === "connection" };
     }
@@ -112,8 +173,10 @@
         if (issue !== "invalid") break;
       }
     }
-    book = M.catalogue(recipes,cache,staples);
-    const message = issue ? "AI matched your pantry. Some cookbook ingredients use basic matches. " + reasons[issue] : "";
+    const stapleResult = await matchStaples(unmatched,staples,issue && issue !== "invalid" ? null : connection,signal,progress);
+    book = M.catalogue(recipes,cache,staples,stapleResult.aliases);
+    const message = [issue && "AI matched your pantry. Some cookbook ingredients use basic matches. " + reasons[issue],
+      stapleResult.issue && "Some kitchen staples use basic matching. " + reasons[stapleResult.issue]].filter(Boolean).join(" ");
     return { book, pantry, basic: false, message, allowCoverage: !issue || issue === "invalid" };
   }
   async function assess(rows, pantry, signal) {
@@ -143,5 +206,5 @@
     }
     return rows.map(row => reviewed.get(row) || row);
   }
-  root.MealAI = { interpret, assess, checkConnection, errorMessage: err => reasons[reasonFor(err)] };
+  root.MealAI = { interpret, assess, checkConnection, matchStaples, errorMessage: err => reasons[reasonFor(err)] };
 })(window);

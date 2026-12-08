@@ -69,8 +69,8 @@
     return text.split(/[\n;,]+|\s+and\s+(?!(?:ginger|garlic)\s+paste\b)|[.!?]\s+(?=[a-z])/i)
       .map(line => line.trim()).filter(line => pantryWording(line)).map(line => ingredient(line));
   }
-  function catalogue(recipes, hints = new Map(), staples = []) {
-    const configured = shopping.stapleMatcher(staples);
+  function catalogue(recipes, hints = new Map(), staples = [], aliases) {
+    const configured = shopping.stapleMatcher(staples,aliases);
     return recipes.flatMap(recipe => {
       const lines = recipe.ingredients.flatMap(group => group.items).filter(text => text && !/^No ingredients added yet\.?$/i.test(text) && !shopping.isTapWater(text));
       if (!lines.length) return [];

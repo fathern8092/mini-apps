@@ -332,7 +332,7 @@
     // Keep unresolved mixtures intact. A comma here survived the prep cleanup.
     if (/[,;+]/.test(core)) return canonicalName(core);
     const parsed = parseIngredient(core);
-    let key = parsed.canonicalName.replace(/^(?:(?:finely|roughly|thinly) )?(?:chopped|diced|sliced|minced|grated) /,"");
+    let key = parsed.canonicalName;
     if (parsed.constraints.form.includes("canned") && !/\bcanned\b/.test(key)) key = "canned " + key;
     if (/^(?:(?:freshly |coarsely |finely )?(?:ground |cracked ))?(?:black )?pepper$/.test(key)) {
       if (/\bpeppers\b/i.test(core) || key === "pepper" && parsed.quantity && ["count","mass","pack"].includes(parsed.unit.kind)) return "vegetable pepper";
@@ -344,17 +344,26 @@
     return /^(?:pasta|spaghetti|penne|fusilli|rigatoni|macaroni|linguine|farfalle|tagliatelle|fettuccine|orzo)$/.test(pasta) ? pasta : key;
   }
 
-  function stapleMatcher(names = []) {
+  function stapleMatcher(names = [], aliases) {
     const configured = new Map();
+    const saved = new Set(names);
     for (const name of names) {
       for (const part of ingredientParts(name)) configured.set(stapleKey(part),part);
     }
+    // A plain staple can be prepared as requested. A specifically prepared
+    // staple doesn't imply that the whole, unprepared product is on hand.
+    function localMatch(text) {
+      const key = stapleKey(text);
+      return configured.get(key) || configured.get(key.replace(/^(?:(?:finely|roughly|thinly) )?(?:chopped|diced|sliced|minced|grated) /,""));
+    }
     return text => {
       if (!configured.size) return "";
-      const match = configured.get(stapleKey(text));
+      const match = localMatch(text);
       if (match) return match;
+      const alias = aliases?.get(text);
+      if (saved.has(alias)) return alias;
       const parts = stapleCore(text).split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
-      return parts.length > 1 && parts.every(part => part && (isTapWater(part) || configured.has(stapleKey(part)))) ? text : "";
+      return parts.length > 1 && parts.every(part => part && (isTapWater(part) || localMatch(part))) ? text : "";
     };
   }
 
@@ -362,9 +371,9 @@
     return isTapWater(text) || Boolean(configured(text));
   }
 
-  function prepareForShopping(recipes, staples) {
+  function prepareForShopping(recipes, staples, aliases) {
     const prepared = prepare(recipes);
-    const configured = stapleMatcher(staples);
+    const configured = stapleMatcher(staples,aliases);
     const sources = prepared.sources.filter(source => !isOmittedStaple(source.text,configured));
     // Filter after assigning IDs so AI plans, provenance and later rebuilding
     // all refer to the same original sources, including gaps such as s2/s5.

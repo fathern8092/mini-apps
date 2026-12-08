@@ -18,6 +18,7 @@ function setup(reply, connected = true, check) {
     getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)
   }});
   return { run:(book,text,signal=new AbortController().signal,issue,staples)=>window.MealAI.interpret(book,text,signal,()=>{},issue,staples),
+    matchStaples:(lines,staples,connection={},signal=new AbortController().signal)=>window.MealAI.matchStaples(lines,staples,connection,signal),
     checkConnection:signal=>window.MealAI.checkConnection({},signal),
     assess:(rows,pantry)=>window.MealAI.assess(rows,pantry,new AbortController().signal),storage,calls };
 }
@@ -162,10 +163,73 @@ test("coverage cannot spend exhausted stock twice, promote known weight conflict
 test("personal staples survive both basic matching and AI catalogue interpretation", async () => {
   const dishes = [recipe(1,"1 tbsp olive oil"),recipe(2,"2 tbsp sesame oil")];
   for (const connected of [false,true]) {
-    const app = setup(({mode,lines}) => ({rows:mode === "pantry" ? [row(0,"rice",lines[0])] :
+    const app = setup(({mode,lines}) => mode === "staples" ? {matches:lines.map(() => -1)} : ({rows:mode === "pantry" ? [row(0,"rice",lines[0])] :
       lines.map((line,i) => row(i,line.includes("olive") ? "olive oil" : "sesame oil"))}),connected);
     const result = await app.run(dishes,"rice",undefined,undefined,["olive oil"]);
     assert.equal(result.basic,!connected);
     assert.deepEqual(M.decisions(result.book,result.pantry).map(item => item.status),["staple","buy"]);
   }
+});
+
+test("semantic staples count before ranking, carry through checks and shopping, and reuse the exact wording offline", async () => {
+  const S = require("./shopping.js");
+  const lines = ["400 g tinned chopped tomatoes","2 tomatoes","100 g tomato purée","1 tbsp olive oil"];
+  const dish = {id:"pasta",title:"Pasta",ingredients:[{items:lines}]};
+  const staples = ["chopped tomatoes","olive oil"];
+  const app = setup(({mode,lines:input,staples:names}) => {
+    if (mode === "staples") {
+      assert.deepEqual([...input],lines.slice(0,3));
+      return {matches:[names.indexOf("chopped tomatoes"),-1,-1]};
+    }
+    return {rows:mode === "recipe" ? input.map((s,i) => row(i,s)) : [row(0,"rice",input[0])]};
+  });
+  const result = await app.run([dish],"rice",undefined,"",staples);
+  assert.equal(result.message,"");
+  assert.equal(M.recipeMatch(result.book[0],result.pantry).percent,50);
+  const rows = M.decisions(result.book,result.pantry);
+  assert.deepEqual(rows.filter(r => r.status === "staple").map(r => r.text),staples);
+  assert.equal(rows[0].sources[0].originalText,lines[0]);
+  const { aliases } = await app.matchStaples(lines.slice(0,3),staples,null);
+  assert.deepEqual(S.prepareForShopping([dish],staples,aliases).sources.map(s => s.text),lines.slice(1,3));
+  await app.matchStaples(lines.slice(0,3),[...staples].reverse());
+  assert.equal(app.calls.filter(c => c.mode === "staples").length,1);
+  assert.equal((await app.matchStaples([lines[0]],["olive oil"],null)).aliases.size,0);
+});
+
+test("invalid, failed and cancelled staple decisions cannot hide a grocery or poison its cache",async () => {
+  const line = "1 jar passata", staples = ["strained tomatoes"];
+  for (const reply of [{matches:[3]},{matches:[]},new Response(null,{status:429})]) {
+    const app = setup(() => reply);
+    const result = await app.matchStaples([line],staples);
+    assert.ok(result.issue);
+    assert.equal(result.aliases.size,0);
+    assert.equal(app.storage.size,0);
+  }
+  const controller = new AbortController();
+  const app = setup(() => {controller.abort();return {matches:[0]};});
+  await assert.rejects(app.matchStaples([line],staples,{},controller.signal));
+  assert.equal(app.storage.size,0);
+  const conflict = setup(() => ({matches:[0]}));
+  const result = await conflict.matchStaples(["400 g canned beans"],["fresh beans"]);
+  assert.equal(result.aliases.get("400 g canned beans"),null);
+});
+
+test("large staple lists check later candidates and retry only unfinished lines after a failed batch", async () => {
+  const names = Array.from({length:81},(_,i) => "staple " + String(i).padStart(2,"0"));
+  const lines = Array.from({length:50},(_,i) => "recipe ingredient " + i);
+  let fail = true;
+  const app = setup(({lines:batch,staples}) => {
+    if (fail && batch.includes(lines[49])) return new Response(null,{status:429});
+    return {matches:batch.map(() => staples.indexOf(names[80]))};
+  });
+  const first = await app.matchStaples(lines,names);
+  assert.equal(first.issue,"busy");
+  assert.equal(first.aliases.size,48);
+  assert.equal(first.aliases.get(lines[0]),names[80]);
+  fail = false;
+  app.calls.length = 0;
+  const second = await app.matchStaples(lines,names);
+  assert.equal(second.aliases.size,50);
+  assert.equal(second.aliases.get(lines[49]),names[80]);
+  assert.deepEqual(app.calls.map(c => [...c.lines]),[lines.slice(48),lines.slice(48)]);
 });

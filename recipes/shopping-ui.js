@@ -107,8 +107,15 @@
       generation++;
       if (controller) controller.abort();
       controller = null;
+      if ($("shopping-picker").querySelector(".sheet-body").inert) setBuilding(false);
       if (aiStatus === "busy") aiStatus = organised ? "edited" : "basic";
       renderMatching();
+    }
+
+    function setBuilding(active) {
+      $("shopping-picker").querySelector(".sheet-body").inert = active;
+      $("shopping-build").textContent = active ? "Matching kitchen staples…" : "Make shopping list";
+      $("shopping-build").disabled = active || !selected.size || !ready();
     }
 
     function availableRecipes() {
@@ -128,7 +135,7 @@
         if (!card.hidden && !check.checked) canSelectShown = true;
       }
       $("shopping-selected-count").textContent = selected.size + " selected" + (full ? " (maximum)" : "");
-      $("shopping-build").disabled = !selected.size || !ready();
+      $("shopping-build").disabled = !selected.size || !ready() || $("shopping-picker").querySelector(".sheet-body").inert;
       $("shopping-clear-selection").disabled = !selected.size;
       $("shopping-select-shown").disabled = full || !canSelectShown;
     }
@@ -399,13 +406,33 @@
       }
     }
 
-    function buildList(ids) {
+    async function buildList(ids) {
       const recipes = availableRecipes().filter(recipe => ids.has(recipe.id));
       if (!ready() || !recipes.length || recipes.length !== ids.size || ids.size > MAX_RECIPES) {
         throw new Error("Choose up to " + MAX_RECIPES + " available recipes.");
       }
       // Finish the new list before replacing any edits or stopping a previous request.
-      const list = root.RecipeShopping.buildForShopping(recipes,undefined,options.getStaples());
+      const staples = options.getStaples();
+      let prepared = root.RecipeShopping.prepareForShopping(recipes,staples);
+      let stapleIssue;
+      if (staples.length && prepared.sources.length) {
+        const task = new AbortController();
+        controller = task;
+        try {
+          const result = await root.MealAI.matchStaples(prepared.sources.map(s => s.text),staples,
+            root.MiniAppsConnection?.read(),task.signal,() => setBuilding(true));
+          if (task.signal.aborted || phase !== "picker" || !dialog.open) return;
+          prepared = root.RecipeShopping.prepareForShopping(recipes,options.getStaples(),result.aliases);
+          stapleIssue = result.issue;
+        } catch (error) {
+          if (task.signal.aborted) return;
+          throw error;
+        } finally {
+          if (controller === task) { controller = null; setBuilding(false); }
+        }
+      }
+      const list = root.RecipeShopping.buildShoppingItems(prepared);
+      if (stapleIssue) list.warnings.push("Kitchen staples: AI matching was unavailable for some ingredients. They remain on the list for you to check.");
       cancelMatching();
       reachedStage = 0;
       acceptedPlan = null;
@@ -417,11 +444,12 @@
       showResult("shopping-title");
     }
 
-    function build() {
+    async function build() {
+      if (controller && phase === "picker") return;
       if (replaceDialog.open) replaceDialog.close();
       say("shopping-picker-error", "");
       try {
-        buildList(selected);
+        await buildList(selected);
       } catch (error) {
         say("shopping-picker-error", error.message || "This list could not be created. Choose your recipes again.");
       }
@@ -572,6 +600,7 @@
     }
 
     async function close(stepBack = false) {
+      if (phase === "picker") cancelMatching();
       if (phase === "edit" && !(await canLeaveEditor())) return;
       if (stepBack && !$("shopping-back").hidden) {
         if (phase === "result" && reachedStage) { cancelMatching(); planner.openChecks(); return; }
