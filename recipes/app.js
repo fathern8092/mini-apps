@@ -30,6 +30,15 @@
   const sectionStates = new Map();
   const cookingTicks = new Map();
 
+  // Safari can zoom through gesture events even when the viewport scale is fixed.
+  for (const type of ["gesturestart", "gesturechange"]) {
+    document.addEventListener(type, event => event.preventDefault(), { passive: false });
+  }
+  // Chromium and Firefox report trackpad pinches as Ctrl+wheel.
+  document.addEventListener("wheel", event => {
+    if (event.ctrlKey) event.preventDefault();
+  }, { passive: false });
+
   // A dialog can inherit :focus-visible from a text field after a tap or system Back.
   // Typing into that field alone doesn't mean the cook is navigating by keyboard.
   document.addEventListener("pointerdown", () => {
