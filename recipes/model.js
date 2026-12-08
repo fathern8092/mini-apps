@@ -6,10 +6,27 @@
   const RESERVED_IDS = new Set(["constructor", "prototype", "__proto__"]);
   const MAX_PHOTO_CHARACTERS = 1000000;
   const MAX_RECIPE_BYTES = 1500000;
+  const MAX_TEXT_LENGTH = 100000;
   const TIME_TAG = "⏱ Total time: ";
   const ADDED_TAG = "📅 Added: ";
   const COLOR_TAG = "🎨 Card colour: ";
-  const CARD_COLORS = Object.freeze({ tomato: "Tomato", basil: "Basil", honey: "Honey", plum: "Plum" });
+  const CARD_COLORS = Object.freeze({
+    coral: "Coral",
+    orange: "Orange",
+    yellow: "Yellow",
+    "light-green": "Light green",
+    mint: "Mint",
+    "light-blue": "Light blue",
+    blue: "Blue",
+    purple: "Purple",
+    pink: "Pink",
+    beige: "Beige",
+    grey: "Grey"
+  });
+  const LEGACY_CARD_COLORS = new Map([
+    ["tomato", "coral"], ["basil", "light-green"], ["honey", "yellow"], ["plum", "purple"]
+  ]);
+  const currentCardColor = value => LEGACY_CARD_COLORS.get(value) ?? value;
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
   const isReservedTag = tag => [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
@@ -17,18 +34,28 @@
   // v1 requires nonempty lists. Older clients can display these empty-state
   // labels. The prefix distinguishes them from a cook's actual instructions.
   const EMPTY_PREFIX = "\u2063";
-  function sharedItems(items, label, writing) {
-    const marker = EMPTY_PREFIX + label;
+  // The v1 service stores strings. This invisible prefix keeps titled steps readable
+  // on older clients. Literal text starting with EMPTY_PREFIX is already escaped.
+  const TITLED_STEP = EMPTY_PREFIX + "\u2060";
+  function sharedItems(items, section, writing) {
+    const steps = section === "steps";
+    const marker = EMPTY_PREFIX + (steps ? "No steps added yet." : "No ingredients added yet.");
     if (writing && !items.length) return [marker];
-    if (writing) return items.map(item => item.startsWith(EMPTY_PREFIX) ? EMPTY_PREFIX + item : item);
-    return items.filter(item => item !== marker).map(item => item.startsWith(EMPTY_PREFIX + EMPTY_PREFIX) ? item.slice(1) : item);
+    if (writing) return items.map(item => {
+      if (steps && item.boldFirstLine) return TITLED_STEP + item.text;
+      return item.startsWith(EMPTY_PREFIX) ? EMPTY_PREFIX + item : item;
+    });
+    return items.filter(item => item !== marker).map(item => {
+      if (steps && item.startsWith(TITLED_STEP)) return { text: item.slice(TITLED_STEP.length), boldFirstLine: true };
+      return item.startsWith(EMPTY_PREFIX + EMPTY_PREFIX) ? item.slice(1) : item;
+    });
   }
 
   function sharedSection(section, value, writing = true) {
-    if (section === "steps") return sharedItems(value, "No steps added yet.", writing);
+    if (section === "steps") return sharedItems(value, section, writing);
     if (section !== "ingredients") return value;
     const groups = writing && !value.length ? [{ title: "", items: [] }] : value;
-    return groups.map(group => ({ title: group.title, items: sharedItems(group.items, "No ingredients added yet.", writing) }))
+    return groups.map(group => ({ title: group.title, items: sharedItems(group.items, section, writing) }))
       .filter(group => writing || group.title || group.items.length);
   }
 
@@ -38,7 +65,7 @@
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
-    if (cardColor) addMetadataTag(stored, COLOR_TAG + cardColor);
+    if (cardColor) addMetadataTag(stored, COLOR_TAG + currentCardColor(cardColor));
     if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
     if (fields.ingredients) fields.ingredients = sharedSection("ingredients", fields.ingredients);
     if (fields.steps) fields.steps = sharedSection("steps", fields.steps);
@@ -70,12 +97,13 @@
     record(value, "Recipe");
     const tags = list(value.tags, "Tags", true);
     const createdAt = takeMetadataTag(tags, ADDED_TAG, validTimestamp);
-    const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, value));
+    const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, currentCardColor(value)));
     // Earlier clients can append more tags after the duration.
     const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
     return {
       ...value,
+      steps: sharedSection("steps", list(value.steps, "Steps"), false),
       ...(totalTime && { totalTime }),
       ...(createdAt && { createdAt }),
       ...(cardColor && { cardColor }),
@@ -92,7 +120,7 @@
 
   function text(value, label, fallback) {
     if (value === undefined && fallback !== undefined) return fallback;
-    if (typeof value !== "string" || value.length > 100000) {
+    if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
       throw new Error(label + " must be text.");
     }
     return value.trim();
@@ -152,17 +180,27 @@
     return { src, alt: text(value.alt, "Photo description", "") };
   }
 
-  function list(value, label, fallback) {
+  function list(value, label, fallback, normalizeItem = text) {
     if (value === undefined && fallback) return [];
     if (!Array.isArray(value) || value.length > 1000) throw new Error(label + " must be a list.");
-    return value.map(item => text(item, label)).filter(Boolean);
+    return value.map(item => normalizeItem(item, label)).filter(Boolean);
+  }
+
+  function normalizeStep(step, label) {
+    if (typeof step === "string") return text(step, label);
+    record(step, "Step");
+    if (typeof step.boldFirstLine !== "boolean") throw new Error("Choose whether the first line of the step should be bold.");
+    const body = text(step.text, label);
+    if (!body || !step.boldFirstLine) return body;
+    if (body.length + TITLED_STEP.length > MAX_TEXT_LENGTH) throw new Error("This step is too long. Split it into two steps.");
+    return { text: body, boldFirstLine: true };
   }
 
   function normalizeSection(section, value) {
     if (section === "details") {
       record(value, "Recipe details");
       const totalTime = text(value.totalTime, "Total time", "");
-      const cardColor = text(value.cardColor, "Card colour", "");
+      const cardColor = currentCardColor(text(value.cardColor, "Card colour", ""));
       if (cardColor && !Object.hasOwn(CARD_COLORS, cardColor)) throw new Error("Choose a card colour from the palette.");
       if (totalTime.length > 100 || /[\r\n]/.test(totalTime)) throw new Error("Enter total time on one line, using up to 100 characters.");
       return {
@@ -184,7 +222,7 @@
         return { title: text(group.title, "Ingredient group title", ""), items };
       }).filter(group => group.title || group.items.length);
     }
-    if (section === "steps") return list(value, "Steps");
+    if (section === "steps") return list(value, "Steps", false, normalizeStep);
     if (section === "notes") return text(value, "Notes", "");
     throw new Error("Unknown recipe section.");
   }
@@ -218,7 +256,6 @@
       const recipe = normalizeRecipe(shared ? fromSharedApi(item) : item);
       if (shared) {
         recipe.ingredients = sharedSection("ingredients", recipe.ingredients, false);
-        recipe.steps = sharedSection("steps", recipe.steps, false);
       }
       if (seen.has(recipe.id)) throw new Error("Duplicate recipe ID: " + recipe.id);
       seen.add(recipe.id);
@@ -246,7 +283,7 @@
       const haystack = fold([
         recipe.title, recipe.servings, recipe.totalTime, ...recipe.tags,
         ...recipe.ingredients.flatMap(group => [group.title, ...group.items]),
-        ...recipe.steps, recipe.notes
+        ...recipe.steps.map(step => step.text ?? step), recipe.notes
       ].join(" "));
       return words.every(word => haystack.includes(word));
     });
