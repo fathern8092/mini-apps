@@ -192,3 +192,8 @@
 .have-item:has(input:checked) > span::before { content: "✓ " }
 .have-item:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
 #meal-status:empty, #meal-match-status:empty, #meal-check-status:empty { display: none }
+
+#staples-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; margin: 16px 0 8px }
+#staples-form .field { margin: 0 }
+#staples-list { margin: 12px 0; padding: 0; list-style: none }
+#staples-feedback:empty { display: none }

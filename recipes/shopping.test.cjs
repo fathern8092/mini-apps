@@ -654,22 +654,24 @@ test("mixed measured and unmeasured sources hide incomplete totals but retain ar
   assert.deepEqual(list.items.flatMap(item => item.sourceIds).sort(), ["s1", "s2", "s3", "s4"]);
 });
 
-test("shopping preparation omits unmistakable salt, seasoning pepper, plain water and cooking oils", () => {
-  const lines = [
-    "Salt", "1 tsp sea salt", "Pinch of flaky salt", "½ tsp kosher salt", "Salt flakes", "Salt, to taste",
-    "Black pepper", "Freshly ground black pepper", "1 tsp ground white pepper", "Pepper", "1 tsp pepper", "1 tbsp black peppercorns",
-    "Water", "250ml cold water", "About 60ml hot water (¼ cup)", "Boiling water", "Water, plus more as needed",
-    "Oil", "2 tbsp olive oil", "Extra virgin olive oil", "About 60ml olive oil (¼ cup)", "Sunflower oil", "Vegetable oil",
-    "Canola oil", "Rapeseed oil", "Coconut oil", "Sesame oil", "Toasted sesame oil", "Chilli oil", "Garlic oil", "Neutral cooking oil",
-    "Olive oil, for greasing", "Olive oil (for frying)", "Oil, optional", "Salt or black pepper", "1 tsp salt and pepper", "Salt/pepper"
-  ];
-  for (const line of lines) {
-    const recipes = [recipe("a", [line])], generic = S.prepare(recipes), shopping = S.prepareForShopping(recipes);
-    assert.equal(shopping.sources.length, 0, line);
-    assert.equal(shopping.omittedSourceCount, generic.sources.length, line);
-    assert.equal(S.buildForShopping(recipes).items.length, 0, line);
-    assert.equal(S.build(recipes).sourceCount, generic.sources.length, line);
-  }
+test("a new kitchen assumes only plain water and respects the user's specific staples", () => {
+  const foods = ["Salt", "Freshly ground black pepper", "2 tbsp olive oil", "2 onions, chopped",
+    "200 g basmati rice", "2 × 400g tins of chickpeas", "1 pepper", "Rice flour", "Sparkling water", "Coconut water"];
+  const recipes = [recipe("a", [...foods, "250 ml cold tap water", "Boiling water for the pasta"])];
+  assert.deepEqual(S.prepareForShopping(recipes).sources.map(source => source.text),foods);
+  const staples = ["black pepper","Olive oil","onion","basmati rice","tinned chickpeas"];
+  assert.deepEqual(S.prepareForShopping(recipes,staples).sources.map(source => source.text),
+    ["Salt","1 pepper","Rice flour","Sparkling water","Coconut water"]);
+  assert.equal(S.buildForShopping(recipes,undefined,staples).omittedSourceCount,7);
+  assert.equal(S.prepareForShopping(recipes,[]).sources.length,foods.length);
+});
+
+test("salt and pepper are individually configurable even on a shared recipe line", () => {
+  const recipes = [recipe("a",["Salt and pepper","olive oil or butter"])];
+  assert.deepEqual(S.prepareForShopping(recipes,["salt","olive oil"]).sources.map(s => s.text),["Pepper","olive oil or butter"]);
+  assert.deepEqual(S.prepareForShopping(recipes,["salt and pepper","olive oil","butter"]).sources,[]);
+  assert.equal(S.isOmittedStaple("Salt"),false);
+  assert.equal(S.isOmittedStaple("1 cup cold water"),true);
 });
 
 test("staple omission preserves fresh peppers, other foods, flavoured waters and retained composite ingredients", () => {
@@ -681,7 +683,8 @@ test("staple omission preserves fresh peppers, other foods, flavoured waters and
     "1 tbsp olive oil + 1 garlic clove", "olive oil, chilli flakes and a garlic clove for garnish", "Butter or olive oil", "Water or stock", "Salt (or flour)"
   ];
   for (const line of lines) {
-    const recipes = [recipe("a", [line])], shopping = S.prepareForShopping(recipes), list = S.buildForShopping(recipes);
+    const staples = ["salt","black pepper","oil","olive oil"];
+    const recipes = [recipe("a", [line])], shopping = S.prepareForShopping(recipes,staples), list = S.buildForShopping(recipes,undefined,staples);
     assert.equal(shopping.sources.length, 1, line);
     assert.equal(shopping.omittedSourceCount, 0, line);
     assert.equal(list.sourceCount, 1, line);
@@ -692,24 +695,26 @@ test("staple omission preserves fresh peppers, other foods, flavoured waters and
 
 test("filtered preparation and AI validation preserve stable original IDs and complete eligible coverage", () => {
   const recipes = [recipe("a", ["Salt", "2 ONOINS, chopped", "2 tbsp olive oil", "Water", "½ cucumber", "Salt and black pepper", "200g feta"])];
-  const original = structuredClone(recipes), generic = S.prepare(recipes), shopping = S.prepareForShopping(recipes);
+  const staples = ["salt","black pepper","olive oil"];
+  const original = structuredClone(recipes), generic = S.prepare(recipes), shopping = S.prepareForShopping(recipes,staples);
   assert.deepEqual(shopping.sources.map(source => source.id), ["s2", "s5", "s8"]);
   assert.equal(shopping.omittedSourceCount, 5);
   assert.deepEqual(shopping.sources, generic.sources.filter(source => ["s2", "s5", "s8"].includes(source.id)));
   const plan = { groups: shopping.sources.map(source => ({ name: source.name, sourceIds: [source.id], category: source.id === "s8" ? "dairy" : "produce", categoryReason: "" })), cleanedSources: [{ sourceId: "s2", text: "2 onions" }] };
-  const list = S.buildForShopping(recipes, plan);
+  const list = S.buildForShopping(recipes, plan, staples);
   assert.deepEqual(list.items.map(item => item.text), ["Onions x2", "Cucumber ½", "Feta 200 g"]);
   assert.equal(list.sourceCount, 3); assert.equal(list.omittedSourceCount, 5);
   assert.deepEqual(list.items.flatMap(item => item.sourceIds), ["s2", "s5", "s8"]);
   assert.deepEqual(recipes, original);
-  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: plan.groups.slice(1) }), /left out/);
-  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: [{ ...plan.groups[0], sourceIds: ["s1"] }, ...plan.groups.slice(1)] }), /changed/);
-  assert.throws(() => S.buildForShopping(recipes, { ...plan, cleanedSources: [{ sourceId: "s3", text: "2 tbsp olive oil" }] }), /changed/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: plan.groups.slice(1) }, staples), /left out/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, groups: [{ ...plan.groups[0], sourceIds: ["s1"] }, ...plan.groups.slice(1)] }, staples), /changed/);
+  assert.throws(() => S.buildForShopping(recipes, { ...plan, cleanedSources: [{ sourceId: "s3", text: "2 tbsp olive oil" }] }, staples), /changed/);
 });
 
 test("all-staples lists are explicitly empty without claiming AI matching or categories", () => {
   const recipes = [recipe("a", ["Salt and black pepper", "2 tbsp olive oil", "250ml water"])], before = structuredClone(recipes);
-  const prepared = S.prepareForShopping(recipes), list = S.buildForShopping(recipes);
+  const staples = ["salt","black pepper","olive oil"];
+  const prepared = S.prepareForShopping(recipes,staples), list = S.buildForShopping(recipes,undefined,staples);
   assert.deepEqual(prepared.sources, []); assert.equal(prepared.omittedSourceCount, 4);
   assert.deepEqual(list.items, []); assert.deepEqual(list.warnings, []);
   assert.equal(list.sourceCount, 0); assert.equal(list.omittedSourceCount, 4);
@@ -725,7 +730,7 @@ test("cleanup uses the current unticked list and keeps source quantities and man
   const original = S.buildForShopping([
     recipe("soup", ["1 onion", "2 carrots", "salt"]),
     recipe("stew", ["2 onions", "100 g mushrooms"])
-  ]);
+  ],undefined,["salt"]);
   const rows = original.items.filter(item => !item.text.toLowerCase().includes("mushroom"));
   rows.find(item => item.text.toLowerCase().includes("carrot")).have = true;
   rows.push({ text: "5 leeks", sources: [] }, { text: "salt", sources: [] }, { text: "a few bananas", sources: [] });

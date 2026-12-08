@@ -278,6 +278,11 @@
     return { text: original, name, canonicalName: canonical, quantity, unit, optional, alternative, opaque, notes: [...new Set(notes)], constraints: limits, ...(core !== clean(original) ? { shoppingText: core, cleaned: true } : {}) };
   }
 
+  function ingredientParts(raw) {
+    const seasonings = raw.match(/^\s*salt\s+(?:and|&)\s+(?:freshly ground\s+)?(?:black\s+)?pepper(\s*,\s*to taste)?\s*$/i);
+    return seasonings ? ["Salt" + (seasonings[1] || ""), (/black/i.test(raw) ? "Black pepper" : "Pepper") + (seasonings[1] || "")] : [raw];
+  }
+
   function prepare(recipes) {
     if (!Array.isArray(recipes) || !recipes.length || recipes.length > 50) throw new Error("Choose between 1 and 50 recipes.");
     const sources = [], recipeTitles = [], recipeIds = new Set();
@@ -291,9 +296,7 @@
           if (typeof raw !== "string" || !raw.trim() || raw.length > 4000) throw new Error("An ingredient line is empty or too long.");
           // This common unquantified pair is safely split; shared quantities and
           // all "or"/"and-or" choices remain untouched.
-          const seasonings = raw.match(/^\s*salt\s+(?:and|&)\s+(?:freshly ground\s+)?(?:black\s+)?pepper(\s*,\s*to taste)?\s*$/i);
-          const lines = seasonings ? ["Salt" + (seasonings[1] || ""), (/black/i.test(raw) ? "Black pepper" : "Pepper") + (seasonings[1] || "")] : [raw];
-          for (const line of lines) {
+          for (const line of ingredientParts(raw)) {
             if (sources.length >= 2000) throw new Error("Choose fewer recipes for one shopping list.");
             sources.push({ id: "s" + (sources.length + 1), recipeId: recipe.id, recipeTitle: recipe.title, groupTitle: clean(group.title), originalText: raw, ...parseIngredient(line) });
           }
@@ -321,36 +324,42 @@
     return /^(?:(?:plain|cold|ice|ice-cold|iced|hot|warm|lukewarm|boiling|boiled|room|temperature|tap|filtered|drinking|fresh|still) )*water$/.test(cleanupParts(core).words.join(" "));
   }
 
-  function pureStaple(text) {
-    const name = cleanupParts(text).words.join(" ");
-    if (/^(?:(?:sea|table|kosher|rock|flaky|flake|fine|finely|coarse|coarsely|ground|pink|himalayan|maldon|smoked|celery|garlic|onion|iodised|iodized|non-iodised|non-iodized) )*salt(?: (?:flakes?|crystals?))?$/.test(name) || /^(?:fleur de sel|sel gris)$/.test(name)) return true;
-    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed|black|white|pink|mixed|rainbow|whole) )*peppercorns?$/.test(name)) return true;
-    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed) )*(?:black|white) pepper(?: (?:freshly |finely |coarsely )?(?:ground|cracked|crushed))?$/.test(name)) return true;
-    if (/^(?:(?:freshly|finely|coarsely|ground|cracked|crushed) )*pepper$/.test(name)) {
-      const parsed = parseIngredient(text);
-      // Unqualified counted peppers and plural "peppers" are vegetables.
-      // A singular mass of pepper is ambiguous, so retain that too.
-      if (/\bpeppers\b/i.test(text) || parsed.quantity && ["count", "mass", "pack"].includes(parsed.unit.kind) && !/\b(?:ground|cracked|crushed)\b/i.test(text)) return false;
-      return true;
+  function stapleKey(text) {
+    const core = stapleCore(text).replace(/\s*\([\d¼½¾⅓⅔⅛⅜⅝⅞./\s]+(?:cups?|g|kg|ml|oz|lb)\)\s*$/i,"");
+    // Keep unresolved mixtures intact. A comma here survived the prep cleanup.
+    if (/[,;+]/.test(core)) return canonicalName(core);
+    const parsed = parseIngredient(core);
+    let key = parsed.canonicalName.replace(/^(?:(?:finely|roughly|thinly) )?(?:chopped|diced|sliced|minced|grated) /,"");
+    if (parsed.constraints.form.includes("canned") && !/\bcanned\b/.test(key)) key = "canned " + key;
+    if (/^(?:(?:freshly |coarsely |finely )?(?:ground |cracked ))?(?:black )?pepper$/.test(key)) {
+      if (/\bpeppers\b/i.test(core) || key === "pepper" && parsed.quantity && ["count","mass","pack"].includes(parsed.unit.kind)) return "vegetable pepper";
+      return "black pepper";
     }
-    if (/^(?:(?:plain|cold|ice|ice-cold|iced|hot|warm|lukewarm|boiling|boiled|room|temperature|tap|filtered|drinking|fresh|still|mineral|sparkling) )*water$/.test(name)) return true;
-    // Exact oil identities, never a substring match on "oil". This keeps
-    // oil-packed fish, onions in oil, flavoured waters and other foods intact.
-    return /^(?:(?:cooking|neutral|flavoured|flavored|olive|extra|virgin|light|mild|pure|refined|unrefined|cold|pressed|cold-pressed|rapeseed|canola|sunflower|vegetable|coconut|avocado|sesame|toasted|peanut|groundnut|corn|maize|grapeseed|grape|seed|safflower|soybean|soya|soy|rice|bran|walnut|almond|hazelnut|flaxseed|linseed|mustard|palm|kernel|cottonseed|chilli|garlic|truffle|lemon) )*oils?$/.test(name);
+    return key;
   }
 
-  function isOmittedStaple(text) {
-    text = stapleCore(text);
-    if (isTapWater(text)) return true;
-    // A composite/alternative may be omitted only when every component is a
-    // staple. In particular, "garlic, oil" is not the product "garlic oil".
-    const parts = text.split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
-    return parts.every(part => part.trim() && pureStaple(part));
+  function stapleMatcher(names = []) {
+    const configured = new Map();
+    for (const name of names) {
+      for (const part of ingredientParts(name)) configured.set(stapleKey(part),part);
+    }
+    return text => {
+      if (!configured.size) return "";
+      const match = configured.get(stapleKey(text));
+      if (match) return match;
+      const parts = stapleCore(text).split(/\s*(?:\band\/or\b|\band\b|\bor\b|&|\+|;|(?<!\d),(?!\d)|(?<=[a-z])\s*\/\s*(?=[a-z]))\s*/i);
+      return parts.length > 1 && parts.every(part => part && (isTapWater(part) || configured.has(stapleKey(part)))) ? text : "";
+    };
   }
 
-  function prepareForShopping(recipes) {
+  function isOmittedStaple(text, configured = stapleMatcher()) {
+    return isTapWater(text) || Boolean(configured(text));
+  }
+
+  function prepareForShopping(recipes, staples) {
     const prepared = prepare(recipes);
-    const sources = prepared.sources.filter(source => !isOmittedStaple(source.text));
+    const configured = stapleMatcher(staples);
+    const sources = prepared.sources.filter(source => !isOmittedStaple(source.text,configured));
     // Filter after assigning IDs so AI plans, provenance and later rebuilding
     // all refer to the same original sources, including gaps such as s2/s5.
     return { ...prepared, sources, omittedSourceCount: prepared.sources.length - sources.length };
@@ -588,7 +597,7 @@
   }
 
   function build(recipes, plan, options = {}) {
-    const prepared = options.omitStaples ? prepareForShopping(recipes) : prepare(recipes);
+    const prepared = options.omitStaples ? prepareForShopping(recipes,options.staples) : prepare(recipes);
     return buildPrepared(prepared, plan, options);
   }
 
@@ -785,11 +794,11 @@
     return buildPrepared(prepared, plan, { recoverUnsafe: true, shoppingOrder: true });
   }
 
-  function buildForShopping(recipes, plan) {
-    return buildShoppingItems(prepareForShopping(recipes), plan);
+  function buildForShopping(recipes, plan, staples) {
+    return buildShoppingItems(prepareForShopping(recipes,staples), plan);
   }
 
-  const api = { isOmittedStaple, isTapWater, prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, shoppingWording: shoppingCore, canonicalName, formatNumber, amountText, formatText };
+  const api = { stapleKey, stapleMatcher, ingredientParts, isOmittedStaple, isTapWater, prepare, prepareForShopping, prepareListCleanup, build, buildForShopping, buildShoppingItems, validatePlan, parseIngredient, shoppingWording: shoppingCore, canonicalName, formatNumber, amountText, formatText };
   root.RecipeShopping = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

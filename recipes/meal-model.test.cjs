@@ -21,7 +21,7 @@ test("ranges, equivalent units and explicit packs have evidence, vague volumes a
   const rows = results(M.catalogue([recipe("Dinner","4–6 garlic cloves","120g Greek yoghurt","1 × 400g tin chickpeas","mint or parsley","salt","1 tsp olive oil")]),
     "3 cloves garlic, half a tub of Greek yoghurt, 2 x 200g tins chickpeas, mint");
   assert.equal(rows[0].text,"1–3 cloves of garlic");
-  assert.deepEqual(rows.map(r=>r.status),["buy","check","covered","check","staple","staple"]);
+  assert.deepEqual(rows.map(r=>r.status),["buy","check","covered","check","buy","buy"]);
   assert.equal(results(M.catalogue([recipe("Dinner","4–6 garlic cloves")]),"a bulb of garlic")[0].status,"check");
 });
 test("demand with unquantified extra, optional ingredients, and product forms stays visible", () => {
@@ -78,7 +78,7 @@ test("whole lemons cover related forms jointly, while bottled juice cannot make 
 
 test("shared purchases count once on the night they first need buying", () => {
   const meals = M.catalogue([recipe("First","1 aubergine","100g chickpeas","1 onion","Salt and black pepper"),
-    recipe("Second","2 aubergines","200g chickpeas","1 tbsp olive oil","2–4 tbsp Cold water","2 bell peppers")]);
+    recipe("Second","2 aubergines","200g chickpeas","1 tbsp olive oil","2–4 tbsp Cold water","2 bell peppers")],undefined,["salt","black pepper","olive oil"]);
   const pantry = M.localPantry("2 aubergines, a couple of onions");
   pantry[0].urgent = true;
   const rows = M.decisions(meals,pantry);
@@ -127,7 +127,7 @@ test("shopping rows combine equivalent tins and report both spring onion measure
 
 test("drop plain water while preserving products and choices that mention water", () => {
   const rows=results(M.catalogue([recipe("Stew","Water, to taste","½ cup cold tap water","Boiling water for the pasta","200 ml coconut water","Stock or water","Sparkling water","1 tsp white pepper","Salt and black pepper")]),"");
-  assert.deepEqual(rows.map(row=>row.text),["200 ml coconut water","Stock or water","Sparkling water","white pepper","salt","black pepper"]);
+  assert.deepEqual(rows.map(row=>row.text),["200 ml coconut water","Stock or water","Sparkling water","1 tsp white pepper","Salt","Black pepper"]);
 });
 
 test("the measured juice across dinners can prove a shortfall even with extra unmeasured wedges", () => {
@@ -139,12 +139,12 @@ test("the measured juice across dinners can prove a shortfall even with extra un
   assert.equal(row.exact,true);
   assert.equal(row.buyDay,1);
   assert.equal(row.sources.length,3);
-  assert.equal(results(M.catalogue([recipe("Paneer","2 tbsp rapeseed (canola) oil")]),"garlic")[0].status,"staple");
+  assert.equal(results(M.catalogue([recipe("Paneer","2 tbsp rapeseed (canola) oil")],undefined,["rapeseed (canola) oil"]),"garlic")[0].status,"staple");
 });
 
 test("pantry match counts grouped ingredients for one dinner, including uncertain amounts but excluding shortfalls and staples", () => {
   const menu = M.catalogue([recipe("Soup","1 carrot","1 carrot","100 g feta","2 onions","1 lemon","Salt"),
-    recipe("Sauce","1 carrot","Salt"),recipe("Seasoning","Salt","Black pepper")]);
+    recipe("Sauce","1 carrot","Salt"),recipe("Seasoning","Salt","Black pepper")],undefined,["salt","black pepper"]);
   const pantry = M.localPantry("2 carrots, half a block of feta, 1 onion");
   const [soup,sauce,staples] = menu.map(meal => M.recipeMatch(meal,pantry));
   assert.deepEqual([soup.matched,soup.total,soup.percent],[2,4,50]);
@@ -191,4 +191,17 @@ test("a product unit repeated in a semantic name keeps the same garlic or celery
   assert.equal(rows.length,2);
   assert.equal(rows.find(row=>row.name==="garlic").text,"9–12 cloves of garlic");
   assert.equal(M.recipeMatch(menu[0],M.localPantry("1–2 celery sticks, 3 cloves garlic")).matched,1);
+});
+
+test("personal staples govern both dinner ranking and checks without changing recipe sources", () => {
+  const dinner = recipe("Beans","1 egg","Salt and black pepper","200g tinned chickpeas","olive oil","1 cup water");
+  const pantry = M.localPantry("2 eggs");
+  const match = staples => M.recipeMatch(M.catalogue([dinner],undefined,staples)[0],pantry);
+  assert.equal(match([]).percent,20);
+  const configured = match(["salt","tinned chickpeas"]);
+  assert.equal(configured.percent,33);
+  assert.deepEqual(configured.rows.filter(r => r.status === "staple").map(r => r.text),["salt","tinned chickpeas"]);
+  const pepper = configured.rows.find(r => /pepper/i.test(r.text));
+  assert.equal(pepper.status,"buy");
+  assert.equal(pepper.sources[0].originalText,"Salt and black pepper");
 });

@@ -17,7 +17,7 @@ function setup(reply, connected = true, check) {
   vm.runInNewContext(fs.readFileSync(require.resolve("./meal-ai.js"),"utf8"),{window,localStorage:{
     getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)
   }});
-  return { run:(book,text,signal=new AbortController().signal,issue)=>window.MealAI.interpret(book,text,signal,()=>{},issue),
+  return { run:(book,text,signal=new AbortController().signal,issue,staples)=>window.MealAI.interpret(book,text,signal,()=>{},issue,staples),
     checkConnection:signal=>window.MealAI.checkConnection({},signal),
     assess:(rows,pantry)=>window.MealAI.assess(rows,pantry,new AbortController().signal),storage,calls };
 }
@@ -127,7 +127,7 @@ test("AI can clear household surpluses while exact shortfalls, uncertain groceri
     ["half a tub of Greek yoghurt","Greek yoghurt"],["a bulb of garlic","garlic"],["half a block of feta","feta"],
     ["a big punnet of mushrooms","mushroom"],["2 aubergines","aubergine"]];
   const pantry = foods.map(([raw,name])=>M.ingredient(raw,{name}));
-  const menu = M.catalogue([{ id:"menu",title:"Dinner",ingredients:[{items:needs}] }]);
+  const menu = M.catalogue([{ id:"menu",title:"Dinner",ingredients:[{items:needs}] }],undefined,["olive oil"]);
   const rows = M.decisions(menu,pantry);
   const { assess,storage } = setup(body => {
     assert.equal(body.mode,"coverage");
@@ -157,4 +157,15 @@ test("coverage cannot spend exhausted stock twice, promote known weight conflict
   assert.equal(results.find(r => r.sources[0].optional).status,"check");
   assert.equal(results.find(r => r.sources[0].raw.includes("chickpeas")).status,"check");
   assert.equal(results.find(r => r.sources[0].raw.includes("Lemon")).status,"buy");
+});
+
+test("personal staples survive both basic matching and AI catalogue interpretation", async () => {
+  const dishes = [recipe(1,"1 tbsp olive oil"),recipe(2,"2 tbsp sesame oil")];
+  for (const connected of [false,true]) {
+    const app = setup(({mode,lines}) => ({rows:mode === "pantry" ? [row(0,"rice",lines[0])] :
+      lines.map((line,i) => row(i,line.includes("olive") ? "olive oil" : "sesame oil"))}),connected);
+    const result = await app.run(dishes,"rice",undefined,undefined,["olive oil"]);
+    assert.equal(result.basic,!connected);
+    assert.deepEqual(M.decisions(result.book,result.pantry).map(item => item.status),["staple","buy"]);
+  }
 });

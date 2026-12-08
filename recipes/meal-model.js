@@ -69,11 +69,16 @@
     return text.split(/[\n;,]+|\s+and\s+(?!(?:ginger|garlic)\s+paste\b)|[.!?]\s+(?=[a-z])/i)
       .map(line => line.trim()).filter(line => pantryWording(line)).map(line => ingredient(line));
   }
-  function catalogue(recipes, hints = new Map()) {
+  function catalogue(recipes, hints = new Map(), staples = []) {
+    const configured = shopping.stapleMatcher(staples);
     return recipes.flatMap(recipe => {
       const lines = recipe.ingredients.flatMap(group => group.items).filter(text => text && !/^No ingredients added yet\.?$/i.test(text) && !shopping.isTapWater(text));
       if (!lines.length) return [];
-      return [{ id: recipe.id, title: recipe.title, servings: recipe.servings, lines: lines.map((raw,i) => ingredient(raw, hints.get(raw), recipe.title, i === 0)) }];
+      return [{ id: recipe.id, title: recipe.title, servings: recipe.servings, lines: lines.flatMap((raw,i) =>
+        shopping.ingredientParts(raw).map(part => ({
+          ...ingredient(part,part === raw ? hints.get(raw) : undefined,recipe.title,i === 0),
+          originalText: raw, staple: configured(part)
+        }))) }];
     });
   }
   function matching(line, pantry) {
@@ -172,21 +177,6 @@
     return pantry.find(stock => stock.key.replace(/^(?:whole |fresh )+/,"") === fruit);
   }
 
-  function kitchenStaple(raw) {
-    if (!shopping.isOmittedStaple(raw)) return "";
-    if (/^\s*salt\s+(?:and|&)\s+(?:freshly ground\s+)?(?:black\s+)?pepper(?:,?\s+to taste)?\s*$/i.test(raw)) return "salt and pepper";
-    if (/\b(?:or|and)\b|[&+]/i.test(raw)) return raw;
-    if (/\boils?\b/i.test(raw)) {
-      const oil = raw.replace(/\s*\((?:rapeseed|canola)\)/ig,"").match(/\b((?:extra[ -]virgin )?olive|vegetable|sunflower|rapeseed|canola|neutral|cooking) oil\b/i);
-      return oil ? oil[0].toLowerCase() : /^oil$/i.test(shopping.parseIngredient(raw).name) ? "cooking oil" : "";
-    }
-    if (/\bwater\b/i.test(raw)) return raw;
-    if (/\b(?:celery|garlic|onion|smoked) salt\b/i.test(raw)) return "";
-    if (/\bsalt\b/i.test(raw)) return "salt";
-    if (/\bwhite\s+pepper\b/i.test(raw)) return "white pepper";
-    if (/\bpeppercorns?\b/i.test(raw)) return shopping.parseIngredient(raw).name;
-    return /\bpepper\b/i.test(raw) ? "black pepper" : raw;
-  }
   function total(lines) {
     const first = lines[0]?.amount;
     if (!first || lines.some(line => !line.amount || line.amount.unit.key !== first.unit.key || line.size !== lines[0].size)) return null;
@@ -195,16 +185,12 @@
   function decisions(meals, pantry) {
     const groups = new Map();
     for (const [day,meal] of meals.entries()) for (const original of meal.lines) {
-      const staple = kitchenStaple(original.raw);
       const fruit = citrusSupply(original,pantry);
       const key = fruit?.key || original.key;
-      const staples = staple === "salt and pepper" ? ["salt","black pepper"] : [staple];
-      for (const label of staples) {
-        const line = { ...original, key, fruit: fruit?.key.replace(/^(?:whole |fresh )+/,""), staple: label, day, recipeId: meal.id, recipeTitle: meal.title, originalText: original.raw };
-        const group = JSON.stringify(label ? ["staple",label] : [key, line.optional, line.alternative && line.raw, line.form.includes("drained-weight")]);
-        if (!groups.has(group)) groups.set(group, []);
-        groups.get(group).push(line);
-      }
+      const line = { ...original, key, fruit: fruit?.key.replace(/^(?:whole |fresh )+/,""), day, recipeId: meal.id, recipeTitle: meal.title };
+      const group = JSON.stringify(line.staple ? ["staple",line.staple] : [key, line.optional, line.alternative && line.raw, line.form.includes("drained-weight")]);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(line);
     }
     const balances = new Map();
     return [...groups].sort((a,b) => Number(a[1][0].optional) - Number(b[1][0].optional)).map(([id,lines]) => {

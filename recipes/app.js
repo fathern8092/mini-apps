@@ -6,6 +6,7 @@
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
+  const STAPLES_KEY = "kins-cookbook.kitchen-staples.v1";
   const SORT_KEY = "kins-cookbook.home-sort.v1";
   const MAX_PHOTO_LENGTH = 1000000;
   const VEGETABLE_ICONS = ["carrot", "sprig", "radish", "tomato", "mushroom", "pepper"];
@@ -1035,7 +1036,7 @@
 
   function setMenuBusy(value) {
     menuBusy = value;
-    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe", "menu-home"]) $(id).disabled = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-add-recipe", "menu-home", "menu-staples"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
     shoppingUI?.refresh();
   }
@@ -1068,6 +1069,83 @@
     if (menuBusy) return;
     $("options-dialog").close();
     createUI?.open(activeId() ? $("open-menu") : $("add-recipe"));
+  });
+  const staplesDialog = $("staples-dialog");
+  function storedStaples() {
+    const names = JSON.parse(localStorage.getItem(STAPLES_KEY) || "[]");
+    if (!Array.isArray(names) || !names.every(name => typeof name === "string")) throw new Error("Invalid staples");
+    return names;
+  }
+  function getStaples() {
+    try { return storedStaples(); }
+    catch { return []; }
+  }
+  function renderStaples() {
+    const list = $("staples-list");
+    list.replaceChildren();
+    for (const name of getStaples()) {
+      const li = el("li","meal-exception");
+      const remove = el("button","meal-action meal-ghost","Remove");
+      remove.type = "button";
+      remove.setAttribute("aria-label","Remove " + name);
+      remove.addEventListener("click",() => {
+        const position = Array.from(list.children).indexOf(li);
+        if (saveStaple(name,false)) {
+          const next = list.children[position] || list.lastElementChild;
+          (next?.querySelector("button") || $("staples-title")).focus({preventScroll:true});
+        }
+      });
+      li.append(el("span","",name),remove);
+      list.append(li);
+    }
+  }
+  function saveStaple(name,add) {
+    const key = RecipeShopping.stapleKey(name);
+    const feedback = $("staples-feedback");
+    if (!key) { feedback.textContent = "Enter an ingredient name."; return false; }
+    if (add && RecipeShopping.isTapWater(name)) { feedback.textContent = "Tap water is already assumed."; return false; }
+    try {
+      const names = storedStaples();
+      const same = entry => RecipeShopping.stapleKey(entry) === key;
+      if (add && names.some(same)) { feedback.textContent = name + " is already a staple."; return false; }
+      localStorage.setItem(STAPLES_KEY,JSON.stringify(add ? [...names,name] : names.filter(entry => !same(entry))));
+      renderStaples();
+      feedback.textContent = name + (add ? " added." : " removed.");
+      return true;
+    } catch {
+      feedback.textContent = "Couldn’t save your staples on this device.";
+      return false;
+    }
+  }
+  function openStaples() {
+    $("options-dialog").close();
+    $("staple-name").value = "";
+    $("staples-feedback").textContent = "";
+    renderStaples();
+    if (!history.state?.cookbookStaples) history.pushState({ ...history.state, cookbookStaples:true },"");
+    staplesDialog.showModal();
+  }
+  $("menu-staples").addEventListener("click",openStaples);
+  if (history.state?.cookbookStaples) openStaples();
+  function closeStaples() {
+    if (history.state?.cookbookStaples) history.back();
+    else staplesDialog.close();
+  }
+  $("close-staples").addEventListener("click",closeStaples);
+  staplesDialog.addEventListener("cancel",event => { event.preventDefault(); closeStaples(); });
+  staplesDialog.addEventListener("close",() => $("open-menu").focus({preventScroll:true}));
+  window.addEventListener("popstate",event => {
+    if (event.state?.cookbookStaples && !staplesDialog.open) openStaples();
+    else if (!event.state?.cookbookStaples && staplesDialog.open) staplesDialog.close();
+  });
+  window.addEventListener("storage",event => {
+    if (staplesDialog.open && (event.key === STAPLES_KEY || event.key === null)) renderStaples();
+  });
+  $("staples-form").addEventListener("submit",event => {
+    event.preventDefault();
+    const input = $("staple-name");
+    if (saveStaple(input.value.trim(),true)) input.value = "";
+    input.focus();
   });
   $("open-menu").addEventListener("click", () => { message("menu-message", ""); $("options-dialog").showModal(); });
   $("show-recipe-info").addEventListener("click", () => $("recipe-info").showModal());
@@ -1334,7 +1412,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser, recipeThumbnail, recipeMetadata });
+  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getStaples, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser, recipeThumbnail, recipeMetadata });
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     confirmDiscard,
@@ -1356,6 +1434,7 @@
   });
   const themeObserver = new MutationObserver(syncStatusBarColor);
   themeObserver.observe($("library-tools"), { attributeFilter: ["hidden"] });
+  themeObserver.observe(staplesDialog, { attributeFilter: ["open"] });
   themeObserver.observe($("options-dialog"), { attributeFilter: ["open"] });
   themeObserver.observe(document.documentElement, { attributeFilter: ["data-card-color"] });
   for (const sheet of document.querySelectorAll(".recipe-sheet")) {

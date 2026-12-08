@@ -2,11 +2,11 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v93";
+const CACHE_NAME = CACHE_PREFIX + "v94";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./style.css?v=no-pinch", "./model.js", "./model.js?v=inline-steps", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=pantry-groups", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=inline-steps", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
-  "./shopping.css", "./shopping.css?v=opt-in-checks", "./shopping.js", "./shopping.js?v=products-2", "./meal-model.js?v=rank-produce", "./meal-ai.js?v=pantry-review", "./meal-ui.js?v=opt-in-checks", "./shopping-ai.js", "./shopping-ai.js?v=products-2", "../shared/shopping-products.mjs", "./shopping-ui.js", "./shopping-ui.js?v=opt-in-checks",
+  "./", "./index.html", "./style.css", "./style.css?v=no-pinch", "./model.js", "./model.js?v=inline-steps", "./home-selection.js", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=personal-staples", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=inline-steps", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
+  "./shopping.css", "./shopping.css?v=personal-staples", "./shopping.js", "./shopping.js?v=personal-staples", "./meal-model.js?v=personal-staples", "./meal-ai.js?v=personal-staples", "./meal-ui.js?v=personal-staples", "./shopping-ai.js", "./shopping-ai.js?v=products-2", "../shared/shopping-products.mjs", "./shopping-ui.js", "./shopping-ui.js?v=personal-staples",
   // Existing installed pages can still request the unversioned stylesheet.
   "./create.css", "./create.css?v=focus-ring", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=meal-plan", "./form-fields.js", "./form-fields.js?v=inline-steps",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",

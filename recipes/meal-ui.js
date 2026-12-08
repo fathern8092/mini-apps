@@ -15,7 +15,7 @@
     el.addEventListener("click",click);
     return el;
   }
-  function create({ getRecipes, setPhase, limitStage, accept, recipeThumbnail, recipeMetadata }) {
+  function create({ getRecipes, getStaples, setPhase, limitStage, accept, recipeThumbnail, recipeMetadata }) {
     let book = [], pantry = [], meals = [], rows = [], locks = new Set(), overrides = new Map();
     let reviewController, reviewKey = "", canAssess = false;
     let controller = null, sequence = 0, generatedInput = "";
@@ -436,7 +436,8 @@
       const text = $("meal-pantry").value.trim();
       if (!text) { $("meal-status").textContent = "Enter what you have at home to plan meals."; $("meal-pantry").focus(); return; }
       const n = Number($("meal-nights").value);
-      const inputKey = JSON.stringify([text,n]);
+      const staples = getStaples();
+      const inputKey = JSON.stringify([text,n,staples]);
       if (generatedInput === inputKey) {
         setPhase("meal-review");
         $("shopping-title").focus();
@@ -453,7 +454,7 @@
         originals = new Map(recipes.map(recipe => [recipe.id,recipe]));
         const result = await root.MealAI.interpret(recipes,text,controller.signal, message => {
           if (sequence === current) $("meal-status").textContent = message;
-        },entryIssue);
+        },entryIssue,staples);
         if (sequence !== current) return;
         book = result.book; pantry = result.pantry; matches.clear();
         if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }

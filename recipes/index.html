@@ -9,23 +9,23 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=opt-in-checks">
+  <link rel="stylesheet" href="./shopping.css?v=personal-staples">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
-  <script defer src="./shopping.js?v=products-2"></script>
+  <script defer src="./shopping.js?v=personal-staples"></script>
   <script defer src="./shopping-ai.js?v=products-2"></script>
-  <script defer src="./meal-model.js?v=rank-produce"></script>
-  <script defer src="./meal-ai.js?v=pantry-review"></script>
-  <script defer src="./meal-ui.js?v=opt-in-checks"></script>
-  <script defer src="./shopping-ui.js?v=opt-in-checks"></script>
+  <script defer src="./meal-model.js?v=personal-staples"></script>
+  <script defer src="./meal-ai.js?v=personal-staples"></script>
+  <script defer src="./meal-ui.js?v=personal-staples"></script>
+  <script defer src="./shopping-ui.js?v=personal-staples"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=pantry-groups"></script>
+  <script defer src="./app.js?v=personal-staples"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -212,6 +212,7 @@
       <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add recipe</span></button>
       <button id="menu-plan" class="menu-button" type="button"><span class="menu-icon"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span>Plan meals with AI</span></button>
       <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span>Shopping list</span></button>
+      <button id="menu-staples" class="menu-button" type="button" aria-haspopup="dialog" aria-controls="staples-dialog"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="3" rx="1"/><path d="M7 6v2l-1 2v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-9l-1-2V6M6 12h12"/></svg></span><span>Kitchen staples</span></button>
     </div>
     <div class="menu-actions">
       <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span>Export recipes</span></button>
@@ -234,6 +235,18 @@
     <div class="dialog-actions">
       <button id="keep-shopping" class="secondary-button" type="button" autofocus>Keep current list</button>
       <button id="confirm-shopping" class="primary-button" type="button">Replace list</button>
+    </div>
+  </dialog>
+  <dialog id="staples-dialog" class="recipe-sheet" aria-labelledby="staples-title">
+    <div class="dialog-heading"><h2 id="staples-title" tabindex="-1" autofocus>Kitchen staples</h2><button class="icon-button" id="close-staples" type="button" aria-label="Close kitchen staples">×</button></div>
+    <div class="sheet-body">
+      <p class="field-help">Your shopping lists assume you have tap water and the ingredients you add here. Your staples are saved on this device.</p>
+      <form id="staples-form">
+        <label class="field" for="staple-name">Add a staple<input id="staple-name" type="text" autocomplete="off" placeholder="e.g. Olive oil" required></label>
+        <button class="secondary-button" type="submit">Add</button>
+      </form>
+      <p id="staples-feedback" role="status" class="field-help"></p>
+      <ul id="staples-list" aria-label="Your kitchen staples"></ul>
     </div>
   </dialog>
   <dialog id="shopping-dialog" class="shopping-dialog recipe-sheet" aria-labelledby="shopping-title">

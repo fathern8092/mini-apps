@@ -43,11 +43,11 @@
       return reasonFor(error);
     }
   }
-  async function interpret(recipes, text, signal, progress, entryIssue = "") {
+  async function interpret(recipes, text, signal, progress, entryIssue = "", staples = []) {
     const M = root.MealModel;
     const lines = new Set(recipes.flatMap(r => r.ingredients.flatMap(g => g.items)));
     const cache = readRecipeCache(lines);
-    let book = M.catalogue(recipes, cache), pantry = M.localPantry(text);
+    let book = M.catalogue(recipes, cache, staples), pantry = M.localPantry(text);
     const connection = root.MiniAppsConnection?.read();
     function fallback(reason) {
       return { book, pantry, basic: true, message: "Using basic pantry matches. " + reasons[reason],
@@ -112,7 +112,7 @@
         if (issue !== "invalid") break;
       }
     }
-    book = M.catalogue(recipes,cache);
+    book = M.catalogue(recipes,cache,staples);
     const message = issue ? "AI matched your pantry. Some cookbook ingredients use basic matches. " + reasons[issue] : "";
     return { book, pantry, basic: false, message, allowCoverage: !issue || issue === "invalid" };
   }
@@ -120,7 +120,7 @@
     const groceries = rows.filter(row => row.status !== "staple");
     if (!groceries.some(row => !row.exact) || !pantry.length) return rows;
     const body = { mode: "coverage", pantry: pantry.map(({raw,name}) => ({raw,name})),
-      groceries: groceries.map(row => ({ lines: row.sources.map(source => source.originalText), exact: row.exact ? row.status : null })) };
+      groceries: groceries.map(row => ({ lines: row.sources.map(source => source.raw), exact: row.exact ? row.status : null })) };
     const { matches } = await requestMeal(body, root.MiniAppsConnection.read(), signal);
     signal.throwIfAborted();
     if (!Array.isArray(matches) || matches.length > groceries.length) throw failure("invalid");

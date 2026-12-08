@@ -405,7 +405,7 @@
         throw new Error("Choose up to " + MAX_RECIPES + " available recipes.");
       }
       // Finish the new list before replacing any edits or stopping a previous request.
-      const list = root.RecipeShopping.buildForShopping(recipes);
+      const list = root.RecipeShopping.buildForShopping(recipes,undefined,options.getStaples());
       cancelMatching();
       reachedStage = 0;
       acceptedPlan = null;
@@ -514,7 +514,7 @@
     }
 
     const planner = root.MealUI.create({
-      getRecipes: options.getRecipes, setPhase, limitStage, recipeThumbnail:options.recipeThumbnail, recipeMetadata:options.recipeMetadata,
+      getRecipes: options.getRecipes, getStaples: options.getStaples, setPhase, limitStage, recipeThumbnail:options.recipeThumbnail, recipeMetadata:options.recipeMetadata,
       async accept(menu, groceries) {
         if (!dialog.open || !reachedStage) return;
         const sameMenu = acceptedPlan && JSON.stringify(menu) === JSON.stringify(dinnerMenu);
