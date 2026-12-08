@@ -325,7 +325,10 @@
   }
 
   function stapleKey(text) {
-    const core = stapleCore(text).replace(/\s*\([\d¼½¾⅓⅔⅛⅜⅝⅞./\s]+(?:cups?|g|kg|ml|oz|lb)\)\s*$/i,"");
+    const core = stapleCore(text)
+      .replace(/^(\d+(?:\.\d+)?\s*(?:g|kg|oz|lb))\s*\([\d¼½¾⅓⅔⅛⅜⅝⅞./\s]+(?:g|kg|oz|lb)\)\s+(?=\S)/i,"$1 ")
+      .replace(/\s*\([\d¼½¾⅓⅔⅛⅜⅝⅞./\s]+(?:cups?|g|kg|ml|oz|lb)\)\s*$/i,"")
+      .replace(/,\s*(dry|dried)$/i," ($1)");
     // Keep unresolved mixtures intact. A comma here survived the prep cleanup.
     if (/[,;+]/.test(core)) return canonicalName(core);
     const parsed = parseIngredient(core);
@@ -335,7 +338,10 @@
       if (/\bpeppers\b/i.test(core) || key === "pepper" && parsed.quantity && ["count","mass","pack"].includes(parsed.unit.kind)) return "vegetable pepper";
       return "black pepper";
     }
-    return key;
+    // An unqualified pantry pasta name denotes its dry form. Match the whole
+    // product so fresh pasta, spaghetti squash and dried produce stay distinct.
+    const pasta = key.replace(/^(?:dry|dried) /,"").replace(/ \((?:dry|dried)\)$/,"");
+    return /^(?:pasta|spaghetti|penne|fusilli|rigatoni|macaroni|linguine|farfalle|tagliatelle|fettuccine|orzo)$/.test(pasta) ? pasta : key;
   }
 
   function stapleMatcher(names = []) {

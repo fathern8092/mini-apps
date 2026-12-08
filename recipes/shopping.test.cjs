@@ -666,6 +666,17 @@ test("a new kitchen assumes only plain water and respects the user's specific st
   assert.equal(S.prepareForShopping(recipes,[]).sources.length,foods.length);
 });
 
+test("a saved pasta staple covers its dry form and preserves distinct products on the list", () => {
+  const otherFoods = ["250 g fresh spaghetti","1 spaghetti squash","200 g gluten-free spaghetti","20 g dried mushrooms"];
+  const dryPasta = ["350 g dried spaghetti","350g spaghetti (dried)","350 g spaghetti, dry","200g (7 oz) spaghetti","100g dry penne"];
+  const recipes = [recipe("pasta",[...dryPasta,...otherFoods])];
+  const staples = ["Spaghetti","penne","mushrooms"];
+  assert.deepEqual(S.prepareForShopping(recipes,staples).sources.map(source => source.originalText),otherFoods);
+  assert.equal(S.buildForShopping(recipes,undefined,staples).omittedSourceCount,dryPasta.length);
+  assert.equal(S.buildForShopping(recipes).omittedSourceCount,0);
+  assert.equal(S.stapleMatcher(["dried spaghetti"])("350 g spaghetti"),"dried spaghetti");
+});
+
 test("salt and pepper are individually configurable even on a shared recipe line", () => {
   const recipes = [recipe("a",["Salt and pepper","olive oil or butter"])];
   assert.deepEqual(S.prepareForShopping(recipes,["salt","olive oil"]).sources.map(s => s.text),["Pepper","olive oil or butter"]);

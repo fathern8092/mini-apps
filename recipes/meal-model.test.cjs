@@ -206,6 +206,16 @@ test("personal staples govern both dinner ranking and checks without changing re
   assert.equal(pepper.sources[0].originalText,"Salt and black pepper");
 });
 
+test("dried spaghetti counts toward the pantry match and remains available in Kitchen staples", () => {
+  const pasta = recipe("Spaghetti supper","350 g dried spaghetti","2 tomatoes");
+  const [meal] = M.catalogue([pasta],undefined,["spaghetti"]);
+  const match = M.recipeMatch(meal,[]);
+  assert.deepEqual([match.matched,match.total,match.percent],[1,2,50]);
+  const staple = M.decisions([meal],[]).find(row => row.status === "staple");
+  assert.equal(staple.text,"spaghetti");
+  assert.equal(staple.sources[0].originalText,"350 g dried spaghetti");
+});
+
 test("a saved staple counts once across the pantry note and recipe and can change the suggested dinner", () => {
   const dinners = [recipe("Carrot soup","1 carrot","1 onion"),recipe("Rice bowl","100g rice","1 egg","1 tbsp olive oil","1 tsp olive oil","1 tomato")];
   const pantry = M.localPantry("1 carrot, 1 egg, olive oil");

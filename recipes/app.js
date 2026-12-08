@@ -1108,7 +1108,7 @@
       const names = storedStaples();
       const same = entry => RecipeShopping.stapleKey(entry) === key;
       if (add && names.some(same)) { feedback.textContent = name + " is already a staple."; return false; }
-      localStorage.setItem(STAPLES_KEY,JSON.stringify(add ? [...names,name] : names.filter(entry => !same(entry))));
+      localStorage.setItem(STAPLES_KEY,JSON.stringify(add ? [...names,name] : names.filter(entry => entry !== name)));
       renderStaples();
       feedback.textContent = name + (add ? " added." : " removed.");
       return true;
