@@ -27,9 +27,10 @@
     ["tomato", "coral"], ["basil", "light-green"], ["honey", "yellow"], ["plum", "purple"]
   ]);
   const currentCardColor = value => LEGACY_CARD_COLORS.get(value) ?? value;
+  const DELETED_TAG = "\u2063kins-cookbook/deleted/v1";
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
-  const isReservedTag = tag => [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
+  const isReservedTag = tag => tag === DELETED_TAG || [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
 
   // v1 requires nonempty lists. Older clients can display these empty-state
   // labels. The prefix distinguishes them from a cook's actual instructions.
@@ -323,6 +324,15 @@
     return recipe;
   }
 
+  // The deployed v1 service can replace a row atomically but cannot remove it.
+  // Clear its contents and reserve the ID. Newer servers remove the row itself.
+  function deletionRecord(id) {
+    return {
+      ...forSharedApi(normalizeRecipe({ id, title: "Deleted recipe", tags: [], ingredients: [], steps: [] })),
+      tags: [DELETED_TAG]
+    };
+  }
+
   function normalizeCatalogue(value, { shared = false } = {}) {
     record(value, "Recipe collection");
     if (value.schemaVersion !== 1) throw new Error("This recipe format is not supported. Expected schemaVersion 1.");
@@ -330,15 +340,17 @@
       throw new Error("The recipe collection must contain a recipes list.");
     }
     const seen = new Set();
-    const recipes = value.recipes.map(item => {
+    const recipes = [];
+    for (const item of value.recipes) {
       const recipe = normalizeRecipe(shared ? fromSharedApi(item) : item);
       if (shared) {
         recipe.ingredients = sharedSection("ingredients", recipe.ingredients, false);
       }
       if (seen.has(recipe.id)) throw new Error("Duplicate recipe ID: " + recipe.id);
       seen.add(recipe.id);
-      return recipe;
-    });
+      if (shared && item.title === "Deleted recipe" && item.tags?.includes(DELETED_TAG)) continue;
+      recipes.push(recipe);
+    }
     return { schemaVersion: 1, recipes };
   }
 
@@ -414,7 +426,7 @@
     });
   }
 
-  const api = { CARD_COLORS, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
+  const api = { CARD_COLORS, deletionRecord, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);
