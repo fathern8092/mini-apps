@@ -176,7 +176,6 @@
       matching.dataset.mode = mode;
       matching.setAttribute("aria-busy", String(mode === "busy"));
       const labels = {
-        basic: "Sort by supermarket aisle and tidy quantities",
         busy: "Organising your list…",
         done: "Sorted by aisle",
         edited: "List edited",
@@ -184,7 +183,7 @@
       };
       status.textContent = labels[mode] || "";
       cleanup.hidden = !["basic","failed","edited"].includes(mode);
-      cleanup.textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organise";
+      cleanup.querySelector("span").textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organize with AI";
       stop.hidden = mode !== "busy";
       connect.hidden = mode !== "connect";
       undo.hidden = mode !== "done" || !sortUndo;

@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="stylesheet" href="./style.css?v=no-pinch">
-  <link rel="stylesheet" href="./shopping.css?v=plan-navigation">
+  <link rel="stylesheet" href="./shopping.css?v=opt-in-checks">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=inline-steps"></script>
@@ -18,8 +18,8 @@
   <script defer src="./shopping-ai.js?v=products-2"></script>
   <script defer src="./meal-model.js?v=rank-produce"></script>
   <script defer src="./meal-ai.js?v=pantry-review"></script>
-  <script defer src="./meal-ui.js?v=plan-navigation"></script>
-  <script defer src="./shopping-ui.js?v=plan-navigation"></script>
+  <script defer src="./meal-ui.js?v=opt-in-checks"></script>
+  <script defer src="./shopping-ui.js?v=opt-in-checks"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
@@ -329,7 +329,7 @@
           <div id="shopping-matching" hidden>
             <svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>
             <span id="shopping-ai-status" role="status"></span>
-            <button id="shopping-ai-retry" type="button" hidden>Organise</button>
+            <button id="shopping-ai-retry" type="button" title="Sort by supermarket aisle and tidy quantities" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span>Organize with AI</span></button>
             <button id="shopping-ai-undo" type="button" hidden>Undo</button>
             <button id="shopping-ai-stop" type="button" hidden>Stop</button>
             <a id="shopping-connect-ai" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>Connect AI to sort by aisle</a>

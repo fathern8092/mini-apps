@@ -269,92 +269,46 @@
         !selectedIds.has(recipe.id) && (matchFor(recipe).fraction > 0 || hasFallback));
     }
     function statusOf(row) { return overrides.get(row.signature) || row.status; }
-    function setDecision(row,status) {
-      if (status === row.status) overrides.delete(row.signature);
-      else overrides.set(row.signature,status);
-    }
-    function renderDecisions(focusRow) {
+    function updateShoppingTotal() {
       const count = rows.filter(row => statusOf(row) === "buy").length;
+      $("meal-accept").replaceChildren(node("span","Make shopping list"),node("span",count + " to buy","meal-cta-count"));
+    }
+
+    function purchaseOption(row) {
+      const line = node("div",null,"meal-exception");
+      const copy = node("div",null,"meal-exception-copy");
+      copy.append(node("strong",row.text));
+      if (row.status === "check" && row.pantryNote) copy.append(node("small","You listed “" + row.pantryNote + "”"));
+      const toggle = button("",() => {
+        if (overrides.has(row.signature)) overrides.delete(row.signature);
+        else overrides.set(row.signature,"buy");
+        syncToggle();
+        updateShoppingTotal();
+      });
+      toggle.classList.add("meal-add","purchase-toggle");
+      function syncToggle() {
+        const added = statusOf(row) === "buy";
+        toggle.textContent = added ? "Added" : "Add to List";
+        toggle.setAttribute("aria-pressed",String(added));
+        toggle.setAttribute("aria-label",toggle.textContent + " · " + row.text);
+        toggle.title = added ? "Remove from the shopping list" : "Add to the shopping list";
+      }
+      syncToggle();
+      line.append(copy,toggle);
+      return line;
+    }
+
+    function renderDecisions() {
       const checks = rows.filter(row => row.status === "check");
-      const remaining = checks.filter(row => statusOf(row) === "check");
-      const container = $("meal-decisions");
-      container.replaceChildren(node("h3","Check at home"),node("p",remaining.length ?
-        "Do you have enough for all the dinners you chose?" : checks.length ?
-        "All items checked." : "Nothing needs checking for these dinners.","field-help"));
-      const resolved = checks.filter(row => statusOf(row) !== "check");
-      const review = node("details",null,"resolved-checks");
-      const have = resolved.filter(row => statusOf(row) === "covered").length;
-      const bought = resolved.length - have;
-      const totals = [have && have + " already have", bought && bought + " to buy"].filter(Boolean);
-      const summary = node("summary");
-      summary.append(node("span",totals.join(" · ")),node("span","Review","review-link"));
-      review.append(summary);
-      if (remaining.length) {
-        const bulk = node("div",null,"bulk-checks");
-        for (const [label,status] of [["Have all","covered"],["Buy all","buy"]]) {
-          const control = button(label + " (" + remaining.length + ")",() => {
-            for (const row of remaining) setDecision(row,status);
-            renderDecisions(remaining[0]);
-          });
-          control.classList.add("meal-ghost");
-          bulk.append(control);
-        }
-        container.append(bulk);
-      }
-      const queue = node("div",null,"check-queue");
-      container.append(queue);
-      for (const row of checks) {
-        const line = node("div",null,"meal-exception");
-        const copy = node("div",null,"meal-exception-copy");
-        copy.append(node("strong",row.text));
-        const status = statusOf(row);
-        copy.append(node("small",status === "check" ? "You listed “" + row.pantryNote + "”" :
-          status === "buy" ? "Added to shopping list" : "Already have"));
-        const actions = node("div",null,"meal-actions");
-        function action(label, next, style) {
-          const control = button(label,() => {
-            setDecision(row,next);
-            renderDecisions(row);
-          },label + " · " + row.name);
-          control.classList.add(style);
-          actions.append(control);
-        }
-        if (status === "check") {
-          action("Have it","covered","meal-ghost");
-          action("Buy","buy","meal-add");
-          queue.append(line);
-        } else {
-          action("Undo","check","meal-ghost");
-          review.append(line);
-        }
-        line.append(copy,actions);
-        if (focusRow === row && status === "check") actions.firstChild.focus({preventScroll:true});
-      }
-      if (resolved.length) container.append(review);
-      if (focusRow && resolved.includes(focusRow)) {
-        (queue.querySelector("button") || summary).focus({preventScroll:true});
-      }
-      const staples = $("meal-staples");
-      const stapleRows = rows.filter(row => row.status === "staple");
-      staples.hidden = !stapleRows.length;
-      staples.replaceChildren(node("h3","Kitchen staples"),node("p","Tick any staples you need to buy.","field-help"));
-      for (const row of stapleRows) {
-        const label = node("label",null,"ingredient-line staple-choice");
-        const check = node("input"); check.type = "checkbox";
-        check.checked = statusOf(row) === "buy";
-        check.addEventListener("change",() => {
-          setDecision(row,check.checked ? "buy" : "staple");
-          renderDecisions(row);
-        });
-        label.append(check,node("span",row.text));
-        staples.append(label);
-        if (focusRow === row) check.focus({preventScroll:true});
-      }
-      const badge = node("span",count + " to buy","meal-cta-count");
-      if (remaining.length) badge.append(node("small",remaining.length + " to check"));
-      $("meal-accept").replaceChildren(node("span","Make shopping list"),badge);
-      $("meal-accept").disabled = remaining.length > 0;
-      if (remaining.length) limitStage(3);
+      const staples = rows.filter(row => row.status === "staple");
+      const optional = new Set([...checks,...staples].map(row => row.signature));
+      for (const signature of overrides.keys()) if (!optional.has(signature)) overrides.delete(signature);
+      const hint = checks.length ? "Assumed on hand. Add anything you’re running low on." : "Nothing needs checking for these dinners.";
+      $("meal-decisions").replaceChildren(node("h3","Check at home"),node("p",hint,"field-help"),...checks.map(purchaseOption));
+      $("meal-staples").hidden = !staples.length;
+      $("meal-staples").replaceChildren(node("h3","Kitchen staples"),node("p","Add any staples you need to buy.","field-help"),...staples.map(purchaseOption));
+      updateShoppingTotal();
+      $("meal-accept").disabled = false;
     }
     function planKey() {
       return JSON.stringify([meals.map(m => m.id),pantry.map(p => [p.raw,p.name,p.confirmedIdentity])]);
@@ -374,8 +328,6 @@
       if (reviewKey === key) { renderDecisions(); return; }
       cancelReview();
       rows = M.decisions(meals,pantry);
-      const active = new Set(rows.map(row => row.signature));
-      for (const signature of overrides.keys()) if (!active.has(signature)) overrides.delete(signature);
       $("meal-check-status").textContent = "";
       if (canAssess && rows.some(row => !row.exact && row.status !== "staple")) {
         const task = new AbortController();
@@ -531,7 +483,7 @@
       renderReview();
     });
     async function finish() {
-      if (reviewController || reviewKey !== planKey() || rows.some(row => statusOf(row) === "check")) return;
+      if (reviewController || reviewKey !== planKey()) return;
       const menu = meals.map(({ id,title })=>({ id,title }));
       const groceries = [];
       for (const [i,row] of rows.entries()) {

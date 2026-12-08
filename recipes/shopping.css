@@ -23,14 +23,17 @@
   color: var(--ai-berry); font-size: .82rem; font-weight: 560; line-height: 1.35;
 }
 #shopping-matching[data-mode="basic"] { width: 100%; padding: 5px 4px 5px 9px; border-radius: 10px; background: var(--ai-blush-hover) }
-#shopping-matching[data-mode="basic"] #shopping-ai-status { flex: 1 }
+#shopping-matching[data-mode="basic"] > .ai-spark, #shopping-ai-retry .ai-spark { display: none }
+#shopping-matching[data-mode="basic"] #shopping-ai-retry .ai-spark { display: block }
 #shopping-matching .ai-spark { width: 16px; height: 16px }
 #shopping-matching button, #shopping-connect-ai {
   border: 0; border-radius: 999px; padding: 4px; min-height: 40px; background: transparent;
   color: var(--ai-berry); font: inherit; font-weight: 680; text-decoration: none;
 }
 #shopping-connect-ai { display: inline-flex; align-items: center }
-#shopping-matching[data-mode="basic"] #shopping-ai-retry { padding: 6px 12px; min-height: 36px; background: var(--ai-berry); color: white }
+#shopping-matching[data-mode="basic"] #shopping-ai-retry {
+  display: inline-flex; align-items: center; gap: 7px; flex: 1; padding-inline: 5px; text-align: start;
+}
 #shopping-matching #shopping-ai-dismiss { width: 32px; font-size: 1.25rem; font-weight: 450 }
 #shopping-ai-status:empty { display: none }
 #shopping-matching:is([data-mode="done"],[data-mode="edited"]) #shopping-ai-status::after { content: " ·" }
@@ -106,10 +109,6 @@
 .meal-night-top { display: flex; align-items: center; justify-content: space-between; min-height: 27px; margin-block: -5px 3px; color: var(--card-accent); font-size: .8rem; font-weight: 650 }
 .meal-remove { width: 36px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1 }
 .meal-remove:hover:enabled { background: var(--card-tile) }
-.bulk-checks { display: flex; gap: 8px; margin-block: 8px 12px }
-.resolved-checks { color: var(--ink); background: var(--surface); padding-inline: 10px; border-radius: 8px; font-size: .85rem }
-.resolved-checks > summary { font-weight: 550 }
-.review-link { margin-inline-start: auto; color: var(--tomato-dark) }
 .meal-intro { margin: 0 0 10px }
 .meal-option-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 12px; align-items: center }
 .ingredient-match { margin-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) }
@@ -128,7 +127,6 @@
 .match-breakdown li small { display: block; color: var(--card-accent) }
 #meal-add-dinner { align-self: flex-start }
 #meal-staples > .field-help { margin: 3px 0 8px }
-.staple-choice { border-top: 1px solid var(--line) }
 .meal-action {
   position: relative; display: inline-flex; justify-content: center; align-items: center; flex: none;
   min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px;
@@ -139,6 +137,9 @@
 .meal-lock[aria-pressed="true"] { color: var(--paper); background: var(--card-accent) }
 .meal-swap { color: var(--card-accent); background: color-mix(in srgb, var(--card-accent) 14%, var(--card-tint)) }
 .meal-add { background: var(--brand-tint); color: var(--tomato-dark) }
+.purchase-toggle { min-width: 6.2rem }
+.purchase-toggle[aria-pressed="true"] { color: white; background: var(--tomato-dark) }
+.purchase-toggle[aria-pressed="true"]::before { content: "✓"; margin-inline-end: 4px }
 .meal-plan-tools { flex-wrap: wrap; justify-content: space-between; column-gap: 12px }
 .meal-plan-tools .text-button { min-height: 44px; padding: 4px 0; gap: 6px }
 #meal-replan { color: var(--tomato-dark) }
@@ -173,7 +174,6 @@
 .pantry-edit-actions .ingredient-line { align-items: center; padding-inline: 0 }
 #meal-accept { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; min-height: 50px }
 .meal-cta-count { font-size: .825rem; font-variant-numeric: tabular-nums; text-align: end; line-height: 1.25; font-weight: 550 }
-.meal-cta-count small { display: block; font-size: .75rem }
 #meal-inspect-body { background: var(--card-tint); color: var(--ink) }
 #meal-inspect-body h4 { margin: 20px 0 6px }
 #meal-inspect-body h5 { margin: 10px 0 4px; font-size: .9375rem }
