@@ -68,7 +68,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "deletionRecord", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {

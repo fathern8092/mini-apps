@@ -106,6 +106,12 @@ AI cleanup and matching are limited to 150 ingredient lines, 400 characters per 
 
 See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authoritative source, current Cloudflare cutover status and connection migration. There is no independently maintained app-specific Worker mirror. A GitHub Pages release alone does not deploy the backend: verify the **Workers Builds: sleevenote** check for the actual deployment commit. Deploy the Worker before publishing a frontend that requires a new route. Existing Workers without shopping matching return a usable basic list with an update message.
 
+## Delete recipes
+
+Use the bin in **Edit recipe details** for one recipe. Long-press a library card or open **Select recipes** in the drawer to select several, then tap the bin. Confirmation names the recipes. A revision conflict requires another review before anything is removed.
+
+Deletion uses a single revision-checked import with `operation: "delete"`. The original v1 service replaces each selected row with an empty deletion record. It retains the ID and uses one database slot. Current clients, exports and backups omit these records. Older clients and raw API readers may display “Deleted recipe”. The updated handler in `recipes/server/` deletes the rows directly. Uploaded photo objects and older independent backups keep their existing retention behaviour.
+
 ## Adding recipes through ChatGPT
 
 Give ChatGPT the recipe and ask it to add it to Kin's Cookbook, using the live API and the format below. A dedicated conversion skill can be added later.

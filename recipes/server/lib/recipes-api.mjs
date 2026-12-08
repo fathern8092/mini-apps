@@ -262,6 +262,25 @@ async function importRecipes(request, db, bucket) {
   if (payload.baseRevision !== snapshot.revision) {
     throw new ApiError(409, "CONFLICT", "The cookbook changed while you were importing. Review the latest recipes and try again.", snapshot);
   }
+  if (payload.operation === "delete") {
+    if (incoming.recipes.some(recipe => recipe.title !== "Deleted recipe" || !recipe.tags.includes("\u2063kins-cookbook/deleted/v1"))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Send only deletion records in a delete operation.");
+    }
+    const ids = incoming.recipes.map(recipe => recipe.id);
+    const existingIds = new Set(snapshot.recipes.map(recipe => recipe.id));
+    if (ids.some(id => !existingIds.has(id))) {
+      throw new ApiError(409, "CONFLICT", "The selection has changed. Review the remaining recipes.", snapshot);
+    }
+    const token = crypto.randomUUID();
+    const [guard] = await db.batch([
+      db.prepare("UPDATE cookbook_meta SET revision = revision + 1, mutation_id = ? WHERE id = 1 AND revision = ?").bind(token, payload.baseRevision),
+      db.prepare(`DELETE FROM recipes WHERE id IN (SELECT value FROM json_each(?))
+        AND EXISTS (SELECT 1 FROM cookbook_meta WHERE id = 1 AND mutation_id = ?)`).bind(JSON.stringify(ids), token),
+    ]);
+    const latest = await readSnapshot(db);
+    if (!guard.meta.changes) throw new ApiError(409, "CONFLICT", "The cookbook changed. Review your selection again.", latest);
+    return json(latest);
+  }
   const now = new Date().toISOString();
   const replacements = [];
   for (const recipe of incoming.recipes) {

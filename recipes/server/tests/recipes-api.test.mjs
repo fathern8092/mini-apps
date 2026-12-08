@@ -399,3 +399,37 @@ test("name-only recipes round-trip through the v1 API and can gain or clear sect
     assert.deepEqual(read(cleared.body)[section], []);
   }
 });
+
+test("deletion removes the confirmed IDs atomically, including the last recipe", async t => {
+  const { db, request } = fixture(t);
+  const endpoint = "/api/recipes/import";
+  const seed = (await request()).body;
+  const before = (await request(endpoint, "POST", { ...seed, baseRevision: seed.revision, recipes: [minimal("one"), minimal("two")] })).body;
+  const deletion = { schemaVersion: 1, operation: "delete", baseRevision: before.revision, recipes: ["one", "two"].map(browserModel.deletionRecord) };
+  db.failMutationAt = 1;
+  assert.equal((await request(endpoint, "POST", deletion)).response.status, 503);
+  assert.deepEqual((await request()).body, before);
+  db.beforeMutation = () => request(sectionPath("one", "notes"), "PATCH", { base: "", value: "Just edited" });
+  assert.equal((await request(endpoint, "POST", deletion)).response.status, 409);
+  const fresh = (await request()).body;
+  assert.deepEqual(fresh.recipes.map(r => r.id), before.recipes.map(r => r.id));
+  const deleted = await request(endpoint, "POST", { ...deletion, baseRevision: fresh.revision });
+  assert.equal(deleted.response.status, 200);
+  assert.deepEqual(deleted.body.recipes, seed.recipes);
+  assert.equal((await request(endpoint, "POST", { ...deletion, baseRevision: deleted.body.revision, recipes: seed.recipes })).response.status, 400);
+  await request(endpoint, "POST", { ...deletion, baseRevision: deleted.body.revision, recipes: seed.recipes.map(r => browserModel.deletionRecord(r.id)) });
+  assert.deepEqual((await request()).body.recipes, []);
+});
+
+test("v1 replacement rows clear recipe contents and disappear from the shared cookbook", async t => {
+  const { request } = fixture(t);
+  const before = (await request()).body;
+  const record = browserModel.deletionRecord(before.recipes[0].id);
+  // Old deployments ignore the operation flag and apply the normal import.
+  const legacy = await request("/api/recipes/import", "POST", { schemaVersion: 1, baseRevision: before.revision, recipes: [record] });
+  assert.equal(legacy.response.status, 200);
+  assert.deepEqual(legacy.body.recipes[0], { ...record, updatedAt: legacy.body.recipes[0].updatedAt });
+  assert.deepEqual(browserModel.normalizeCatalogue(legacy.body, { shared: true }).recipes, []);
+  const literal = browserModel.forSharedApi({ ...minimal("literal"), title: record.title, tags: record.tags });
+  assert.deepEqual(browserModel.normalizeCatalogue({ schemaVersion: 1, recipes: [literal] }, { shared: true }).recipes[0].tags, record.tags);
+});

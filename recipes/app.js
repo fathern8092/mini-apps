@@ -88,12 +88,13 @@
     $(id).hidden = !text;
   }
 
-  async function confirmDiscard(description, title = "Discard changes?", action = "Discard") {
+  async function confirmDiscard(description, title = "Discard changes?", action = "Discard", cancel = "Keep editing") {
     const dialog = $("discard-dialog");
     if (discardPending) return false;
     $("discard-title").textContent = title;
     $("discard-description").textContent = description;
     $("discard-action").textContent = action;
+    $("discard-keep").textContent = cancel;
     // Escape and the system Back action keep the draft, even after a previous discard.
     dialog.returnValue = "keep";
     dialog.showModal();
@@ -101,6 +102,35 @@
     await new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
     discardPending = false;
     return dialog.returnValue === "discard";
+  }
+
+  async function deleteRecipes(ids, onConfirm) {
+    if (!canEdit()) throw new Error("Reconnect to delete recipes from the shared cookbook.");
+    const selection = ids.map(id => catalogue.recipes.find(recipe => recipe.id === id));
+    if (!selection.length || selection.some(recipe => !recipe)) throw new Error("The selection has changed. Review the remaining recipes.");
+    const baseRevision = catalogue.revision;
+    const label = selection.length === 1 ? "recipe" : selection.length + " recipes";
+    const names = selection.map(recipe => "“" + recipe.title + "”").join(", ");
+    if (!(await confirmDiscard(names + " will be removed from the cookbook for everyone. This can’t be undone.",
+      "Delete " + label + "?", "Delete", "Cancel"))) return false;
+
+    onConfirm();
+    const allGone = () => ids.every(id => !catalogue.recipes.some(recipe => recipe.id === id));
+    try {
+      acceptCatalogue(await apiRequest("/api/recipes/import", { method: "POST", body: JSON.stringify({
+        schemaVersion: 1, baseRevision, operation: "delete", recipes: ids.map(M.deletionRecord)
+      }) }));
+    } catch (error) {
+      if (error.catalogue) acceptCatalogue(error.catalogue);
+      else if (!error.status || error.status >= 500) await refreshCatalogue();
+      if (!allGone()) {
+        if (error.status === 409) throw new Error("The cookbook changed. Review the selection and confirm again.");
+        throw new Error("Couldn’t confirm deletion. Check your connection and try again.");
+      }
+    }
+    if (!allGone()) throw new Error("Some selected recipes are still in the cookbook. Review them before trying again.");
+    toast(selection.length === 1 ? "Recipe deleted" : selection.length + " recipes deleted");
+    return true;
   }
 
   function toast(text) {
@@ -231,7 +261,9 @@
     $("editor-fields").inert = busy || unavailable;
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
     $("open-ai-edit").disabled = $("save-editor").disabled || !!editorContext.openingAI;
-    $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
+    $("editor-delete").hidden = editorContext.section !== "details";
+    $("editor-delete").disabled = $("open-ai-edit").disabled || !catalogue.recipes.some(recipe => recipe.id === editorContext.id);
+    $("save-editor").textContent = editorContext.deleting ? "Deleting…" : busy ? "Saving online…" : "Save changes";
     $("close-editor").disabled = busy;
     $("reload-latest-section").disabled = busy || unavailable;
     $("keep-draft").disabled = busy || unavailable;
@@ -1184,7 +1216,7 @@
     context.openingAI = true;
     updateEditorAvailability();
     try {
-      const { openEditAI } = await import("./edit-ai.mjs?v=inline-steps");
+      const { openEditAI } = await import("./edit-ai.mjs?v=recipe-delete");
       if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
       const original = context.aiOriginal;
       const draft = { ...original };
@@ -1212,6 +1244,36 @@
     } finally {
       context.openingAI = false;
       if (editorContext === context) updateEditorAvailability();
+    }
+  });
+  $("editor-delete").addEventListener("click", async () => {
+    const context = editorContext;
+    if (!context || context.section !== "details" || $("editor-delete").disabled) return;
+    try {
+      if (JSON.stringify(context.aiOriginal) !== JSON.stringify(storedRecipe(context.id))) {
+        throw new Error("This recipe changed online. Reopen its details to review it before deleting.");
+      }
+      const deleted = await deleteRecipes([context.id], () => {
+        context.deleting = context.saving = true;
+        updateEditorAvailability();
+      });
+      if (!deleted || context !== editorContext) return;
+      const showLibrary = () => {
+        if (activeId() !== context.id) return;
+        history.replaceState(null, "", location.pathname + location.search);
+        render();
+        $("main").focus({ preventScroll: true });
+      };
+      context.saving = false;
+      if (history.state?.cookbookEditor) window.addEventListener("popstate", showLibrary, { once: true });
+      else showLibrary();
+      closeEditor(true);
+    } catch (error) {
+      message("editor-error", error.message);
+      $("editor-error").focus();
+    } finally {
+      context.deleting = context.saving = false;
+      updateEditorAvailability();
     }
   });
   $("close-editor").addEventListener("click", () => closeEditor());
@@ -1412,7 +1474,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getStaples, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser, recipeThumbnail, recipeMetadata });
+  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, deleteRecipes, canEdit, getStaples, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser, recipeThumbnail, recipeMetadata });
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     confirmDiscard,

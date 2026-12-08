@@ -30,8 +30,9 @@ export async function saveReviewed(base, changes, { apiRequest, acceptCatalogue,
   function read(data) {
     acceptCatalogue(data);
     const raw = data.recipes.find(item => item.id === base.id);
-    if (!raw) throw new Error("This recipe was removed from the cookbook.");
-    return model.normalizeCatalogue({ schemaVersion: 1, recipes: [raw] }, { shared: true }).recipes[0];
+    const current = raw && model.normalizeCatalogue({ schemaVersion: 1, recipes: [raw] }, { shared: true }).recipes[0];
+    if (!current) throw new Error("This recipe was removed from the cookbook.");
+    return current;
   }
   const expected = Object.hasOwn(changes, "photo") ? { ...changes, photo: await storedPhoto(changes.photo) } : changes;
   const snapshot = await apiRequest("/api/recipes");

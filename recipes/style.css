@@ -270,7 +270,7 @@ dialog::backdrop { background: rgb(32 34 31 / 42%) }
   border: 0; border-radius: 20px; box-shadow: 0 8px 32px rgb(32 34 31 / 18%);
 }
 #discard-title { margin: 0; font-size: 1.375rem; line-height: 1.25 }
-#discard-description { margin: 10px 0 24px; color: var(--muted); line-height: 1.5 }
+#discard-description { max-height: 45dvh; overflow: auto; overflow-wrap: anywhere; margin: 10px 0 24px; color: var(--muted); line-height: 1.5 }
 .discard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px }
 .discard-actions button { border-radius: 999px; padding-inline: 16px }
 #recipe-info { width: min(22rem, calc(100% - 32px)); border-radius: 16px }
@@ -321,6 +321,7 @@ body:has(dialog[open]) { overflow: hidden }
 body:has(dialog[open]) #add-recipe { visibility: hidden }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px }
 .dialog-heading h2, #replace-shopping-title { font-size: 1.375rem }
+.dialog-heading .delete-recipes { color: var(--tomato-dark) }
 .dialog-heading > .icon-button:last-child { margin-right: -8px }
 .recipe-sheet .dialog-heading h2 { flex: 1 }
 .sheet-back { margin-left: -8px }

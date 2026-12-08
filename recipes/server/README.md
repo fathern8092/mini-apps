@@ -22,6 +22,7 @@ All cookbook responses are `{schemaVersion: 1, revision, recipes: [...]}`. Respo
 - `GET /api/recipes`: get the current shared snapshot and revision.
 - `PATCH /api/recipes/:id/sections/:section`: submit `{base, value}` for `details`, `ingredients`, `steps` or `notes`. The base must be the section originally shown to the editor. A same-section conflict returns HTTP 409 with the current catalogue. Edits to other sections can proceed independently. Repeating an already-applied value is successful without a second write.
 - `POST /api/recipes/import`: submit `{baseRevision, schemaVersion: 1, recipes: [...]}`. This atomically adds or replaces the supplied IDs while preserving all others. A stale revision returns 409 without partial changes.
+- For deletion, the same import endpoint accepts `operation: "delete"` with one deletion record per selected ID. The revision guard covers the entire selection. A successful batch removes the selected database rows and preserves photo objects that other recipes may share.
 - `GET /api/photos/:hash.ext`: retrieve an immutable uploaded photo.
 
 Photo uploads are supplied as JPEG, PNG or WebP data URLs in the details section. They are validated and stored under a deterministic content hash; saved recipe data uses the resulting shared photo URL. A retry after a lost response resolves to the same photo. An unsuccessful recipe update may leave an unused photo object, but never removes a photo another recipe uses.

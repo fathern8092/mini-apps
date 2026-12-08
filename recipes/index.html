@@ -8,29 +8,30 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=no-pinch">
+  <link rel="stylesheet" href="./style.css?v=recipe-delete">
   <link rel="stylesheet" href="./shopping.css?v=cleanup-pill">
   <link rel="stylesheet" href="./create.css?v=focus-ring">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
-  <script defer src="./model.js?v=inline-steps"></script>
+  <script defer src="./model.js?v=recipe-delete"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js?v=semantic-staples"></script>
   <script defer src="./shopping-ai.js?v=products-2"></script>
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
   <script defer src="./meal-ui.js?v=planner-review"></script>
-  <script defer src="./shopping-ui.js?v=cleanup-pill"></script>
+  <script defer src="./shopping-ui.js?v=recipe-delete"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
   <script defer src="./create-ui.js?v=meal-plan"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=pasta-staples"></script>
+  <script defer src="./app.js?v=recipe-delete"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
   <svg class="ai-symbols" aria-hidden="true" focusable="false">
     <defs>
+      <path id="trash-shape" d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
       <path id="ai-spark-shape" d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/>
     </defs>
   </svg>
@@ -158,7 +159,7 @@
     </div>
   </template>
   <dialog id="editor" class="editor-dialog recipe-sheet" aria-labelledby="editor-title">
-    <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button class="icon-button" id="close-editor" type="button" aria-label="Close editor">×</button></div>
+    <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button id="editor-delete" class="icon-button delete-recipes" type="button" title="Delete recipe" aria-label="Delete recipe" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button><button class="icon-button" id="close-editor" type="button" autofocus aria-label="Close editor">×</button></div>
     <form id="editor-form" class="sheet-panel">
       <div class="sheet-body">
 
@@ -226,7 +227,7 @@
     <h2 id="discard-title">Discard changes?</h2>
     <p id="discard-description"></p>
     <form method="dialog" class="discard-actions">
-      <button type="submit" class="secondary-button" value="keep" autofocus>Keep editing</button>
+      <button type="submit" id="discard-keep" class="secondary-button" value="keep" autofocus>Keep editing</button>
       <button type="submit" id="discard-action" class="primary-button" value="discard">Discard</button>
     </form>
   </dialog>
@@ -250,7 +251,7 @@
     </div>
   </dialog>
   <dialog id="shopping-dialog" class="shopping-dialog recipe-sheet" aria-labelledby="shopping-title">
-    <div class="dialog-heading"><button id="shopping-back" class="icon-button sheet-back" type="button" aria-label="Back to shopping list" title="Back to shopping list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><div class="shopping-heading-copy"><h2 id="shopping-title" tabindex="-1">Shopping list</h2></div><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
+    <div class="dialog-heading"><button id="shopping-back" class="icon-button sheet-back" type="button" aria-label="Back to shopping list" title="Back to shopping list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><div class="shopping-heading-copy"><h2 id="shopping-title" tabindex="-1">Shopping list</h2></div><button id="picker-delete" class="icon-button delete-recipes" type="button" title="Delete selected recipes" aria-label="Delete selected recipes" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button><button id="close-shopping" class="icon-button" type="button" aria-label="Close shopping list">×</button></div>
     <nav id="meal-stage" aria-label="Meal planning progress" hidden>
       <button type="button" data-step="1">Pantry</button>
       <button type="button" data-step="2">Dinners</button>
