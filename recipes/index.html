@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=inline-steps">
+  <link rel="stylesheet" href="./style.css?v=discard-dialog">
   <link rel="stylesheet" href="./shopping.css?v=cookbook-controls">
   <link rel="stylesheet" href="./create.css?v=inline-steps">
   <script defer src="../shared/connection.js?v=ai-edit"></script>
@@ -16,13 +16,13 @@
   <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js"></script>
   <script defer src="./shopping-ai.js"></script>
-  <script defer src="./shopping-ui.js?v=cookbook-controls"></script>
+  <script defer src="./shopping-ui.js?v=discard-dialog"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=inline-steps"></script>
-  <script defer src="./create-ui.js?v=inline-steps"></script>
+  <script defer src="./create-ui.js?v=discard-dialog"></script>
   <script defer src="./home-selection.js"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=inline-steps"></script>
+  <script defer src="./app.js?v=discard-dialog"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -216,6 +216,14 @@
     <button id="export-recovery" class="secondary-button" hidden>Download previous device edits</button>
     <p id="menu-message" role="status" class="form-error" hidden></p>
     <input id="import-file" type="file" accept="application/json,.json" hidden>
+  </dialog>
+  <dialog id="discard-dialog" role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-description">
+    <h2 id="discard-title">Discard changes?</h2>
+    <p id="discard-description"></p>
+    <form method="dialog" class="discard-actions">
+      <button type="submit" class="secondary-button" value="keep" autofocus>Keep editing</button>
+      <button type="submit" id="discard-action" class="primary-button" value="discard">Discard</button>
+    </form>
   </dialog>
   <dialog id="replace-shopping" aria-labelledby="replace-shopping-title">
     <h2 id="replace-shopping-title">Replace your edited shopping list?</h2>

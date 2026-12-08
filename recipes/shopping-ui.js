@@ -400,10 +400,10 @@
       else showResult("shopping-title");
     }
 
-    function close(stepBack = false) {
+    async function close(stepBack = false) {
       if (phase === "edit") {
         const original = items.map(item => item.text).join("\n");
-        if ($("shopping-edit-text").value !== original && !root.confirm("Discard your shopping list edits?")) return;
+        if ($("shopping-edit-text").value !== original && !(await options.confirmDiscard("Your edits to the shopping list will be lost."))) return;
       }
       if (stepBack && !$("shopping-back").hidden) {
         showResult(phase === "edit" ? "shopping-edit" : "shopping-change-recipes");
@@ -440,7 +440,8 @@
         }
       } else if (dialog.open && location.href === entryUrl) {
         const toolbarSheet = dialog.querySelector(".toolbar-sheet[open]");
-        if (toolbarSheet) toolbarSheet.close();
+        if ($("discard-dialog").open) $("discard-dialog").close("keep");
+        else if (toolbarSheet) toolbarSheet.close();
         else if (replaceDialog.open) replaceDialog.close();
         else close(true);
         if (dialog.open) history.pushState({ cookbookShopping: true }, "");

@@ -267,15 +267,15 @@
       $("create-paste-choice").focus();
     }
 
-    function discardDraft() {
-      if (dirty && !root.confirm("Discard this unsaved recipe?")) return false;
+    async function discardDraft() {
+      if (dirty && !(await options.confirmDiscard("Your recipe draft will be lost.", "Discard recipe draft?"))) return false;
       reset();
       return true;
     }
 
-    function close(animateMenu = false) {
+    async function close(animateMenu = false) {
       const wasMenu = dialog.dataset.layout === "choice";
-      if (dialog.hasAttribute("data-dismissing") || saving || !discardDraft()) return false;
+      if (dialog.hasAttribute("data-dismissing") || saving || !(await discardDraft())) return false;
       function finish() {
         dialog.close();
         dialog.removeAttribute("data-dismissing");
@@ -393,7 +393,10 @@
         if (error.code === "RECIPE_ALREADY_EXISTS" && typeof error.recipeId === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(error.recipeId)) {
           const link = element("a", "create-saved-link", "Open saved recipe");
           link.href = "#recipe/" + encodeURIComponent(error.recipeId);
-          link.addEventListener("click", event => { if (!close()) event.preventDefault(); });
+          link.addEventListener("click", async event => {
+            event.preventDefault();
+            if (await close()) location.hash = link.hash;
+          });
           $("create-save-error").append(document.createTextNode(" "), link);
         }
         return;
@@ -406,20 +409,20 @@
       options.onSaved?.(saved);
     }
 
-    $("create-paste-choice").addEventListener("click", () => {
-      if (!sourceMode && !discardDraft()) return;
+    $("create-paste-choice").addEventListener("click", async () => {
+      if (!sourceMode && !(await discardDraft())) return;
       sourceMode = true;
       setPhase("paste", "create-source");
     });
-    $("create-blank-choice").addEventListener("click", () => {
+    $("create-blank-choice").addEventListener("click", async () => {
       if (!formExists || sourceMode) {
-        if (!discardDraft()) return;
+        if (!(await discardDraft())) return;
         populate(blank());
       }
       setPhase("form", "create-title");
     });
-    $("choice-shopping").addEventListener("click", () => {
-      if (close()) options.openShopping(opener);
+    $("choice-shopping").addEventListener("click", async () => {
+      if (await close()) options.openShopping(opener);
     });
     $("create-back").addEventListener("click", () => {
       if (dialog.dataset.layout === "paste") {

@@ -22,6 +22,7 @@
   let successfulReadGeneration = 0;
   let legacyRecovery = null;
   let editorContext = null;
+  let discardPending = false;
   let menuBusy = false;
   let shoppingUI;
   let createUI;
@@ -62,6 +63,21 @@
   function message(id, text) {
     $(id).textContent = text || "";
     $(id).hidden = !text;
+  }
+
+  async function confirmDiscard(description, title = "Discard changes?", action = "Discard") {
+    const dialog = $("discard-dialog");
+    if (discardPending) return false;
+    $("discard-title").textContent = title;
+    $("discard-description").textContent = description;
+    $("discard-action").textContent = action;
+    // Escape and the system Back action keep the draft, even after a previous discard.
+    dialog.returnValue = "keep";
+    dialog.showModal();
+    discardPending = true;
+    await new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
+    discardPending = false;
+    return dialog.returnValue === "discard";
   }
 
   function toast(text) {
@@ -892,6 +908,9 @@
     populateEditor(recipe);
     editorContext.formBaseline = editorValue();
     updateEditorAvailability();
+    const state = { ...history.state, cookbookEditor: { id, section: name } };
+    if (history.state?.cookbookEditor) history.replaceState(state, "");
+    else history.pushState(state, "");
     $("editor").showModal();
     RecipeFields.fitTextareas($("editor"));
     $("editor").querySelector(".sheet-body").scrollTop = 0;
@@ -954,12 +973,37 @@
     return $("edit-notes").value;
   }
 
-  function closeEditor(discard = false) {
-    if (!editorContext || editorContext.saving) return;
-    if (!discard && editorContext.dirty && !confirm("Discard your unsaved changes?")) return;
+  async function closeEditor(discard = false) {
+    const context = editorContext;
+    if (!context || context.saving) return;
+    if (!discard && context.dirty) {
+      const section = SECTION_NAMES[context.section].toLowerCase();
+      if (!(await confirmDiscard("Your edits to the " + section + " will be lost."))) return;
+    }
+    if (editorContext !== context || context.saving) return;
     editorContext = null;
     $("editor").close();
+    if (history.state?.cookbookEditor) history.back();
   }
+
+  window.addEventListener("popstate", event => {
+    const entry = event.state?.cookbookEditor;
+    if (entry) {
+      if (!editorContext && entry.id === activeId() && canEdit() && Object.hasOwn(SECTION_NAMES, entry.section)) {
+        openEditor(entry.id, entry.section);
+      }
+      return;
+    }
+    if (!editorContext || activeId() !== editorContext.id) return;
+    const discard = $("discard-dialog"), ai = $("ai-edit-dialog");
+    if (discard.open || ai.open || editorContext.dirty || editorContext.saving) {
+      // Keep this history entry while a nested dialog or an unsaved edit is still on screen.
+      history.pushState({ ...event.state, cookbookEditor: { id: editorContext.id, section: editorContext.section } }, "");
+    }
+    if (discard.open) discard.close("keep");
+    else if (ai.open) $("ai-edit-close").click();
+    else closeEditor();
+  });
 
   function setMenuBusy(value) {
     menuBusy = value;
@@ -1105,10 +1149,11 @@
       if (editorContext === context) updateEditorAvailability();
     }
   });
-  $("reload-latest-section").addEventListener("click", () => {
+  $("reload-latest-section").addEventListener("click", async () => {
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
-    if (context.dirty && !confirm("Discard this draft and load the latest online section shown above?")) return;
+    if (context.dirty && !(await confirmDiscard("The latest saved version will replace your edits to this section.", "Load latest version?", "Load latest"))) return;
+    if (context !== editorContext || !context.conflict) return;
     const recipe = context.section === "details" ? context.reviewedSection
       : { cardColor: recipes().find(item => item.id === context.id)?.cardColor, [context.section]: context.reviewedSection };
     context.originalSection = context.reviewedBase;
@@ -1261,9 +1306,10 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshCatalogue(); });
   setInterval(() => { if (!document.hidden && navigator.onLine) void refreshCatalogue(); }, 30000);
 
-  shoppingUI = window.RecipeShoppingUI?.init({ getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser });
+  shoppingUI = window.RecipeShoppingUI?.init({ confirmDiscard, getRecipes: recipes, isReady: () => loaded && !menuBusy, recipeBrowser });
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
+    confirmDiscard,
     openShopping: trigger => shoppingUI.open(trigger),
     preparePhoto,
     getRecipes: () => catalogue.recipes,
