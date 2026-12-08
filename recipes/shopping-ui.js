@@ -32,12 +32,12 @@
     let items = null;
     let warnings = [];
     let aiWarning = "";
-    let aiCategoriesApplied = false;
-    let recoveredGroups = false;
-    let cleanedCount = 0;
-    let uncategorizedCount = 0;
+    let organised = false;
+    let sortUndo = null;
+    let suggestionDismissed = false;
+    let reachedStage = 0;
+    let acceptedPlan = null;
     let aiStatus = "basic";
-    let aiMessage = "";
     let generation = 0;
     let controller = null;
     let hasManualChanges = false;
@@ -56,6 +56,27 @@
       catch { return false; }
     }
 
+    const stages = { "meal-entry":1, "meal-review":2, "meal-inspect":2, "meal-matches-view":2, "meal-choices":2, "meal-checks":3, result:4, edit:4 };
+
+    function renderStages() {
+      const step = stages[phase];
+      const bar = $("meal-stage");
+      bar.hidden = !reachedStage || !step;
+      if (bar.hidden) return;
+      for (const control of bar.children) {
+        const value = Number(control.dataset.step);
+        control.disabled = value > reachedStage;
+        control.classList.toggle("completed",value < step);
+        if (value === step) control.setAttribute("aria-current","step");
+        else control.removeAttribute("aria-current");
+      }
+    }
+
+    function limitStage(lastValid) {
+      reachedStage = Math.min(reachedStage,lastValid);
+      renderStages();
+    }
+
     function setPhase(next) {
       dialog.toggleAttribute("data-phase-change", dialog.open);
       phase = next;
@@ -69,11 +90,11 @@
         "meal-review":"Choose dinners", "meal-checks":"Check items", "meal-choices":"Choose a recipe",
         picker:"Choose recipes", result:"Shopping list", edit:"Edit shopping list" };
       $("shopping-title").textContent = titles[next];
-      const step = { "meal-entry":1, "meal-review":2, "meal-choices":2, "meal-checks":3, result:dinnerMenu.length ? 4 : 0 }[next];
-      $("meal-stage").hidden = !step;
-      $("meal-stage").textContent = step ? "Step " + step + " of 4" : "";
-      $("shopping-back").hidden = !(planSubpage || next === "meal-review" || next === "edit" || (next === "picker" && returnToList));
-      const backLabel = planSubpage ? "Back to chosen dinners" : next === "meal-review" ? "Back to pantry" : "Back to shopping list";
+      if (reachedStage && stages[next]) reachedStage = Math.max(reachedStage,stages[next]);
+      renderStages();
+      const plannedList = reachedStage > 0 && next === "result";
+      $("shopping-back").hidden = !(plannedList || planSubpage || next === "meal-review" || next === "edit" || (next === "picker" && returnToList));
+      const backLabel = plannedList ? "Back to checks" : planSubpage ? "Back to chosen dinners" : next === "meal-review" ? "Back to pantry" : "Back to shopping list";
       $("shopping-back").setAttribute("aria-label", backLabel);
       $("shopping-back").title = backLabel;
       $("close-shopping").setAttribute("aria-label", next.startsWith("meal-") ? "Close meal planner" : "Close shopping list");
@@ -82,14 +103,11 @@
       root.RecipeFields.fitTextareas(panel);
     }
 
-    function cancelMatching(reason) {
+    function cancelMatching() {
       generation++;
       if (controller) controller.abort();
       controller = null;
-      if (aiStatus === "busy") {
-        aiStatus = "stopped";
-        aiMessage = reason || "AI cleanup and matching stopped. Your current list is ready to use.";
-      }
+      if (aiStatus === "busy") aiStatus = organised ? "edited" : "basic";
       renderMatching();
     }
 
@@ -149,26 +167,39 @@
     function renderMatching() {
       const connected = aiAvailable();
       const eligible = remainingItems().some(item => !item.needsCheck);
-      const messages = {
-        basic: "",
-        busy: "Tidying and grouping ingredients…",
-        done: "Ready. " + (cleanedCount ? "Ingredient wording tidied. " : "") +
-          (aiCategoriesApplied ? "Shopping order applied, with frozen items last." : "Basic shopping order applied.") +
-          (warnings.length || recoveredGroups || uncategorizedCount ? " See the item-specific checks below." : ""),
-        stopped: aiMessage,
-        failed: aiMessage
+      const undo = $("shopping-ai-undo"), dismiss = $("shopping-ai-dismiss");
+      const status = $("shopping-ai-status");
+      const oldFocus = matching.contains(document.activeElement) ? document.activeElement : null;
+      const mode = aiStatus === "done" ? "done" : !eligible || suggestionDismissed ? "hidden" :
+        !connected ? "connect" : aiStatus;
+      matching.hidden = mode === "hidden";
+      matching.dataset.mode = mode;
+      matching.setAttribute("aria-busy", String(mode === "busy"));
+      const labels = {
+        basic: "Sort by supermarket aisle and tidy quantities",
+        busy: "Organising your list…",
+        done: "Sorted by aisle",
+        edited: "List edited",
+        failed: "Couldn’t organise list"
       };
-      const actionHadFocus = matching.contains(document.activeElement);
-      let action = connected ? cleanup : connect;
-      if (!eligible || aiStatus === "done") action = null;
-      else if (aiStatus === "busy") action = stop;
-      for (const control of [cleanup, stop, connect]) control.hidden = control !== action;
-      matching.hidden = !action;
-      matching.setAttribute("aria-busy", String(action === stop));
-      $("shopping-ai-status").textContent = eligible ? messages[aiStatus] || messages.basic : "";
-      if (actionHadFocus && dialog.open && action !== document.activeElement) {
-        (action || $("shopping-edit")).focus({ preventScroll: true });
+      status.textContent = labels[mode] || "";
+      cleanup.hidden = !["basic","failed","edited"].includes(mode);
+      cleanup.textContent = mode === "edited" ? "Re-sort" : mode === "failed" ? "Retry" : "Organise";
+      stop.hidden = mode !== "busy";
+      connect.hidden = mode !== "connect";
+      undo.hidden = mode !== "done" || !sortUndo;
+      dismiss.hidden = mode !== "basic";
+      if (oldFocus?.hidden && dialog.open && phase === "result") {
+        (matching.querySelector("button:not([hidden]), a:not([hidden])") || $("shopping-edit")).focus({ preventScroll:true });
       }
+    }
+
+    function resetSorting() {
+      organised = false;
+      sortUndo = null;
+      suggestionDismissed = false;
+      aiStatus = "basic";
+      aiWarning = "";
     }
 
     function remainingItems() {
@@ -177,22 +208,26 @@
 
     function updateExportControls() {
       const remaining = remainingItems().length;
-      const have = (items || []).length - remaining;
-      const checks = remainingItems().filter(item => item.needsCheck).length;
-      $("shopping-item-count").textContent = (remaining-checks) + " to buy" + (checks ? " · " + checks + " to check" : "") + (have ? " · " + have + " already have" : "");
+      $("shopping-item-count").textContent = remaining + (remaining === 1 ? " item" : " items");
       $("shopping-copy").disabled = remaining === 0;
       const shareSupported = typeof navigator.share === "function";
       $("shopping-share").disabled = remaining === 0 || !shareSupported;
       $("shopping-share").title = shareSupported ? "" : "Sharing is unavailable in this browser.";
       $("shopping-no-items").hidden = !!items?.length;
-      $("shopping-no-items").textContent = dinnerMenu.length ? "You have everything for these meals." : "Your list is empty. Use Edit list to add an ingredient.";
+      $("shopping-no-items").textContent = dinnerMenu.length ? "You have everything for these meals." : "Your list is empty. Use Edit to add an ingredient.";
       $("shopping-manual-copy").hidden = true;
       say("shopping-export-status", "");
     }
 
     function markManualChange() {
       hasManualChanges = true;
-      aiStatus = "basic";
+      markListEdited();
+    }
+
+    function markListEdited() {
+      sortUndo = null;
+      suggestionDismissed = false;
+      aiStatus = organised ? "edited" : "basic";
       aiWarning = "";
       cancelMatching();
       renderWarnings();
@@ -284,17 +319,35 @@
 
     function renderWarnings() {
       const checks = [...new Set([...warnings, ...(aiWarning ? [aiWarning] : [])])];
-      $("shopping-warning-list").replaceChildren(...checks.map(warning => element("li", "", String(warning))));
-      $("shopping-warnings").querySelector("summary").textContent = "Check these ingredients" + (checks.length ? " (" + checks.length + ")" : "");
-      $("shopping-warnings").hidden = !checks.length;
+      const box = $("shopping-warnings");
+      const wasOpen = box.querySelector("details")?.open;
+      box.replaceChildren();
+      box.hidden = !checks.length;
+      if (!checks.length) return;
+      const many = checks.length > 2;
+      const group = many ? element("details") : box;
+      const title = element(many ? "summary" : "h4","","Needs review" + (many ? " · " + checks.length : ""));
+      const list = element("ul");
+      for (const message of checks) {
+        const li = element("li");
+        const split = message.indexOf(": ");
+        if (split > 0) li.append(element("strong","",message.slice(0,split)),document.createTextNode(" · " + message.slice(split + 2)));
+        else li.textContent = message;
+        list.append(li);
+      }
+      group.append(title,list);
+      if (many) { group.open = !!wasOpen; box.append(group); }
     }
 
     function renderResult() {
-      $("shopping-menu").hidden = !dinnerMenu.length;
+      const planned = dinnerMenu.length > 0;
+      $("shopping-menu").hidden = !planned;
+      $("shopping-meal-count").textContent = "· " + dinnerMenu.length;
       $("shopping-menu").querySelector("ol").replaceChildren(...dinnerMenu.map(meal => element("li","",meal.title)));
-      $("shopping-change-recipes").textContent = dinnerMenu.length ? "Plan again" : "Change recipes";
+      $("shopping-change-recipes").textContent = planned ? "Start new plan" : "Change recipes";
       const recipeCount = listRecipeIds.length;
-      $("shopping-recipe-summary").textContent = "Ingredients from " + recipeCount + " recipe" + (recipeCount === 1 ? "" : "s");
+      $("shopping-recipe-summary").hidden = planned;
+      $("shopping-recipe-summary").textContent = recipeCount + (recipeCount === 1 ? " recipe" : " recipes");
       renderMatching();
       renderWarnings();
       renderItems();
@@ -304,10 +357,6 @@
       items = list.items.map(item => ({ ...item, text: String(item.text), have: false }));
       warnings = list.warnings || [];
       aiWarning = "";
-      aiCategoriesApplied = list.aiCategoriesApplied === true;
-      recoveredGroups = list.recoveredGroups === true;
-      cleanedCount = Number.isSafeInteger(list.cleanedCount) ? list.cleanedCount : 0;
-      uncategorizedCount = Number.isSafeInteger(list.uncategorizedCount) ? list.uncategorizedCount : 0;
     }
 
     async function refine() {
@@ -317,7 +366,6 @@
       const ownController = new AbortController();
       controller = ownController;
       aiStatus = "busy";
-      aiMessage = "";
       aiWarning = "";
       renderMatching();
       renderWarnings();
@@ -335,6 +383,8 @@
           for (const item of cleaned.items) item.sources = item.sourceIds.flatMap(id => provenance.get(id) || []);
         }
         const checked = items.filter(item => item.have || item.needsCheck);
+        sortUndo = { items, warnings, organised };
+        organised = true;
         acceptList(cleaned);
         items.push(...checked);
         aiStatus = "done";
@@ -344,7 +394,6 @@
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         aiStatus = "failed";
         aiWarning = error?.message || "AI cleanup and matching couldn’t finish. Your current list is still available; try again when you’re connected.";
-        aiMessage = "Cleanup couldn’t finish. See Check these ingredients for details.";
         controller = null;
         renderMatching();
         renderWarnings();
@@ -359,12 +408,13 @@
       // Finish the new list before replacing any edits or stopping a previous request.
       const list = root.RecipeShopping.buildForShopping(recipes);
       cancelMatching();
+      reachedStage = 0;
+      acceptedPlan = null;
       dinnerMenu = [];
       listRecipeIds = recipes.map(recipe => recipe.id);
       acceptList(list);
       hasManualChanges = false;
-      aiStatus = "basic";
-      aiMessage = "";
+      resetSorting();
       showResult("shopping-title");
     }
 
@@ -430,7 +480,7 @@
     }
 
     function editList() {
-      cancelMatching("AI stopped while you edit. Your list is ready to use.");
+      cancelMatching();
       $("shopping-edit-text").value = editableLines();
       say("shopping-edit-error", "");
       setPhase("edit");
@@ -443,6 +493,7 @@
         say("shopping-edit-error", "Use up to 500 ingredients, with each line no longer than 1,000 characters.");
         return;
       }
+      if ($("shopping-edit-text").value === editableLines()) { showResult("shopping-edit"); return; }
       const old = [...(items || [])];
       let needsCheck = false;
       items = lines.flatMap((text, index) => {
@@ -451,11 +502,8 @@
         if (match >= 0) return { ...old.splice(match, 1)[0], needsCheck };
         return { id: "edited-" + index, text, sources: [], have: false, needsCheck };
       });
-      hasManualChanges = true;
-      aiStatus = "stopped";
-      aiMessage = "Ready. Your shopping-list edits are included.";
       warnings = [];
-      aiWarning = "";
+      markManualChange();
       showResult("shopping-edit");
     }
 
@@ -467,21 +515,35 @@
     }
 
     const planner = root.MealUI.create({
-      getRecipes: options.getRecipes, setPhase, recipeThumbnail:options.recipeThumbnail, recipeMetadata:options.recipeMetadata,
+      getRecipes: options.getRecipes, setPhase, limitStage, recipeThumbnail:options.recipeThumbnail, recipeMetadata:options.recipeMetadata,
       async accept(menu, groceries) {
-        if (hasManualChanges && !(await options.confirmDiscard("This meal plan will replace your edited shopping list.", "Replace shopping list?", "Replace list"))) return false;
-        if (!dialog.open || phase !== "meal-checks") return false;
+        if (!dialog.open || !reachedStage) return;
+        const sameMenu = acceptedPlan && JSON.stringify(menu) === JSON.stringify(dinnerMenu);
+        const keys = new Set(groceries.map(item => JSON.stringify(item)));
+        if (sameMenu && [...acceptedPlan].every(key => keys.has(key))) {
+          // An extra staple or a newly confirmed purchase can be appended even
+          // after the user has merged, renamed or ticked off other rows.
+          const extra = groceries.filter(item => !acceptedPlan.has(JSON.stringify(item)));
+          if (extra.length) {
+            items.push(...extra);
+            markListEdited();
+          }
+          acceptedPlan = keys;
+          showResult("shopping-title");
+          return;
+        }
+        if ((hasManualChanges || organised) && !(await options.confirmDiscard("The new ingredients will replace your current shopping list.", "Replace shopping list?", "Replace list"))) return;
+        if (!dialog.open || !reachedStage) return;
         cancelMatching();
+        acceptedPlan = keys;
         dinnerMenu = menu;
         $("shopping-check-section").open = false;
         listRecipeIds = [...new Set(menu.map(meal => meal.id))];
         acceptList({ items: groceries });
-        aiStatus = "basic";
-        aiMessage = "";
+        resetSorting();
         hasManualChanges = false;
         $("shopping-menu").open = false;
         showResult("shopping-title");
-        return true;
       }
     });
 
@@ -489,6 +551,8 @@
       opener = trigger;
       if ($("options-dialog").open) $("options-dialog").close();
       cancelMatching();
+      reachedStage = 1;
+      acceptedPlan = null;
       planner.start();
       showShopping();
       $("shopping-title").focus({ preventScroll: true });
@@ -496,23 +560,29 @@
 
     function open(trigger) {
       if (!ready()) return;
+      suggestionDismissed = false;
       opener = trigger;
       if ($("options-dialog").open) $("options-dialog").close();
       if (items === null) chooseRecipes([]);
       else showResult("shopping-title");
     }
 
+    function canLeaveEditor() {
+      return $("shopping-edit-text").value === editableLines() ||
+        options.confirmDiscard("Your edits to the shopping list will be lost.");
+    }
+
     async function close(stepBack = false) {
-      if (phase === "edit") {
-        const original = editableLines();
-        if ($("shopping-edit-text").value !== original && !(await options.confirmDiscard("Your edits to the shopping list will be lost."))) return;
-      }
+      if (phase === "edit" && !(await canLeaveEditor())) return;
       if (stepBack && !$("shopping-back").hidden) {
+        if (phase === "result" && reachedStage) { cancelMatching(); planner.openChecks(); return; }
         if (phase.startsWith("meal-") && phase !== "meal-review") { planner.returnToReview(); return; }
         if (phase === "meal-review") { planner.back(); return; }
         showResult(phase === "edit" ? "shopping-edit" : "shopping-change-recipes");
       } else {
         cancelMatching();
+        reachedStage = 0;
+        acceptedPlan = null;
         planner.clear();
         dialog.close();
         if (history.state?.cookbookShopping) history.back();
@@ -528,6 +598,35 @@
       if (dialog.open && phase === "result") renderMatching();
     }
 
+    $("meal-stage").addEventListener("click",async event => {
+      const control = event.target.closest("button");
+      if (!control || control.disabled) return;
+      const step = Number(control.dataset.step);
+      if (phase === "edit") {
+        if (!(await canLeaveEditor())) return;
+        if (step === 4) { showResult("shopping-edit"); return; }
+      } else if (step === stages[phase] && !["meal-choices","meal-matches-view","meal-inspect"].includes(phase)) return;
+      cancelMatching();
+      if (step === 1) planner.back();
+      if (step === 2) planner.returnToReview();
+      if (step === 3) planner.openChecks();
+      if (step === 4) planner.finish();
+    });
+    $("shopping-ai-dismiss").addEventListener("click",() => {
+      suggestionDismissed = true;
+      renderMatching();
+    });
+    $("shopping-ai-undo").addEventListener("click",() => {
+      if (!sortUndo) return;
+      const before = sortUndo;
+      items = before.items;
+      warnings = before.warnings;
+      resetSorting();
+      organised = before.organised;
+      if (organised) aiStatus = "edited";
+      renderResult();
+      (cleanup.hidden ? $("shopping-edit") : cleanup).focus({preventScroll:true});
+    });
     $("menu-plan").addEventListener("click", () => openPlanner($("open-menu")));
     $("shopping-copy-meals").addEventListener("click", () => { void copy(true); });
     $("menu-shopping").addEventListener("click", () => open($("open-menu")));
@@ -537,7 +636,10 @@
     });
     $("shopping-back").addEventListener("click", () => close(true));
     $("close-shopping").addEventListener("click", () => close());
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(phase.startsWith("meal-") && phase !== "meal-entry"); });
+    dialog.addEventListener("cancel",event => {
+      event.preventDefault();
+      close(reachedStage > 0 && phase !== "meal-entry");
+    });
     // Browser Back returns to the previous step and runs the same discard check as the header controls.
     window.addEventListener("popstate", event => {
       if (event.state?.cookbookShopping) {
@@ -584,7 +686,7 @@
     window.addEventListener("focus", refresh);
     root.MiniAppsConnection?.onChange(() => {
       planner.connectionChanged();
-      cancelMatching("The AI connection changed. Your current list is still here; try AI cleanup again when you’re connected.");
+      cancelMatching();
       refresh();
     });
     refresh();

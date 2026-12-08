@@ -15,7 +15,7 @@
     el.addEventListener("click",click);
     return el;
   }
-  function create({ getRecipes, setPhase, accept, recipeThumbnail, recipeMetadata }) {
+  function create({ getRecipes, setPhase, limitStage, accept, recipeThumbnail, recipeMetadata }) {
     let book = [], pantry = [], meals = [], rows = [], locks = new Set(), overrides = new Map();
     let reviewController, reviewKey = "", canAssess = false;
     let controller = null, sequence = 0, generatedInput = "";
@@ -82,6 +82,7 @@
       finally { if (entryController === task) entryController = null; }
     }
     function enterPantry() {
+      if (reviewController) cancelReview();
       setPhase("meal-entry");
       checkEntry();
     }
@@ -100,7 +101,7 @@
     }
     function returnToReview() {
       if (reviewController) cancelReview();
-      if (!$("meal-checks").hidden) renderDinners();
+      renderDinners();
       setPhase("meal-review");
       const target = reviewFocus?.();
       $("meal-review").querySelector(".sheet-body").scrollTop = reviewScroll;
@@ -224,11 +225,13 @@
         const title = node("span",null,"meal-card-heading");
         const meta = node("span",null,"card-meta");
         meta.append(...recipeMetadata(full,[]));
-        const night = node("small","Night " + (day+1));
+        const night = node("span","Night " + (day+1));
+        const top = node("div",null,"meal-night-top");
+        top.append(night);
         night.id = "meal-night-" + day;
         meta.id = "meal-meta-" + day;
         open.setAttribute("aria-describedby",night.id + " " + meta.id);
-        title.append(night,node("span",recipe.title,"card-title"),meta);
+        title.append(node("span",recipe.title,"card-title"),meta);
         const previous = list.children[day];
         const thumbnail = previous?.dataset.recipeId === full.id ? previous.querySelector(".card-image") : recipeThumbnail(full,"eager");
         open.append(thumbnail,title,node("span",null,"meal-chevron"));
@@ -244,9 +247,10 @@
         swap.disabled = locks.has(day) || book.length === 1;
         actions.append(lock,swap);
         if (meals.length > 1) {
-          const remove = button("Remove",() => removeDinner(day),"Remove " + recipe.title);
+          const remove = button("×",() => removeDinner(day),"Remove " + recipe.title);
           remove.disabled = locks.has(day);
-          actions.append(remove);
+          remove.className = "meal-remove";
+          top.append(remove);
         }
         const match = matchFor(recipe);
         const summary = M.nightSummary(rows,day,pantry,overrides);
@@ -254,7 +258,7 @@
         disclosure.open = previous?.dataset.recipeId === full.id && previous.querySelector("details")?.open === true;
         const footer = node("div",null,"meal-card-footer");
         footer.append(node("span","+" + summary.purchases + " to buy","meal-buys"),actions);
-        li.append(heading,node("p",summary.uses,"meal-uses"),disclosure,footer);
+        li.append(top,heading,node("p",summary.uses,"meal-uses"),disclosure,footer);
         return li;
       }));
       $("meal-add-dinner").hidden = meals.length >= 7;
@@ -277,14 +281,28 @@
       container.replaceChildren(node("h3","Check at home"),node("p",remaining.length ?
         "Do you have enough for all the dinners you chose?" : checks.length ?
         "All items checked." : "Nothing needs checking for these dinners.","field-help"));
-      if (remaining.length > 1) {
-        const addAll = button("Buy all remaining (" + remaining.length + ")",() => {
-          for (const row of remaining) setDecision(row,"buy");
-          renderDecisions(remaining[0]);
-        });
-        addAll.className = "text-button";
-        container.append(addAll);
+      const resolved = checks.filter(row => statusOf(row) !== "check");
+      const review = node("details",null,"resolved-checks");
+      const have = resolved.filter(row => statusOf(row) === "covered").length;
+      const bought = resolved.length - have;
+      const totals = [have && have + " already have", bought && bought + " to buy"].filter(Boolean);
+      const summary = node("summary");
+      summary.append(node("span",totals.join(" · ")),node("span","Review","review-link"));
+      review.append(summary);
+      if (remaining.length) {
+        const bulk = node("div",null,"bulk-checks");
+        for (const [label,status] of [["Have all","covered"],["Buy all","buy"]]) {
+          const control = button(label + " (" + remaining.length + ")",() => {
+            for (const row of remaining) setDecision(row,status);
+            renderDecisions(remaining[0]);
+          });
+          control.classList.add("meal-ghost");
+          bulk.append(control);
+        }
+        container.append(bulk);
       }
+      const queue = node("div",null,"check-queue");
+      container.append(queue);
       for (const row of checks) {
         const line = node("div",null,"meal-exception");
         const copy = node("div",null,"meal-exception-copy");
@@ -304,10 +322,17 @@
         if (status === "check") {
           action("Have it","covered","meal-ghost");
           action("Buy","buy","meal-add");
-        } else action("Undo","check","meal-ghost");
+          queue.append(line);
+        } else {
+          action("Undo","check","meal-ghost");
+          review.append(line);
+        }
         line.append(copy,actions);
-        container.append(line);
-        if (focusRow === row) actions.firstChild.focus({preventScroll:true});
+        if (focusRow === row && status === "check") actions.firstChild.focus({preventScroll:true});
+      }
+      if (resolved.length) container.append(review);
+      if (focusRow && resolved.includes(focusRow)) {
+        (queue.querySelector("button") || summary).focus({preventScroll:true});
       }
       const staples = $("meal-staples");
       const stapleRows = rows.filter(row => row.status === "staple");
@@ -329,12 +354,14 @@
       if (remaining.length) badge.append(node("small",remaining.length + " to check"));
       $("meal-accept").replaceChildren(node("span","Make shopping list"),badge);
       $("meal-accept").disabled = remaining.length > 0;
+      if (remaining.length) limitStage(3);
     }
     function planKey() {
       return JSON.stringify([meals.map(m => m.id),pantry.map(p => [p.raw,p.name,p.confirmedIdentity])]);
     }
     function renderReview() {
       if (planKey() !== reviewKey) {
+        limitStage(2);
         cancelReview();
         rows = M.decisions(meals,pantry);
       }
@@ -503,8 +530,8 @@
       meals = M.recommend(book,pantry,meals.length,fixedMeals(),new Map([[day,meals[day].id]]),matchFor);
       renderReview();
     });
-    $("meal-accept").addEventListener("click",async () => {
-      if (reviewController || rows.some(row => statusOf(row) === "check")) return;
+    async function finish() {
+      if (reviewController || reviewKey !== planKey() || rows.some(row => statusOf(row) === "check")) return;
       const menu = meals.map(({ id,title })=>({ id,title }));
       const groceries = [];
       for (const [i,row] of rows.entries()) {
@@ -514,13 +541,15 @@
           sources: row.sources.map(({ recipeId,recipeTitle,originalText })=>({ recipeId,recipeTitle,originalText })) };
         groceries.push(item);
       }
-      if (await accept(menu,groceries)) clear();
-    });
-    return { start, clear, returnToReview, back() { stop(); enterPantry(); $("meal-pantry").focus(); },
+      await accept(menu,groceries);
+    }
+    $("meal-accept").addEventListener("click",finish);
+    for (const id of ["meal-pantry","meal-nights"]) $(id).addEventListener("input",() => limitStage(1));
+    return { start, clear, returnToReview, openChecks, finish, back() { stop(); enterPantry(); $("meal-pantry").focus(); },
       connectionChanged() {
         generatedInput = "";
         if (reviewController) {
-          cancelReview(); canAssess = false; renderDecisions();
+          cancelReview(); canAssess = false; reviewKey = planKey(); renderDecisions();
           $("meal-check-status").textContent = "AI connection changed. Using basic shopping estimates.";
         }
         if (controller) { stop(); $("meal-status").textContent="AI connection changed. Tap Plan meals to try again."; }
