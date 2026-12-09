@@ -335,7 +335,7 @@
     return thumbnail;
   }
 
-  function recipeMetadata(recipe, tags, addPhoto) {
+  function recipeMetadata(recipe, tags) {
     const items = [];
     if (recipe.excludeFromMealPlans) {
       const indicator = el("span", "plan-exclusion");
@@ -345,7 +345,6 @@
       indicator.append(icon("planExcluded"), "Meal plans");
       items.push(indicator);
     }
-    if (addPhoto) items.push(addPhoto);
     if (recipe.servings) {
       const servings = el("span", "servings", "Serves " + recipe.servings);
       servings.prepend(icon("servings"));
@@ -691,16 +690,16 @@
     const details = el("div", "recipe-details");
     details.append(heading);
     const tags = el("div", "recipe-tags");
-    let addPhoto;
     if (!recipe.photo) {
-      addPhoto = el("button", "add-photo-pill", "Add photo");
+      const addPhoto = el("button", "add-photo-pill", "Add photo");
       addPhoto.type = "button";
       addPhoto.prepend(icon("camera"));
       addPhoto.dataset.onlineEdit = "";
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
+      tags.append(addPhoto);
     }
-    tags.append(...recipeMetadata(recipe, recipe.tags, addPhoto));
+    tags.append(...recipeMetadata(recipe, recipe.tags));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
