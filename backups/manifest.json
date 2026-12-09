@@ -1,17 +1,17 @@
 {
   "backupVersion": 1,
-  "capturedAt": "2026-12-08T11:27:21.024Z",
+  "capturedAt": "2026-12-09T07:59:40.488Z",
   "source": {
     "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
-    "revision": 48,
-    "recipeCount": 10,
-    "catalogueSha256": "dfeca565a8df43e797c7828072880cc58d050cb86d83dfde9e5872ba2c9b4acf",
-    "toolCommit": "ed08dbaccaa757dba5b416795c321afc3a08256b"
+    "revision": 74,
+    "recipeCount": 13,
+    "catalogueSha256": "bbc5ee58ebaed07f8c3a806f2330ae3ebccd7cbd8e19f4142f86296ef8d1bf59",
+    "toolCommit": "9a005b5bbad51acb1ea2d3bc2aaf3d4291190090"
   },
   "cookbook": {
     "path": "cookbook.json",
-    "sha256": "c0a20d6e26e78a69c223546bc47a119c4809df03673e19e66f89c06c1b1b750d",
-    "bytes": 22762
+    "sha256": "d6338d7ca8e0b4c32e48bd2a4cf22184ccd58b02e87d1beeb58a89fdec7b09e9",
+    "bytes": 29997
   },
   "photos": [
     {
@@ -80,6 +80,19 @@
       ]
     },
     {
+      "path": "photos/bb9f72a19a59057c30ad0c993577b1a5111481f6fc437c1a95ca0ebde5301d8a.webp",
+      "sha256": "bb9f72a19a59057c30ad0c993577b1a5111481f6fc437c1a95ca0ebde5301d8a",
+      "bytes": 215628,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-89371ff7-d351-4655-8d58-f0aab8355470",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/bb9f72a19a59057c30ad0c993577b1a5111481f6fc437c1a95ca0ebde5301d8a.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/bb9f72a19a59057c30ad0c993577b1a5111481f6fc437c1a95ca0ebde5301d8a.webp"
+        }
+      ]
+    },
+    {
       "path": "photos/e1be18691f2eef1e09c04f53baef6fb0930cb0d0cb2e93cffdc0cb7c1064b66d.webp",
       "sha256": "e1be18691f2eef1e09c04f53baef6fb0930cb0d0cb2e93cffdc0cb7c1064b66d",
       "bytes": 90850,
@@ -93,5 +106,5 @@
       ]
     }
   ],
-  "contentDigest": "d9bf1d25c3d67676a26a522b2758ef34863fddd4896bf195aa93206ea7d277e1"
+  "contentDigest": "dddc1259bb5fd30c5f1af079e0cae961d017f2f86aa9d236e3255c178ad52fca"
 }
