@@ -335,15 +335,14 @@
     return thumbnail;
   }
 
-  function recipeMetadata(recipe, tags, { showPlanLabel = false, addPhoto } = {}) {
+  function recipeMetadata(recipe, tags, addPhoto) {
     const items = [];
     if (recipe.excludeFromMealPlans) {
       const indicator = el("span", "plan-exclusion");
       indicator.title = "Excluded from meal plans";
       indicator.setAttribute("role", "img");
       indicator.setAttribute("aria-label", indicator.title);
-      indicator.append(icon("planExcluded"));
-      if (showPlanLabel) indicator.append("Meal plans");
+      indicator.append(icon("planExcluded"), "Meal plans");
       items.push(indicator);
     }
     if (addPhoto) items.push(addPhoto);
@@ -701,7 +700,7 @@
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
     }
-    tags.append(...recipeMetadata(recipe, recipe.tags, { showPlanLabel: true, addPhoto }));
+    tags.append(...recipeMetadata(recipe, recipe.tags, addPhoto));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
