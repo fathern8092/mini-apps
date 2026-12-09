@@ -433,3 +433,26 @@ test("v1 replacement rows clear recipe contents and disappear from the shared co
   const literal = browserModel.forSharedApi({ ...minimal("literal"), title: record.title, tags: record.tags });
   assert.deepEqual(browserModel.normalizeCatalogue({ schemaVersion: 1, recipes: [literal] }, { shared: true }).recipes[0].tags, record.tags);
 });
+
+test("confirmed cooks persist in D1 without replacing concurrent edits or earlier cooking days", async t => {
+  const { request } = fixture(t);
+  const initial = (await request()).body;
+  const original = initial.recipes[0];
+  const record = (snapshot, day) => request("/api/recipes/import", "POST", {
+    schemaVersion: 1, baseRevision: snapshot.revision,
+    recipes: [browserModel.recordCookDay(snapshot.recipes[0], day)]
+  });
+  const first = await record(initial, "2026-12-07");
+  assert.equal(first.response.status, 200);
+  const readRecipe = raw => browserModel.normalizeCatalogue(raw, { shared: true }).recipes[0];
+  assert.equal(readRecipe(first.body).updatedAt, original.updatedAt);
+  const changed = await request(sectionPath(original.id, "notes"), "PATCH", { base: original.notes, value: "Added lime" });
+  const stale = await record(first.body, "2026-12-09");
+  assert.equal(stale.response.status, 409);
+  const retried = await record(stale.body.catalogue, "2026-12-09");
+  assert.equal(retried.response.status, 200);
+  const fresh = readRecipe((await request()).body);
+  assert.deepEqual(fresh.cookedDates, ["2026-12-07", "2026-12-09"]);
+  assert.equal(fresh.notes, "Added lime");
+  assert.equal(fresh.updatedAt, changed.body.recipes[0].updatedAt);
+});

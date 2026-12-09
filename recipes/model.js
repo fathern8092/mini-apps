@@ -11,6 +11,7 @@
   const ADDED_TAG = "📅 Added: ";
   const COLOR_TAG = "🎨 Card colour: ";
   const PLAN_TAG = "\u2063kins-cookbook/meal-plans: ";
+  const COOK_TAG = "\u2063kins-cookbook/cooked/v1: ";
   const CARD_COLORS = Object.freeze({
     coral: "Coral",
     orange: "Orange",
@@ -31,7 +32,7 @@
   const DELETED_TAG = "\u2063kins-cookbook/deleted/v1";
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
-  const isReservedTag = tag => tag === DELETED_TAG || [TIME_TAG, ADDED_TAG, COLOR_TAG, PLAN_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
+  const isReservedTag = tag => tag === DELETED_TAG || [TIME_TAG, ADDED_TAG, COLOR_TAG, PLAN_TAG, COOK_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
 
   // v1 requires nonempty lists. Older clients can display these empty-state
   // labels. The prefix distinguishes them from a cook's actual instructions.
@@ -106,13 +107,14 @@
 
   // The shared v1 API only stores title, servings, tags and photo in details.
   // Encode optional metadata at the boundary. Exports keep separate fields.
-  function forSharedApi({ totalTime, createdAt, cardColor, excludeFromMealPlans, tags, ...fields }) {
+  function forSharedApi({ totalTime, createdAt, cardColor, excludeFromMealPlans, cookedDates, tags, ...fields }) {
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
     if (excludeFromMealPlans) addMetadataTag(stored, PLAN_TAG + "excluded");
     if (cardColor) addMetadataTag(stored, COLOR_TAG + currentCardColor(cardColor));
     if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
+    if (cookedDates?.length) addMetadataTag(stored, COOK_TAG + cookingDates(cookedDates).join(","));
     if (fields.ingredients) fields.ingredients = sharedSection("ingredients", fields.ingredients);
     if (fields.steps) fields.steps = sharedSection("steps", fields.steps);
     return { ...fields, tags: stored };
@@ -120,6 +122,7 @@
 
   // Pack metadata with an existing tag only when the v1 list is already full.
   function addMetadataTag(tags, stamp) {
+    if (stamp.length > MAX_TEXT_LENGTH) throw new Error("This recipe is too large to save.");
     if (tags.length < 1000) { tags.push(stamp); return; }
     const index = tags.findIndex(tag => stamp.length + TAG_SEPARATOR.length + tag.length <= 100000);
     if (index < 0) throw new Error("This recipe is too large to save.");
@@ -139,9 +142,55 @@
     return "";
   }
 
+  function validCookDay(day) {
+    return typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && validTimestamp(day) &&
+      new Date(day).toISOString().slice(0, 10) === day;
+  }
+
+  function cookingDates(dates = []) {
+    if (!Array.isArray(dates) || !dates.every(validCookDay)) throw new Error("Cooking history needs valid calendar dates.");
+    return [...new Set(dates)].sort();
+  }
+
+  // The v1 service timestamps every write. Recognise an unchanged recipe after a
+  // cooking-only write so Recipe info can still show the last actual content edit.
+  function contentSignature(recipe, tags) {
+    const content = JSON.stringify([recipe.title, recipe.servings, tags, recipe.photo, recipe.ingredients, recipe.steps, recipe.notes]);
+    let hash = 2166136261;
+    for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619);
+    return content.length + "-" + (hash >>> 0).toString(16);
+  }
+
+  function readCooking(value, tags) {
+    const payload = takeMetadataTag(tags, COOK_TAG, part => {
+      const [days, signature, edited, extra] = part.split("|");
+      return days.split(",").every(validCookDay) && extra === undefined &&
+        (signature === undefined || (/^\d+-[0-9a-f]+$/.test(signature) && (edited === "" || validTimestamp(edited))));
+    });
+    if (!payload) return {};
+    const [dates, signature, edited] = payload.split("|");
+    return {
+      cookedDates: cookingDates(dates.split(",")),
+      ...(signature && signature === contentSignature(value, tags) && { updatedAt: edited })
+    };
+  }
+
+  // Start from the exact server record, retaining even metadata from older clients.
+  function recordCookDay(raw, day) {
+    if (!validCookDay(day)) throw new Error("Choose a valid cooking date.");
+    const tags = [...raw.tags];
+    const history = readCooking(raw, tags);
+    const dates = history.cookedDates || [];
+    if (dates.includes(day)) return raw;
+    const stamp = [cookingDates([...dates, day]).join(","), contentSignature(raw, tags), history.updatedAt ?? raw.updatedAt ?? ""];
+    addMetadataTag(tags, COOK_TAG + stamp.join("|"));
+    return { ...raw, tags };
+  }
+
   function fromSharedApi(value) {
     record(value, "Recipe");
     const tags = list(value.tags, "Tags", true);
+    const history = readCooking(value, tags);
     const createdAt = takeMetadataTag(tags, ADDED_TAG, validTimestamp);
     const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, currentCardColor(value)));
     const excluded = takeMetadataTag(tags, PLAN_TAG, value => value === "excluded");
@@ -150,6 +199,7 @@
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
     return {
       ...value,
+      ...history,
       steps: sharedSection("steps", list(value.steps, "Steps"), false),
       ...(totalTime && { totalTime }),
       ...(createdAt && { createdAt }),
@@ -315,6 +365,7 @@
   function normalizeRecipe(value) {
     record(value, "Recipe");
     const createdAt = timestamp(value.createdAt, "Date added");
+    const cookedDates = cookingDates(value.cookedDates);
     const recipe = {
       id: recipeId(value.id),
       ...normalizeSection("details", value),
@@ -322,6 +373,7 @@
       steps: normalizeSection("steps", value.steps),
       notes: normalizeSection("notes", value.notes),
       ...(createdAt && { createdAt }),
+      ...(cookedDates.length && { cookedDates }),
       updatedAt: timestamp(value.updatedAt, "Recipe update date")
     };
     if (new TextEncoder().encode(JSON.stringify(recipe)).length > MAX_RECIPE_BYTES) {
@@ -415,6 +467,10 @@
     const measure = order.startsWith("time-") ? r => timeMinutes(r.totalTime)
       : order.startsWith("serves-") ? r => servingRange(r.servings)?.min : null;
     return [...recipes].sort((a, b) => {
+      if (order === "recently-cooked") {
+        const left = a.cookedDates?.at(-1) || "", right = b.cookedDates?.at(-1) || "";
+        if (left !== right) return right.localeCompare(left);
+      }
       if (measure) {
         const left = measure(a), right = measure(b);
         if ((left == null) !== (right == null)) return left == null ? 1 : -1;
@@ -432,7 +488,7 @@
     });
   }
 
-  const api = { CARD_COLORS, deletionRecord, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
+  const api = { CARD_COLORS, deletionRecord, recordCookDay, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

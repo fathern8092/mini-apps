@@ -49,6 +49,8 @@ From any recipe pencil, choose **Edit with AI** and describe the change you want
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
+On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Most recently cooked** puts recently cooked dishes first. Cooking dates are included in recipe exports and backups.
+
 ## Shopping lists
 
 The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Open Sort to see the current order or sort by name, date added, total time or servings. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.

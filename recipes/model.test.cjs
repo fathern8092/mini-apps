@@ -68,7 +68,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "deletionRecord", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "deletionRecord", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "recordCookDay", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
@@ -266,4 +266,33 @@ test("inline step formatting and literal punctuation survive storage, backups an
   const title = { text: "Prepare\nWarm the pan.", boldFirstLine: true };
   assert.deepEqual(model.normalizeSection("steps", [{ runs: model.stepRuns(title) }]), [title]);
   assert.throws(() => model.normalizeSection("steps", [{ runs: [{ text: "Oops", bold: "true" }] }]), /formatting/);
+});
+
+test("recently cooked sorts by the latest local day, then alphabetically across ties and uncooked recipes", () => {
+  const dishes = ["Pasta", "Soup", "Beans", "Chilli", "Dhal", "Apple pie"].map(title => ({ title, id: title }));
+  dishes[0].cookedDates = ["2026-12-07", "2026-12-09"];
+  dishes[2].cookedDates = ["2026-12-09"];
+  dishes[4].cookedDates = ["2026-12-01"];
+  assert.deepEqual(model.sortRecipes(dishes, "recently-cooked").map(r => r.title),
+    ["Beans", "Pasta", "Dhal", "Apple pie", "Chilli", "Soup"]);
+});
+
+test("cooking history survives v1 metadata packing, editing, export and restore", () => {
+  const tags = Array.from({ length: 1000 }, (_, i) => "Tag " + i);
+  tags[0] = "\u2063kins-cookbook/cooked/v1: 2001-01-01";
+  const original = model.normalizeRecipe({ ...recipe, tags, createdAt: "2026-01-02",
+    cardColor: "coral", excludeFromMealPlans: true });
+  const decode = raw => model.normalizeCatalogue({ schemaVersion: 1, recipes: [raw] }, { shared: true }).recipes[0];
+  const first = model.recordCookDay(model.forSharedApi(original), "2026-12-08");
+  const saved = { ...first, updatedAt: "2026-12-09T01:00:00Z" };
+  assert.deepEqual(decode(saved), { ...original, cookedDates: ["2026-12-08"] });
+  assert.equal(model.recordCookDay(saved, "2026-12-08"), saved);
+  const next = decode(model.recordCookDay(saved, "2026-12-09"));
+  assert.deepEqual(next.cookedDates, ["2026-12-08", "2026-12-09"]);
+  assert.deepEqual(decode(model.forSharedApi(next)), next);
+  const edited = { ...saved, steps: ["A revised step"], updatedAt: "2026-12-11" };
+  assert.equal(decode(edited).updatedAt, "2026-12-11");
+  assert.equal(decode(model.recordCookDay(edited, "2026-12-12")).updatedAt, "2026-12-11");
+  assert.throws(() => model.recordCookDay(saved, "2026-02-30"), /valid cooking date/);
+  assert.throws(() => model.normalizeRecipe({ ...recipe, cookedDates: "yesterday" }), /calendar dates/);
 });

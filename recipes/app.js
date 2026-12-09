@@ -30,6 +30,7 @@
   let toastTimer;
   const sectionStates = new Map();
   const cookingTicks = new Map();
+  const savingCooks = new Set();
 
   // Safari can zoom through gesture events even when the viewport scale is fixed.
   for (const type of ["gesturestart", "gesturechange"]) {
@@ -67,6 +68,7 @@
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
       camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+      pot: '<path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 12h3m14 0h3M4 8h16m-10 0V6h4v2"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
       tag: '<path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="7.5" r="1"/>',
@@ -144,6 +146,60 @@
 
   function recipes() {
     return M.sortRecipes(catalogue.recipes);
+  }
+
+  function localDay() {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  }
+
+  function updateCookButton() {
+    const button = $("log-cook");
+    if (!button) return;
+    const recipe = catalogue.recipes.find(item => item.id === button.dataset.recipeId);
+    const done = recipe?.cookedDates?.includes(localDay());
+    const saving = savingCooks.has(button.dataset.recipeId);
+    button.disabled = !canEdit() || done || saving;
+    button.toggleAttribute("data-recorded", Boolean(done));
+    const label = done ? "Cooked today" : saving ? "Recording…" : "Cooked it";
+    if (button.textContent !== label) button.replaceChildren(icon(done ? "check" : "pot"), label);
+  }
+
+  async function logCook(recipe) {
+    if (!canEdit() || savingCooks.has(recipe.id)) return;
+    const confirmed = await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.",
+      "Are you cooking this now?", "Yes, log it", "Cancel");
+    if (!confirmed || activeId() !== recipe.id) return;
+    const day = localDay();
+    const recorded = () => catalogue.recipes.find(item => item.id === recipe.id)?.cookedDates?.includes(day);
+    savingCooks.add(recipe.id);
+    updateCookButton();
+    try {
+      // The revision guard also protects edits to ingredients, steps and notes.
+      // On a conflict, append only our day to the newer version.
+      for (let attempt = 0; attempt < 2 && !recorded(); attempt++) {
+        const raw = sharedRecipes.find(item => item.id === recipe.id);
+        if (!raw || !catalogue.recipes.some(item => item.id === recipe.id)) throw new Error("This recipe was removed from the cookbook.");
+        try {
+          acceptCatalogue(await apiRequest("/api/recipes/import", { method: "POST", body: JSON.stringify({
+            baseRevision: catalogue.revision, schemaVersion: 1, recipes: [M.recordCookDay(raw, day)]
+          }) }));
+        } catch (error) {
+          if (error.status === 409 && error.catalogue) acceptCatalogue(error.catalogue);
+          else {
+            if (!error.status || error.status >= 500) await refreshCatalogue();
+            if (!recorded()) throw error;
+          }
+        }
+      }
+      if (!recorded()) throw new Error("Couldn’t confirm this cook. Try again.");
+      toast("Cook recorded for today");
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      savingCooks.delete(recipe.id);
+      updateCookButton();
+    }
   }
 
   function clearChangedTicks(before, after) {
@@ -253,6 +309,7 @@
   }
 
   function updateEditorAvailability() {
+    updateCookButton();
     const unavailable = !canEdit();
     document.querySelectorAll("[data-online-edit]").forEach(button => { button.disabled = unavailable; });
     createUI?.updateAvailability();
@@ -691,7 +748,7 @@
     details.append(heading);
     const tags = el("div", "recipe-tags");
     if (!recipe.photo) {
-      const addPhoto = el("button", "add-photo-pill", "Add photo");
+      const addPhoto = el("button", "add-photo-pill recipe-action-pill", "Add photo");
       addPhoto.type = "button";
       addPhoto.prepend(icon("camera"));
       addPhoto.dataset.onlineEdit = "";
@@ -700,6 +757,13 @@
       tags.append(addPhoto);
     }
     tags.append(...recipeMetadata(recipe, recipe.tags));
+    const cookButton = el("button", "recipe-action-pill");
+    cookButton.id = "log-cook";
+    cookButton.type = "button";
+    cookButton.dataset.recipeId = recipe.id;
+    cookButton.setAttribute("aria-haspopup", "dialog");
+    cookButton.addEventListener("click", () => logCook(recipe));
+    tags.append(cookButton);
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
@@ -711,6 +775,7 @@
       overview.append(photo);
     }
     view.append(overview);
+    updateCookButton();
     const ingredientsCount = recipe.ingredients.reduce((total, group) => total + group.items.length, 0);
     view.append(section(recipe, "ingredients", String(ingredientsCount), ingredientsContent(recipe)));
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
@@ -753,6 +818,7 @@
     if (recipe) {
       $("recipe-added").replaceChildren(recipeDate(recipe.createdAt));
       $("recipe-edited").replaceChildren(recipeDate(recipe.updatedAt));
+      $("recipe-cooked").replaceChildren(recipe.cookedDates?.length ? recipeDate(recipe.cookedDates.at(-1)) : "Not yet cooked");
     } else if ($("recipe-info").open) $("recipe-info").close();
     if (id) $("menu-home").removeAttribute("aria-current");
     else $("menu-home").setAttribute("aria-current", "page");
@@ -1307,10 +1373,11 @@
       context.saving = true;
       updateEditorAvailability();
       message("editor-error", "");
+      const current = catalogue.recipes.find(recipe => recipe.id === context.id);
       const next = await apiRequest("/api/recipes/" + encodeURIComponent(context.id) + "/sections/" + context.section, {
         method: "PATCH",
         body: JSON.stringify({ base: context.originalSection, value: context.section === "details"
-          ? M.forSharedApi({ ...value, createdAt: catalogue.recipes.find(recipe => recipe.id === context.id)?.createdAt })
+          ? M.forSharedApi({ ...value, createdAt: current?.createdAt, cookedDates: current?.cookedDates })
           : M.sharedSection(context.section, value) })
       });
       acceptCatalogue(next);
@@ -1400,7 +1467,7 @@
       const recipesForApi = incoming.recipes.map(recipe => {
         const previous = existing.get(recipe.id);
         const createdAt = previous?.createdAt || recipe.createdAt || (previous ? undefined : importedAt);
-        return M.forSharedApi({ ...recipe, createdAt });
+        return M.forSharedApi({ ...recipe, createdAt, cookedDates: [...(previous?.cookedDates || []), ...(recipe.cookedDates || [])] });
       });
       acceptCatalogue(await apiRequest("/api/recipes/import", {
         method: "POST",
