@@ -25,7 +25,7 @@
   <script defer src="./create-ui.js?v=drawer-actions"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=drawer-actions"></script>
+  <script defer src="./app.js?v=sort-toggle"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -107,26 +107,25 @@
       </div>
     </dialog>
     <select id="home-sort" aria-label="Sort recipes" hidden>
-      <option value="">Name, A–Z</option>
       <optgroup label="Name">
-        <option value="name-asc">A–Z</option>
-        <option value="name-desc" data-descending>Z–A</option>
+        <option value="name-asc" data-direction="down">A–Z</option>
+        <option value="name-desc" data-direction="up">Z–A</option>
       </optgroup>
-      <optgroup label="Date added">
-        <option value="newest" data-descending>newest first</option>
-        <option value="oldest">oldest first</option>
+      <optgroup label="Date created">
+        <option value="newest" data-direction="down">Newest first</option>
+        <option value="oldest" data-direction="up">Oldest first</option>
       </optgroup>
       <optgroup label="Last cooked">
-        <option value="recently-cooked" data-descending>newest first</option>
-        <option value="least-recently-cooked">oldest first</option>
+        <option value="recently-cooked" data-direction="down">Newest first</option>
+        <option value="least-recently-cooked" data-direction="up">Oldest first</option>
       </optgroup>
       <optgroup label="Total time">
-        <option value="time-asc">shortest first</option>
-        <option value="time-desc" data-descending>longest first</option>
+        <option value="time-asc" data-direction="up">Shortest first</option>
+        <option value="time-desc" data-direction="down">Longest first</option>
       </optgroup>
       <optgroup label="Servings">
-        <option value="serves-asc">fewest first</option>
-        <option value="serves-desc" data-descending>most first</option>
+        <option value="serves-asc" data-direction="up">Fewest first</option>
+        <option value="serves-desc" data-direction="down">Most first</option>
       </optgroup>
     </select>
     <dialog id="toolbar-sheet" class="toolbar-sheet" aria-labelledby="toolbar-sheet-title">

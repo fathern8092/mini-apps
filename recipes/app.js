@@ -465,6 +465,14 @@
   function recipeBrowser(toolbar, list, empty) {
     toolbar.prepend($("cookbook-toolbar").content.cloneNode(true));
     const search = $("search"), sort = $("home-sort");
+    let sortChosen = false;
+    try {
+      const saved = localStorage.getItem(SORT_KEY);
+      if (Array.from(sort.options).some(option => option.value === saved)) {
+        sort.value = saved;
+        sortChosen = true;
+      }
+    } catch { /* Sorting also works for the current page without storage. */ }
     const filterSheet = $("filter-sheet"), tagGroup = $("filter-tags"), chips = $("browse-state");
     const checkedFilters = () => Array.from(filterSheet.querySelectorAll("input:checked"));
     const filterButton = $("open-filter"), sortButton = $("open-sort");
@@ -499,17 +507,19 @@
       const groups = sort.querySelectorAll("optgroup");
       choices.replaceChildren(...Array.from(groups, group => {
         const [first, reverse] = group.children;
-        const switching = group.contains(selected);
-        const next = selected === first ? reverse : first;
+        const active = group.contains(selected);
+        const displayed = active ? selected : first;
         const button = el("button", "toolbar-option sort-option", group.label);
         button.type = "button";
-        button.value = next.value;
-        if (switching || (!selected.value && group === groups[0])) button.setAttribute("aria-current", "true");
-        const label = switching ? "Use " + next.label : next.label.charAt(0).toUpperCase() + next.label.slice(1);
-        const direction = el("span", "sort-direction", label);
-        const arrow = el("span", "sort-arrow", next.hasAttribute("data-descending") ? "↓" : "↑");
+        const onTap = selected === first ? reverse : first;
+        button.value = onTap.value;
+        if (active) {
+          button.setAttribute("aria-current", "true");
+          button.setAttribute("aria-label", group.label + ", " + displayed.label + ". Switch to " + onTap.label);
+        }
+        const direction = el("span", "sort-direction", displayed.label);
+        const arrow = el("span", "sort-arrow", displayed.dataset.direction === "down" ? "↓" : "↑");
         arrow.setAttribute("aria-hidden", "true");
-        if (switching) button.setAttribute("aria-label", group.label + ", currently " + selected.label + ". " + direction.textContent);
         button.prepend(icon("check"));
         button.append(direction, arrow);
         return button;
@@ -558,10 +568,10 @@
       filterButton.toggleAttribute("data-active", active);
       $("clear-filters").setAttribute("aria-pressed", String(!active));
       const current = sort.selectedOptions[0];
-      const category = current.closest("optgroup")?.label;
-      if (current.value) sortButton.dataset.sortDirection = current.hasAttribute("data-descending") ? "down" : "up";
+      const category = current.closest("optgroup").label;
+      if (sortChosen) sortButton.dataset.sortDirection = current.dataset.direction;
       else delete sortButton.dataset.sortDirection;
-      sortButton.setAttribute("aria-label", "Sort recipes, " + (category ? category + ", " : "") + current.label);
+      sortButton.setAttribute("aria-label", "Sort recipes, " + category + ", " + current.label);
       const buttons = selected.map((input, i) => {
         const chip = el("button", "state-chip", names[i]);
         chip.type = "button";
@@ -592,7 +602,7 @@
       renderState(selected);
       $("clear-search").hidden = !search.value;
       if (revision !== catalogue.revision || order !== sort.value) {
-        syncRecipeCards(list, M.sortRecipes(all, sort.value || "name-asc"));
+        syncRecipeCards(list, M.sortRecipes(all, sort.value));
         revision = catalogue.revision;
         order = sort.value;
       }
@@ -616,6 +626,7 @@
     $("search-form").addEventListener("submit", event => event.preventDefault());
     search.addEventListener("input", render);
     sort.addEventListener("change", () => {
+      sortChosen = true;
       try { localStorage.setItem(SORT_KEY, sort.value); } catch { /* In-page sorting still works. */ }
       render();
     });
@@ -1191,11 +1202,6 @@
 
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
   library = recipeBrowser($("library-tools"), $("recipe-list"), $("empty-state"));
-  const sortControl = $("home-sort");
-  try {
-    const saved = localStorage.getItem(SORT_KEY);
-    if ([...sortControl.options].some(option => option.value === saved)) sortControl.value = saved;
-  } catch { /* Sorting also works for the current page without storage. */ }
   $("retry-load").addEventListener("click", refreshCatalogue);
   $("add-recipe").addEventListener("click", event => createUI?.open(event.currentTarget));
   for (const [id, layout] of [["menu-blank", "form"], ["menu-ai-recipe", "paste"]]) {
