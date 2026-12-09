@@ -21,17 +21,17 @@
   <script defer src="./meal-ui.js?v=plan-exclusion"></script>
   <script defer src="./shopping-ui.js?v=library-selection"></script>
   <script defer src="./create-ai.js"></script>
-  <script defer src="./form-fields.js?v=plan-exclusion"></script>
-  <script defer src="./create-ui.js?v=fab-choices"></script>
+  <script defer src="./form-fields.js?v=meal-toggle-layout"></script>
+  <script defer src="./create-ui.js?v=meal-toggle-layout"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=plan-exclusion"></script>
+  <script defer src="./app.js?v=meal-toggle-layout"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
   <svg class="ai-symbols" aria-hidden="true" focusable="false">
     <defs>
-      <g id="meal-plan-excluded-shape"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7.5 3v4m9-4v4M3 10h18m-12 5h6"/></g>
+      <g id="meal-plan-excluded-shape"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></g>
       <path id="trash-shape" d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
       <path id="ai-spark-shape" d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3Zm9-2 1.1 3L23 5l-2.9 1.1L19 9l-1.1-2.9L15 5l2.9-1L19 1Z"/>
     </defs>
@@ -451,7 +451,6 @@
             </div>
             <div id="create-photo-tile"></div>
             <div id="create-metadata"></div>
-            <div id="create-card-color"></div>
           </section>
           <section class="create-section create-ingredient-section" aria-labelledby="create-ingredients-heading"><h3 id="create-ingredients-heading">Ingredients</h3><p class="field-help">One ingredient per line, with its quantity.</p><div id="create-groups"></div><button id="create-add-group" class="secondary-button" type="button">+ Add ingredient group</button></section>
           <section class="create-section create-step-section" aria-labelledby="create-steps-heading"><h3 id="create-steps-heading">Steps</h3><div id="create-steps"></div><button id="create-add-step" class="secondary-button" type="button">+ Add step</button></section>

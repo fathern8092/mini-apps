@@ -219,8 +219,7 @@
       draftId();
       titleInput.value = recipe.title;
       setTitleError(false);
-      readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes);
-      $("create-card-color").replaceChildren(options.cardColorField(recipe.cardColor));
+      readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes, options.cardColorField(recipe.cardColor));
       $("create-notes").value = recipe.notes;
       $("create-groups").replaceChildren();
       $("create-steps").replaceChildren();

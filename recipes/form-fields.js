@@ -144,8 +144,9 @@
     };
   }
 
-  function metadata(host, prefix, recipe, getRecipes) {
+  function metadata(host, prefix, recipe, getRecipes, colorPicker) {
     mount(host, "recipe-metadata-fields", prefix);
+    host.querySelector(".meal-plan-setting").before(colorPicker);
     const input = name => host.querySelector('[data-field="' + name + '"]');
     const low = input("servings"), high = input("servings-max"), time = input("total-time");
     const excluded = input("exclude-from-meal-plans");

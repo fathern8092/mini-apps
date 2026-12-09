@@ -855,7 +855,7 @@
     title.input.id = "edit-title";
     title.input.required = true;
     const metadata = el("div"), tile = el("div");
-    editorContext.readMetadata = RecipeFields.metadata(metadata, "edit", recipe, () => catalogue.recipes);
+    editorContext.readMetadata = RecipeFields.metadata(metadata, "edit", recipe, () => catalogue.recipes, cardColorField(recipe.cardColor));
     const showTile = RecipeFields.photoTile(tile, "edit", uploadPhoto, () => {
       editorContext.photo = null;
       editorContext.photoGeneration++;
@@ -867,7 +867,7 @@
     });
     editorContext.showTile = showTile;
     showTile(recipe.photo);
-    fields.append(title.label, tile, metadata, cardColorField(recipe.cardColor));
+    fields.append(title.label, tile, metadata);
   }
 
   async function preparePhoto(file) {
