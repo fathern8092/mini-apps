@@ -2,7 +2,7 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v115";
+const CACHE_NAME = CACHE_PREFIX + "v116";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./", "./index.html", "./style.css", "./style.css?v=drawer-actions", "./model.js", "./model.js?v=compact-sort", "./home-selection.js", "./home-selection.js?v=library-selection", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=drawer-actions", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=plan-exclusion", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",

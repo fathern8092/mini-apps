@@ -49,13 +49,13 @@ From any recipe pencil, choose **Edit with AI** and describe the change you want
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
-On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Choose **View cooking log** in the cookbook menu to see all recorded cooks in date order. Tap **Newest first** to reverse the order. On a recipe, expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
+On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Choose **Cooking log** in the cookbook menu to see all recorded cooks in date order. Tap **Newest first** to reverse the order. On a recipe, expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
 
 ## Shopping lists
 
 The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Choose Name, Date added, Last cooked, Total time or Servings. Dates start newest first, names A–Z, total time shortest first and servings fewest first. Reopen Sort and tap the same row to reverse it. This device remembers the library’s chosen order. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
-Hold a recipe, choose **Create shopping list** in the cookbook menu, or tap **Shopping list** under the floating **+**. All three use the library cards and the same bottom bar. Select up to 20 recipes. Search and filter keep your selections. Tap **Make shopping list** to build the list or × to cancel.
+Hold a recipe, choose **Shopping list** in the cookbook menu, or tap **Shopping list** under the floating **+**. All three use the library cards and the same bottom bar. Select up to 20 recipes. Search and filter keep your selections. Tap **Make shopping list** to build the list or × to cancel.
 
 **View current list** reopens a checklist from this session. **Change recipes** returns to the library with that list’s recipes checked. Replacing a manually edited list asks for confirmation. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
@@ -63,7 +63,7 @@ The list combines matching ingredient names and adds compatible quantities immed
 
 If a combined ingredient includes an unmeasured portion, show its name without a quantity rather than presenting the known subtotal as a complete total. The original amounts remain available in its source details, with no missing-quantity warning.
 
-Plain tap water is always assumed on hand. In the cookbook menu, open **Edit kitchen staples** to add or remove ingredients you usually keep. This personal list starts empty and is saved in this browser. New shopping lists omit matching staples before AI cleanup. In a meal plan, **Check items** lets you add a staple back for that trip. Specific products such as coconut water and olive oil remain purchases unless you configure them or supply them in your pantry.
+Plain tap water is always assumed on hand. In the cookbook menu, open **Kitchen staples** to add or remove ingredients you usually keep. This personal list starts empty and is saved in this browser. New shopping lists omit matching staples before AI cleanup. In a meal plan, **Check items** lets you add a staple back for that trip. Specific products such as coconut water and olive oil remain purchases unless you configure them or supply them in your pantry.
 
 Tick ingredients you already have to exclude them from export. **Edit list** lets you add, change or remove lines. **Copy list** copies the unticked items as text; if browser clipboard access is unavailable, selectable text is shown instead. On supported phones, **Share** opens the native share menu, where Google Keep can be chosen if it is installed and offered by the device. This shares text; it does not directly create a Keep checklist or confirm that a note was saved. If Keep is absent from Share, paste the copied text into a note. Cancelling Share does not silently copy or send anything.
 
@@ -110,7 +110,7 @@ See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authori
 
 ## Delete recipes
 
-Use the bin in **Edit recipe details** for one recipe. Long-press a library card or open **Create shopping list** in the drawer to select several, then tap the bin. Confirmation names the recipes. A revision conflict requires another review before anything is removed.
+Use the bin in **Edit recipe details** for one recipe. Long-press a library card or open **Shopping list** in the drawer to select several, then tap the bin. Confirmation names the recipes. A revision conflict requires another review before anything is removed.
 
 Deletion uses a single revision-checked import with `operation: "delete"`. The original v1 service replaces each selected row with an empty deletion record. It retains the ID and uses one database slot. Current clients, exports and backups omit these records. Older clients and raw API readers may display “Deleted recipe”. The updated handler in `recipes/server/` deletes the rows directly. Uploaded photo objects and older independent backups keep their existing retention behaviour.
 
