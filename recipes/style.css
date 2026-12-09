@@ -227,11 +227,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 :is(.card-meta, .recipe-tags) > span svg { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px }
 .recipe-card .card-meta { font-size: .8125rem }
 .recipe-card .card-title:has(+ .card-meta:not(:empty)) { text-box: trim-end cap alphabetic }
-.recipe-card .card-meta:not(:empty) { margin-top: 4px }
+.recipe-card .card-meta:not(:empty) { margin-top: 7.5px }
 .recipe-card .card-meta svg { width: 1em; height: 1em }
 @supports not (text-box: trim-end cap alphabetic) {
   .recipe-card .card-title:has(+ .card-meta:not(:empty)) { line-height: 1.25 }
-  .recipe-card .card-meta:not(:empty) { margin-top: 0; line-height: 1.25 }
+  .recipe-card .card-meta:not(:empty) { margin-top: 3.5px; line-height: 1.25 }
 }
 .servings svg { color: var(--card-accent, var(--tomato)) }
 .total-time svg { color: var(--card-accent, var(--honey)) }
