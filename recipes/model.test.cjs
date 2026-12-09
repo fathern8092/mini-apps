@@ -68,7 +68,7 @@ test("the validator loads without a document or browser storage", () => {
   vm.runInContext(fs.readFileSync(require.resolve("./model.js"), "utf8"), worker);
   assert.equal(worker.RecipeModel.normalizeCatalogue(catalogue).recipes.length, 1);
   assert.throws(() => worker.RecipeModel.normalizeCatalogue({ schemaVersion: 3, recipes: [] }));
-  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "deletionRecord", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "recordCookDay", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
+  assert.deepEqual(Object.keys(model).sort(), ["CARD_COLORS", "deletionRecord", "filterRecipes", "forSharedApi", "getSection", "normalizeCatalogue", "normalizeRecipe", "normalizeSection", "recordCookDay", "removeCookDay", "servingLabel", "servingRange", "sharedSection", "sortRecipes", "stepRuns", "tagName", "timeMinutes"]);
 });
 
 test("home sort handles equal dates, offsets and undated recipes independently of edit time", () => {
@@ -295,4 +295,18 @@ test("cooking history survives v1 metadata packing, editing, export and restore"
   assert.equal(decode(model.recordCookDay(edited, "2026-12-12")).updatedAt, "2026-12-11");
   assert.throws(() => model.recordCookDay(saved, "2026-02-30"), /valid cooking date/);
   assert.throws(() => model.normalizeRecipe({ ...recipe, cookedDates: "yesterday" }), /calendar dates/);
+});
+
+test("removing one cook preserves other days and the edit date even when the log becomes empty", () => {
+  const original = model.normalizeRecipe({ ...recipe, tags: Array.from({ length: 1000 }, (_, i) => "Tag " + i) });
+  const decode = raw => model.normalizeCatalogue({ schemaVersion: 1, recipes: [raw] }, { shared: true }).recipes[0];
+  const first = model.recordCookDay(model.forSharedApi(original), "2026-12-01");
+  const second = model.recordCookDay(first, "2026-12-05");
+  const one = model.removeCookDay(second, "2026-12-05");
+  assert.deepEqual(decode(one), { ...original, cookedDates: ["2026-12-01"] });
+  assert.equal(model.removeCookDay(one, "2026-12-05"), one);
+  const empty = { ...model.removeCookDay(one, "2026-12-01"), updatedAt: "2026-12-09" };
+  assert.deepEqual(decode(empty), original);
+  assert.deepEqual(decode(model.recordCookDay(empty, "2026-12-05")), { ...original, cookedDates: ["2026-12-05"] });
+  assert.equal(model.removeCookDay(empty, "2026-12-05"), empty);
 });

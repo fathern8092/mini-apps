@@ -249,6 +249,10 @@ details[open] > summary::before { transform: rotate(45deg) }
 .section-edit { position: absolute; top: 8px; right: 0; color: var(--card-accent, var(--muted)) }
 .section-edit svg, .recipe-details-edit svg { width: 18px }
 .section-body { padding: 0 0 16px }
+.cooking-log-list { margin: 0; padding: 0; list-style: none }
+.cooking-log-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px }
+.cooking-log-list li + li { border-top: 1px solid var(--line) }
+.cooking-log-list button { color: var(--tomato-dark) }
 .ingredient-group + .ingredient-group { margin-top: 20px }
 .ingredient-group h3 { padding: 8px 0; font-size: 1rem; color: var(--card-accent, var(--control-ink)); letter-spacing: -.01em }
 .ingredient-list, .steps-list { margin: 0; padding: 0; list-style: none }

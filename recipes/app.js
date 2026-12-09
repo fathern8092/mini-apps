@@ -30,7 +30,7 @@
   let toastTimer;
   const sectionStates = new Map();
   const cookingTicks = new Map();
-  const savingCooks = new Set();
+  const savingCooks = new Map();
 
   // Safari can zoom through gesture events even when the viewport scale is fixed.
   for (const type of ["gesturestart", "gesturechange"]) {
@@ -153,7 +153,7 @@
     return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
   }
 
-  function updateCookButton() {
+  function updateCookControls() {
     const button = $("log-cook");
     if (!button) return;
     const recipe = catalogue.recipes.find(item => item.id === button.dataset.recipeId);
@@ -161,44 +161,56 @@
     const saving = savingCooks.has(button.dataset.recipeId);
     button.disabled = !canEdit() || done || saving;
     button.toggleAttribute("data-recorded", Boolean(done));
-    const label = done ? "Cooked today" : saving ? "Recording…" : "Cooked it";
+    const removing = savingCooks.get(button.dataset.recipeId);
+    const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Cooked it";
     if (button.textContent !== label) button.replaceChildren(icon(done ? "check" : "pot"), label);
+    for (const action of document.querySelectorAll("[data-remove-cook]")) {
+      action.disabled = !canEdit() || saving;
+      action.textContent = action.dataset.removeCook === removing ? "Removing…" : "Remove";
+    }
   }
 
-  async function logCook(recipe) {
+  async function changeCook(recipe, dayToRemove) {
     if (!canEdit() || savingCooks.has(recipe.id)) return;
-    const confirmed = await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.",
-      "Are you cooking this now?", "Yes, log it", "Cancel");
+    const confirmed = dayToRemove
+      ? await confirmDiscard("Remove the " + recipeDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
+      : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Are you cooking this now?", "Yes, log it", "Cancel");
     if (!confirmed || activeId() !== recipe.id) return;
-    const day = localDay();
-    const recorded = () => catalogue.recipes.find(item => item.id === recipe.id)?.cookedDates?.includes(day);
-    savingCooks.add(recipe.id);
-    updateCookButton();
+    const day = dayToRemove || localDay();
+    const applied = () => {
+      const current = catalogue.recipes.find(item => item.id === recipe.id);
+      return current && Boolean(current.cookedDates?.includes(day)) === !dayToRemove;
+    };
+    savingCooks.set(recipe.id, dayToRemove);
+    updateCookControls();
     try {
       // The revision guard also protects edits to ingredients, steps and notes.
-      // On a conflict, append only our day to the newer version.
-      for (let attempt = 0; attempt < 2 && !recorded(); attempt++) {
+      // On a conflict, change only the selected day on the newer version.
+      for (let attempt = 0; attempt < 2 && !applied(); attempt++) {
         const raw = sharedRecipes.find(item => item.id === recipe.id);
         if (!raw || !catalogue.recipes.some(item => item.id === recipe.id)) throw new Error("This recipe was removed from the cookbook.");
         try {
           acceptCatalogue(await apiRequest("/api/recipes/import", { method: "POST", body: JSON.stringify({
-            baseRevision: catalogue.revision, schemaVersion: 1, recipes: [M.recordCookDay(raw, day)]
+            baseRevision: catalogue.revision, schemaVersion: 1, recipes: [dayToRemove ? M.removeCookDay(raw, day) : M.recordCookDay(raw, day)]
           }) }));
         } catch (error) {
           if (error.status === 409 && error.catalogue) acceptCatalogue(error.catalogue);
           else {
             if (!error.status || error.status >= 500) await refreshCatalogue();
-            if (!recorded()) throw error;
+            if (!applied()) throw error;
           }
         }
       }
-      if (!recorded()) throw new Error("Couldn’t confirm this cook. Try again.");
-      toast("Cook recorded for today");
+      if (!applied()) throw new Error("Couldn’t confirm the cooking log change. Try again.");
+      toast(dayToRemove ? "Cook removed" : "Cook recorded for today");
+      if (dayToRemove && activeId() === recipe.id && document.activeElement === document.body) {
+        $("section-heading-cooking-log").focus({ preventScroll: true });
+      }
     } catch (error) {
       toast(error.message);
     } finally {
       savingCooks.delete(recipe.id);
-      updateCookButton();
+      updateCookControls();
     }
   }
 
@@ -309,7 +321,7 @@
   }
 
   function updateEditorAvailability() {
-    updateCookButton();
+    updateCookControls();
     const unavailable = !canEdit();
     document.querySelectorAll("[data-online-edit]").forEach(button => { button.disabled = unavailable; });
     createUI?.updateAvailability();
@@ -628,7 +640,7 @@
     return cookingTicks.get(key);
   }
 
-  function section(recipe, name, count, content) {
+  function recipeDisclosure(recipe, name, title, count, body) {
     const wrapper = el("section", "recipe-section-wrap section-" + name);
     const node = el("details", "recipe-section");
     node.dataset.section = name;
@@ -637,7 +649,14 @@
     const summary = el("summary");
     summary.id = "section-heading-" + name;
     wrapper.setAttribute("aria-labelledby", summary.id);
-    summary.append(el("span", "section-title", SECTION_NAMES[name]), el("span", "section-count", count));
+    summary.append(el("span", "section-title", title), el("span", "section-count", count));
+    node.append(summary, body);
+    node.addEventListener("toggle", () => sectionStates.set(key, node.open));
+    wrapper.append(node);
+    return wrapper;
+  }
+
+  function section(recipe, name, count, content) {
     const body = el("div", "section-body");
     const hint = el("p", "section-hint sr-only", name === "ingredients" ? "Tap ingredients to tick them off" : name === "steps" ? "Tap a step as you go" : "Tips, tweaks and family notes");
     const edit = el("button", "section-edit icon-button");
@@ -657,12 +676,33 @@
       clear.addEventListener("click", () => { tickSet(recipe.id, name).clear(); renderRecipe(recipe); });
       body.append(clear);
     }
-    node.append(summary, body);
-    node.addEventListener("toggle", () => sectionStates.set(key, node.open));
+    const wrapper = recipeDisclosure(recipe, name, SECTION_NAMES[name], count, body);
     // A sibling button stays available when collapsed and is separate from
     // the summary's disclosure action for keyboard and touch users.
-    wrapper.append(node, edit);
+    wrapper.append(edit);
     return wrapper;
+  }
+
+  function cookingLog(recipe) {
+    const days = recipe.cookedDates || [];
+    const body = el("div", "section-body");
+    if (days.length) {
+      const list = el("ul", "cooking-log-list");
+      for (const day of [...days].reverse()) {
+        const row = el("li");
+        const date = recipeDate(day);
+        const remove = el("button", "text-button", "Remove");
+        remove.type = "button";
+        remove.dataset.removeCook = day;
+        remove.setAttribute("aria-label", "Remove cook from " + date.textContent);
+        remove.setAttribute("aria-haspopup", "dialog");
+        remove.addEventListener("click", () => changeCook(recipe, day));
+        row.append(date, remove);
+        list.append(row);
+      }
+      body.append(list);
+    } else body.append(el("p", "field-help", "No cooks recorded yet."));
+    return recipeDisclosure(recipe, "cooking-log", "Cooking log", String(days.length), body);
   }
 
   function ingredientsContent(recipe) {
@@ -761,7 +801,7 @@
     cookButton.type = "button";
     cookButton.dataset.recipeId = recipe.id;
     cookButton.setAttribute("aria-haspopup", "dialog");
-    cookButton.addEventListener("click", () => logCook(recipe));
+    cookButton.addEventListener("click", () => changeCook(recipe));
     tags.append(cookButton, ...recipeMetadata(recipe, recipe.tags));
     details.append(tags);
     overview.append(details);
@@ -774,12 +814,13 @@
       overview.append(photo);
     }
     view.append(overview);
-    updateCookButton();
     const ingredientsCount = recipe.ingredients.reduce((total, group) => total + group.items.length, 0);
     view.append(section(recipe, "ingredients", String(ingredientsCount), ingredientsContent(recipe)));
     view.append(section(recipe, "steps", String(recipe.steps.length), stepsContent(recipe)));
     const notes = el("p", "notes-copy" + (recipe.notes ? "" : " empty"), recipe.notes || "No notes yet. Add your tips or tweaks here.");
     view.append(section(recipe, "notes", "", notes));
+    view.append(cookingLog(recipe));
+    updateCookControls();
     document.title = recipe.title + " · Kin's Cookbook";
   }
 

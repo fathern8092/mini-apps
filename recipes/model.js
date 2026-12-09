@@ -164,28 +164,33 @@
   function readCooking(value, tags) {
     const payload = takeMetadataTag(tags, COOK_TAG, part => {
       const [days, signature, edited, extra] = part.split("|");
-      return days.split(",").every(validCookDay) && extra === undefined &&
+      return (days ? days.split(",").every(validCookDay) : Boolean(signature)) && extra === undefined &&
         (signature === undefined || (/^\d+-[0-9a-f]+$/.test(signature) && (edited === "" || validTimestamp(edited))));
     });
     if (!payload) return {};
     const [dates, signature, edited] = payload.split("|");
     return {
-      cookedDates: cookingDates(dates.split(",")),
+      cookedDates: dates ? cookingDates(dates.split(",")) : [],
       ...(signature && signature === contentSignature(value, tags) && { updatedAt: edited })
     };
   }
 
   // Start from the exact server record, retaining even metadata from older clients.
-  function recordCookDay(raw, day) {
+  function setCookDay(raw, day, cooked) {
     if (!validCookDay(day)) throw new Error("Choose a valid cooking date.");
     const tags = [...raw.tags];
     const history = readCooking(raw, tags);
     const dates = history.cookedDates || [];
-    if (dates.includes(day)) return raw;
-    const stamp = [cookingDates([...dates, day]).join(","), contentSignature(raw, tags), history.updatedAt ?? raw.updatedAt ?? ""];
+    if (dates.includes(day) === cooked) return raw;
+    const next = cooked ? cookingDates([...dates, day]) : dates.filter(date => date !== day);
+    // Keep the content-edit timestamp even when the very last cook is removed.
+    const stamp = [next.join(","), contentSignature(raw, tags), history.updatedAt ?? raw.updatedAt ?? ""];
     addMetadataTag(tags, COOK_TAG + stamp.join("|"));
     return { ...raw, tags };
   }
+
+  const recordCookDay = (raw, day) => setCookDay(raw, day, true);
+  const removeCookDay = (raw, day) => setCookDay(raw, day, false);
 
   function fromSharedApi(value) {
     record(value, "Recipe");
@@ -488,7 +493,7 @@
     });
   }
 
-  const api = { CARD_COLORS, deletionRecord, recordCookDay, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
+  const api = { CARD_COLORS, deletionRecord, recordCookDay, removeCookDay, stepRuns, normalizeCatalogue, normalizeRecipe, normalizeSection, getSection, filterRecipes, sortRecipes, forSharedApi, sharedSection, servingRange, servingLabel, timeMinutes, tagName };
   root.RecipeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

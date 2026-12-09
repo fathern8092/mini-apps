@@ -455,4 +455,17 @@ test("confirmed cooks persist in D1 without replacing concurrent edits or earlie
   assert.deepEqual(fresh.cookedDates, ["2026-12-07", "2026-12-09"]);
   assert.equal(fresh.notes, "Added lime");
   assert.equal(fresh.updatedAt, changed.body.recipes[0].updatedAt);
+  let snapshot = retried.body;
+  for (const day of fresh.cookedDates) {
+    const result = await request("/api/recipes/import", "POST", {
+      baseRevision: snapshot.revision, schemaVersion: 1,
+      recipes: [browserModel.removeCookDay(snapshot.recipes[0], day)]
+    });
+    assert.equal(result.response.status, 200);
+    snapshot = result.body;
+  }
+  const cleared = readRecipe((await request()).body);
+  assert.deepEqual(cleared.cookedDates ?? [], []);
+  assert.equal(cleared.updatedAt, fresh.updatedAt);
+  assert.equal(cleared.notes, fresh.notes);
 });
