@@ -335,8 +335,18 @@
     return thumbnail;
   }
 
-  function recipeMetadata(recipe, tags) {
+  function recipeMetadata(recipe, tags, { showPlanLabel = false, addPhoto } = {}) {
     const items = [];
+    if (recipe.excludeFromMealPlans) {
+      const indicator = el("span", "plan-exclusion");
+      indicator.title = "Excluded from meal plans";
+      indicator.setAttribute("role", "img");
+      indicator.setAttribute("aria-label", indicator.title);
+      indicator.append(icon("planExcluded"));
+      if (showPlanLabel) indicator.append("Meal plans");
+      items.push(indicator);
+    }
+    if (addPhoto) items.push(addPhoto);
     if (recipe.servings) {
       const servings = el("span", "servings", "Serves " + recipe.servings);
       servings.prepend(icon("servings"));
@@ -351,12 +361,6 @@
       const labels = el("span", "tags", tags.join(" · "));
       labels.prepend(icon("tag"));
       items.push(labels);
-    }
-    if (recipe.excludeFromMealPlans) {
-      const indicator = el("span", "plan-exclusion");
-      indicator.title = "Excluded from meal plans";
-      indicator.append(icon("planExcluded"), el("span", "sr-only", indicator.title));
-      items.push(indicator);
     }
     return items;
   }
@@ -688,16 +692,16 @@
     const details = el("div", "recipe-details");
     details.append(heading);
     const tags = el("div", "recipe-tags");
+    let addPhoto;
     if (!recipe.photo) {
-      const addPhoto = el("button", "add-photo-pill", "Add photo");
+      addPhoto = el("button", "add-photo-pill", "Add photo");
       addPhoto.type = "button";
       addPhoto.prepend(icon("camera"));
       addPhoto.dataset.onlineEdit = "";
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
-      tags.append(addPhoto);
     }
-    tags.append(...recipeMetadata(recipe, recipe.tags));
+    tags.append(...recipeMetadata(recipe, recipe.tags, { showPlanLabel: true, addPhoto }));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
