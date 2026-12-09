@@ -225,6 +225,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .card-meta:not(:empty), .recipe-tags:not(:empty) { margin-top: 8px }
 :is(.card-meta, .recipe-tags) > span { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; overflow-wrap: anywhere }
 :is(.card-meta, .recipe-tags) > span svg { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px }
+.recipe-card .card-meta { font-size: .8125rem }
+.recipe-card .card-meta svg { width: 1em; height: 1em }
 .servings svg { color: var(--card-accent, var(--tomato)) }
 .total-time svg { color: var(--card-accent, var(--honey)) }
 .tags svg { color: var(--card-accent, var(--control-ink)) }
