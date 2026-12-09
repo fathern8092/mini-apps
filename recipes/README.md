@@ -13,7 +13,7 @@ Published app: <https://fathern8092.github.io/mini-apps/recipes/>
 | Actions | Put one full-width terracotta action in the footer. Use outlined buttons for alternatives, text links for inline navigation, and a red action for removal. |
 | AI actions | Use the same sparkle throughout. Organise recipe uses white on a 110° terracotta-to-berry fill (`#B04632` to `#763864`). AI recipe and cleanup use a gradient outline with aubergine text (`#52243F`) on blush (`#FAF5F8`). A single connection link replaces cleanup when a connection is needed. |
 | Recipe colours | Apply the chosen colour to the recipe, its card and its form fields. Keep the primary action terracotta. Align card titles to the top of the photo and show available servings, time and tags underneath. |
-| Browsing and checklists | Use the same search, filter, sort and cards in the library and recipe picker. Put checkboxes on the left. Separate cooking and grocery rows with a hairline and use a thin chevron for disclosures. |
+| Browsing and checklists | Use the library for recipe selection. Show checkmarks over the thumbnails. Separate cooking and grocery rows with a hairline and use a thin chevron for disclosures. |
 | Save scope | Put a short scope notice immediately beneath each editing or creation header. Recipe changes are shared with the cookbook. Shopping edits apply to the current list. |
 
 The standard tomato icons are `icon-192.png` and `icon-512.png`; `icon-maskable-512.png` adds space around the same artwork for Android icon masks. Keep their versioned URLs aligned in the manifest, page and service-worker shell list. Icon updates must preserve the app's manifest ID, start URL and scope.
@@ -28,7 +28,7 @@ Shared API: <https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api
 
 ## Add a recipe in the app
 
-Tap the floating **+** to open **Shopping list**, **AI meal plan**, **AI recipe** and **Blank recipe**. You can also choose **Add recipe** from the menu to the left of the home search bar.
+Tap the floating **+** to open **Shopping list**, **AI meal plan**, **AI recipe** and **Blank recipe**. The cookbook menu beside search opens each of those actions directly.
 
 - Choose **AI recipe**, paste the recipe text and tap **Organise recipe**. AI arranges the supplied title, servings, ingredient groups, method and notes into a draft. This uses the same [Mini Apps connection](../launcher/settings.html) as shopping lists and the other apps; no separate provider key is needed. The connection link opens another tab so the pasted text stays available.
 - **Blank recipe:** open the complete empty form and enter the recipe yourself. This works without an AI connection.
@@ -49,21 +49,21 @@ From any recipe pencil, choose **Edit with AI** and describe the change you want
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
-On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
+On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Choose **View cooking log** in the cookbook menu to see all recorded cooks in date order. Tap **Newest first** to reverse the order. On a recipe, expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
 
 ## Shopping lists
 
 The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Choose Name, Date added, Last cooked, Total time or Servings. Dates start newest first, names A–Z, total time shortest first and servings fewest first. Reopen Sort and tap the same row to reverse it. This device remembers the library’s chosen order. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
-Hold a recipe or open **Cookbook menu → Select recipes** to select up to 20 recipes in the library. Checkmarks appear on the thumbnails. The bottom bar shows the count and lets you select shown recipes, delete the selection, or make a shopping list. Use × to leave selection. Opening **Shopping list** directly still offers the full-screen **Choose recipes** picker for a new list. Both views keep selections when you search or filter. Replacing an edited list asks for confirmation.
+Hold a recipe, choose **Create shopping list** in the cookbook menu, or tap **Shopping list** under the floating **+**. All three use the library cards and the same bottom bar. Select up to 20 recipes. Search and filter keep your selections. Tap **Make shopping list** to build the list or × to cancel.
 
-Choose **Shopping list** from the floating **+** menu to start a list or return to the current checklist. **Change recipes** reopens the picker with the recipes used for that list checked. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
+**View current list** reopens a checklist from this session. **Change recipes** returns to the library with that list’s recipes checked. Replacing a manually edited list asks for confirmation. Quantities use each recipe's stated servings; this feature does not scale recipes to a different number of people.
 
 The list combines matching ingredient names and adds compatible quantities immediately. Shopping lines use the ingredient first and the quantity afterwards. Use `x` only for whole-item counts, such as `Onions x4`; fractions and measured quantities read `Cucumber ½`, `Feta 200 g`, `Garlic 2 cloves` or `Tomatoes 2 tins (400 g each)`. Fractions and quantity ranges are retained, and g/kg, ml/l and oz/lb are converted within their own measurement families. Common spelling variants and synonyms are recognized. Different pack sizes, teaspoons versus tablespoons, and mass versus counts remain explicit rather than being converted by guesswork. Fresh, dried and canned forms, named varieties, sizes, alternatives and optional ingredients remain distinguishable. When no amount is supplied, show just the ingredient without an amount placeholder or missing-quantity warning. An actual supplied amount that cannot be parsed stays visible with a specific explanation. Each generated row has an information control showing its exact original recipe lines.
 
 If a combined ingredient includes an unmeasured portion, show its name without a quantity rather than presenting the known subtotal as a complete total. The original amounts remain available in its source details, with no missing-quantity warning.
 
-Plain tap water is always assumed on hand. In the cookbook menu, open **Kitchen staples** to add or remove ingredients you usually keep. This personal list starts empty and is saved in this browser. New shopping lists omit matching staples before AI cleanup. In a meal plan, **Check items** lets you add a staple back for that trip. Specific products such as coconut water and olive oil remain purchases unless you configure them or supply them in your pantry.
+Plain tap water is always assumed on hand. In the cookbook menu, open **Edit kitchen staples** to add or remove ingredients you usually keep. This personal list starts empty and is saved in this browser. New shopping lists omit matching staples before AI cleanup. In a meal plan, **Check items** lets you add a staple back for that trip. Specific products such as coconut water and olive oil remain purchases unless you configure them or supply them in your pantry.
 
 Tick ingredients you already have to exclude them from export. **Edit list** lets you add, change or remove lines. **Copy list** copies the unticked items as text; if browser clipboard access is unavailable, selectable text is shown instead. On supported phones, **Share** opens the native share menu, where Google Keep can be chosen if it is installed and offered by the device. This shares text; it does not directly create a Keep checklist or confirm that a note was saved. If Keep is absent from Share, paste the copied text into a note. Cancelling Share does not silently copy or send anything.
 
@@ -110,7 +110,7 @@ See [Shared services and deployment](../docs/SHARED-SERVICES.md) for the authori
 
 ## Delete recipes
 
-Use the bin in **Edit recipe details** for one recipe. Long-press a library card or open **Select recipes** in the drawer to select several, then tap the bin. Confirmation names the recipes. A revision conflict requires another review before anything is removed.
+Use the bin in **Edit recipe details** for one recipe. Long-press a library card or open **Create shopping list** in the drawer to select several, then tap the bin. Confirmation names the recipes. A revision conflict requires another review before anything is removed.
 
 Deletion uses a single revision-checked import with `operation: "delete"`. The original v1 service replaces each selected row with an empty deletion record. It retains the ID and uses one database slot. Current clients, exports and backups omit these records. Older clients and raw API readers may display “Deleted recipe”. The updated handler in `recipes/server/` deletes the rows directly. Uploaded photo objects and older independent backups keep their existing retention behaviour.
 

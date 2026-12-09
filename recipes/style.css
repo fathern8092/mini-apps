@@ -209,12 +209,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 }
 
 /* The picker uses the library card with a native checkbox before its photo. */
-.recipe-card:has(> input) { grid-template-columns: 20px auto minmax(0, 1fr); cursor: pointer }
-.recipe-card > input[type="checkbox"] { margin: 0 }
-.recipe-card:has(> :checked) { background: var(--card-selected) }
-.recipe-card:has(> :focus-visible) { outline: var(--focus-ring); outline-offset: 2px }
-.recipe-card > input:focus-visible { outline: none }
-.recipe-card:has(> :disabled) { cursor: default }
 
 .back-link { margin: 0 auto 0 -8px; padding-inline: 8px }
 .back-link svg { width: 20px }
@@ -412,6 +406,14 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .dialog-actions { position: sticky; bottom: calc(-1 * var(--dialog-pad)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 20px calc(0px - var(--dialog-pad)) calc(0px - var(--dialog-pad)); padding: 12px var(--dialog-pad); border-top: 1px solid var(--line); background: var(--paper) }
 
 /* The sheet fills the viewport. Only its fields scroll between the header and actions. */
+#cookbook-log-order { border-radius: 999px; font-size: .875rem }
+#cookbook-log-entries { list-style: none; margin: 8px 0 0; padding: 0 }
+#cookbook-log-entries li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding-block: 12px; border-bottom: 1px solid var(--line);
+}
+#cookbook-log-entries li span { min-width: 0; overflow-wrap: anywhere; font-weight: 600 }
+#cookbook-log-entries time { flex: none; font-size: .875rem; color: var(--muted) }
 .recipe-sheet {
   --sheet-left: max(var(--dialog-pad), env(safe-area-inset-left), calc((100% - 640px) / 2));
   --sheet-right: max(var(--dialog-pad), env(safe-area-inset-right), calc((100% - 640px) / 2));
@@ -485,7 +487,8 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 #library-select-shown { padding-inline: 6px; font-size: inherit }
 .delete-recipes { color: var(--tomato-dark) }
 #library-delete { margin-inline-start: 8px; color: var(--muted) }
-#library-build { width: 100% }
+.library-list-actions { display: flex; align-items: center; gap: 8px }
+#library-build { flex: 1 }
 #library-selection-error { margin: 0 0 6px }
 #add-recipe {
   position: fixed; z-index: 2; bottom: var(--fab-bottom);

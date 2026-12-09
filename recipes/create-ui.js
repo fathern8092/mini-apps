@@ -82,7 +82,7 @@
       const titles = { choice: "Cookbook actions", paste: "Paste a recipe", form: sourceMode ? "Review your recipe" : "New recipe" };
       $("create-dialog-title").textContent = titles[next];
       $("create-close").setAttribute("aria-label", next === "choice" ? "Close cookbook actions" : "Close add recipe");
-      const backLabel = next === "form" && sourceMode ? "Edit pasted text" : "Import options";
+      const backLabel = next === "form" && sourceMode ? "Edit pasted text" : opener === $("open-menu") ? "Cookbook menu" : "Import options";
       $("create-back").hidden = next === "choice";
       $("create-back").setAttribute("aria-label", backLabel);
       $("create-back").title = backLabel;
@@ -257,13 +257,16 @@
       setPhase("choice");
     }
 
-    function open(trigger = $("add-recipe")) {
+    function open(trigger = $("add-recipe"), layout = "choice") {
       if (dialog.open) return;
       opener = trigger;
-      setPhase("choice");
+      if (layout === "form") populate(blank());
+      sourceMode = layout === "paste";
+      setPhase(layout);
       dialog.showModal();
       positionChoices();
-      $("create-choice").querySelector("button:enabled").focus({ preventScroll: true });
+      const focus = layout === "choice" ? $("create-choice").querySelector("button:enabled") : $(layout === "form" ? "create-title" : "create-source");
+      focus.focus({ preventScroll: true });
     }
 
     async function discardDraft() {
@@ -426,7 +429,11 @@
     $("choice-shopping").addEventListener("click", async () => {
       if (await close()) options.openShopping(opener);
     });
-    $("create-back").addEventListener("click", () => {
+    $("create-back").addEventListener("click", async () => {
+      if (opener === $("open-menu") && !(dialog.dataset.layout === "form" && sourceMode)) {
+        if (await close()) $("open-menu").click();
+        return;
+      }
       if (dialog.dataset.layout === "paste") {
         if (parsing) stopParsing();
         setPhase("choice", "create-paste-choice");

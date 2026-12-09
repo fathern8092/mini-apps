@@ -8,8 +8,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=sort-indicator">
-  <link rel="stylesheet" href="./shopping.css?v=pantry-entry">
+  <link rel="stylesheet" href="./style.css?v=drawer-actions">
+  <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=plan-exclusion">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
   <script defer src="./model.js?v=compact-sort"></script>
@@ -19,13 +19,13 @@
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
   <script defer src="./meal-ui.js?v=plan-exclusion"></script>
-  <script defer src="./shopping-ui.js?v=library-selection"></script>
+  <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=meal-toggle-layout"></script>
-  <script defer src="./create-ui.js?v=meal-toggle-layout"></script>
+  <script defer src="./create-ui.js?v=drawer-actions"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=sort-indicator"></script>
+  <script defer src="./app.js?v=drawer-actions"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -65,7 +65,10 @@
             <button id="library-delete" class="icon-button delete-recipes" type="button" title="Delete selected recipes" aria-label="Delete selected recipes" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button>
           </div>
           <p id="library-selection-error" class="form-error" role="alert" hidden></p>
-          <button id="library-build" class="primary-button" type="button" disabled>Make shopping list</button>
+          <div class="library-list-actions">
+            <button id="library-resume" class="text-button" type="button" hidden>View current list</button>
+            <button id="library-build" class="primary-button" type="button" disabled>Make shopping list</button>
+          </div>
         </section>
       </section>
       <article id="recipe-view" hidden></article>
@@ -241,12 +244,14 @@
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title"><img src="./icon-192.png?v=tomato-1" width="28" height="28" alt=""><span>Kin's Cookbook</span></h2><button id="close-menu" class="icon-button" aria-label="Close cookbook menu">×</button></div>
     <div class="menu-actions">
-      <button id="menu-home" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4.5c3.1-1 6.4-.7 9 1.1 2.6-1.8 5.9-2.1 9-1.1v14c-3.1-1-6.4-.7-9 1.1-2.6-1.8-5.9-2.1-9-1.1zM12 5.6v14"/></svg></span>Recipes</button>
-      <button id="start-selection" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></span><span>Select recipes</span></button>
-      <button id="menu-add-recipe" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add recipe</span></button>
-      <button id="menu-plan" class="menu-button" type="button"><span class="menu-icon"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span>Plan meals with AI</span></button>
-      <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span>Shopping list</span></button>
-      <button id="menu-staples" class="menu-button" type="button" aria-haspopup="dialog" aria-controls="staples-dialog"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="3" rx="1"/><path d="M7 6v2l-1 2v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-9l-1-2V6M6 12h12"/></svg></span><span>Kitchen staples</span></button>
+      <button id="menu-blank" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg></span>Create blank recipe</button>
+      <button id="menu-ai-recipe" class="menu-button" type="button"><span class="menu-icon"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span>Create AI recipe</button>
+      <button id="menu-plan" class="menu-button" type="button"><span class="menu-icon"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg></span><span>Create AI meal plan</span></button>
+      <button id="menu-shopping" class="menu-button" type="button" disabled><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3-4 7m12-7 4 7M3 10h18l-2 10H5L3 10ZM9 14v3m6-3v3"/></svg></span><span>Create shopping list</span></button>
+    </div>
+    <div class="menu-actions">
+      <button id="menu-staples" class="menu-button" type="button" aria-haspopup="dialog" aria-controls="staples-dialog"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="3" rx="1"/><path d="M7 6v2l-1 2v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-9l-1-2V6M6 12h12"/></svg></span><span>Edit kitchen staples</span></button>
+      <button id="menu-cooking-log" class="menu-button" type="button" aria-haspopup="dialog" aria-controls="cookbook-log"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>View cooking log</button>
     </div>
     <div class="menu-actions">
       <button id="export-recipes" class="menu-button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></span><span>Export recipes</span></button>
@@ -269,6 +274,14 @@
     <div class="dialog-actions">
       <button id="keep-shopping" class="secondary-button" type="button" autofocus>Keep current list</button>
       <button id="confirm-shopping" class="primary-button" type="button">Replace list</button>
+    </div>
+  </dialog>
+  <dialog id="cookbook-log" class="recipe-sheet" aria-labelledby="cookbook-log-title">
+    <div class="dialog-heading"><h2 id="cookbook-log-title">Cooking log</h2><button class="icon-button" id="close-cookbook-log" type="button" aria-label="Close cooking log">×</button></div>
+    <div class="sheet-body">
+      <button class="secondary-button" id="cookbook-log-order" type="button" aria-controls="cookbook-log-entries" hidden></button>
+      <ul id="cookbook-log-entries"></ul>
+      <p id="cookbook-log-empty" class="empty-state" role="status" hidden></p>
     </div>
   </dialog>
   <dialog id="staples-dialog" class="recipe-sheet" aria-labelledby="staples-title">
@@ -370,20 +383,6 @@
         </section>
         <datalist id="meal-products"></datalist>
       </div>
-    </section>
-    <section id="shopping-picker" class="sheet-panel" aria-label="Choose recipes" hidden>
-      <div class="sheet-body">
-        <div id="shopping-library-tools" class="cookbook-tools"></div>
-        <div class="shopping-selection-bar">
-          <span id="shopping-selected-count" role="status">0 selected</span>
-          <button id="shopping-select-shown" class="text-button" type="button">Select shown</button>
-          <button id="shopping-clear-selection" class="text-button" type="button">Clear</button>
-        </div>
-        <div id="shopping-recipe-options" class="recipe-list"></div>
-        <p id="shopping-picker-empty" class="empty-state" hidden></p>
-        <p id="shopping-picker-error" class="form-error" role="alert" hidden></p>
-      </div>
-      <div class="dialog-actions"><button id="shopping-build" class="primary-button" type="button" disabled>Make shopping list</button></div>
     </section>
     <section id="shopping-result" class="sheet-panel" aria-label="Your shopping list" hidden>
       <div class="sheet-body">
