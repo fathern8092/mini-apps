@@ -42,7 +42,7 @@ test("invalid responses and rejected instructions never become drafts", async ()
 });
 
 test("a selective save uses the fresh revision and preserves concurrent changes outside the selected fields", async () => {
-  const latest = { ...base, notes: "Chill overnight.", cardColor: "yellow" };
+  const latest = { ...base, notes: "Chill overnight.", cardColor: "yellow", excludeFromMealPlans: true };
   const changes = { steps: ["Simmer.", "Blend."] };
   let writes = 0;
   await saveReviewed(base, changes, deps(async (path, options) => {

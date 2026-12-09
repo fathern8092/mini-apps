@@ -62,6 +62,7 @@
 
   function icon(name) {
     const drawings = {
+      planExcluded: '<use href="#meal-plan-excluded-shape"/>',
       check: '<path d="m5 12 4 4L19 6"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
@@ -350,6 +351,12 @@
       const labels = el("span", "tags", tags.join(" · "));
       labels.prepend(icon("tag"));
       items.push(labels);
+    }
+    if (recipe.excludeFromMealPlans) {
+      const indicator = el("span", "plan-exclusion");
+      indicator.title = "Excluded from meal plans";
+      indicator.append(icon("planExcluded"), el("span", "sr-only", indicator.title));
+      items.push(indicator);
     }
     return items;
   }
@@ -995,7 +1002,7 @@
       return preview;
     }
     if (name === "ingredients") return value.map(group => [group.title, ...group.items.map(text => "• " + text)].filter(Boolean).join("\n")).join("\n\n");
-    return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), "Card colour: " + (M.CARD_COLORS[value.cardColor] || "None"), value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
+    return [value.title, "Serves: " + (value.servings || "Not specified"), "Total time: " + (value.totalTime || "Not specified"), "Tags: " + (value.tags.join(", ") || "None"), "Card colour: " + (M.CARD_COLORS[value.cardColor] || "None"), value.excludeFromMealPlans ? "Excluded from meal plans" : "Included in meal plans", value.photo ? "Photo: " + (value.photo.alt || "Attached") : "No photo."].join("\n");
   }
 
   function showConflict(context, latest) {
@@ -1224,7 +1231,7 @@
     context.openingAI = true;
     updateEditorAvailability();
     try {
-      const { openEditAI } = await import("./edit-ai.mjs?v=recipe-delete");
+      const { openEditAI } = await import("./edit-ai.mjs?v=plan-exclusion");
       if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
       const original = context.aiOriginal;
       const draft = { ...original };

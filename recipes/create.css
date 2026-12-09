@@ -67,12 +67,37 @@
 .legacy-value { margin-top: 4px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere }
 .legacy-value button { min-height: 44px; border: 0; background: none; color: var(--control-ink); text-decoration: underline }
 .recipe-tag-field .field { margin: 0 0 6px }
-.tag-chips, .tag-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px }
+.tag-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px }
 .tag-chips button, .tag-picks button { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: 24px; background: var(--control-tint); color: var(--control-ink); overflow-wrap: anywhere; font-size: .875rem }
 .tag-chips button { font-weight: 620 }
 .tag-picks { margin-top: 6px }
-.tag-picks > .field-help { flex-basis: 100% }
-.tag-picks button { background: var(--surface); color: var(--ink) }
+.tag-picks > .field-help { display: block; margin-bottom: 4px }
+.tag-pick-row {
+  display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.tag-pick-row::-webkit-scrollbar { display: none }
+.tag-picks button {
+  flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--surface); color: var(--ink);
+}
+.tag-picks button:focus-visible { outline-offset: -3px }
+.meal-plan-setting {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 12px;
+  font-size: .9375rem; font-weight: 600; cursor: pointer;
+}
+.meal-plan-setting svg { width: 18px; height: 18px; color: var(--muted) }
+.meal-plan-setting input {
+  appearance: none; flex: none; display: grid; align-items: center; margin: 0 0 0 auto;
+  width: 40px; height: 24px; padding: 3px; border: 1px solid var(--control-line); border-radius: 999px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.meal-plan-setting input::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: currentColor }
+.meal-plan-setting input:checked { background: var(--control-ink); border-color: var(--control-ink); color: white }
+.meal-plan-setting input:checked::before { justify-self: end }
+@media (forced-colors: active) {
+  .meal-plan-setting input { appearance: auto }
+  .meal-plan-setting input::before { content: none }
+}
 .photo-tile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
 .photo-tile .photo-action { min-height: 44px; padding: 8px 4px; gap: 6px; color: var(--control-ink); text-align: center }
 .photo-attachment { display: flex; align-items: center; gap: 8px; margin-top: 8px }

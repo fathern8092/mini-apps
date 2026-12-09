@@ -23,6 +23,10 @@
     let hasRecipes = false, shownStaples = null;
     let originals = new Map(), reviewScroll = 0, reviewFocus = null;
     const pantryRows = new Map(), matches = new Map();
+    const noRecipes = "Add a recipe with ingredients or turn off “Exclude from meal plans” on an existing recipe.";
+    function planningRecipes() {
+      return getRecipes().filter(recipe => !recipe.excludeFromMealPlans && recipe.ingredients.some(group => group.items.length));
+    }
     function updateEntryControls() {
       const busy = Boolean(controller);
       const hasInput = /[^\s,;]/.test($("meal-pantry").value);
@@ -32,8 +36,7 @@
       $("meal-edit-staples").disabled = busy;
     }
     function refreshEntry() {
-      hasRecipes = getRecipes().some(recipe => recipe.ingredients.some(group => group.items.length));
-      const noRecipes = "Add a recipe with ingredients to plan your dinners.";
+      hasRecipes = planningRecipes().length > 0;
       if (!hasRecipes) $("meal-status").textContent = noRecipes;
       else if ($("meal-status").textContent === noRecipes) $("meal-status").textContent = "";
       updateEntryControls();
@@ -461,7 +464,8 @@
       if (!text) { $("meal-status").textContent = "Enter what you have at home to plan meals."; $("meal-pantry").focus(); return; }
       const n = Number($("meal-nights").querySelector(":checked").value);
       const staples = getStaples();
-      const inputKey = JSON.stringify([text,n,staples]);
+      const recipes = planningRecipes();
+      const inputKey = JSON.stringify([text,n,staples,recipes.map(recipe => recipe.id)]);
       if (generatedInput === inputKey) {
         setPhase("meal-review");
         $("shopping-title").focus();
@@ -472,14 +476,13 @@
       $("meal-status").textContent = "Checking cookbook ingredients…";
       updateEntryControls();
       try {
-        const recipes = getRecipes();
         originals = new Map(recipes.map(recipe => [recipe.id,recipe]));
         const result = await root.MealAI.interpret(recipes,text,controller.signal, message => {
           if (sequence === current) $("meal-status").textContent = message;
         },entryIssue,staples);
         if (sequence !== current) return;
         book = result.book; pantry = result.pantry; matches.clear();
-        if (!book.length) { $("meal-status").textContent="Add a recipe with ingredients to plan your dinners."; return; }
+        if (!book.length) { $("meal-status").textContent = noRecipes; return; }
         cancelReview();
         locks.clear(); overrides.clear();
         meals = M.recommend(book,pantry,n,undefined,undefined,matchFor);

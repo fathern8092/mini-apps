@@ -2,7 +2,7 @@ import { editFields, richInputSchema, matches, richProposalSchema } from "../sha
 
 const labels = {
   title: "Recipe name", servings: "Serves", totalTime: "Total time", tags: "Tags",
-  ingredients: "Ingredients", steps: "Steps", notes: "Notes", cardColor: "Card colour", photo: "Photo"
+  ingredients: "Ingredients", steps: "Steps", notes: "Notes", cardColor: "Card colour", excludeFromMealPlans: "Meal plans", photo: "Photo"
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -84,6 +84,8 @@ function comparisonValue(key, value, model) {
       for (const line of group.items) list.append(element("li", line));
       box.append(list);
     }
+  } else if (key === "excludeFromMealPlans") {
+    box.textContent = value ? "Excluded" : "Included";
   } else if (key === "photo" && value) {
     const photo = element("img");
     photo.src = value.src; photo.alt = value.alt || "Recipe photo";

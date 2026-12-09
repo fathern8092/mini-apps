@@ -117,6 +117,23 @@ test("optional total time survives shared storage and portable imports independe
   }
 });
 
+test("meal plan exclusion survives shared saves and exports without changing visible tags", () => {
+  const read = stored => model.normalizeCatalogue({ schemaVersion: 1, recipes: [stored] }, { shared: true }).recipes[0];
+  const tags = Array.from({ length: 999 }, (_, i) => "Family · " + i);
+  tags[0] = "\u2063kins-cookbook/meal-plans: excluded";
+  const special = model.normalizeRecipe({ ...recipe, tags, createdAt: "2026-12-06", cardColor: "yellow",
+    totalTime: "45 min", excludeFromMealPlans: true });
+  const stored = model.forSharedApi(special);
+  assert.equal(stored.tags.length, 1000);
+  assert.deepEqual(read(stored), special);
+  assert.deepEqual(model.normalizeRecipe(clone(special)), special);
+  const included = model.normalizeRecipe({ ...special, excludeFromMealPlans: false });
+  assert.equal(Object.hasOwn(included, "excludeFromMealPlans"), false);
+  assert.deepEqual(read(model.forSharedApi(included)), included);
+  assert.deepEqual(read(recipe), recipe);
+  assert.throws(() => model.normalizeRecipe({ ...recipe, excludeFromMealPlans: "false" }), /true or false/);
+});
+
 test("card colours are optional and round-trip with dates, durations and literal tags", () => {
   const read = value => model.normalizeCatalogue({ schemaVersion: 1, recipes: [value] }, { shared: true }).recipes[0];
   const tags = ["Lunch", "🎨 Card colour: honey", "⏱ Tag: 🎨 Card colour: plum"];

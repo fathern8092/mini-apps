@@ -105,18 +105,17 @@
       const names = choices.filter(({ name }) => !selected.has(name.toLowerCase()) && name.toLowerCase().includes(query)).slice(0, 5).map(item => item.name);
       const typed = canonical(input.value);
       if (typed && !selected.has(typed.toLowerCase()) && !names.includes(typed)) names.push(typed);
-      picks.replaceChildren();
+      const row = picks.querySelector(".tag-pick-row");
+      row.replaceChildren();
       picks.hidden = !names.length;
       picks.setAttribute("aria-label", query ? "Matching tags" : "Frequently used tags");
       if (!names.length) return;
-      const caption = document.createElement("span");
-      caption.className = "field-help";
-      caption.textContent = query ? "Suggestions" : "Often used";
-      picks.append(caption);
+      picks.querySelector(".field-help").textContent = query ? "Suggestions" : "Often used";
       for (const name of names) {
         const pill = button("+ " + name, () => commit(name));
         pill.setAttribute("aria-label", "Add " + name);
-        picks.append(pill);
+        pill.title = name;
+        row.append(pill);
       }
     }
     function render() {
@@ -149,6 +148,8 @@
     mount(host, "recipe-metadata-fields", prefix);
     const input = name => host.querySelector('[data-field="' + name + '"]');
     const low = input("servings"), high = input("servings-max"), time = input("total-time");
+    const excluded = input("exclude-from-meal-plans");
+    excluded.checked = recipe.excludeFromMealPlans === true;
     const range = M.servingRange(recipe.servings), minutes = M.timeMinutes(recipe.totalTime);
     if (range) {
       low.value = range.min;
@@ -173,6 +174,7 @@
     return () => ({
       servings: low.value ? M.servingLabel(high.value ? low.valueAsNumber + "–" + high.valueAsNumber : String(low.valueAsNumber)) : oldServes(),
       totalTime: time.value ? time.valueAsNumber + " min" : oldTime(),
+      excludeFromMealPlans: excluded.checked,
       tags: tags()
     });
   }

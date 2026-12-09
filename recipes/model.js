@@ -10,6 +10,7 @@
   const TIME_TAG = "⏱ Total time: ";
   const ADDED_TAG = "📅 Added: ";
   const COLOR_TAG = "🎨 Card colour: ";
+  const PLAN_TAG = "\u2063kins-cookbook/meal-plans: ";
   const CARD_COLORS = Object.freeze({
     coral: "Coral",
     orange: "Orange",
@@ -30,7 +31,7 @@
   const DELETED_TAG = "\u2063kins-cookbook/deleted/v1";
   const TAG_SEPARATOR = " · ";
   const LITERAL_TAG = "⏱ Tag: ";
-  const isReservedTag = tag => tag === DELETED_TAG || [TIME_TAG, ADDED_TAG, COLOR_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
+  const isReservedTag = tag => tag === DELETED_TAG || [TIME_TAG, ADDED_TAG, COLOR_TAG, PLAN_TAG, LITERAL_TAG].some(prefix => tag.startsWith(prefix));
 
   // v1 requires nonempty lists. Older clients can display these empty-state
   // labels. The prefix distinguishes them from a cook's actual instructions.
@@ -105,10 +106,11 @@
 
   // The shared v1 API only stores title, servings, tags and photo in details.
   // Encode optional metadata at the boundary. Exports keep separate fields.
-  function forSharedApi({ totalTime, createdAt, cardColor, tags, ...fields }) {
+  function forSharedApi({ totalTime, createdAt, cardColor, excludeFromMealPlans, tags, ...fields }) {
     const stored = tags.map(tag => isReservedTag(tag) ? LITERAL_TAG + tag : tag);
     if (totalTime) stored.push(TIME_TAG + totalTime);
     if (stored.length > 1000) throw new Error("A recipe with a total time can have up to 999 tags.");
+    if (excludeFromMealPlans) addMetadataTag(stored, PLAN_TAG + "excluded");
     if (cardColor) addMetadataTag(stored, COLOR_TAG + currentCardColor(cardColor));
     if (createdAt) addMetadataTag(stored, ADDED_TAG + createdAt);
     if (fields.ingredients) fields.ingredients = sharedSection("ingredients", fields.ingredients);
@@ -142,6 +144,7 @@
     const tags = list(value.tags, "Tags", true);
     const createdAt = takeMetadataTag(tags, ADDED_TAG, validTimestamp);
     const cardColor = takeMetadataTag(tags, COLOR_TAG, value => Object.hasOwn(CARD_COLORS, currentCardColor(value)));
+    const excluded = takeMetadataTag(tags, PLAN_TAG, value => value === "excluded");
     // Earlier clients can append more tags after the duration.
     const index = tags.findIndex(tag => tag.startsWith(TIME_TAG) && tag.length <= TIME_TAG.length + 100 && !/[\r\n]/.test(tag));
     const totalTime = index < 0 ? "" : tags.splice(index, 1)[0].slice(TIME_TAG.length);
@@ -150,6 +153,7 @@
       steps: sharedSection("steps", list(value.steps, "Steps"), false),
       ...(totalTime && { totalTime }),
       ...(createdAt && { createdAt }),
+      ...(excluded && { excludeFromMealPlans: true }),
       ...(cardColor && { cardColor }),
       tags: tags.map(tag => tag.startsWith(LITERAL_TAG) && isReservedTag(tag.slice(LITERAL_TAG.length)) ? tag.slice(LITERAL_TAG.length) : tag)
     };
@@ -281,12 +285,14 @@
       const totalTime = text(value.totalTime, "Total time", "");
       const cardColor = currentCardColor(text(value.cardColor, "Card colour", ""));
       if (cardColor && !Object.hasOwn(CARD_COLORS, cardColor)) throw new Error("Choose a card colour from the palette.");
+      if (value.excludeFromMealPlans !== undefined && typeof value.excludeFromMealPlans !== "boolean") throw new Error("Meal plan exclusion must be true or false.");
       if (totalTime.length > 100 || /[\r\n]/.test(totalTime)) throw new Error("Enter total time on one line, using up to 100 characters.");
       return {
         title: nonempty(value.title, "Recipe title"),
         servings: text(value.servings, "Servings", ""),
         ...(totalTime && { totalTime }),
         ...(cardColor && { cardColor }),
+        ...(value.excludeFromMealPlans && { excludeFromMealPlans: true }),
         tags: [...new Set(list(value.tags, "Tags", true))],
         photo: photo(value.photo)
       };
