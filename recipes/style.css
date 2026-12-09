@@ -148,7 +148,7 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
   display: flex; align-items: center; flex: 1; min-width: 0; min-height: 56px;
   padding: 0 6px 0 18px; border-radius: 999px; background: var(--menu-surface); color: var(--menu-ink);
 }
-.search-box input { flex: 1; width: 100%; min-width: 0; height: 52px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem }
+.search-box input { flex: 1; width: 100%; min-width: 0; height: 52px; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem; letter-spacing: .01em }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box input::-webkit-search-cancel-button { display: none }
 .search-box:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 1px }
@@ -220,7 +220,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .card-image.has-photo svg { visibility: hidden }
 .card-image svg { width: 32px; height: 32px; stroke-width: 1.75 }
 .card-copy { align-self: start; min-width: 0; padding-block: 4px }
-.card-title { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 675; line-height: 1.28; letter-spacing: -.025em }
+.card-title { display: block; overflow-wrap: anywhere; font-size: 1rem; font-weight: 500; line-height: 1.5; letter-spacing: .01em }
 .card-meta, .recipe-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: .875rem; line-height: 1.4 }
 .card-meta:not(:empty), .recipe-tags:not(:empty) { margin-top: 8px }
 :is(.card-meta, .recipe-tags) > span { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; overflow-wrap: anywhere }
@@ -538,15 +538,13 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .app-shell:has(#home-view:not([hidden])) ~ .toast { bottom: var(--fab-clearance) }
 #recipe-list .recipe-card { scroll-margin-bottom: var(--fab-clearance) }
 
-@media (max-width: 599px) {
-  .card-meta { font-size: .8125rem }
-}
 @media (max-width: 379px) {
   .app-header:has(#library-tools:not([hidden])) { margin-inline: -10px; gap: 0 }
   .search-box { padding-inline: 10px 4px }
 }
 @media (max-width: 359px) {
-  .search-box input::placeholder { font-size: .9375rem; letter-spacing: -.015em }
+  .search-box { padding-inline: 6px 0 }
+  .search-box input { padding-inline: 0 }
   .card-image { width: 68px; height: 68px }
   .recipe-card { gap: 8px; padding-inline: 8px }
 }
