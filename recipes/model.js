@@ -472,9 +472,10 @@
     const measure = order.startsWith("time-") ? r => timeMinutes(r.totalTime)
       : order.startsWith("serves-") ? r => servingRange(r.servings)?.min : null;
     return [...recipes].sort((a, b) => {
-      if (order === "recently-cooked") {
+      if (order === "recently-cooked" || order === "least-recently-cooked") {
         const left = a.cookedDates?.at(-1) || "", right = b.cookedDates?.at(-1) || "";
-        if (left !== right) return right.localeCompare(left);
+        if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
+        if (left !== right) return order === "recently-cooked" ? right.localeCompare(left) : left.localeCompare(right);
       }
       if (measure) {
         const left = measure(a), right = measure(b);

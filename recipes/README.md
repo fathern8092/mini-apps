@@ -49,11 +49,11 @@ From any recipe pencil, choose **Edit with AI** and describe the change you want
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
-On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Most recently cooked** puts recently cooked dishes first. Expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
+On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
 
 ## Shopping lists
 
-The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Open Sort to see the current order or sort by name, date added, total time or servings. This device remembers the choice. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
+The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Choose Name, Date added, Last cooked, Total time or Servings. Dates start newest first, names A–Z, total time shortest first and servings fewest first. Reopen Sort and tap the same row to reverse it. This device remembers the library’s chosen order. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
 Hold a recipe or open **Cookbook menu → Select recipes** to select up to 20 recipes in the library. Checkmarks appear on the thumbnails. The bottom bar shows the count and lets you select shown recipes, delete the selection, or make a shopping list. Use × to leave selection. Opening **Shopping list** directly still offers the full-screen **Choose recipes** picker for a new list. Both views keep selections when you search or filter. Replacing an edited list asks for confirmation.
 

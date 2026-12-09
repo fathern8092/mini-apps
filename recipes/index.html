@@ -8,11 +8,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=cooking-log">
+  <link rel="stylesheet" href="./style.css?v=compact-sort">
   <link rel="stylesheet" href="./shopping.css?v=pantry-entry">
   <link rel="stylesheet" href="./create.css?v=plan-exclusion">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
-  <script defer src="./model.js?v=cooking-log"></script>
+  <script defer src="./model.js?v=compact-sort"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js?v=semantic-staples"></script>
   <script defer src="./shopping-ai.js?v=products-2"></script>
@@ -25,7 +25,7 @@
   <script defer src="./create-ui.js?v=meal-toggle-layout"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=cooking-log"></script>
+  <script defer src="./app.js?v=compact-sort"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -104,15 +104,27 @@
       </div>
     </dialog>
     <select id="home-sort" aria-label="Sort recipes" hidden>
-      <option value="name-asc">Name (A–Z)</option>
-      <option value="name-desc">Name (Z–A)</option>
-      <option value="newest">Date added (newest first)</option>
-      <option value="oldest">Date added (oldest first)</option>
-      <option value="recently-cooked">Most recently cooked</option>
-      <option value="time-asc">Total time (shortest first)</option>
-      <option value="time-desc">Total time (longest first)</option>
-      <option value="serves-asc">Servings (fewest first)</option>
-      <option value="serves-desc">Servings (most first)</option>
+      <option value="">Name, A–Z</option>
+      <optgroup label="Name">
+        <option value="name-asc">A–Z</option>
+        <option value="name-desc" data-descending>Z–A</option>
+      </optgroup>
+      <optgroup label="Date added">
+        <option value="newest" data-descending>newest first</option>
+        <option value="oldest">oldest first</option>
+      </optgroup>
+      <optgroup label="Last cooked">
+        <option value="recently-cooked" data-descending>newest first</option>
+        <option value="least-recently-cooked">oldest first</option>
+      </optgroup>
+      <optgroup label="Total time">
+        <option value="time-asc">shortest first</option>
+        <option value="time-desc" data-descending>longest first</option>
+      </optgroup>
+      <optgroup label="Servings">
+        <option value="serves-asc">fewest first</option>
+        <option value="serves-desc" data-descending>most first</option>
+      </optgroup>
     </select>
     <dialog id="toolbar-sheet" class="toolbar-sheet" aria-labelledby="toolbar-sheet-title">
       <header><h2 id="toolbar-sheet-title">Sort by</h2><button class="icon-button" type="button" aria-label="Close options">×</button></header>

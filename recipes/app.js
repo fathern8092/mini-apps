@@ -512,18 +512,28 @@
     }
 
     function openSort() {
-      choices.replaceChildren(...Array.from(sort.options, option => {
-        const button = el("button", "toolbar-option", option.label);
+      const selected = sort.selectedOptions[0];
+      const groups = sort.querySelectorAll("optgroup");
+      choices.replaceChildren(...Array.from(groups, group => {
+        const [first, reverse] = group.children;
+        const switching = group.contains(selected);
+        const next = selected === first ? reverse : first;
+        const button = el("button", "toolbar-option sort-option", group.label);
         button.type = "button";
-        button.value = option.value;
-        button.setAttribute("aria-pressed", String(option.selected));
+        button.value = next.value;
+        if (switching || (!selected.value && group === groups[0])) button.setAttribute("aria-current", "true");
+        const direction = el("span", "sort-direction", (switching ? "Use " : "") + next.label);
+        const arrow = el("span", "sort-arrow", next.hasAttribute("data-descending") ? "↓" : "↑");
+        arrow.setAttribute("aria-hidden", "true");
+        if (switching) button.setAttribute("aria-label", group.label + ", currently " + selected.label + ". " + direction.textContent);
         button.prepend(icon("check"));
+        button.append(direction, arrow);
         return button;
       }));
       sortButton.focus({ preventScroll: true });
       sheet.showModal();
       sortButton.setAttribute("aria-expanded", "true");
-      choices.querySelector('[aria-pressed="true"]').focus();
+      choices.querySelector('[aria-current="true"]').focus();
     }
 
     filterButton.addEventListener("click", () => {
@@ -563,7 +573,9 @@
       filterButton.setAttribute("aria-label", "Filter recipes, " + (active ? names.join(", ") : "All recipes"));
       filterButton.toggleAttribute("data-active", active);
       control("clear-filters").setAttribute("aria-pressed", String(!active));
-      sortButton.setAttribute("aria-label", "Sort recipes, " + sort.selectedOptions[0].label);
+      const current = sort.selectedOptions[0];
+      const category = current.closest("optgroup")?.label;
+      sortButton.setAttribute("aria-label", "Sort recipes, " + (category ? category + ", " : "") + current.label);
       const buttons = selected.map((input, i) => {
         const chip = el("button", "state-chip", names[i]);
         chip.type = "button";
@@ -594,7 +606,7 @@
       renderState(selected);
       control("clear-search").hidden = !search.value;
       if (revision !== catalogue.revision || order !== sort.value) {
-        syncRecipeCards(list, M.sortRecipes(all, sort.value), selectable);
+        syncRecipeCards(list, M.sortRecipes(all, sort.value || "name-asc"), selectable);
         revision = catalogue.revision;
         order = sort.value;
       }

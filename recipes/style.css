@@ -328,8 +328,11 @@ dialog::backdrop { background: rgb(32 34 31 / 42%) }
 }
 .toolbar-option svg { visibility: hidden }
 .toolbar-option:hover { background: var(--surface) }
-.toolbar-option[aria-pressed="true"] { background: var(--control-tint); color: var(--control-ink); font-weight: 620 }
-.toolbar-option[aria-pressed="true"] svg { visibility: visible }
+.toolbar-option:is([aria-pressed="true"], [aria-current="true"]) { background: var(--control-tint); color: var(--control-ink); font-weight: 620 }
+.toolbar-option:is([aria-pressed="true"], [aria-current="true"]) svg { visibility: visible }
+.sort-option { gap: 8px }
+.sort-direction { margin-inline-start: auto; font-size: .875rem; text-align: end }
+.sort-arrow { flex: none; font-size: 1.125rem }
 .toolbar-option:focus-visible { outline-offset: -3px }
 .filter-options .toolbar-option, .filter-option { justify-content: space-between }
 .filter-option {

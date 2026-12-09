@@ -275,6 +275,8 @@ test("recently cooked sorts by the latest local day, then alphabetically across 
   dishes[4].cookedDates = ["2026-12-01"];
   assert.deepEqual(model.sortRecipes(dishes, "recently-cooked").map(r => r.title),
     ["Beans", "Pasta", "Dhal", "Apple pie", "Chilli", "Soup"]);
+  assert.deepEqual(model.sortRecipes(dishes, "least-recently-cooked").map(r => r.title),
+    ["Dhal", "Beans", "Pasta", "Apple pie", "Chilli", "Soup"]);
 });
 
 test("cooking history survives v1 metadata packing, editing, export and restore", () => {
