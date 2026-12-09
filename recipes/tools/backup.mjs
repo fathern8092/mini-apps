@@ -209,7 +209,9 @@ export async function snapshot({ outputDir, previousDir, api = DEFAULT_API, fetc
   const sourceDigest = sha256(JSON.stringify(cookbook));
   if (previous) {
     check(incoming.revision >= previous.manifest.source.revision, "The source revision moved backwards; the last good backup has been kept.");
-    const ids = new Set(cookbook.recipes.map(recipe => recipe.id));
+    // The validated v1 source retains explicit deletion records. They explain
+    // missing live recipes, while an unexplained disappearance still fails.
+    const ids = new Set(incoming.recipes.map(recipe => recipe.id));
     check(previous.cookbook.recipes.every(recipe => ids.has(recipe.id)), "Recipes disappeared from the source; the last good backup has been kept.");
     if (incoming.revision === previous.manifest.source.revision && previous.manifest.source.catalogueSha256) {
       check(sourceDigest === previous.manifest.source.catalogueSha256, "The source changed without a revision change; the last good backup has been kept.");

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import Model from "../model.js";
 import { snapshot, restore, verifySnapshot, photoURL, DEFAULT_API, APP_URL } from "./backup.mjs";
 
 const run = promisify(execFile);
@@ -239,4 +240,18 @@ test("restore splits large cookbooks into bounded imports and refuses oversized 
   await assert.rejects(restore({ inputDir: combinedOutput, outputDir: path.join(f.root, "combined-too-large") }), /recipe exceeds.*embedding its photo/);
   await assert.rejects(fs.stat(path.join(f.root, "combined-too-large")), { code: "ENOENT" });
   await verifySnapshot(combinedOutput);
+});
+
+test("an explicit deletion allows a fresh backup of the remaining cooking history", async t => {
+  const f = await fixture(t);
+  const old = recipe("archived");
+  f.state.source.recipes.push(old);
+  await snapshot({ outputDir: f.output, fetchImpl: f.fetchImpl });
+  f.state.source.revision++;
+  const current = f.state.source.recipes[0];
+  f.state.source.recipes = [Model.recordCookDay(current, "2026-12-09"), Model.deletionRecord(old.id)];
+  await snapshot({ outputDir: f.output, fetchImpl: f.fetchImpl });
+  const { cookbook } = await verifySnapshot(f.output);
+  assert.deepEqual(cookbook.recipes.map(item => item.id), [current.id]);
+  assert.deepEqual(cookbook.recipes[0].cookedDates, ["2026-12-09"]);
 });
