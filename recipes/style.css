@@ -118,6 +118,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .search-box:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 1px }
 .search-action { height: 44px; border-radius: 50% }
 .search-action svg { width: 21px; height: 21px }
+.search-action[data-sort-direction="up"] .sort-up,
+.search-action[data-sort-direction="down"] .sort-down { stroke-width: 2.6 }
+.search-action[data-sort-direction="up"] .sort-down,
+.search-action[data-sort-direction="down"] .sort-up { opacity: .65 }
 .search-action:hover { background: var(--surface) }
 .search-action[data-active], .search-action[aria-expanded="true"] { background: var(--brand-tint); color: var(--tomato-dark) }
 .browse-state { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 6px }

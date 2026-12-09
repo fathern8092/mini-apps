@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
-  <link rel="stylesheet" href="./style.css?v=compact-sort">
+  <link rel="stylesheet" href="./style.css?v=sort-indicator">
   <link rel="stylesheet" href="./shopping.css?v=pantry-entry">
   <link rel="stylesheet" href="./create.css?v=plan-exclusion">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
@@ -25,7 +25,7 @@
   <script defer src="./create-ui.js?v=meal-toggle-layout"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=compact-sort"></script>
+  <script defer src="./app.js?v=sort-indicator"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -88,7 +88,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="17" r="2"/></svg>
       </button>
       <button id="open-sort" type="button" class="icon-button search-action" aria-expanded="false" title="Sort recipes" aria-haspopup="dialog" aria-controls="toolbar-sheet">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sort-up" d="M8 19V5m-4 4 4-4 4 4"/><path class="sort-down" d="M16 5v14m-4-4 4 4 4-4"/></svg>
       </button>
     </form>
     <div id="browse-state" class="browse-state" role="group" aria-label="Active filters" hidden></div>

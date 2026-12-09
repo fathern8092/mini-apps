@@ -522,7 +522,8 @@
         button.type = "button";
         button.value = next.value;
         if (switching || (!selected.value && group === groups[0])) button.setAttribute("aria-current", "true");
-        const direction = el("span", "sort-direction", (switching ? "Use " : "") + next.label);
+        const label = switching ? "Use " + next.label : next.label.charAt(0).toUpperCase() + next.label.slice(1);
+        const direction = el("span", "sort-direction", label);
         const arrow = el("span", "sort-arrow", next.hasAttribute("data-descending") ? "↓" : "↑");
         arrow.setAttribute("aria-hidden", "true");
         if (switching) button.setAttribute("aria-label", group.label + ", currently " + selected.label + ". " + direction.textContent);
@@ -575,6 +576,8 @@
       control("clear-filters").setAttribute("aria-pressed", String(!active));
       const current = sort.selectedOptions[0];
       const category = current.closest("optgroup")?.label;
+      if (current.value) sortButton.dataset.sortDirection = current.hasAttribute("data-descending") ? "down" : "up";
+      else delete sortButton.dataset.sortDirection;
       sortButton.setAttribute("aria-label", "Sort recipes, " + (category ? category + ", " : "") + current.label);
       const buttons = selected.map((input, i) => {
         const chip = el("button", "state-chip", names[i]);
