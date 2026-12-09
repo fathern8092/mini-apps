@@ -53,7 +53,7 @@ On an open recipe, tap **Cooked it** and confirm to record today in the shared c
 
 ## Shopping lists
 
-The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. The library starts in Name order (A–Z), with both toolbar arrows neutral. The checked row in Sort shows the current order. Tap it to reverse the list, including on the first tap of Name. Switching to Date created or Last cooked starts newest first, Total time starts shortest first and Servings starts fewest first. After a selection, the toolbar emphasises the current direction. This device remembers the library’s chosen order. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
+The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Each time you open or reload the cookbook, the library starts in Name order (A–Z), with both toolbar arrows neutral. The checked row in Sort shows the current order. Tap it to reverse the list, including on the first tap of Name. Switching to Date created or Last cooked starts newest first, Total time starts shortest first and Servings starts fewest first. After a selection, the toolbar emphasises the current direction. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.
 
 Hold a recipe, choose **Shopping list** in the cookbook menu, or tap **Shopping list** under the floating **+**. All three use the library cards and the same bottom bar. Select up to 20 recipes. Search and filter keep your selections. Tap **Make shopping list** to build the list or × to cancel.
 

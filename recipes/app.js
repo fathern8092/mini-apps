@@ -7,7 +7,6 @@
   const API_BASE = "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site";
   const LEGACY_KEYS = ["family-table.edits.v1", "family-table.catalogue.v1"];
   const STAPLES_KEY = "kins-cookbook.kitchen-staples.v1";
-  const SORT_KEY = "kins-cookbook.home-sort.v1";
   const MAX_PHOTO_LENGTH = 1000000;
   const VEGETABLE_ICONS = ["carrot", "sprig", "radish", "tomato", "mushroom", "pepper"];
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
@@ -466,13 +465,6 @@
     toolbar.prepend($("cookbook-toolbar").content.cloneNode(true));
     const search = $("search"), sort = $("home-sort");
     let sortChosen = false;
-    try {
-      const saved = localStorage.getItem(SORT_KEY);
-      if (Array.from(sort.options).some(option => option.value === saved)) {
-        sort.value = saved;
-        sortChosen = true;
-      }
-    } catch { /* Sorting also works for the current page without storage. */ }
     const filterSheet = $("filter-sheet"), tagGroup = $("filter-tags"), chips = $("browse-state");
     const checkedFilters = () => Array.from(filterSheet.querySelectorAll("input:checked"));
     const filterButton = $("open-filter"), sortButton = $("open-sort");
@@ -627,7 +619,14 @@
     search.addEventListener("input", render);
     sort.addEventListener("change", () => {
       sortChosen = true;
-      try { localStorage.setItem(SORT_KEY, sort.value); } catch { /* In-page sorting still works. */ }
+      render();
+    });
+    // An installed app can receive a new launch in its existing window.
+    window.launchQueue?.setConsumer(() => {
+      if (!sortChosen) return;
+      if (sheet.open) sheet.close();
+      sort.value = "name-asc";
+      sortChosen = false;
       render();
     });
     $("clear-search").addEventListener("click", () => { search.value = ""; render(); search.focus(); });
