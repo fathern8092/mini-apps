@@ -1,17 +1,17 @@
 {
   "backupVersion": 1,
-  "capturedAt": "2026-12-09T08:20:23.403Z",
+  "capturedAt": "2026-12-09T09:12:52.872Z",
   "source": {
     "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
-    "revision": 74,
+    "revision": 75,
     "recipeCount": 13,
-    "catalogueSha256": "bbc5ee58ebaed07f8c3a806f2330ae3ebccd7cbd8e19f4142f86296ef8d1bf59",
-    "toolCommit": "740b57737136e279c4974660d4d73dce4648d885"
+    "catalogueSha256": "c49a21beaa7c2f32c229e7d364fc31d6e2f75cc9251f89b42d802509d49faaf7",
+    "toolCommit": "868cbb8e050129f42282f3916276a53901968b9c"
   },
   "cookbook": {
     "path": "cookbook.json",
-    "sha256": "d6338d7ca8e0b4c32e48bd2a4cf22184ccd58b02e87d1beeb58a89fdec7b09e9",
-    "bytes": 29997
+    "sha256": "0a79af042d0fb3b3d301caab5a0c14fdcca008861e2a3540fee8c913744895ab",
+    "bytes": 30026
   },
   "photos": [
     {
@@ -106,5 +106,5 @@
       ]
     }
   ],
-  "contentDigest": "dddc1259bb5fd30c5f1af079e0cae961d017f2f86aa9d236e3255c178ad52fca"
+  "contentDigest": "8b1fa0d54e04e08e595d68ae1c27629a5d808bdde87ee5462e9f947832479b54"
 }
