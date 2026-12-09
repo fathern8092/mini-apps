@@ -756,14 +756,13 @@
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
       tags.append(addPhoto);
     }
-    tags.append(...recipeMetadata(recipe, recipe.tags));
     const cookButton = el("button", "recipe-action-pill");
     cookButton.id = "log-cook";
     cookButton.type = "button";
     cookButton.dataset.recipeId = recipe.id;
     cookButton.setAttribute("aria-haspopup", "dialog");
     cookButton.addEventListener("click", () => logCook(recipe));
-    tags.append(cookButton);
+    tags.append(cookButton, ...recipeMetadata(recipe, recipe.tags));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {
