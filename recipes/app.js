@@ -1473,7 +1473,7 @@
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
   function loadEditAI() {
-    return import("./edit-ai.mjs?v=ai-prompt-chips");
+    return import("./edit-ai.mjs?v=step-prompts");
   }
   function recipeDraftForAI(original, context) {
     if (!context?.dirty) return original;

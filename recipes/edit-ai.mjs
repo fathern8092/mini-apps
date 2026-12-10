@@ -8,7 +8,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const commonActions = {
   titles: "Give each step a short bold title followed by a bold colon. Keep the original step text.",
-  expand: "Split long steps into shorter actions. Keep the original wording and order.",
+  expand: "Break long, multi-action steps into shorter, single-action steps in chronological order. Keep all original instructions and details.",
+  combine: "Combine related micro-steps into fewer, logical compound steps by cooking stage. Keep all original instructions and details.",
   group: "Group ingredients by recipe component. Keep every ingredient line, quantity and alternative.",
   metric: "Convert weights, volumes and temperatures to metric equivalents. Keep counts and leave uncertain conversions as written.",
   typos: "Correct clear spelling mistakes in ingredients and steps. Keep quantities and cooking details intact."
@@ -20,7 +21,7 @@ export async function suggestEdits(draft, instruction, signal, connection, model
   const edit = { recipe, richSteps: true, instruction: instruction.trim() };
   // An exact standalone shortcut can use the Worker's detail-preserving operation.
   // Mixed or edited instructions go together in one free-form request.
-  const action = ["titles", "expand", "typos"].find(key => commonActions[key] === edit.instruction);
+  const action = ["titles", "expand", "combine", "typos"].find(key => commonActions[key] === edit.instruction);
   const body = action ? { ...edit, action } : edit;
   if (!matches(edit, richInputSchema) || new TextEncoder().encode(JSON.stringify(body)).length > 128 * 1024)
     throw new Error("This recipe or instruction is too long for AI editing. You can still edit it by hand.");
@@ -186,12 +187,15 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     const button = event.target.closest("button[data-action]");
     if (!button || shortcuts.disabled) return;
     const instruction = commonActions[button.dataset.action];
-    const lines = prompt.value.split("\n");
     if (button.getAttribute("aria-pressed") === "true") {
-      prompt.value = lines.filter(line => line.trim() !== instruction).join("\n");
+      prompt.value = prompt.value.split("\n\n").flatMap(paragraph => {
+        const remaining = paragraph.split("\n").filter(line => line.trim() !== instruction);
+        return remaining.length ? [remaining.join("\n")] : [];
+      }).join("\n\n");
     } else {
-      const separator = prompt.value && !prompt.value.endsWith("\n") ? "\n" : "";
-      const next = prompt.value + separator + instruction;
+      let next = prompt.value;
+      if (next && !next.endsWith("\n\n")) next += next.endsWith("\n") ? "\n" : "\n\n";
+      next += instruction;
       if (next.length > prompt.maxLength) { say("Shorten your prompt before adding another action."); return; }
       prompt.value = next;
     }
