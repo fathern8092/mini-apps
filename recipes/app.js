@@ -138,12 +138,28 @@
     return true;
   }
 
-  function toast(text) {
-    clearTimeout(toastTimer);
+  function toast(text, undo) {
     const notice = $("toast");
+    const content = el("span", "toast-message", text);
+    const dismissLater = () => {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => message("toast", ""), undo ? 6000 : 4200);
+    };
+    if (undo) {
+      const button = el("button", "toast-undo", "Undo");
+      button.type = "button";
+      button.addEventListener("focus", () => clearTimeout(toastTimer));
+      button.addEventListener("blur", () => { if (notice.contains(button)) dismissLater(); });
+      button.addEventListener("click", () => {
+        message("toast", "");
+        clearTimeout(toastTimer);
+        undo();
+      }, { once: true });
+      content.append(button);
+    }
     notice.hidden = false;
-    notice.replaceChildren(el("span", "toast-message", text));
-    toastTimer = setTimeout(() => message("toast", ""), 4200);
+    notice.replaceChildren(content);
+    dismissLater();
   }
 
   function recipes() {
@@ -184,11 +200,17 @@
 
   async function changeCook(recipe, dayToRemove) {
     if (!canEdit() || savingCooks.has(recipe.id)) return;
-    const fromLog = dayToRemove || document.activeElement?.closest(".section-cooking-log");
+    const fromLog = Boolean(dayToRemove || document.activeElement?.closest(".section-cooking-log"));
     const confirmed = dayToRemove
       ? await confirmDiscard("Remove the " + cookingLogDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
       : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Are you cooking this now?", "Yes, log it", "Cancel");
     if (!confirmed || activeId() !== recipe.id) return;
+    await saveCookChange(recipe, dayToRemove, fromLog);
+  }
+
+  async function saveCookChange(recipe, dayToRemove, fromLog) {
+    if (!canEdit()) { toast("Reconnect to update the cooking log."); return; }
+    if (savingCooks.has(recipe.id)) return;
     const day = dayToRemove || localDay();
     const applied = () => {
       const current = catalogue.recipes.find(item => item.id === recipe.id);
@@ -196,6 +218,7 @@
     };
     savingCooks.set(recipe.id, dayToRemove);
     updateCookControls();
+    let alreadyLogged = applied();
     try {
       // The revision guard also protects edits to ingredients, steps and notes.
       // On a conflict, change only the selected day on the newer version.
@@ -207,15 +230,21 @@
             baseRevision: catalogue.revision, schemaVersion: 1, recipes: [dayToRemove ? M.removeCookDay(raw, day) : M.recordCookDay(raw, day)]
           }) }));
         } catch (error) {
-          if (error.status === 409 && error.catalogue) acceptCatalogue(error.catalogue);
-          else {
+          if (error.status === 409 && error.catalogue) {
+            acceptCatalogue(error.catalogue);
+            alreadyLogged = applied();
+          } else {
             if (!error.status || error.status >= 500) await refreshCatalogue();
             if (!applied()) throw error;
           }
         }
       }
       if (!applied()) throw new Error("Couldn’t confirm the cooking log change. Try again.");
-      toast(dayToRemove ? "Cook removed" : "Cook recorded for today");
+      if (dayToRemove) toast("Cook removed");
+      else {
+        const date = new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+        toast("Logged for " + date, alreadyLogged ? undefined : () => saveCookChange(recipe, day, fromLog));
+      }
       if (fromLog && activeId() === recipe.id && document.activeElement === document.body) {
         $("section-heading-cooking-log").focus({ preventScroll: true });
       }
