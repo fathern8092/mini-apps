@@ -209,7 +209,8 @@
     }
     function chooseRecipe(day = null) {
       const adding = day === null;
-      const ranked = M.rankRecipes(book,matchFor);
+      const candidates = adding ? book : book.filter(recipe => recipe.id !== meals[day].id);
+      const ranked = M.rankRecipes(candidates,matchFor);
       const options = ranked.map(({recipe}) => {
         const full = originals.get(recipe.id);
         const item = node("li"), heading = node("div",null,"meal-option-heading");
@@ -241,8 +242,7 @@
           returnToReview();
         },(adding ? "Add " : "Choose ") + recipe.title);
         select.classList.add("meal-swap");
-        select.disabled = (!adding && meals[day].id === recipe.id) ||
-          (adding && nights.length > 0 && book.length > meals.length) || (exchange && locks.has(nights[0]-1));
+        select.disabled = (adding && nights.length > 0 && book.length > meals.length) || (exchange && locks.has(nights[0]-1));
         heading.append(recipeThumbnail(full),copy,select);
         item.append(heading,ingredientDisclosure(matchFor(recipe)));
         return item;
