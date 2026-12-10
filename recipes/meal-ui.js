@@ -221,19 +221,22 @@
         const meta = node("span",null,"card-meta");
         meta.append(...recipeMetadata(full,[]));
         copy.append(meta);
-        if (nights.length) copy.append(node("small","Night " + nights.join(", ")));
-        const exchange = !adding && nights.length > 0 && book.length >= meals.length;
-        const select = button(adding ? "Add" : exchange ? "Swap" : "Choose",() => {
+        const plannedSwap = !adding && nights.length > 0;
+        if (nights.length) {
+          const nightLabel = (nights.length === 1 ? "Night " : "Nights ") + nights.join(", ");
+          copy.append(node("small",plannedSwap ? "Already in meal plan · " + nightLabel : nightLabel));
+        }
+        if (plannedSwap) item.classList.add("meal-option-planned");
+        const select = button(adding ? "Add" : "Choose",() => {
           swappedOut.delete(recipe.id);
           if (adding) meals.push(recipe);
           else {
             const outgoing = meals[day].id;
             swappedOut.add(outgoing);
             const fixed = new Map();
-            const vacated = exchange ? nights[0]-1 : null;
             meals.forEach((meal,i) => {
               if (meal.id === outgoing) locks.delete(i);
-              else if (i !== vacated) fixed.set(i,meal.id);
+              else fixed.set(i,meal.id);
             });
             fixed.set(day,recipe.id);
             meals = recommendDinners(meals.length,fixed);
@@ -242,7 +245,7 @@
           returnToReview();
         },(adding ? "Add " : "Choose ") + recipe.title);
         select.classList.add("meal-swap");
-        select.disabled = (adding && nights.length > 0 && book.length > meals.length) || (exchange && locks.has(nights[0]-1));
+        select.disabled = plannedSwap || (adding && nights.length > 0 && book.length > meals.length);
         heading.append(recipeThumbnail(full),copy,select);
         item.append(heading,ingredientDisclosure(matchFor(recipe)));
         return item;

@@ -132,6 +132,8 @@
 .meal-remove:hover:enabled { background: var(--card-tile) }
 .meal-intro { margin: 0 0 10px }
 .meal-option-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 12px; align-items: center }
+.meal-cards > .meal-option-planned { --card-tint: #f3f3f3; --card-accent: var(--muted); color: var(--muted) }
+.meal-option-planned .card-image { filter: grayscale(1) }
 .ingredient-match { margin-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) }
 .ingredient-match > summary { gap: 8px; color: var(--card-accent); font-size: .9rem; font-weight: 600 }
 .ingredient-match > summary::before { order: 1; margin-inline-start: auto; transform: rotate(45deg) }
