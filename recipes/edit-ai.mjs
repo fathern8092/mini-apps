@@ -115,7 +115,14 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   const byId = id => document.getElementById("ai-edit-" + id);
   const dialog = byId("dialog"), prompt = byId("prompt"), status = byId("status");
   const title = byId("title"), save = byId("save"), suggest = byId("suggest");
-  const shortcuts = byId("shortcuts");
+  const shortcuts = byId("shortcuts"), clear = byId("clear");
+  const actions = Array.from(shortcuts.querySelectorAll("[data-action]"), button => {
+    const heading = button.textContent.trim() + ":";
+    const instruction = commonActions[button.dataset.action];
+    return { button, heading, instruction, line: heading + " " + instruction };
+  });
+  const maxLength = richInputSchema.properties.instruction.maxLength;
+  let promptText = "";
   const connection = window.MiniAppsConnection;
   let base = original, proposed = null, controller = null, saving = false, selected = new Set();
   // Track only fields included in the original review, even if other fields change on the server.
@@ -136,13 +143,18 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     byId("back").disabled = saving;
     byId("close").disabled = saving;
     suggest.hidden = !!proposed || !!controller || !connected();
-    suggest.disabled = !prompt.value.trim() || !navigator.onLine;
+    suggest.disabled = !promptText.trim() || promptText.length > maxLength || !navigator.onLine;
     shortcuts.disabled = !!controller;
-    const lines = prompt.value.split("\n").map(line => line.trim());
-    for (const button of shortcuts.querySelectorAll("[data-action]"))
-      button.setAttribute("aria-pressed", String(lines.includes(commonActions[button.dataset.action])));
+    clear.hidden = !promptText.length;
+    clear.disabled = !!controller;
+    prompt.toggleAttribute("data-empty", !promptText.length);
+    const lines = promptText.split("\n").map(line => line.trim());
+    for (const action of actions)
+      action.button.setAttribute("aria-pressed", String(lines.includes(action.line)));
     byId("stop").hidden = !controller;
-    prompt.readOnly = !!controller;
+    const editable = controller ? "false" : "plaintext-only";
+    if (prompt.contentEditable !== editable) prompt.contentEditable = editable;
+    prompt.setAttribute("aria-readonly", String(!!controller));
     save.hidden = !proposed;
     save.disabled = saving || !selected.size || (!applyToDraft && !navigator.onLine);
     save.textContent = applyToDraft ? "Apply to draft" : saving ? "Saving…" : "Save selected changes";
@@ -182,24 +194,43 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   listen(dialog, "cancel", event => { event.preventDefault(); close(); });
   listen(byId("close"), "click", close);
   listen(byId("stop"), "click", stop);
-  listen(prompt, "input", () => { say(""); setControls(); });
+  // Only rebuild headings for button actions. Native typing keeps its caret and composition.
+  function setPrompt(text) {
+    const fragment = document.createDocumentFragment();
+    text.split("\n").forEach((line, index) => {
+      if (index) fragment.append("\n");
+      const action = actions.find(item => line.startsWith(item.heading));
+      if (action) fragment.append(element("strong", action.heading), line.slice(action.heading.length));
+      else fragment.append(line);
+    });
+    prompt.replaceChildren(fragment);
+    promptText = text;
+    say(""); setControls();
+  }
+  listen(prompt, "input", () => {
+    const text = window.RecipeFields.readFormattedText(prompt).runs.map(run => run.text).join("");
+    // A blank editing host may retain a caret line break after Select All / Delete.
+    promptText = /^\n*$/.test(text) ? "" : text;
+    say(promptText.length > maxLength ? "Shorten your prompt to 2,000 characters to continue." : "");
+    setControls();
+  });
+  listen(clear, "click", () => { setPrompt(""); prompt.focus(); });
   listen(shortcuts, "click", event => {
     const button = event.target.closest("button[data-action]");
     if (!button || shortcuts.disabled) return;
-    const instruction = commonActions[button.dataset.action];
+    const action = actions.find(item => item.button === button);
     if (button.getAttribute("aria-pressed") === "true") {
-      prompt.value = prompt.value.split("\n\n").flatMap(paragraph => {
-        const remaining = paragraph.split("\n").filter(line => line.trim() !== instruction);
+      setPrompt(promptText.split("\n\n").flatMap(paragraph => {
+        const remaining = paragraph.split("\n").filter(line => line.trim() !== action.line);
         return remaining.length ? [remaining.join("\n")] : [];
-      }).join("\n\n");
+      }).join("\n\n"));
     } else {
-      let next = prompt.value;
+      let next = promptText;
       if (next && !next.endsWith("\n\n")) next += next.endsWith("\n") ? "\n" : "\n\n";
-      next += instruction;
-      if (next.length > prompt.maxLength) { say("Shorten your prompt before adding another action."); return; }
-      prompt.value = next;
+      next += action.line;
+      if (next.length > maxLength) { say("Shorten your prompt before adding another action."); return; }
+      setPrompt(next);
     }
-    prompt.dispatchEvent(new Event("input", { bubbles: true }));
   });
   listen(window, "online", setControls);
   listen(window, "offline", () => {
@@ -214,14 +245,16 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   listen(dialog, "close", () => { controller?.abort(); unsubscribe(); listeners.abort(); });
   listen(byId("back"), "click", () => {
     proposed = null; selected.clear(); say(""); setControls();
-    window.RecipeFields.fitTextareas(dialog); prompt.focus();
+    prompt.focus();
   });
   listen(suggest, "click", async () => {
-    if (controller || !connected() || !prompt.value.trim()) return;
+    if (controller || !connected() || suggest.disabled) return;
     const request = new AbortController();
     controller = request; say("Preparing suggestions…"); setControls();
     try {
-      const result = await suggestEdits(draft, prompt.value, request.signal, connection, model);
+      const instruction = promptText.split("\n").map(line =>
+        actions.find(action => action.line === line.trim())?.instruction ?? line).join("\n");
+      const result = await suggestEdits(draft, instruction, request.signal, connection, model);
       if (request.signal.aborted || !dialog.open) return;
       fields = Object.keys(labels).filter(key => !same(result[key] ?? "", original[key] ?? ""));
       if (!fields.length) { say("No changes suggested. Try a more specific instruction."); return; }
@@ -266,8 +299,8 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     } catch (error) { say(error.message || "Couldn’t save these changes. Your review is still here."); }
     finally { saving = false; setControls(); }
   });
-  prompt.value = ""; byId("name").textContent = draft.title;
-  byId("choices").replaceChildren(); say(""); setControls();
+  byId("name").textContent = draft.title;
+  byId("choices").replaceChildren(); setPrompt("");
   if (draft.cardColor) dialog.dataset.cardColor = draft.cardColor; else delete dialog.dataset.cardColor;
-  dialog.showModal(); window.RecipeFields.fitTextareas(dialog); byId("body").scrollTop = 0;
+  dialog.showModal(); byId("body").scrollTop = 0;
 }

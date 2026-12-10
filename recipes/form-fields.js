@@ -289,7 +289,7 @@
     }
   }
 
-  function readStep(area) {
+  function readFormattedText(area) {
     // Browsers wrap new paragraphs in divs or paragraphs and may use a final
     // br as a caret placeholder. Only text, line breaks and the two marks persist.
     const runs = [];
@@ -380,7 +380,7 @@
   }
 
   function readSteps(container) {
-    return Array.from(container.querySelectorAll(".step-input"), readStep);
+    return Array.from(container.querySelectorAll(".step-input"), readFormattedText);
   }
 
   function numberSteps(container) {
@@ -413,5 +413,5 @@
     root.addEventListener("resize", () => document.querySelectorAll(".recipe-sheet[open]").forEach(fitTextareas));
   }
 
-  root.RecipeFields = { metadata, photoTile, renderStep, stepField, readSteps, numberSteps, fitTextareas, rememberTags };
+  root.RecipeFields = { metadata, photoTile, renderStep, stepField, readFormattedText, readSteps, numberSteps, fitTextareas, rememberTags };
 })(globalThis);

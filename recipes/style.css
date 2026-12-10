@@ -415,7 +415,7 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .save-explanation, .field-help { color: var(--muted); font-size: .875rem; font-weight: 400 }
 .save-explanation { margin: 8px 0 16px }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 16px 0; font-size: .9375rem; font-weight: 600 }
-.field input, .field textarea, .field .step-input {
+.field input, .field textarea, .field [contenteditable] {
   display: block; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px;
   border: 1px solid var(--control-line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 400;
 }
@@ -793,10 +793,15 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 #ai-edit-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: .875rem; line-height: 1.4 }
 #ai-edit-prompt-panel .field { margin-top: 4px; gap: 8px }
 #ai-edit-prompt {
-  --control-ink: var(--ai-berry);
+  line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
   min-height: calc(5lh + 22px); border-color: rgb(40 32 38 / 25%); border-radius: var(--radius); background: rgb(255 255 255 / 45%);
 }
+#ai-edit-prompt[data-empty]::before { content: attr(aria-placeholder); color: var(--muted); float: inline-start; height: 0; pointer-events: none }
 #ai-edit-prompt:focus { border-color: var(--ai-berry) }
+@media (forced-colors: none) {
+  #ai-edit-prompt:focus { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ai-berry) 15%, transparent) }
+}
+#ai-edit-clear { align-self: flex-end; min-height: 36px; padding: 4px 8px; color: var(--ai-berry); font-size: .875rem }
 #ai-edit-shortcuts { min-width: 0; margin: 0 0 16px; padding: 0; border: 0 }
 #ai-edit-shortcuts legend { margin-bottom: 6px; padding: 0; font-size: .9375rem; font-weight: 600 }
 .ai-edit-chips { display: flex; flex-wrap: wrap; gap: 6px }

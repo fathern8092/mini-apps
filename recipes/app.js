@@ -1473,7 +1473,7 @@
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
   function loadEditAI() {
-    return import("./edit-ai.mjs?v=step-prompts");
+    return import("./edit-ai.mjs?v=prompt-headings");
   }
   function recipeDraftForAI(original, context) {
     if (!context?.dirty) return original;
@@ -1723,7 +1723,7 @@
     });
   });
   window.addEventListener("beforeunload", event => {
-    if (editorContext?.dirty || editorContext?.saving || ($("ai-edit-dialog").open && $("ai-edit-prompt").value.trim()) || menuBusy) { event.preventDefault(); event.returnValue = ""; }
+    if (editorContext?.dirty || editorContext?.saving || ($("ai-edit-dialog").open && $("ai-edit-prompt").textContent.trim()) || menuBusy) { event.preventDefault(); event.returnValue = ""; }
   });
   window.addEventListener("online", () => {
     for (const img of $("recipe-list").querySelectorAll("img")) {

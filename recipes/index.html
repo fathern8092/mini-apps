@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=ai-prompt-chips">
+  <link rel="stylesheet" href="./style.css?v=prompt-headings">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=import-review">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -22,12 +22,12 @@
   <script defer src="./meal-ui.js?v=plan-swaps"></script>
   <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
-  <script defer src="./form-fields.js?v=import-review"></script>
+  <script defer src="./form-fields.js?v=prompt-headings"></script>
   <script defer src="./create-ui.js?v=import-review"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=step-prompts"></script>
+  <script defer src="./app.js?v=prompt-headings"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -232,9 +232,11 @@
     <div class="sheet-panel">
       <div id="ai-edit-body" class="sheet-body">
         <div id="ai-edit-prompt-panel">
-          <label class="field" for="ai-edit-prompt"><span>What would you like to change?</span>
-            <textarea id="ai-edit-prompt" rows="5" maxlength="2000" placeholder="e.g. Group the ingredients by sauce and filling."></textarea>
-          </label>
+          <div class="field">
+            <span id="ai-edit-prompt-label">What would you like to change?</span>
+            <div id="ai-edit-prompt" role="textbox" aria-labelledby="ai-edit-prompt-label" aria-multiline="true" contenteditable="plaintext-only" aria-placeholder="e.g. Group the ingredients by sauce and filling."></div>
+            <button id="ai-edit-clear" class="text-button" type="button" aria-label="Clear prompt" hidden>Clear</button>
+          </div>
           <fieldset id="ai-edit-shortcuts">
             <legend>Common actions</legend>
             <div class="ai-edit-chips">
