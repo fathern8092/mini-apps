@@ -17,10 +17,32 @@ test("private route requires authentication and never triggers a run",async()=>{
  const missing=await worker.fetch(new Request("https://worker.example/house-tinder/listings",{headers:{Authorization:"Bearer "+token}}),{SCAN_TOKEN:token});assert.equal(missing.status,503);
 });
 test("read last completed dataset only",async()=>{
- const calls=[];const mock=async(url,options)=>{calls.push({url,method:options.method,auth:options.headers.Authorization});return Response.json(calls.length===1?{data:{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}}:[fixture]);};
+ const calls=[];const mock=async(url,options)=>{calls.push({url,method:options.method,auth:options.headers.Authorization});return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:[fixture]);};
  const data=await houseTinderListings(env,mock);assert.equal(data.listings.length,1);assert.equal(data.updatedAt,"2026-12-10T06:00:00.000Z");assert.equal(calls.length,2);assert.ok(calls.every(c=>c.method==="GET"&&c.auth==="Bearer "+env.APIFY_API_TOKEN&&!c.url.includes(env.APIFY_API_TOKEN)));assert.match(calls[0].url,/status=SUCCEEDED/);
 });
 test("no successful run and malformed responses fail without claiming empty listing feed",async()=>{
  await assert.rejects(houseTinderListings(env,async()=>new Response(null,{status:404})),e=>e.status===503);
  await assert.rejects(houseTinderListings(env,async()=>Response.json({data:{status:"FAILED"}})),e=>e.status===502);
+});
+
+test("task and dataset permission failures are distinguishable",async()=>{
+ const run={data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
+ await assert.rejects(houseTinderListings(env,async()=>new Response(null,{status:403})),e=>e.status===503&&e.message.includes("task runs"));
+ let n=0;
+ await assert.rejects(houseTinderListings(env,async()=>++n===1?Response.json(run):new Response(null,{status:403})),e=>e.status===503&&e.message.includes("listing dataset"));
+ await assert.rejects(houseTinderListings(env,async()=>{throw new Error("private diagnostic");}),e=>e.status===502&&e.message.includes("task runs")&&!e.message.includes("private diagnostic"));
+ await assert.rejects(houseTinderListings(env,async()=>Response.json({data:{items:[]}})),e=>e.status===503);
+});
+test("trim secrets and follow only same-origin API redirects",async()=>{
+ const calls=[];
+ const run={data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
+ const result=await houseTinderListings({...env,APIFY_API_TOKEN:" "+env.APIFY_API_TOKEN+"\n",HOUSE_TINDER_TASK_ID:" "+env.HOUSE_TINDER_TASK_ID+" "},async(url,options)=>{
+  calls.push({url,auth:options.headers.Authorization,redirect:options.redirect});
+  return calls.length===1?new Response(null,{status:302,headers:{Location:"https://api.apify.com/v2/actor-tasks/test-task/runs?status=SUCCEEDED&desc=1&limit=1"}}):calls.length===2?Response.json(run):Response.json([fixture]);
+ });
+ assert.equal(result.listings.length,1);assert.equal(calls.length,3);
+ assert.ok(calls.every(c=>c.auth==="Bearer "+env.APIFY_API_TOKEN&&c.redirect==="manual"));
+ let n=0;
+ await assert.rejects(houseTinderListings(env,async()=>{n++;return new Response(null,{status:302,headers:{Location:"https://other.example/v2/steal"}});}),e=>e.status===502&&e.message.includes("redirect"));
+ assert.equal(n,1);
 });

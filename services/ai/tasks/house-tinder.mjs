@@ -32,21 +32,51 @@ const root="https://api.apify.com/v2";
 const LIMIT=250;
 function fail(status,message){return Object.assign(new Error(message),{status});}
 export async function houseTinderListings(env,fetcher=fetch){
- const token=env.APIFY_API_TOKEN,task=env.HOUSE_TINDER_TASK_ID;
- if(typeof token!=="string"||!token||typeof task!=="string"||!/^[A-Za-z0-9_~.-]{3,150}$/.test(task))throw fail(503,"House Tinder is not connected to Apify yet. Set APIFY_API_TOKEN and HOUSE_TINDER_TASK_ID on the existing Worker.");
- async function get(path){
-   let response;
-   try{response=await fetcher(root+path,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw fail(502,"Apify could not be reached. Your saved houses are unchanged.");}
-   if(response.status===404)throw fail(503,"No successful Apify task run was found. Check the task ID and complete its first run.");
-   if(response.status===401||response.status===403)throw fail(503,"Apify credentials or task access were rejected. Check the Worker secrets.");
-   if(!response.ok)throw fail(502,"Apify returned an error. Your saved houses are unchanged.");
-   try{return await response.json();}catch{throw fail(502,"Apify returned invalid JSON.");}
+ const token=typeof env.APIFY_API_TOKEN==="string"?env.APIFY_API_TOKEN.trim():"";
+ const task=typeof env.HOUSE_TINDER_TASK_ID==="string"?env.HOUSE_TINDER_TASK_ID.trim():"";
+ if(!token||!/^[A-Za-z0-9_~.-]{3,150}$/.test(task))throw fail(503,"House Tinder is not connected to Apify yet. Check APIFY_API_TOKEN and HOUSE_TINDER_TASK_ID on the existing Worker.");
+ if(!/^[\x21-\x7E]+$/.test(token))throw fail(503,"Apify token has invalid characters. Check the Worker secret.");
+ // Only GET requests. Follow at most two redirects, exclusively to the same
+ // HTTPS API origin and versioned API path. Never forward the token elsewhere.
+ async function get(path,stage){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),10000);
+   try{
+     let url=root+path,response;
+     for(let hops=0;;hops++){
+       try{
+         response=await fetcher(url,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"manual",signal:controller.signal});
+       }catch{
+         if(controller.signal.aborted)throw fail(504,"Apify timed out while reading "+stage+". Your saved houses are unchanged.");
+         throw fail(502,"Apify network request failed while reading "+stage+". Your saved houses are unchanged.");
+       }
+       if(response.status<300||response.status>=400)break;
+       const location=response.headers.get("Location");
+       let next;
+       try{if(location)next=new URL(location,url);}catch{}
+       if(hops>=2||!next||next.origin!=="https://api.apify.com"||next.username||next.password||!next.pathname.startsWith("/v2/"))throw fail(502,"Apify returned an unexpected redirect while reading "+stage+".");
+       url=next.href;
+     }
+     if(response.status===401)throw fail(503,"Apify rejected the API token (401) while reading "+stage+". Check APIFY_API_TOKEN.");
+     if(response.status===403)throw fail(503,"Apify denied read access (403) to "+stage+". Check the token's read permissions.");
+     if(response.status===404)throw fail(503,stage==="task runs"?"Apify task not found (404). Check HOUSE_TINDER_TASK_ID and task access.":"Apify listing dataset not found (404). Check dataset read access.");
+     if(response.status===429)throw fail(503,"Apify rate limited the request (429). Try refreshing later.");
+     if(!response.ok)throw fail(502,"Apify returned HTTP "+response.status+" while reading "+stage+".");
+     try{return await response.json();}catch{
+       if(controller.signal.aborted)throw fail(504,"Apify timed out while reading "+stage+". Your saved houses are unchanged.");
+       throw fail(502,"Apify returned invalid JSON while reading "+stage+".");
+     }
+   }finally{clearTimeout(timer);}
  }
- const meta=await get("/actor-tasks/"+encodeURIComponent(task)+"/runs/last?status=SUCCEEDED");
- const run=meta?.data;
- if(run?.status!=="SUCCEEDED"||!run.defaultDatasetId||!/^[A-Za-z0-9_-]{1,100}$/.test(run.defaultDatasetId)||!Number.isFinite(Date.parse(run.finishedAt)))throw fail(502,"No valid completed listing run was found.");
+ // Use the ordinary paginated task-runs endpoint instead of the last-run
+ // convenience endpoint. This needs only task/run read access.
+ const meta=await get("/actor-tasks/"+encodeURIComponent(task)+"/runs?status=SUCCEEDED&desc=1&limit=1","task runs");
+ if(!Array.isArray(meta?.data?.items))throw fail(502,"Apify returned an unexpected task-runs response.");
+ const run=meta.data.items[0];
+ if(!run)throw fail(503,"No successful Apify task run was found. Complete the first run.");
+ if(run.status!=="SUCCEEDED"||typeof run.defaultDatasetId!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(run.defaultDatasetId)||!Number.isFinite(Date.parse(run.finishedAt)))throw fail(502,"No valid completed listing run was found.");
  const fields="id,propertyId,listingId,url,propertyUrl,listingUrl,displayAddress,address,title,price,askingPrice,currency,listingType,channel,status,displayStatus,isSoldStc,soldSTC,propertySubType,propertyType,type,bedrooms,beds,bathrooms,baths,sizeSqFt,floorAreaSqFt,squareFeet,images,photos,imageUrls,imageUrl,image,mainImage,floorplans,floorPlans,description,summary,keyFeatures,features,tenure,agentName,branch";
- const rows=await get("/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&limit="+LIMIT+"&fields="+encodeURIComponent(fields));
+ const rows=await get("/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&limit="+LIMIT+"&fields="+encodeURIComponent(fields),"listing dataset");
  let listings;
  try{listings=normalize(rows);}catch{throw fail(502,"The Apify dataset has an unexpected format. Your previous feed is unchanged.");}
  return {listings,updatedAt:new Date(run.finishedAt).toISOString(),capped:rows.length>=LIMIT};
