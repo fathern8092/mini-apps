@@ -346,7 +346,6 @@
     $("editor-fields").inert = busy || unavailable;
     if ($("edit-generate-photo")) $("edit-generate-photo").disabled = busy || unavailable || editorContext.photoBusy;
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.generatingPhoto || editorContext.conflict;
-    $("editor-edit-ai").hidden = editorContext.section !== "details";
     $("editor-edit-ai").disabled = $("save-editor").disabled || !catalogue.recipes.some(recipe => recipe.id === editorContext.id);
     $("save-editor").textContent = busy ? "Saving online…" : "Save changes";
     $("close-editor").disabled = busy;
@@ -1447,26 +1446,31 @@
   function loadEditAI() {
     return import("./edit-ai.mjs?v=recipe-header-tools");
   }
+  function recipeDraftForAI(original, context) {
+    if (!context?.dirty) return original;
+    const value = M.normalizeSection(context.section, editorValue());
+    if (context.section !== "details") return { ...original, [context.section]: value };
+
+    // Legacy servings and tags can display differently in the form. Include only what the cook changed.
+    validatePhotoSize(value);
+    const draft = { ...original };
+    for (const key of new Set([...Object.keys(context.initialDetails), ...Object.keys(value)])) {
+      if (JSON.stringify(value[key]) !== JSON.stringify(context.initialDetails[key])) draft[key] = value[key];
+    }
+    return draft;
+  }
   async function editRecipeWithAI(id, context = null) {
     try {
       const { openEditAI } = await loadEditAI();
       if (activeId() !== id || !canEdit() || editorContext !== context || $("ai-edit-dialog").open) return;
-      const original = context?.originalRecipe ?? storedRecipe(id);
-      const draft = { ...original };
       if (context) {
         if ($("discard-dialog").open || $("editor-edit-ai").disabled || !$("editor-form").reportValidity()) return;
-        // Legacy servings and tags can display differently in the form. Include only what the cook changed.
-        if (context.dirty) {
-          const current = M.normalizeSection("details", editorValue());
-          validatePhotoSize(current);
-          for (const key of new Set([...Object.keys(context.initialDetails), ...Object.keys(current)])) {
-            if (JSON.stringify(current[key]) !== JSON.stringify(context.initialDetails[key])) draft[key] = current[key];
-          }
-        }
       } else if (document.querySelector("dialog[open]")) return;
 
+      const original = context?.originalRecipe ?? storedRecipe(id);
+      const draft = recipeDraftForAI(original, context);
       openEditAI({ original, draft, model: M, apiRequest, acceptCatalogue,
-        returnLabel: context ? "Return to recipe details editor" : "Return to recipe",
+        returnLabel: context ? "Return to " + SECTION_NAMES[context.section].toLowerCase() + " editor" : "Return to recipe",
         storedPhoto: photo => RecipeCreateSave.storedPhoto(photo, API_BASE),
         onSaved() {
           if (context) closeEditor(true);
@@ -1486,7 +1490,7 @@
     }
   }
   $("editor-edit-ai").addEventListener("click", () => {
-    if (editorContext?.section === "details") editRecipeWithAI(editorContext.id, editorContext);
+    if (editorContext) editRecipeWithAI(editorContext.id, editorContext);
   });
   $("delete-recipe").addEventListener("click", async () => {
     const recipe = currentRecipe();
