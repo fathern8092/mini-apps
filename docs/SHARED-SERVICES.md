@@ -59,7 +59,7 @@ The backend preserves the existing HTTP paths so installed apps and older cached
 | `POST /game-scan` and `/game-scan/terra` | Identify a game using Terra and the selected console constraint. | `kart-klub.scan` |
 | `POST /shopping-list/normalize` | Propose equivalent ingredient groups, cleaned shopping labels and categories, with quantity checks and arithmetic retained in the frontend. | `recipes.shopping-list` |
 | `POST /meal-plan/ingredients` | Identify recipe products, interpret a one-time pantry entry and assess coverage for the selected menu. The cookbook computes exact shortfalls. | `recipes.meal-plan` |
-| `POST /recipes/photo` | Generate one candid home-cooked dish photo from the recipe text using GPT Image 2. The photo stays in the form until the user saves. | `recipes.photo` |
+| `POST /recipes/photo` | Generate one candid home-cooked dish photo from the recipe text using GPT-Image-2.6 Sunburst. The photo stays in the form until the user saves. | `recipes.photo` |
 | `POST /recipes/edit` | Propose revisions to an existing recipe from a written instruction. | `recipes.edit` |
 | `POST /recipes/parse` | Arrange pasted recipe text into an editable draft. The user reviews and saves through the existing cookbook API. | `recipes.parse` |
 

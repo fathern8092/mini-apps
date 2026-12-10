@@ -10,7 +10,7 @@ const definitions = {
   "kart-klub.scan": { model: "gpt-6.1-terra", reasoning: { effort: "medium" }, max_output_tokens: 4096, timeoutMs: 80000 },
   "recipes.shopping-list": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 10000, timeoutMs: 35000 },
   "recipes.meal-plan": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 8000, timeoutMs: 45000 },
-  "recipes.photo": { endpoint: "images/generations", model: "gpt-image-2", size: "1024x1024", quality: "medium", output_format: "jpeg", output_compression: 80, n: 1, timeoutMs: 105000 },
+  "recipes.photo": { endpoint: "images/generations", model: "gpt-image-2.6-sunburst", size: "1024x1024", quality: "medium", output_format: "jpeg", output_compression: 80, n: 1, timeoutMs: 105000 },
   "recipes.edit": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 10000, timeoutMs: 45000 },
   "recipes.parse": { model: "gpt-6-luna", reasoning: { effort: "none" }, max_output_tokens: 10000, timeoutMs: 45000 }
 };

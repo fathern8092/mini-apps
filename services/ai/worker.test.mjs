@@ -336,7 +336,7 @@ test("recipe photos use one bounded Images API request with the full cookbook te
     assert.match(body.prompt, /candid.*home-cooked/);
     assert.deepEqual(JSON.parse(body.prompt.split("\n\nRecipe:\n")[1]), recipe);
     const { prompt, ...settings } = body;
-    assert.deepEqual(settings, { model: "gpt-image-2", n: 1, quality: "medium", size: "1024x1024", output_format: "jpeg", output_compression: 80 });
+    assert.deepEqual(settings, { model: "gpt-image-2.6-sunburst", n: 1, quality: "medium", size: "1024x1024", output_format: "jpeg", output_compression: 80 });
     assert.deepEqual(deadlines, [105000]);
     assert(!JSON.stringify(logs).includes(recipe.title));
   });
