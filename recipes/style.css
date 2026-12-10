@@ -657,6 +657,51 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   @keyframes toolbar-rise { from { transform: translateY(100%) } to { transform: translateY(0) } }
 }
 
+/* List/grid morph. Capture the photo and text separately from the pastel surface. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-layout-motion] {
+    --layout-duration: 250ms;
+    /* Keep the library live so a second pinch can interrupt the first. */
+    view-transition-name: none;
+    .card-image { view-transition-class: layout-photo }
+    .card-copy { view-transition-class: layout-caption }
+    #add-recipe, #library-selection { view-transition-name: layout-dock }
+  }
+  :root[data-layout-motion]::view-transition { pointer-events: none }
+  :root[data-layout-motion]::view-transition-group(*) {
+    animation-duration: var(--layout-duration); animation-timing-function: cubic-bezier(.2, 0, 0, 1);
+  }
+  :root[data-layout-motion]::view-transition-group(layout-dock) { z-index: 1 }
+  :root[data-layout-motion]::view-transition-old(*),
+  :root[data-layout-motion]::view-transition-new(*) { height: 100%; width: 100% }
+
+  /* Use the square grid photo in either direction to avoid stretching or doubling it. */
+  :root[data-layout-motion]::view-transition-image-pair(.layout-photo) {
+    overflow: clip;
+    animation: layout-photo-corners var(--layout-duration) cubic-bezier(.2, 0, 0, 1) both;
+  }
+  :root[data-layout-motion="list"]::view-transition-image-pair(.layout-photo) { animation-direction: reverse }
+  @keyframes layout-photo-corners {
+    from { border-radius: var(--radius) }
+    to { border-radius: 14px 14px 0 0 }
+  }
+  :root[data-layout-motion]::view-transition-old(.layout-photo),
+  :root[data-layout-motion]::view-transition-new(.layout-photo) { object-fit: cover }
+  :root[data-layout-motion="grid"]::view-transition-old(.layout-photo):not(:only-child),
+  :root[data-layout-motion="list"]::view-transition-new(.layout-photo):not(:only-child) { display: none }
+  :root[data-layout-motion="grid"]::view-transition-new(.layout-photo):not(:only-child),
+  :root[data-layout-motion="list"]::view-transition-old(.layout-photo):not(:only-child) { animation: none }
+
+  :root[data-layout-motion]::view-transition-old(.layout-caption),
+  :root[data-layout-motion]::view-transition-new(.layout-caption) {
+    object-fit: none; object-position: left top; mix-blend-mode: normal;
+    animation: layout-caption-out var(--layout-duration) linear both;
+  }
+  :root[data-layout-motion]::view-transition-new(.layout-caption) { animation-name: layout-caption-in }
+  @keyframes layout-caption-out { 0% { opacity: 1 } 40%, 100% { opacity: 0 } }
+  @keyframes layout-caption-in { 0%, 24% { opacity: 0 } 82%, 100% { opacity: 1 } }
+}
+
 /* Material container transform. The browser measures the card and viewport at
    capture time, including scroll offsets and the desktop two-column layout. */
 @media (prefers-reduced-motion: no-preference) {

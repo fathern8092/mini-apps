@@ -4,37 +4,96 @@
   const list = document.getElementById("recipe-list");
   const buttons = document.querySelectorAll(".layout-options button");
   const key = "kins-cookbook.home-layout.v1";
+  const root = document.documentElement;
+  const motionPreference = matchMedia("(prefers-reduced-motion: no-preference)");
+  let morph = null;
 
   function showLayout(layout) {
     list.dataset.layout = layout;
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.value === layout));
   }
-  function chooseLayout(layout) {
-    showLayout(layout);
-    try { localStorage.setItem(key, layout); }
-    catch { /* The layout still works for the current visit. */ }
+  function nameNearbyCards(run) {
+    // Measure first, then assign names, so the browser can batch layout work.
+    const nearby = Array.from(list.children).filter(card => {
+      if (card.hidden || run.parts.has(card)) return false;
+      const box = card.getBoundingClientRect();
+      return box.bottom >= -180 && box.top <= innerHeight + 180;
+    });
+    for (const card of nearby) {
+      const parts = [
+        [card, "tile"],
+        [card.querySelector(".card-image"), "photo"],
+        [card.querySelector(".card-copy"), "caption"]
+      ];
+      for (const [part, prefix] of parts) {
+        part.style.viewTransitionName = CSS.escape("home-" + prefix + "-" + card.dataset.id);
+        run.parts.add(part);
+      }
+    }
+  }
+  function clearMorph(run) {
+    if (morph !== run) return;
+    for (const part of run.parts) part.style.removeProperty("view-transition-name");
+    delete root.dataset.layoutMotion;
+    morph = null;
+  }
+  function stopMorph() {
+    if (!morph) return;
+    morph.transition.skipTransition();
+    clearMorph(morph);
+  }
+  function chooseLayout(layout, card, y) {
+    if (layout === (morph?.layout || list.dataset.layout)) return;
+    stopMorph();
+    if (layout === list.dataset.layout) return;
+    const before = scrollY > 0 && card && card.getBoundingClientRect();
+    function apply() {
+      showLayout(layout);
+      if (before && card.isConnected && !card.hidden) {
+        const fraction = Math.max(0, Math.min(1, (y - before.top) / before.height));
+        const after = card.getBoundingClientRect();
+        window.scrollBy(0, after.top + fraction * after.height - y);
+      }
+      try { localStorage.setItem(key, layout); }
+      catch { /* The layout still works for the current visit. */ }
+    }
+    if (!document.startViewTransition || !CSS.supports("view-transition-class: layout-photo") ||
+        !motionPreference.matches || !list.offsetHeight || root.hasAttribute("data-card-motion")) {
+      apply();
+      return;
+    }
+
+    const run = { layout, parts: new Set() };
+    morph = run;
+    root.dataset.layoutMotion = layout;
+    nameNearbyCards(run);
+    run.transition = document.startViewTransition(() => {
+      if (morph !== run) return;
+      apply();
+      nameNearbyCards(run);
+    });
+    run.transition.finished.then(() => clearMorph(run), () => clearMorph(run));
   }
   try { showLayout(localStorage.getItem(key) === "grid" ? "grid" : "list"); }
   catch { showLayout("list"); }
   for (const button of buttons) {
     button.addEventListener("click", () => {
-      chooseLayout(button.value);
       document.getElementById("options-dialog").close();
+      const x = innerWidth / 4, y = innerHeight / 2;
+      chooseLayout(button.value, document.elementFromPoint(x, y)?.closest(".recipe-card"), y);
     });
   }
+  window.addEventListener("hashchange", stopMorph);
+  document.addEventListener("beforetoggle", event => {
+    if (event.target instanceof HTMLDialogElement && event.newState === "open") stopMorph();
+  }, true);
 
   function pinchLayout(spreading, x, y, target) {
     const layout = spreading ? "grid" : "list";
-    if (layout === list.dataset.layout || !list.offsetHeight || document.querySelector("dialog[open]")) return;
+    if (!list.offsetHeight || document.querySelector("dialog[open]")) return;
     // Whilst browsing further down, keep the recipe under the gesture at the same height.
     const card = document.elementFromPoint(x, y)?.closest(".recipe-card") || target.closest(".recipe-card");
-    const before = scrollY > 0 && list.contains(card) && card.getBoundingClientRect();
-    chooseLayout(layout);
-    if (before) {
-      const fraction = Math.max(0, Math.min(1, (y - before.top) / before.height));
-      const after = card.getBoundingClientRect();
-      window.scrollBy(0, after.top + fraction * after.height - y);
-    }
+    chooseLayout(layout, card, y);
   }
 
   // Wait for deliberate separation; parallel two-finger motion is not a pinch.
