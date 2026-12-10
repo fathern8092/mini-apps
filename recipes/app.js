@@ -152,17 +152,27 @@
     return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
   }
 
+  function cookButton(recipe) {
+    const button = el("button", "recipe-action-pill log-cook");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => changeCook(recipe));
+    return button;
+  }
+
   function updateCookControls() {
-    const button = $("log-cook");
-    if (!button) return;
-    const recipe = catalogue.recipes.find(item => item.id === button.dataset.recipeId);
+    const id = activeId();
+    if (!id) return;
+    const recipe = catalogue.recipes.find(item => item.id === id);
     const done = recipe?.cookedDates?.includes(localDay());
-    const saving = savingCooks.has(button.dataset.recipeId);
-    button.disabled = !canEdit() || done || saving;
-    button.toggleAttribute("data-recorded", Boolean(done));
-    const removing = savingCooks.get(button.dataset.recipeId);
+    const saving = savingCooks.has(id);
+    const removing = savingCooks.get(id);
     const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Cooked it";
-    if (button.textContent !== label) button.replaceChildren(icon(done ? "check" : "pot"), label);
+    for (const button of document.querySelectorAll("#recipe-view .log-cook")) {
+      button.disabled = !canEdit() || done || saving;
+      button.toggleAttribute("data-recorded", Boolean(done));
+      if (button.textContent !== label) button.replaceChildren(icon(done ? "check" : "pot"), label);
+    }
     for (const action of document.querySelectorAll("[data-remove-cook]")) {
       action.disabled = !canEdit() || saving;
       action.textContent = action.dataset.removeCook === removing ? "Removing…" : "Remove";
@@ -171,6 +181,7 @@
 
   async function changeCook(recipe, dayToRemove) {
     if (!canEdit() || savingCooks.has(recipe.id)) return;
+    const fromLog = dayToRemove || document.activeElement?.closest(".section-cooking-log");
     const confirmed = dayToRemove
       ? await confirmDiscard("Remove the " + recipeDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
       : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Are you cooking this now?", "Yes, log it", "Cancel");
@@ -202,7 +213,7 @@
       }
       if (!applied()) throw new Error("Couldn’t confirm the cooking log change. Try again.");
       toast(dayToRemove ? "Cook removed" : "Cook recorded for today");
-      if (dayToRemove && activeId() === recipe.id && document.activeElement === document.body) {
+      if (fromLog && activeId() === recipe.id && document.activeElement === document.body) {
         $("section-heading-cooking-log").focus({ preventScroll: true });
       }
     } catch (error) {
@@ -685,6 +696,7 @@
   function cookingLog(recipe) {
     const days = recipe.cookedDates || [];
     const body = el("div", "section-body");
+    body.append(cookButton(recipe));
     if (days.length) {
       const list = el("ul", "cooking-log-list");
       for (const day of [...days].reverse()) {
@@ -795,13 +807,9 @@
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
       tags.append(addPhoto);
     }
-    const cookButton = el("button", "recipe-action-pill");
-    cookButton.id = "log-cook";
-    cookButton.type = "button";
-    cookButton.dataset.recipeId = recipe.id;
-    cookButton.setAttribute("aria-haspopup", "dialog");
-    cookButton.addEventListener("click", () => changeCook(recipe));
-    tags.append(cookButton, ...recipeMetadata(recipe, recipe.tags));
+    const headerCookButton = cookButton(recipe);
+    headerCookButton.id = "log-cook";
+    tags.append(headerCookButton, ...recipeMetadata(recipe, recipe.tags));
     details.append(tags);
     overview.append(details);
     if (recipe.photo) {

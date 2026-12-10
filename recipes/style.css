@@ -291,6 +291,7 @@ details[open] > summary::before { transform: rotate(45deg) }
 .section-edit { position: absolute; top: 8px; right: 0; color: var(--card-accent, var(--muted)) }
 .section-edit svg, .recipe-details-edit svg { width: 18px }
 .section-body { padding: 0 0 16px }
+.section-cooking-log .log-cook { margin-block: 6px 8px }
 .cooking-log-list { margin: 0; padding: 0; list-style: none }
 .cooking-log-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px }
 .cooking-log-list li + li { border-top: 1px solid var(--line) }
