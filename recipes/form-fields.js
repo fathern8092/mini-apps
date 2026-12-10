@@ -180,33 +180,89 @@
     });
   }
 
-  function photoTile(host, prefix, select, remove) {
+  function photoTile(host, prefix, { select, remove, readRecipe, setGenerating }) {
     mount(host, "recipe-photo-tile", prefix);
-    const tile = host.firstElementChild, preview = tile.querySelector("img"), clear = tile.querySelector("button");
+    const tile = host.firstElementChild, preview = tile.querySelector("img"), clear = tile.querySelector(".tile-remove");
     const status = tile.querySelector(".photo-status");
     status.id = prefix === "edit" ? "photo-feedback" : "create-photo-status";
-    clear.addEventListener("click", remove);
+    const generate = tile.querySelector(".generate-photo"), label = generate.querySelector("span");
+    const connect = tile.querySelector(".photo-connect");
+    let current = null;
+    function report(message) {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+    function stop(message = "") {
+      if (!current) return;
+      current.abort();
+      current = null;
+      label.textContent = "Generate photo";
+      setGenerating(false);
+      report(message);
+    }
+    generate.addEventListener("click", async () => {
+      if (current) { stop("Photo generation stopped."); return; }
+      connect.hidden = true;
+      if (!root.MiniAppsConnection?.available()) {
+        report("Connect AI to generate a recipe photo.");
+        connect.hidden = false;
+        return;
+      }
+      const request = new AbortController();
+      current = request;
+      const unsubscribe = root.MiniAppsConnection.onChange(() => {
+        if (request === current) stop("AI connection changed. Generate the photo again when ready.");
+      });
+      try {
+        const recipe = readRecipe();
+        if (!recipe.title.trim()) throw new Error("Enter a recipe name first.");
+        setGenerating(true);
+        label.textContent = "Stop generating";
+        report("Generating photo…");
+        const { generateRecipePhoto } = await import("./recipe-photo.mjs");
+        const blob = await generateRecipePhoto(recipe, request.signal);
+        if (request !== current) return;
+        stop();
+        await select(blob, "AI-generated photo of " + recipe.title.trim());
+      } catch (error) {
+        if (request !== current) return;
+        stop(error.message || "AI couldn’t generate this photo. Try again.");
+        connect.hidden = !["AI_CONNECTION", "AI_NOT_CONNECTED"].includes(error.code);
+      } finally {
+        unsubscribe();
+      }
+    });
+    function choose(file) {
+      stop();
+      connect.hidden = true;
+      select(file);
+    }
+    clear.addEventListener("click", () => { stop(); remove(); });
     for (const input of tile.querySelectorAll("input")) {
       input.addEventListener("change", () => {
         const file = input.files[0];
         input.value = "";
-        if (file) select(file);
+        if (file) choose(file);
       });
     }
     tile.addEventListener("dragover", event => { event.preventDefault(); });
     tile.addEventListener("drop", event => {
       event.preventDefault();
       const file = event.dataTransfer.files[0];
-      if (file && !tile.querySelector("input").matches(":disabled")) select(file);
+      if (file && !tile.querySelector("input").matches(":disabled")) choose(file);
     });
     const attachment = tile.querySelector(".photo-attachment");
     preview.addEventListener("error", () => { preview.hidden = true; });
-    return photo => {
+    function show(photo) {
+      connect.hidden = true;
+      preview.classList.toggle("generated-preview", photo?.alt?.startsWith("AI-generated photo of ") === true);
+      preview.alt = photo?.alt || "";
       attachment.hidden = !photo;
       preview.hidden = false;
       if (photo) preview.src = photo.src;
       else preview.removeAttribute("src");
-    };
+    }
+    return { show, stop };
   }
 
   function renderStep(host, step) {

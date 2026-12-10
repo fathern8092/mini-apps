@@ -1,20 +1,21 @@
 import { ApiError, readBoundedJson, logMetadata } from "./http.mjs";
 import { taskModels } from "../task-models.mjs";
 
-const OPENAI_URL = "https://api.openai.com/v1/responses";
+const OPENAI_API = "https://api.openai.com/v1/";
 
-export async function fetchOpenAIResponse(env, task, payload) {
+export async function fetchOpenAIResponse(env, task, payload, signal) {
   const configuration = taskModels[task];
   if (!configuration) throw new ApiError(500, "This AI task is not configured.");
   if (typeof env?.OPENAI_API_KEY !== "string" || !env.OPENAI_API_KEY) throw new ApiError(503, "The AI connection is not ready.");
-  const { timeoutMs, ...settings } = configuration;
+  const { timeoutMs, endpoint = "responses", ...settings } = configuration;
   const started = Date.now();
   try {
-    const response = await fetch(OPENAI_URL, {
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const response = await fetch(OPENAI_API + endpoint, {
       method: "POST",
       headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({ ...payload, ...settings, store: false })
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+      body: JSON.stringify({ ...payload, ...settings, ...(endpoint === "responses" && { store: false }) })
     });
     logMetadata("mini-apps.ai.request", { task, model: settings.model, status: response.status, durationMs: Date.now() - started });
     return response;

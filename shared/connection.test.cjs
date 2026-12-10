@@ -202,3 +202,13 @@ test("network and response-size failures remain bounded and safe", async () => {
   const large = setup({ [KEY]: saved(config) }, async () => new Response("x".repeat(1048577)));
   await assert.rejects(large.client.request("/scan", { body: {} }), error => error.code === "AI_RESULT");
 });
+
+test("only recipe photo generation accepts the larger image response", async () => {
+  let size = 2 * 1024 * 1024;
+  const { client, calls } = setup({ [KEY]: saved(config) }, async () => new Response(new Uint8Array(size)));
+  assert.equal((await (await client.request("/recipes/photo", { body: {} })).arrayBuffer()).byteLength, size);
+  await assert.rejects(client.request("/recipes/edit", { body: {} }), error => error.code === "AI_RESULT");
+  size = 4 * 1024 * 1024 + 1;
+  await assert.rejects(client.request("/recipes/photo", { body: {} }), error => error.code === "AI_RESULT");
+  assert.equal(calls.length, 3);
+});

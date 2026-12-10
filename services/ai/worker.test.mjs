@@ -6,7 +6,7 @@ import { taskModels } from "./task-models.mjs";
 const origin = "https://fathern8092.github.io";
 const env = { OPENAI_API_KEY: "unit-test-openai-secret", SCAN_TOKEN: "unit-test-private-access-code" };
 const headers = { Origin: origin, Authorization: "Bearer " + env.SCAN_TOKEN };
-const paths = ["/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/meal-plan/ingredients"];
+const paths = ["/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/recipes/photo", "/meal-plan/ingredients"];
 const response = value => Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(value) }] }] });
 const researchResponse = () => Response.json({ status: "completed", output: [
   { type: "web_search_call", status: "completed" },
@@ -62,7 +62,7 @@ test("connection and capability discovery stay compatible and do not spend or co
       const res = await worker.fetch(new Request("https://service.test" + path, { headers }), withLimit);
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ready: true, service: "mini-apps", apiVersion: 1, shoppingList: true,
-        capabilities: ["sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list", "recipes.parse", "recipes.edit", "recipes.meal-plan"] });
+        capabilities: ["sleevenote.scan", "sleevenote.album-match", "kart-klub.scan", "recipes.shopping-list", "recipes.parse", "recipes.edit", "recipes.meal-plan", "recipes.photo"] });
       assert.equal(res.headers.get("Access-Control-Allow-Origin"), origin);
       assert.equal(res.headers.get("Cache-Control"), "no-store");
     }
@@ -104,7 +104,7 @@ test("invalid or oversized image and album input is rejected before any paid req
     assert.equal((await worker.fetch(jsonRequest("/album-match", { stage: "bad", scan: { album: "Album" } }), env)).status, 400);
     assert.equal((await worker.fetch(jsonRequest("/album-match", { stage: "choose", scan: { album: "Album" }, candidates: Array(31).fill({}) }), env)).status, 400);
     assert.equal((await worker.fetch(jsonRequest("/album-match", { text: "x".repeat(65000) }), env)).status, 413);
-    for (const path of ["/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/meal-plan/ingredients"])
+    for (const path of ["/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/recipes/photo", "/meal-plan/ingredients"])
       assert.equal((await worker.fetch(new Request("https://service.test" + path, { method: "POST", headers: { ...headers, "Content-Type": "application/json" } }), env)).status, 400);
     assert.equal(calls.length, 0);
   });
@@ -318,4 +318,32 @@ test("task configurations are independently frozen and cannot be selected from c
   assert.equal(taskModels["recipes.parse"].max_output_tokens, 10000);
   assert.equal(taskModels["recipes.parse"].timeoutMs, 45000);
   assert.equal(taskModels["kart-klub.scan"].timeoutMs, 80000);
+});
+
+test("recipe photos use one bounded Images API request with the full cookbook text and fixed settings", async () => {
+  const recipe = { title: "Leek pie", tags: "Vegetarian", ingredients: "Filling\n2 leeks\n\nCrust\nPuff pastry", steps: "1. Soften the leeks.\n2. Bake until golden.", notes: "Serve warm.", servings: "4", totalTime: "45 min" };
+  const jpeg = "/9j/4AAQ/9k=";
+  await mocks(() => Response.json({ data: [{ b64_json: jpeg }] }), async ({ calls, deadlines, logs }) => {
+    for (const input of [{ ...recipe, title: " " }, { ...recipe, model: "custom" }, { ...recipe, steps: [] }])
+      assert.equal((await worker.fetch(jsonRequest("/recipes/photo", input), env)).status, 400);
+    assert.equal((await worker.fetch(jsonRequest("/recipes/photo", { ...recipe, notes: "x".repeat(32000) }), env)).status, 413);
+    assert.equal(calls.length, 0);
+    const res = await worker.fetch(jsonRequest("/recipes/photo", recipe), env);
+    assert.deepEqual(await res.json(), { jpeg });
+    assert.equal(calls.length, 1);
+    const [{ body, url }] = calls;
+    assert.equal(url, "https://api.openai.com/v1/images/generations");
+    assert.match(body.prompt, /candid.*home-cooked/);
+    assert.deepEqual(JSON.parse(body.prompt.split("\n\nRecipe:\n")[1]), recipe);
+    const { prompt, ...settings } = body;
+    assert.deepEqual(settings, { model: "gpt-image-2", n: 1, quality: "medium", size: "1024x1024", output_format: "jpeg", output_compression: 80 });
+    assert.deepEqual(deadlines, [105000]);
+    assert(!JSON.stringify(logs).includes(recipe.title));
+  });
+  for (const [upstream, status] of [[{ data: [] }, 502], [{ data: [{ url: "https://example.invalid/photo" }] }, 502], [{ data: [{ b64_json: "/9j/AAAA" }] }, 502], [null, 429]]) {
+    await mocks(() => upstream ? Response.json(upstream) : new Response(null, { status: 429 }), async ({ calls }) => {
+      assert.equal((await worker.fetch(jsonRequest("/recipes/photo", recipe), env)).status, status);
+      assert.equal(calls.length, 1);
+    });
+  }
 });

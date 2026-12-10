@@ -39,7 +39,8 @@
       "sleevenote.album-match": "Album research and recommendations",
       "kart-klub.scan": "Game identification",
       "recipes.shopping-list": "Shopping-list ingredient matching",
-      "recipes.parse": "Pasted recipe organisation"
+      "recipes.parse": "Pasted recipe organisation",
+      "recipes.photo": "Recipe photo generation"
     };
     const available = (data.capabilities || []).filter(name => labels[name]);
     if (data.shoppingList && !available.includes("recipes.shopping-list")) available.push("recipes.shopping-list");

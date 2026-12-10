@@ -21,6 +21,7 @@
     let saving = false;
     let photo = null;
     let photoBusy = false;
+    let generatingPhoto = false;
     let photoGeneration = 0;
     let parsing = false;
     let generation = 0;
@@ -29,14 +30,21 @@
     let sourceMode = false;
     let opener;
     let readMetadata;
-    const showTile = root.RecipeFields.photoTile($("create-photo-tile"), "create", choosePhoto, () => {
-      photoGeneration++;
-      photo = null;
-      photoBusy = false;
-      say("create-photo-status", "");
-      showTile(null);
-      markEdited();
-      updateAvailability();
+    const photoTile = root.RecipeFields.photoTile($("create-photo-tile"), "create", {
+      select: choosePhoto, readRecipe,
+      setGenerating(value) {
+        generatingPhoto = value;
+        updateAvailability();
+      },
+      remove() {
+        photoGeneration++;
+        photo = null;
+        photoBusy = false;
+        say("create-photo-status", "");
+        photoTile.show(null);
+        markEdited();
+        updateAvailability();
+      }
     });
 
     function say(name, text) {
@@ -95,7 +103,7 @@
     }
 
     function canSave() {
-      return !saving && !photoBusy && root.navigator.onLine !== false;
+      return !saving && !photoBusy && !generatingPhoto && root.navigator.onLine !== false;
     }
 
     function setTitleError(missing) {
@@ -132,8 +140,8 @@
       updateSaveButton();
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
-      $("create-back").disabled = saving || photoBusy;
-      $("create-form").setAttribute("aria-busy", String(saving || photoBusy));
+      $("create-back").disabled = saving || photoBusy || generatingPhoto;
+      $("create-form").setAttribute("aria-busy", String(saving || photoBusy || generatingPhoto));
       $("create-paste").setAttribute("aria-busy", String(parsing));
       say("create-online-notice", !online ? "You’re offline. This draft stays here while the page is open; reconnect to save it online." : "");
     }
@@ -250,6 +258,7 @@
     }
 
     function reset() {
+      photoTile.stop();
       stopParsing();
       photoGeneration++;
       photoBusy = false;
@@ -267,7 +276,7 @@
       readMetadata = null;
       $("create-metadata").replaceChildren();
       for (const name of ["create-ai-status", "create-paste-error", "create-save-error", "create-photo-status"]) say(name, "");
-      showTile(photo);
+      photoTile.show(photo);
       setPhase("choice");
     }
 
@@ -344,7 +353,7 @@
       }
     }
 
-    async function choosePhoto(file) {
+    async function choosePhoto(file, alt = "") {
       if (!file || saving) return;
       const requestGeneration = ++photoGeneration;
       photoBusy = true;
@@ -355,9 +364,9 @@
       try {
         const prepared = await options.preparePhoto(file);
         if (requestGeneration !== photoGeneration) return;
-        photo = { src: prepared.src, alt: "" };
+        photo = { src: prepared.src, alt };
         markEdited();
-        showTile(photo);
+        photoTile.show(photo);
         say("create-photo-status", "Photo ready. It will be saved when you add the recipe.");
       } catch (error) {
         if (requestGeneration !== photoGeneration) return;
@@ -381,7 +390,7 @@
         id: draftId(), title: titleInput.value.trim() || fallbackTitle, ...readMetadata(),
         cardColor: $("create-form").elements.cardColor.value,
         ingredients, steps, notes: $("create-notes").value,
-        photo: photo ? { src: photo.src, alt: "" } : null
+        photo: photo ? { ...photo } : null
       });
     }
 

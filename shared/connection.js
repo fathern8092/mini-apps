@@ -7,7 +7,7 @@
 
   const KEY = "mini-apps.connection.v1";
   const LEGACY_KEY = "sleevenote.connection";
-  const PATHS = new Set(["/connection", "/v1/capabilities", "/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/meal-plan/ingredients"]);
+  const PATHS = new Set(["/connection", "/v1/capabilities", "/scan", "/game-scan", "/game-scan/terra", "/album-match", "/shopping-list/normalize", "/recipes/parse", "/recipes/edit", "/recipes/photo", "/meal-plan/ingredients"]);
   const MAX_RESPONSE_BYTES = 1024 * 1024;
   const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
   const subscribers = new Set();
@@ -144,6 +144,7 @@
     }
     const timeoutMs = options.timeoutMs === undefined ? 35000 : options.timeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 120000) throw failure("AI_INPUT", "This AI request has an invalid time limit.");
+    const maxResponseBytes = path === "/recipes/photo" ? 4 * 1024 * 1024 : MAX_RESPONSE_BYTES;
     const prepared = requestBody(options.body);
     const controller = new AbortController();
     const externalAbort = () => controller.abort();
@@ -167,7 +168,7 @@
         });
         if (controller.signal.aborted) { await upstream.body?.cancel().catch(() => {}); throw cancelled(); }
         if (!upstream.status) throw failure("AI_NETWORK", "Couldn’t reach the Mini Apps AI service. Try again when you’re connected.");
-        if (Number(upstream.headers.get("Content-Length")) > MAX_RESPONSE_BYTES) {
+        if (Number(upstream.headers.get("Content-Length")) > maxResponseBytes) {
           await upstream.body?.cancel().catch(() => {});
           throw failure("AI_RESULT", "The AI result was too large. Try again.");
         }
@@ -182,7 +183,7 @@
               const { done, value } = await reader.read();
               if (done) break;
               size += value.byteLength;
-              if (size > MAX_RESPONSE_BYTES) { await reader.cancel(); throw failure("AI_RESULT", "The AI result was too large. Try again."); }
+              if (size > maxResponseBytes) { await reader.cancel(); throw failure("AI_RESULT", "The AI result was too large. Try again."); }
               chunks.push(value);
             }
           } finally { reader.releaseLock(); reader = null; }

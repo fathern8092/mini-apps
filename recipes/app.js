@@ -340,7 +340,8 @@
     const busy = editorContext.saving;
     $("editor-fields").querySelectorAll("input, textarea, button").forEach(input => { input.disabled = busy || unavailable; });
     $("editor-fields").inert = busy || unavailable;
-    $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.conflict;
+    if ($("edit-generate-photo")) $("edit-generate-photo").disabled = busy || unavailable || editorContext.photoBusy;
+    $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.generatingPhoto || editorContext.conflict;
     $("open-ai-edit").disabled = $("save-editor").disabled || !!editorContext.openingAI;
     $("editor-delete").hidden = editorContext.section !== "details";
     $("editor-delete").disabled = $("open-ai-edit").disabled || !catalogue.recipes.some(recipe => recipe.id === editorContext.id);
@@ -992,17 +993,25 @@
     title.input.required = true;
     const metadata = el("div"), tile = el("div");
     editorContext.readMetadata = RecipeFields.metadata(metadata, "edit", recipe, () => catalogue.recipes, cardColorField(recipe.cardColor));
-    const showTile = RecipeFields.photoTile(tile, "edit", uploadPhoto, () => {
-      editorContext.photo = null;
-      editorContext.photoGeneration++;
-      editorContext.photoBusy = false;
-      updateEditorAvailability();
-      editorContext.dirty = true;
-      showTile(null);
-      message("photo-feedback", "Photo removed. Save changes to keep this change.");
+    const context = editorContext;
+    context.photoTile = RecipeFields.photoTile(tile, "edit", {
+      select: uploadPhoto,
+      readRecipe: () => ({ ...storedRecipe(context.id), ...editorValue() }),
+      setGenerating(value) {
+        context.generatingPhoto = value;
+        updateEditorAvailability();
+      },
+      remove() {
+        context.photo = null;
+        context.photoGeneration++;
+        context.photoBusy = false;
+        updateEditorAvailability();
+        context.dirty = true;
+        context.photoTile.show(null);
+        message("photo-feedback", "Photo removed. Save changes to keep this change.");
+      }
     });
-    editorContext.showTile = showTile;
-    showTile(recipe.photo);
+    context.photoTile.show(recipe.photo);
     fields.append(title.label, tile, metadata);
   }
 
@@ -1029,7 +1038,7 @@
     } finally { if (bitmap) bitmap.close(); }
   }
 
-  async function uploadPhoto(file) {
+  async function uploadPhoto(file, alt = "") {
     if (!file || !editorContext || editorContext.saving) return;
     const context = editorContext;
     const generation = ++context.photoGeneration;
@@ -1040,8 +1049,8 @@
     try {
       const photo = await preparePhoto(file);
       if (editorContext !== context || generation !== context.photoGeneration) return;
-      context.photo = photo;
-      context.showTile(photo);
+      context.photo = { ...photo, alt };
+      context.photoTile.show(context.photo);
       message("editor-error", "");
       message("photo-feedback", "Photo ready. Save changes to add it to the shared recipe.");
     } catch (error) {
@@ -1058,6 +1067,7 @@
   }
 
   function populateEditor(recipe) {
+    editorContext.photoTile?.stop();
     const name = editorContext.section;
     setCardColor($("editor"), recipe.cardColor);
     editorContext.photoGeneration++;
@@ -1184,6 +1194,7 @@
       if (!(await confirmDiscard("Your edits to the " + section + " will be lost."))) return;
     }
     if (editorContext !== context || context.saving) return;
+    context.photoTile?.stop();
     editorContext = null;
     $("editor").close();
     if (history.state?.cookbookEditor) history.back();
@@ -1409,7 +1420,7 @@
     updateEditorAvailability();
     try {
       const { openEditAI } = await loadEditAI();
-      if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
+      if (editorContext !== context || context.saving || context.photoBusy || context.generatingPhoto || context.conflict) return;
       const original = context.aiOriginal;
       const draft = { ...original };
       if (context.dirty) {
@@ -1474,7 +1485,7 @@
   $("editor-form").addEventListener("submit", async event => {
     event.preventDefault();
     const context = editorContext;
-    if (!context || context.photoBusy || context.saving || context.conflict) return;
+    if (!context || context.photoBusy || context.generatingPhoto || context.saving || context.conflict) return;
     if (!canEdit()) { message("editor-error", "Connect to the internet to save changes online."); return; }
     try {
       const value = M.normalizeSection(context.section, editorValue());

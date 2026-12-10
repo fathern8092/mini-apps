@@ -11,8 +11,8 @@
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css?v=card-edges">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
-  <link rel="stylesheet" href="./create.css?v=plan-exclusion">
-  <script defer src="../shared/connection.js?v=meal-plan"></script>
+  <link rel="stylesheet" href="./create.css?v=generate-photo">
+  <script defer src="../shared/connection.js?v=generate-photo"></script>
   <script defer src="./model.js?v=compact-sort"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
   <script defer src="./shopping.js?v=semantic-staples"></script>
@@ -22,12 +22,12 @@
   <script defer src="./meal-ui.js?v=plan-exclusion"></script>
   <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
-  <script defer src="./form-fields.js?v=meal-toggle-layout"></script>
-  <script defer src="./create-ui.js?v=draft-review"></script>
+  <script defer src="./form-fields.js?v=generate-photo"></script>
+  <script defer src="./create-ui.js?v=generate-photo"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=full-width"></script>
+  <script defer src="./app.js?v=generate-photo"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -186,6 +186,7 @@
       <div class="photo-tile-actions">
         <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Take photo<input data-field="photo-camera" type="file" accept="image/*" capture="environment"></label>
         <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg>Choose photo<input data-field="photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <button class="ai-pill ai-outline generate-photo" data-field="generate-photo" type="button"><svg class="ai-spark" aria-hidden="true" viewBox="0 0 24 24"><use href="#ai-spark-shape"/></svg><span>Generate photo</span></button>
       </div>
       <span class="field-help photo-drop-hint">Or drop a photo here</span>
       <div class="photo-attachment" hidden>
@@ -193,6 +194,7 @@
         <button class="remove-item tile-remove" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg>Remove photo</button>
       </div>
       <p class="field-help photo-status" role="status" hidden></p>
+      <a class="text-button photo-connect" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
     </div>
   </template>
   <dialog id="editor" class="editor-dialog recipe-sheet" aria-labelledby="editor-title">
