@@ -11,7 +11,7 @@
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css?v=card-edges">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
-  <link rel="stylesheet" href="./create.css?v=generate-photo">
+  <link rel="stylesheet" href="./create.css?v=photo-row">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
   <script defer src="./model.js?v=compact-sort"></script>
   <script defer src="./create-save.js?v=ai-edit"></script>
@@ -22,7 +22,7 @@
   <script defer src="./meal-ui.js?v=plan-exclusion"></script>
   <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
-  <script defer src="./form-fields.js?v=generate-photo"></script>
+  <script defer src="./form-fields.js?v=photo-row"></script>
   <script defer src="./create-ui.js?v=generate-photo"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
@@ -182,11 +182,12 @@
     </label>
   </template>
   <template id="recipe-photo-tile">
-    <div class="photo-tile" role="group" aria-label="Recipe photo">
+    <fieldset class="photo-tile">
+      <legend>Photo</legend>
       <div class="photo-tile-actions">
-        <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Take photo<input data-field="photo-camera" type="file" accept="image/*" capture="environment"></label>
-        <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg>Choose photo<input data-field="photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        <button class="ai-pill ai-outline generate-photo" data-field="generate-photo" type="button"><svg class="ai-spark" aria-hidden="true" viewBox="0 0 24 24"><use href="#ai-spark-shape"/></svg><span>Generate photo</span></button>
+        <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span>Take</span><input aria-label="Take photo" data-field="photo-camera" type="file" accept="image/*" capture="environment"></label>
+        <label class="secondary-button photo-action"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg><span>Choose</span><input aria-label="Choose photo" data-field="photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <button class="secondary-button photo-action generate-photo" aria-label="Generate photo" data-field="generate-photo" type="button"><svg class="ai-spark" aria-hidden="true" viewBox="0 0 24 24"><use href="#ai-spark-shape"/></svg><span>Generate</span></button>
       </div>
       <span class="field-help photo-drop-hint">Or drop a photo here</span>
       <div class="photo-attachment" hidden>
@@ -195,7 +196,7 @@
       </div>
       <p class="field-help photo-status" role="status" hidden></p>
       <a class="text-button photo-connect" href="../launcher/settings.html" target="_blank" rel="noopener" hidden>AI connection settings</a>
-    </div>
+    </fieldset>
   </template>
   <dialog id="editor" class="editor-dialog recipe-sheet" aria-labelledby="editor-title">
     <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button id="editor-delete" class="icon-button delete-recipes" type="button" title="Delete recipe" aria-label="Delete recipe" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button><button class="icon-button" id="close-editor" type="button" autofocus aria-label="Close editor">×</button></div>

@@ -196,7 +196,8 @@
       if (!current) return;
       current.abort();
       current = null;
-      label.textContent = "Generate photo";
+      label.textContent = "Generate";
+      generate.setAttribute("aria-label", "Generate photo");
       setGenerating(false);
       report(message);
     }
@@ -217,7 +218,8 @@
         const recipe = readRecipe();
         if (!recipe.title.trim()) throw new Error("Enter a recipe name first.");
         setGenerating(true);
-        label.textContent = "Stop generating";
+        label.textContent = "Stop";
+        generate.setAttribute("aria-label", "Stop generating photo");
         report("Generating photo…");
         const { generateRecipePhoto } = await import("./recipe-photo.mjs");
         const blob = await generateRecipePhoto(recipe, request.signal);
