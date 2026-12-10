@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=7">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=5"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=8"></script>
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=8">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=6"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=9"></script>
 </head>
 <body>
 <div class="app">
@@ -16,7 +16,8 @@
       <header class="app-header">
         <a class="brand" href="../launcher/" aria-label="Mini Apps launcher"><img src="icon-192.png" alt="">House<span>Tinder</span></a>
         <span id="demo-mode" class="mode-label" hidden>Fictional demo</span>
-        <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"></use></svg></button>
+        <span id="remaining" class="remaining" hidden></span>
+        <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#refresh"></use></svg></button>
       </header>
       <div id="view"><div class="empty"><h1>Opening House Tinder…</h1></div></div>
       <div id="context" class="context" hidden></div>
@@ -24,16 +25,16 @@
     <div class="decisions">
       <div id="toast" role="status" class="toast" hidden></div>
       <div class="actions" role="group" aria-label="Property decisions" hidden>
-        <button class="action pass" data-action="pass" aria-label="Pass" title="Pass"><svg class="icon" aria-hidden="true"><use href="icons.svg#pass"></use></svg></button>
-        <button class="action undo" data-action="undo" aria-label="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg#undo"></use></svg>Undo</button>
-        <button class="action like" data-action="like" aria-label="Like" title="Like"><svg class="icon" aria-hidden="true"><use href="icons.svg#heart"></use></svg></button>
+        <button class="action undo" data-action="undo" aria-label="Undo last decision" title="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#undo"></use></svg></button>
+        <button class="action pass" data-action="pass" aria-label="Pass" title="Pass"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#pass"></use></svg></button>
+        <button class="action like" data-action="like" aria-label="Like" title="Like"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#heart"></use></svg></button>
       </div>
     </div>
   </main>
   <nav aria-label="Main navigation">
-    <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg><span>Discover</span></button>
-    <button data-action="screen" data-value="shortlist"><svg class="icon" aria-hidden="true"><use href="icons.svg#heart"></use></svg><span>Shortlist<span id="count" class="count" hidden></span></span></button>
-    <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"></use></svg><span>Settings</span></button>
+    <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#home"></use></svg><span>Discover</span></button>
+    <button data-action="screen" data-value="shortlist"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#heart"></use></svg><span>Shortlist<span id="count" class="count" hidden></span></span></button>
+    <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#settings"></use></svg><span>Settings</span></button>
   </nav>
 </div>
 <dialog id="details" aria-labelledby="detail-title"></dialog>

@@ -5,6 +5,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const view = document.getElementById("view");
  const scroller = document.getElementById("scroll-content");
  const actions = main.querySelector(".actions");
+ const localities = new Set();
  const noConnection = "Mini Apps is disconnected.";
  let geodata=null, locating=true, feedRequest=null, draft=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
@@ -32,6 +33,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     if(stored?.live&&Array.isArray(stored.live.listings)&&Array.isArray(stored.live.decisions))data.live=stored.live;
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
+    data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
    }catch{storageOK=false;}
  }
  function persist(){
@@ -40,20 +42,35 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function facts(p){return [Number.isFinite(p.bedrooms)?p.bedrooms+" bed"+(p.bedrooms===1?"":"s"):null,Number.isFinite(p.bathrooms)?p.bathrooms+" bath"+(p.bathrooms===1?"":"s"):null,Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB").format(p.sizeSqFt)+" sq ft":null].filter(Boolean).map(x=>"<span>"+esc(x)+"</span>").join("")||"<span>Room and size details not supplied</span>";}
  function icon(name) {
-   return '<svg class="icon" aria-hidden="true"><use href="icons.svg#'+name+'"></use></svg>';
+   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=2#'+name+'"></use></svg>';
  }
- function cardMetrics(p){
-   const age=C.listingAge(p.firstListedDate),dist=C.stationDistance(p,geodata),ppf=C.pricePerSqFt(p);
-   const size = Number.isFinite(p.sizeSqFt) && p.sizeSqFt > 0 ? new Intl.NumberFormat("en-GB",{maximumFractionDigits:0}).format(p.sizeSqFt) : null;
+ function commute(p) {
+   const distance = C.stationDistance(p,geodata);
+   if (!distance) return {short:"Distance unavailable · Woking", full:"Distance to Woking station unavailable"};
+   const range = distance.source === "street range";
+   const value = range ? distance.minMiles.toFixed(1)+"–"+distance.maxMiles.toFixed(1) : distance.miles.toFixed(1);
+   const source = distance.source === "listing coordinates" ? "straight-line" : distance.source;
+   const miles = (source === "straight-line" ? "" : "≈ ")+value+" mi";
+   return {short:miles+" · Woking", full:miles+" to Woking station ("+source+")"};
+ }
+ function cardSummary(p) {
+   const value = C.pricePerSqFt(p);
+   const station = commute(p);
+   const [area, street] = String(p.address ?? "").split(" · ");
+   const location = isDemo() ? {area,street} : C.cardLocation(p.address,localities);
+   const type = (p.type || "").replace(/^semi[- ]detached(?: house)?$/i,"Semi").replace(/^detached house$/i,"Detached");
+   const size = Number.isFinite(p.sizeSqFt) && p.sizeSqFt > 0 ? pounds(Math.round(p.sizeSqFt))+" sq ft" : "";
    const count = n => Number.isFinite(n) && n >= 0 ? n : null;
-   const metric = (name, label, value) => '<div class="metric"><dt>'+icon(name)+label+'</dt>'+
-     (value === null ? '<dd class="metric-missing">Unknown</dd>' : '<dd>'+esc(value)+'</dd>')+'</div>';
-   return '<div class="price">'+esc(money(p.price))+'</div>'+
-     '<div class="card-address">'+esc(p.address)+'</div>'+
-     '<div class="listing-date">'+esc(p.type||"Property")+' · '+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+'</div>'+
-     '<div class="station-distance">'+icon("pin")+'<span>'+(dist===null?'Distance to Woking station unavailable':(dist.source==="listing coordinates"?"":"≈ ")+esc(dist.source==="street range"?dist.minMiles.toFixed(1)+"–"+dist.maxMiles.toFixed(1):dist.miles.toFixed(1))+' mi to Woking station <span class="distance-qualifier">('+esc(dist.source==="listing coordinates"?"straight-line":dist.source==="listing station distance"?"listing estimate":dist.source==="postcode"?"postcode estimate":dist.source)+')</span>')+'</span></div>'+
-     '<dl class="card-metrics">'+metric("bed","Beds",count(p.bedrooms))+metric("bath","Baths",count(p.bathrooms))+metric("ruler","Sq ft",size)+'</dl>'+
-     '<div class="value-line">'+(ppf===null?'Price per sq ft unavailable':esc(money(ppf))+' per sq ft')+(p.tenure?' · '+esc(p.tenure):'')+'</div>';
+   const spec = (symbol,label,text) => '<span class="spec" title="'+esc(label)+'">'+icon(symbol)+
+     '<span class="sr-only">'+esc(label)+': </span>'+(text == null ? '<span aria-hidden="true">—</span><span class="sr-only">Unavailable</span>' : esc(text))+'</span>';
+   return '<div class="card-copy"><div class="price-row"><strong class="price">'+esc(money(p.price))+'</strong>'+
+     (value === null ? '<span class="value-missing">Value/sq ft unavailable</span>' : '<span class="price-value">'+esc(money(value))+'/sq ft</span>')+'</div>'+
+     '<div class="card-location"><span><strong>'+esc(location.area)+'</strong>'+
+     (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+icon("next")+'</div>'+
+     '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
+     spec("ruler","Floor area",size || null)+spec("home","Property type",type || null)+'</div>'+
+     '<div class="station-distance" title="'+esc(station.full)+'">'+icon("train")+'<span>'+esc(station.short)+'</span></div>'+
+     '<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button></div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
  function dateLabel(d){if(!d)return "No live feed yet";try{return "Updated "+new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/London"}).format(new Date(d))+" UK";}catch{return "Last update unknown";}}
@@ -77,6 +94,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
    ctx.innerHTML = update + storage;
    ctx.hidden = !ctx.childElementCount;
+   const remaining = document.getElementById("remaining");
+   remaining.hidden = !discoverScreen || !S().listings.length;
+   if (!remaining.hidden) remaining.textContent = pending().length+" left";
    const refreshButton = document.querySelector(".app-header [data-action=refresh]");
    refreshButton.hidden = !discoverScreen || isDemo() || !window.MiniAppsConnection?.available();
    refreshButton.disabled = loading || !ready;
@@ -121,20 +141,29 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        button("screen","View shortlist","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
-     '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>'+
-     '<p class="helper">'+listings.length+' to discover · Swipe left or right</p>';
+     '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>';
  }
- function propertyCard(p,index,under){
-   const images=pics(p);
-   index=Math.min(index,Math.max(0,images.length-1));
-   const attributes=under?'class="card under-card" inert aria-hidden="true"':'class="card" id="swipe-card"';
+ function photoContent(p, index) {
+   const images = pics(p);
+   index = Math.max(0,Math.min(index, images.length-1));
+   const age = C.listingAge(p.firstListedDate);
+   const freshness = age && (age.days === 0 ? "New today" : "Added "+age.days+"d ago");
+   const tenure = String(p.tenure || "").trim();
+   const badge = tenure && '<span class="tenure-badge'+(/^leasehold$/i.test(tenure) ? ' leasehold' : '')+'">'+esc(tenure)+'</span>';
+   const tap = (action, label, unavailable) => '<button data-action="'+action+'" aria-label="'+label+'"'+
+     (unavailable ? ' aria-disabled="true" tabindex="-1"' : "")+'></button>';
+   const gallery = images.length > 1 ? '<div class="photo-segments" aria-hidden="true">'+
+     images.map((_,i)=>'<i'+(i<=index?' class="viewed"':"")+'></i>').join("")+'</div>'+
+     '<div class="photo-taps" role="group" aria-label="Photo '+(index+1)+' of '+images.length+'">'+
+     tap("prev-photo","Previous photo",index===0)+tap("next-photo","Next photo",index===images.length-1)+'</div>' :
+     '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>';
+   return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+imageTag(images[index],"Property photo "+(index+1))+
+     gallery+(freshness?'<span class="freshness-badge" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>':"")+badge;
+ }
+ function propertyCard(p,index,under) {
+   const attributes = under ? 'class="card under-card" inert aria-hidden="true"' : 'class="card" id="swipe-card"';
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
-     '<div class="photo"><span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+imageTag(images[index],"Property photo "+(index+1))+
-     '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>'+
-     (images.length>1?'<span class="photo-count">'+(index+1)+' / '+images.length+'</span>':"")+
-     (images.length>1?'<div class="photo-nav"><button data-action="prev-photo" aria-label="Previous photo" '+(index===0?'disabled':'')+'>'+icon("previous")+'</button><button data-action="next-photo" aria-label="Next photo" '+(index===images.length-1?'disabled':'')+'>'+icon("next")+'</button></div>':"")+
-     '</div><div class="card-copy">'+cardMetrics(p)+'<button class="details-link" data-action="detail">View property details '+icon("next")+'</button></div>'+
-     '<span class="swipe-stamp" aria-hidden="true"></span></article>';
+     '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
  function shortlist() {
    const list = C.likes(S());
@@ -264,7 +293,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    view.innerHTML = screen === "discover" ? discover() : screen === "shortlist" ? shortlist() : settings();
    actions.hidden = screen !== "discover" || !current();
    actions.querySelector(".undo").disabled = !S().decisions.length;
-   if (screen === "discover") attachSwipe();
+   if (!actions.hidden) {
+     attachSwipe();
+     if (!data.swipeHintSeen) {
+       data.swipeHintSeen = true;
+       persist();
+       notify("Swipe left to pass or right to like.");
+     }
+   }
  }
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
  function gallery(title, label, urls) {
@@ -277,9 +313,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    // A background refresh must not replace the card the Back control returns to.
    feedRequest?.abort("details-open");
    const url = safeURL(p.url), features = Array.isArray(p.features) ? p.features : [];
+   const age = C.listingAge(p.firstListedDate);
+   const value = C.pricePerSqFt(p);
    dialog.innerHTML = '<header class="detail-header"><button class="back" data-action="close-detail" autofocus>'+icon("back")+'Back</button><h1 id="detail-title">Property details</h1></header>'+
      '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
      '<div class="facts">'+esc(p.type||"Property")+(p.tenure?" · "+esc(p.tenure):"")+'</div><div class="facts">'+facts(p)+'</div>'+
+     '<p class="muted">'+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+
+     ' · '+(value===null?'Price per sq ft unavailable':esc(money(value))+'/sq ft')+'</p><p class="muted">'+esc(commute(p).full)+'</p>'+
      (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
      gallery("Photos","photo",pics(p))+gallery("Floorplans","floorplan",pics(p,"floorplans"))+
      (features.length?'<section><h2>Key features</h2><ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></section>':"")+
@@ -312,7 +352,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    let trigger;
    if (screen === "shortlist") trigger = Array.from(view.querySelectorAll(".saved-open")).find(el=>el.dataset.value===origin.id);
-   else trigger = view.querySelector(origin.trigger === "photo-open" ? "#swipe-card .photo-open" : "#swipe-card .details-link");
+   else trigger = (origin.trigger === "photo-open" && view.querySelector("#swipe-card .photo-open")) || view.querySelector("#swipe-card .summary-open");
    scroller.scrollTop = origin.top;
    trigger?.focus({preventScroll:true});
    return true;
@@ -355,7 +395,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        under.id="swipe-card";
        if(listings[1])under.insertAdjacentHTML("afterend",propertyCard(listings[1],0,true));
        main.querySelector(".action.undo").disabled=false;
-       main.querySelector(".helper").textContent=listings.length+" to discover · Swipe left or right";
        attachSwipe();
      }
    });
@@ -492,12 +531,18 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    navigateTo("discover");
    if (next === "live") refresh(true);
  }
- function changePhoto(step, action) {
-   photo = Math.max(0, Math.min(photo + step, pics(current()).length - 1));
-   render();
-   const nav = view.querySelector("#swipe-card .photo-nav");
-   const focus = nav?.querySelector('[data-action="'+action+'"]:enabled') || nav?.querySelector("button:enabled");
-   focus?.focus({preventScroll:true});
+ function changePhoto(step, trigger) {
+   const p = current();
+   if (!p || trigger.getAttribute("aria-disabled") === "true") return;
+   photo = Math.max(0, Math.min(photo+step, pics(p).length-1));
+   const container = view.querySelector("#swipe-card .photo");
+   const restoreFocus = trigger === document.activeElement;
+   container.innerHTML = photoContent(p,photo);
+   if (restoreFocus) {
+     const enabled = 'button:not([aria-disabled="true"])';
+     const target = container.querySelector(enabled+'[data-action="'+trigger.dataset.action+'"]') || container.querySelector(enabled);
+     target?.focus({preventScroll:true});
+   }
  }
  document.addEventListener("click", event => {
    const el = event.target.closest("[data-action]");
@@ -513,8 +558,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "refresh": refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
-     case "prev-photo": changePhoto(-1, action); break;
-     case "next-photo": changePhoto(1, action); break;
+     case "prev-photo": changePhoto(-1, el); break;
+     case "next-photo": changePhoto(1, el); break;
      case "like":
      case "pass": swipe?.choose(action); break;
      case "undo":
@@ -569,6 +614,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     const d=await r.json();
     if(d?.version!==1||!d.roads||!d.postcodes||Object.keys(d.roads).length<100)return;
     geodata=d;
+    for (const roads of Object.values(d.roads)) {
+      for (const [,place] of roads) if (place) localities.add(place.toLowerCase());
+    }
   }catch{ /* Listings with their own distances still work without the index. */ }
   finally{
     locating=false;

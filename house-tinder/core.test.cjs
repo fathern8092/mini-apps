@@ -96,3 +96,16 @@ test("local narrowing and expanded searches use independent ranges",()=>{
  assert.equal(C.matches({price:900000,wokingStationMiles:17},{...wide,radiusMiles:15},wide),false);
  assert.ok(C.stationDistance({latitude:51.758469,longitude:-0.55696}).miles>30);
 });
+
+test("card location leads with the village and preserves uncertain addresses",()=>{
+  const places = new Set(["west horsley","leatherhead","woking"]);
+  function check(address, area, street) {
+    assert.deepEqual({...C.cardLocation(address,places)}, {area,street});
+  }
+  check("Meadows Reach, West Horsley", "West Horsley", "Meadows Reach");
+  check("Flat 2, Meadows Reach, West Horsley, Leatherhead, Surrey KT24 6AB", "West Horsley", "Flat 2, Meadows Reach");
+  check("Station Road, Newbury, Berkshire RG14 1AA", "Newbury", "Station Road");
+  check("West Horsley, Meadows Reach, Leatherhead", "West Horsley", "Meadows Reach");
+  check("Flat 2, Station Road", "Flat 2, Station Road", "");
+  check("Woking", "Woking", "");
+});

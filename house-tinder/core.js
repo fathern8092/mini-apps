@@ -33,6 +33,17 @@ window.HouseTinderCore = (function coreFactory(){
     return 3958.7613*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
   }
   const norm=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  function cardLocation(address, localities) {
+    const full = String(address ?? "").trim();
+    const county = /^(?:Surrey|Hampshire|Berkshire|Kent|(?:West |East )?Sussex|Greater London|Buckinghamshire|Oxfordshire|Hertfordshire|Middlesex|England|UK|United Kingdom)$/i;
+    const parts = full.split(/[,;]/).map(part=>part.replace(/\b[A-Z]{1,2}\d[A-Z\d]?(?:\s*\d[A-Z]{2})?\s*$/i,"").trim()).filter(part=>part && !county.test(part));
+    if (parts.length < 2) return {area:full, street:""};
+    const known = parts.findIndex(part=>localities.has(part.toLowerCase()));
+    const i = known < 0 ? parts.length - 1 : known;
+    if (known < 0 && /\d|\b(?:road|street|lane|avenue|close|drive|way|terrace|crescent)$/i.test(parts[i])) return {area:full,street:""};
+    const street = i === 0 ? parts.slice(1).filter(part=>!localities.has(part.toLowerCase())) : parts.slice(0,i);
+    return {area:parts[i], street:street.join(", ")};
+  }
   const fullPostcode=s=>String(s??"").toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/)?.[0].replace(/\s/g,"")||"";
   const validMiles=n=>Number.isFinite(n)&&n>=0&&n<=45;
   function stationDistance(p,index){
@@ -101,5 +112,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();
