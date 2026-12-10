@@ -30,3 +30,42 @@ test("distance falls back to postcode, disambiguated street or published Woking 
 });
 
 test("street range stays approximate and does not guess across unrelated districts",()=>{const d={postcodes:{},roads:{"chobham road":[[0.559,"Woking","GU21"],[2.659,"Woking","GU21"],[7.52,"Frimley","GU16"]]}};const r=C.stationDistance({address:"Chobham Road, Woking"},d);assert.equal(r.source,"street range");assert.equal(r.minMiles,0.559);assert.equal(r.maxMiles,2.659);assert.equal(C.stationDistance({address:"Chobham Road, Surrey",outcode:"GU99"},d),null);assert.equal(C.stationDistance({address:"Chobham Road, Woking",wokingStationMiles:1.2},d).miles,1.2);});
+
+test("radius defaults to the full Woking feed for legacy or invalid preferences",()=>{
+ assert.equal(C.MAX_RADIUS,10);
+ for(let miles=1;miles<=10;miles++)assert.equal(C.radiusMiles(miles),miles);
+ for(const value of [undefined,null,"5",true,NaN,Infinity,-1,0,2.5,11])assert.equal(C.radiusMiles(value),10);
+ assert.equal(C.inRadius(a,undefined),true);
+ assert.equal(C.inRadius(a,10),true);
+ assert.equal(C.inRadius(a,9),false);
+});
+
+test("narrowed radius uses straight-line distances, inclusive estimates and whole street ranges",()=>{
+ const index={postcodes:{GU215AA:2},roads:{"chobham road":[[1.5,"Woking","GU21"],[3,"Woking","GU21"]]}};
+ const p={latitude:51.338469,longitude:-0.556960,wokingStationMiles:0.3};
+ assert.equal(C.inRadius(p,1,index),false);
+ assert.equal(C.inRadius(p,2,index),true);
+ assert.equal(C.inRadius({wokingStationMiles:5},5),true);
+ assert.equal(C.inRadius({wokingStationMiles:5.01},5),false);
+ const postcode={address:"The Cottage, GU21 5AA"};
+ assert.equal(C.inRadius(postcode,2),false);
+ assert.equal(C.inRadius(postcode,2,index),true);
+ const street={address:"Chobham Road, Woking"};
+ assert.equal(C.inRadius(street,2,index),false);
+ assert.equal(C.inRadius(street,3,index),true);
+});
+
+test("narrowing and widening keep the full snapshot, likes and passes",()=>{
+ const near={id:"near",wokingStationMiles:1},far={id:"far",wokingStationMiles:7};
+ const rows=[far,near,a,b];
+ let s=C.feed(C.empty(),rows,"first");
+ const visible=radius=>C.unseen(s).filter(p=>C.inRadius(p,radius)).map(p=>p.id);
+ s=C.decide(s,far,"like");
+ s=C.decide(s,a,"pass");
+ assert.deepEqual(visible(2),["near"]);
+ assert.equal(C.likes(s)[0],far);
+ assert.deepEqual(visible(10),["near","b"]);
+ assert.equal(s.listings,rows);
+ s=C.undo(s);
+ assert.deepEqual(visible(10),["near","a","b"]);
+});

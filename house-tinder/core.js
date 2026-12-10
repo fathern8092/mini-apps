@@ -63,6 +63,15 @@ window.HouseTinderCore = (function coreFactory(){
     }
     return null;
   }
+  const MAX_RADIUS=10;
+  const radiusMiles=value=>Number.isInteger(value)&&value>=1&&value<=MAX_RADIUS?value:MAX_RADIUS;
+  function inRadius(p,radius,index){
+    const limit=radiusMiles(radius);
+    // The full Woking search includes homes with no reliable station distance.
+    if(limit===MAX_RADIUS)return true;
+    const distance=stationDistance(p,index);
+    return distance!==null&&(distance.maxMiles??distance.miles)<=limit;
+  }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt};
+  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,MAX_RADIUS,radiusMiles,inRadius};
 })();

@@ -34,3 +34,18 @@
 }
 .deck .photo { height: clamp(175px, calc(100svh - 585px), 350px); }
 .deck .swipe-stamp { top: 52px; }
+.radius-row { align-items: center; border-bottom: 0; padding: 0; }
+.radius-row label { font-weight: 600; }
+.radius-row select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff0f2;
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.radius-row select:focus-visible { outline: 3px solid #b72c57; outline-offset: 3px; }

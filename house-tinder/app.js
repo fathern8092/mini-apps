@@ -2,10 +2,18 @@
 window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold"},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing the shortlist. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold"},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold"}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
- let geodata=null;
+ let geodata=null, locating=true;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
  let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,detailsId=null,saveChain=Promise.resolve();
- const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo", pending=()=>C.unseen(S()), current=()=>pending()[0];
+ const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo";
+ const radius=()=>C.radiusMiles(S().radiusMiles);
+ const miles=n=>n+(n===1?" mile":" miles");
+ function pending(){
+   const homes=C.unseen(S()),limit=radius();
+   return limit===C.MAX_RADIUS?homes:homes.filter(p=>C.inRadius(p,limit,geodata));
+ }
+ // A postcode match may arrive during a gesture. Act on the card that's on screen.
+ const current=()=>lookup(main.querySelector("#swipe-card")?.dataset.id);
  const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=n=>Number.isFinite(n)?format.format(n):"Price unavailable";
  function safeURL(x,allowDemo=false){if(typeof x!=="string")return "";if(allowDemo&&/^demo-[123]\.svg$/.test(x))return x;try{const u=new URL(x);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
@@ -49,7 +57,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!isDemo()&&S().updatedAt&&Date.now()-Date.parse(S().updatedAt)>36*3600000)status+=" · Feed older than 36 hours.";
    if(!isDemo()&&S().capped)status+=" · Feed reached the result limit.";
    if(!storageOK)status+=" · Device storage unavailable; changes may not persist.";
-   ctx.innerHTML='<strong>Woking + 5 miles</strong><span>£850k – £1.3m</span>'+(isDemo()?'<span class="demo-label">Demo · fictional listings</span>':"")+(status?'<div class="status'+(message||!storageOK?" warn":"")+'">'+esc(status.trim())+'</div>':"");
+   ctx.innerHTML='<strong>Woking + '+miles(radius())+'</strong><span>£850k – £1.3m</span>'+(isDemo()?'<span class="demo-label">Demo · fictional listings</span>':"")+(status?'<div class="status'+(message||!storageOK?" warn":"")+'">'+esc(status.trim())+'</div>':"");
    document.querySelector('[data-action="refresh"]').disabled=loading||isDemo()||!ready;
    document.querySelectorAll("nav button").forEach(x=>{if(x.dataset.value===screen)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});
    document.getElementById("count").textContent=C.likes(S()).length;
@@ -60,6 +68,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const listings=pending(),p=listings[0];if(!p){
      if(!isDemo()&&!S().updatedAt)return empty(loading?"Getting your houses…":"Your next dream home awaits",loading?"Reading the latest saved listings.":"Connect your property feed in Settings, or try the demo first.",button("screen","Connection & setup","primary","settings")+button("demo","Try the demo"));
      if(!S().listings.length)return empty("No matching properties","The latest feed has no matching homes. Check the source search or wait for the next daily run.",button("refresh","Check for updates","primary")+button("screen","Shortlist","secondary","shortlist"));
+     if(radius()<C.MAX_RADIUS&&C.unseen(S()).length){
+       const waiting=locating&&!isDemo();
+       return empty(waiting?"Checking distances…":"No more homes within "+miles(radius()),
+         waiting?"Looking up postcodes and streets around Woking.":"A wider search includes more homes. At "+miles(C.MAX_RADIUS)+", you’ll also see homes with unknown distances.",
+         button("full-radius","Widen to "+miles(C.MAX_RADIUS),"primary")+(S().decisions.length?button("undo","Undo last swipe"):""));
+     }
      return empty("You’re all caught up!",C.likes(S()).length+" liked · "+S().decisions.filter(d=>d.choice==="pass").length+" passed. New listings will appear after the next feed refresh.",button("screen","View your shortlist","primary","shortlist")+(S().decisions.length?button("undo","Undo last swipe"):"")+button("reset-passes","Review passed homes"));
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
@@ -83,8 +97,38 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const list=C.likes(S());if(!list.length)return empty("Nothing shortlisted yet","Swipe right on a house you like and it will appear here.",button("screen","Discover houses","primary","discover"));
    return '<div class="section-head"><h1>Your shortlist</h1><span class="muted">'+list.length+' saved</span></div><div class="shortlist">'+list.map(p=>'<article class="saved"><button class="saved-thumb" data-action="detail" data-value="'+esc(p.id)+'" aria-label="View '+esc(p.address)+'">⌂'+imageTag(pics(p)[0],"Property photo",true)+'</button><div class="saved-copy"><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div><div class="facts">'+facts(p)+'</div>'+(!active(p)&&!isDemo()?'<p class="muted">Not in latest feed</p>':"")+'<button data-action="detail" data-value="'+esc(p.id)+'">Details</button> <button data-action="remove" data-value="'+esc(p.id)+'">Remove</button></div></article>').join("")+'</div>';
  }
+ function radiusSetting(){
+   const selected=radius();
+   const options=Array.from({length:C.MAX_RADIUS},(_,i)=>{
+     const n=i+1;
+     return '<option value="'+n+'"'+(n===selected?' selected':'')+'>'+miles(n)+'</option>';
+   }).join("");
+   return '<div class="setting-row radius-row"><label for="radius">Radius from Woking</label>'+
+     '<select id="radius" aria-describedby="radius-help">'+options+'</select></div>'+
+     '<p id="radius-help" class="muted">'+(isDemo()?'This setting applies to the demo only. ':'')+
+     'At '+miles(C.MAX_RADIUS)+' you see the full search. Choose less to show only homes we can place within that distance of Woking station.</p>';
+ }
+ function setRadius(value){
+   const radiusMiles=C.radiusMiles(value);
+   if(radiusMiles===radius())return;
+   photo=0;
+   setState({...S(),radiusMiles});
+   if(screen==="settings"){
+     renderContext();
+     if(S().listings.length&&(!locating||isDemo()||radiusMiles===C.MAX_RADIUS)){
+       const count=pending().length;
+       notify(count+(count===1?" home":" homes")+" left to discover");
+     }
+   }else render();
+ }
+ document.addEventListener("change",e=>{
+   if(ready&&screen==="settings"&&e.target.id==="radius")setRadius(Number(e.target.value));
+ });
  function settings(){
-   const connected=!!window.MiniAppsConnection?.available();return '<div class="section-head"><h1>Settings</h1></div><section class="settings-card"><h3>Search criteria</h3><div class="setting-row"><span>Area</span><strong>Woking + 5 miles</strong></div><div class="setting-row"><span>Price</span><strong>£850k–£1.3m</strong></div><div class="setting-row"><span>Bedrooms / property type</span><strong>Any</strong></div><div class="setting-row"><span>Listing type</span><strong>For sale</strong></div><p class="muted">The live search is configured in the Apify saved task. Refresh reads its latest completed run; it does not start another paid run.</p></section><section class="settings-card"><h3>Live property feed</h3><p class="muted">'+(connected?'Mini Apps connection available.':'Connect your existing Mini Apps service to read the private feed.')+'</p><a class="secondary" href="../launcher/settings.html">Mini Apps connection settings</a><a class="secondary" href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Open Apify Console ↗</a><p class="muted">Setup instructions are in the <a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">app’s GitHub README</a>. No API token goes in this app.</p><p class="muted">Distances are straight-line estimates, not walking distances. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'+button("live","Use live feed","primary")+button("demo","Try fictional demo")+'</section><section class="settings-card"><h3>Swipe history</h3><p class="muted">Shortlists and passes are saved on this browser. Demo history is separate. Couples mode and sync are not in this version.</p>'+button("reset-passes","Review passed properties")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>';
+   const connected=!!window.MiniAppsConnection?.available();
+   return '<div class="section-head"><h1>Settings</h1></div><section class="settings-card"><h3>Search criteria</h3>'+radiusSetting()+
+     '<div class="setting-row"><span>Price</span><strong>£850k–£1.3m</strong></div><div class="setting-row"><span>Bedrooms / property type</span><strong>Any</strong></div><div class="setting-row"><span>Listing type</span><strong>For sale</strong></div><p class="muted">Changes apply to Discover on this device. Your shortlist stays intact.</p></section>'+
+     '<section class="settings-card"><h3>Live property feed</h3><p class="muted">'+(connected?'Mini Apps connection available. Refresh reads the latest daily search without starting a new run.':'Connect your existing Mini Apps service to read the private feed.')+'</p><a class="secondary" href="../launcher/settings.html">Mini Apps connection settings</a><a class="secondary" href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Open Apify Console ↗</a><p class="muted">Setup instructions are in the <a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">app’s GitHub README</a>. No API token goes in this app.</p><p class="muted">Distances are straight-line estimates, not walking distances. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'+button("live","Use live feed","primary")+button("demo","Try fictional demo")+'</section><section class="settings-card"><h3>Swipe history</h3><p class="muted">Shortlists and passes are saved on this browser. Demo history is separate. Couples mode and sync are not in this version.</p>'+button("reset-passes","Review passed properties")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>';
  }
  function render(){swipe?.destroy();swipe=null;renderContext();main.innerHTML=screen==="discover"?discover():screen==="shortlist"?shortlist():settings();if(screen==="discover")attachSwipe();}
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
@@ -122,20 +166,26 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
   }catch(e){message=e.name==="AbortError"?"Listing feed timed out. Last successful data kept.":String(e.message||"Feed unavailable. Last successful data kept.").slice(0,220);lastFetch=0;}finally{clearTimeout(timer);loading=false;render();}
  }
  function switchMode(next){data.mode=next;photo=0;message="";screen="discover";persist();render();if(next==="live")refresh(true);}
- document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(!el||!ready)return;const a=el.dataset.action,v=el.dataset.value||"";if(swipe?.exiting && el.closest("#swipe-card"))return;switch(a){case"screen":screen=v;photo=0;render();break;case"refresh":refresh(true);break;case"detail":showDetails(v?lookup(v):current());break;case"close-detail":dialog.close();detailsId=null;break;case"prev-photo":photo=Math.max(0,photo-1);render();break;case"next-photo":photo=Math.min(pics(current()).length-1,photo+1);render();break;case"like":case"pass":swipe?.choose(a);break;case"undo":if(S().decisions.length){setState(C.undo(S()));photo=0;render();notify("Last swipe undone");}break;case"remove":setState(C.remove(S(),v));render();notify("Removed from shortlist");break;case"reset-passes":if(confirm("Show passed properties again? Your likes will be kept.")){setState(C.resetPasses(S()));photo=0;screen="discover";render();}break;case"clear":if(confirm("Clear all "+(isDemo()?"demo":"live")+" likes and passes on this device?")){setState({...S(),decisions:[]});photo=0;render();notify("Swipe history cleared");}break;case"demo":switchMode("demo");break;case"live":switchMode("live");break;}});
+ document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(!el||!ready)return;const a=el.dataset.action,v=el.dataset.value||"";if(swipe?.exiting && el.closest("#swipe-card"))return;switch(a){case"full-radius":setRadius(C.MAX_RADIUS);break;case"screen":screen=v;photo=0;render();break;case"refresh":refresh(true);break;case"detail":showDetails(v?lookup(v):current());break;case"close-detail":dialog.close();detailsId=null;break;case"prev-photo":photo=Math.max(0,photo-1);render();break;case"next-photo":photo=Math.min(pics(current()).length-1,photo+1);render();break;case"like":case"pass":swipe?.choose(a);break;case"undo":if(S().decisions.length){setState(C.undo(S()));photo=0;render();notify("Last swipe undone");}break;case"remove":setState(C.remove(S(),v));render();notify("Removed from shortlist");break;case"reset-passes":if(confirm("Show passed properties again? Your likes will be kept.")){setState(C.resetPasses(S()));photo=0;screen="discover";render();}break;case"clear":if(confirm("Clear all "+(isDemo()?"demo":"live")+" likes and passes on this device?")){setState({...S(),decisions:[]});photo=0;render();notify("Swipe history cleared");}break;case"demo":switchMode("demo");break;case"live":switchMode("live");break;}});
  document.addEventListener("keydown",e=>{if(!ready||dialog.open||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)swipe?.choose(e.key==="ArrowRight"?"like":"pass");}});
  document.addEventListener("error",e=>{if(e.target instanceof HTMLImageElement&&!e.target.closest("header")){e.target.hidden=true;}},true);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
  window.MiniAppsConnection?.onChange(()=>{if(!isDemo())refresh(true);});
  async function loadGeodata(){
   try{
-    const r=await fetch("woking-geodata.json",{cache:"no-cache",credentials:"omit"});
+    const r=await fetch("woking-geodata.json",{cache:"no-cache",credentials:"omit",signal:globalThis.AbortSignal?.timeout?.(15000)});
     if(!r.ok)return;
     const d=await r.json();
     if(d?.version!==1||!d.roads||!d.postcodes||Object.keys(d.roads).length<100)return;
     geodata=d;
-    if(ready&&screen==="discover"&&!dialog.open&&!swipe?.busy)render();
-  }catch{ /* Optional fallback; leave the existing card and history intact. */ }
+  }catch{ /* Listings with their own distances still work without the index. */ }
+  finally{
+    locating=false;
+    if(ready&&screen==="discover"&&!isDemo()&&!dialog.open&&!swipe?.busy){
+      if(current()?.id!==pending()[0]?.id)photo=0;
+      render();
+    }
+  }
  }
  initDB().then(()=>{ready=true;render();if(!isDemo())refresh(true);});
  loadGeodata();
