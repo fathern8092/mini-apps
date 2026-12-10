@@ -4,7 +4,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  let geodata=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
- let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,drag=null,blockClickUntil=0,detailsId=null,saveChain=Promise.resolve();
+ let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,detailsId=null,saveChain=Promise.resolve();
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo", pending=()=>C.unseen(S()), current=()=>pending()[0];
  const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=n=>Number.isFinite(n)?format.format(n):"Price unavailable";
@@ -57,13 +57,27 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function empty(title,copy,buttons){return '<div class="empty"><div class="empty-mark" aria-hidden="true">⌂</div><h2>'+esc(title)+'</h2><p class="muted">'+esc(copy)+'</p>'+buttons+'</div>';}
  const button=(action,text,cls="secondary",value="")=>'<button class="'+cls+'" data-action="'+action+'" data-value="'+esc(value)+'">'+esc(text)+'</button>';
  function discover(){
-   const p=current();if(!p){
+   const listings=pending(),p=listings[0];if(!p){
      if(!isDemo()&&!S().updatedAt)return empty(loading?"Getting your houses…":"Your next dream home awaits",loading?"Reading the latest saved listings.":"Connect your property feed in Settings, or try the demo first.",button("screen","Connection & setup","primary","settings")+button("demo","Try the demo"));
      if(!S().listings.length)return empty("No matching properties","The latest feed has no matching homes. Check the source search or wait for the next daily run.",button("refresh","Check for updates","primary")+button("screen","Shortlist","secondary","shortlist"));
      return empty("You’re all caught up!",C.likes(S()).length+" liked · "+S().decisions.filter(d=>d.choice==="pass").length+" passed. New listings will appear after the next feed refresh.",button("screen","View your shortlist","primary","shortlist")+(S().decisions.length?button("undo","Undo last swipe"):"")+button("reset-passes","Review passed homes"));
    }
-   const images=pics(p);photo=Math.min(photo,Math.max(0,images.length-1));
-   return '<div class="deck"><article id="swipe-card" class="card" aria-label="Property card: '+esc(p.address)+'"><div class="photo"><span class="no-photo" aria-hidden="true">⌂</span>'+imageTag(images[photo],"Property photo "+(photo+1))+'<button class="photo-open" data-action="detail" aria-label="Open property details"></button>'+(images.length?'<span class="photo-count">'+(photo+1)+' / '+images.length+'</span>':"")+(isDemo()?'<span class="photo-tag">Illustration</span>':"")+(images.length>1?'<div class="photo-nav"><button data-action="prev-photo" aria-label="Previous photo" '+(photo===0?'disabled':'')+'>‹</button><button data-action="next-photo" aria-label="Next photo" '+(photo===images.length-1?'disabled':'')+'>›</button></div>':"")+'</div><div class="card-copy">'+cardMetrics(p)+'<button class="details-link" data-action="detail">View property details <span aria-hidden="true">›</span></button></div><div id="stamp" class="swipe-stamp" aria-hidden="true"></div></article></div><div class="actions"><button class="action pass" data-action="pass" aria-label="Pass"><span aria-hidden="true">×</span><span>Pass</span></button><button class="action undo" data-action="undo" '+(!S().decisions.length?'disabled':'')+' aria-label="Undo last swipe"><span aria-hidden="true">↶</span><span>Undo</span></button><button class="action like" data-action="like" aria-label="Like"><span aria-hidden="true">♥</span><span>Like</span></button></div><p class="helper">'+pending().length+' to discover · Swipe left or right</p>';
+   return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
+     '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>'+
+     '<div class="actions"><button class="action pass" data-action="pass" aria-label="Pass"><span aria-hidden="true">×</span><span>Pass</span></button><button class="action undo" data-action="undo" '+(!S().decisions.length?'disabled':'')+' aria-label="Undo last swipe"><span aria-hidden="true">↶</span><span>Undo</span></button><button class="action like" data-action="like" aria-label="Like"><span aria-hidden="true">♥</span><span>Like</span></button></div><p class="helper">'+listings.length+' to discover · Swipe left or right</p>';
+ }
+ function propertyCard(p,index,under){
+   const images=pics(p);
+   index=Math.min(index,Math.max(0,images.length-1));
+   const attributes=under?'class="card under-card" inert aria-hidden="true"':'class="card" id="swipe-card"';
+   return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
+     '<div class="photo"><span class="no-photo" aria-hidden="true">⌂</span>'+imageTag(images[index],"Property photo "+(index+1))+
+     '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>'+
+     (images.length?'<span class="photo-count">'+(index+1)+' / '+images.length+'</span>':"")+
+     (isDemo()?'<span class="photo-tag">Illustration</span>':"")+
+     (images.length>1?'<div class="photo-nav"><button data-action="prev-photo" aria-label="Previous photo" '+(index===0?'disabled':'')+'>‹</button><button data-action="next-photo" aria-label="Next photo" '+(index===images.length-1?'disabled':'')+'>›</button></div>':"")+
+     '</div><div class="card-copy">'+cardMetrics(p)+'<button class="details-link" data-action="detail">View property details <span aria-hidden="true">›</span></button></div>'+
+     '<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
  function shortlist(){
    const list=C.likes(S());if(!list.length)return empty("Nothing shortlisted yet","Swipe right on a house you like and it will appear here.",button("screen","Discover houses","primary","discover"));
@@ -72,15 +86,35 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function settings(){
    const connected=!!window.MiniAppsConnection?.available();return '<div class="section-head"><h1>Settings</h1></div><section class="settings-card"><h3>Search criteria</h3><div class="setting-row"><span>Area</span><strong>Woking + 5 miles</strong></div><div class="setting-row"><span>Price</span><strong>£850k–£1.3m</strong></div><div class="setting-row"><span>Bedrooms / property type</span><strong>Any</strong></div><div class="setting-row"><span>Listing type</span><strong>For sale</strong></div><p class="muted">The live search is configured in the Apify saved task. Refresh reads its latest completed run; it does not start another paid run.</p></section><section class="settings-card"><h3>Live property feed</h3><p class="muted">'+(connected?'Mini Apps connection available.':'Connect your existing Mini Apps service to read the private feed.')+'</p><a class="secondary" href="../launcher/settings.html">Mini Apps connection settings</a><a class="secondary" href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Open Apify Console ↗</a><p class="muted">Setup instructions are in the <a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">app’s GitHub README</a>. No API token goes in this app.</p><p class="muted">Distances are straight-line estimates, not walking distances. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'+button("live","Use live feed","primary")+button("demo","Try fictional demo")+'</section><section class="settings-card"><h3>Swipe history</h3><p class="muted">Shortlists and passes are saved on this browser. Demo history is separate. Couples mode and sync are not in this version.</p>'+button("reset-passes","Review passed properties")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>';
  }
- function render(){renderContext();main.innerHTML=screen==="discover"?discover():screen==="shortlist"?shortlist():settings();if(screen==="discover")attachSwipe();}
+ function render(){swipe?.destroy();swipe=null;renderContext();main.innerHTML=screen==="discover"?discover():screen==="shortlist"?shortlist():settings();if(screen==="discover")attachSwipe();}
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
  function showDetails(p){if(!p)return;detailsId=p.id;const images=pics(p),plans=pics(p,"floorplans"),url=safeURL(p.url),features=Array.isArray(p.features)?p.features:[];dialog.innerHTML='<div class="detail-header"><strong>Property details</strong><button class="icon-button" data-action="close-detail" aria-label="Close details">×</button></div><div class="detail-content"><div><div class="price">'+esc(money(p.price))+'</div><div class="type">'+esc(p.type||"Property")+'</div><div class="address">'+esc(p.address)+'</div><div class="facts">'+facts(p)+'</div></div>'+(isDemo()?'<p class="demo-label">Fictional example · not a real listing</p>':"")+(images.length?'<h3>Photos · '+images.length+'</h3><div class="detail-images">'+images.map((src,i)=>'<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open photo '+(i+1)+'">'+imageTag(src,"Property photo "+(i+1),i>0)+'</a>').join("")+'</div>':"")+(plans.length?'<h3>Floorplans</h3><div class="detail-images">'+plans.map((src,i)=>'<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">'+imageTag(src,"Floorplan "+(i+1),true)+'</a>').join("")+'</div>':"")+(features.length?'<h3>Key features</h3><ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':"")+(p.description?'<h3>Description</h3><div class="description">'+esc(p.description)+'</div>':"")+(p.tenure?'<p class="muted">Tenure: '+esc(p.tenure)+'</p>':"")+(p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"")+(url?'<a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing ↗</a>':"")+'</div>';if(!dialog.open)dialog.showModal();dialog.scrollTop=0;}
- function decide(choice){const p=current();if(!p)return;setState(C.decide(S(),p,choice));photo=0;drag=null;render();notify(choice==="like"?"Added to your shortlist":"Passed");}
- function attachSwipe(){const card=document.getElementById("swipe-card");if(!card)return;const stamp=document.getElementById("stamp");let d=null;
-  card.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0||e.target.closest(".photo-nav,.details-link"))return;d={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,horizontal:false};drag=d;});
-  card.addEventListener("pointermove",e=>{if(!d||e.pointerId!==d.id)return;d.dx=e.clientX-d.x;d.dy=e.clientY-d.y;if(!d.horizontal&&Math.abs(d.dy)>12&&Math.abs(d.dy)>Math.abs(d.dx)){d=null;drag=null;return;}if(Math.abs(d.dx)>10&&Math.abs(d.dx)>Math.abs(d.dy)){if(!d.horizontal){d.horizontal=true;try{card.setPointerCapture(e.pointerId);}catch{}}card.style.transform="translateX("+d.dx+"px) rotate("+Math.max(-13,Math.min(13,d.dx/16))+"deg)";stamp.textContent=d.dx>0?"LIKE":"PASS";stamp.classList.toggle("pass",d.dx<0);stamp.style.opacity=String(Math.min(1,Math.abs(d.dx)/95));}});
-  const release=(e,cancel=false)=>{if(!d||e.pointerId!==d.id)return;const swipe=d;d=null;drag=null;card.style.transform="";stamp.style.opacity="0";if(swipe.horizontal){blockClickUntil=Date.now()+350;if(!cancel&&Math.abs(swipe.dx)>Math.min(105,card.clientWidth*.27))decide(swipe.dx>0?"like":"pass");}};
-  card.addEventListener("pointerup",e=>release(e));card.addEventListener("pointercancel",e=>release(e,true));card.addEventListener("lostpointercapture",e=>release(e,true));
+ function attachSwipe(){
+   const card=main.querySelector("#swipe-card");
+   if(!card)return;
+   const under=main.querySelector(".under-card");
+   swipe=window.HouseSwipe(card,under,{
+     commit(choice){
+       setState(C.decide(S(),current(),choice));
+       photo=0;
+       renderContext();
+       notify(choice==="like"?"Added to your shortlist":"Passed");
+     },
+     advance(){
+       const listings=pending();
+       if(!under||under.dataset.id!==listings[0]?.id){render();return;}
+       swipe.destroy();
+       card.remove();
+       under.classList.remove("under-card");
+       under.removeAttribute("aria-hidden");
+       under.inert=false;
+       under.id="swipe-card";
+       if(listings[1])under.insertAdjacentHTML("afterend",propertyCard(listings[1],0,true));
+       main.querySelector(".action.undo").disabled=false;
+       main.querySelector(".helper").textContent=listings.length+" to discover · Swipe left or right";
+       attachSwipe();
+     }
+   });
  }
  async function readJSON(response){const maximum=8*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
  async function refresh(force=false){if(!ready||loading||isDemo()||(!force&&Date.now()-lastFetch<900000))return;const conn=window.MiniAppsConnection?.read();if(!conn){message="Connect Mini Apps in Settings to enable the live feed.";renderContext();return;}loading=true;message="Checking latest completed listing feed…";lastFetch=Date.now();render();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
@@ -88,8 +122,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
   }catch(e){message=e.name==="AbortError"?"Listing feed timed out. Last successful data kept.":String(e.message||"Feed unavailable. Last successful data kept.").slice(0,220);lastFetch=0;}finally{clearTimeout(timer);loading=false;render();}
  }
  function switchMode(next){data.mode=next;photo=0;message="";screen="discover";persist();render();if(next==="live")refresh(true);}
- document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(!el||!ready)return;const a=el.dataset.action,v=el.dataset.value||"";if(Date.now()<blockClickUntil&&["detail","like","pass"].includes(a)){e.preventDefault();return;}switch(a){case"screen":screen=v;photo=0;render();break;case"refresh":refresh(true);break;case"detail":showDetails(v?lookup(v):current());break;case"close-detail":dialog.close();detailsId=null;break;case"prev-photo":photo=Math.max(0,photo-1);render();break;case"next-photo":photo=Math.min(pics(current()).length-1,photo+1);render();break;case"like":case"pass":decide(a);break;case"undo":if(S().decisions.length){setState(C.undo(S()));photo=0;render();notify("Last swipe undone");}break;case"remove":setState(C.remove(S(),v));render();notify("Removed from shortlist");break;case"reset-passes":if(confirm("Show passed properties again? Your likes will be kept.")){setState(C.resetPasses(S()));photo=0;screen="discover";render();}break;case"clear":if(confirm("Clear all "+(isDemo()?"demo":"live")+" likes and passes on this device?")){setState({...S(),decisions:[]});photo=0;render();notify("Swipe history cleared");}break;case"demo":switchMode("demo");break;case"live":switchMode("live");break;}});
- document.addEventListener("keydown",e=>{if(!ready||dialog.open||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();decide(e.key==="ArrowRight"?"like":"pass");}});
+ document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(!el||!ready)return;const a=el.dataset.action,v=el.dataset.value||"";if(swipe?.exiting && el.closest("#swipe-card"))return;switch(a){case"screen":screen=v;photo=0;render();break;case"refresh":refresh(true);break;case"detail":showDetails(v?lookup(v):current());break;case"close-detail":dialog.close();detailsId=null;break;case"prev-photo":photo=Math.max(0,photo-1);render();break;case"next-photo":photo=Math.min(pics(current()).length-1,photo+1);render();break;case"like":case"pass":swipe?.choose(a);break;case"undo":if(S().decisions.length){setState(C.undo(S()));photo=0;render();notify("Last swipe undone");}break;case"remove":setState(C.remove(S(),v));render();notify("Removed from shortlist");break;case"reset-passes":if(confirm("Show passed properties again? Your likes will be kept.")){setState(C.resetPasses(S()));photo=0;screen="discover";render();}break;case"clear":if(confirm("Clear all "+(isDemo()?"demo":"live")+" likes and passes on this device?")){setState({...S(),decisions:[]});photo=0;render();notify("Swipe history cleared");}break;case"demo":switchMode("demo");break;case"live":switchMode("live");break;}});
+ document.addEventListener("keydown",e=>{if(!ready||dialog.open||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)swipe?.choose(e.key==="ArrowRight"?"like":"pass");}});
  document.addEventListener("error",e=>{if(e.target instanceof HTMLImageElement&&!e.target.closest("header")){e.target.hidden=true;}},true);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
  window.MiniAppsConnection?.onChange(()=>{if(!isDemo())refresh(true);});
@@ -100,7 +134,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     const d=await r.json();
     if(d?.version!==1||!d.roads||!d.postcodes||Object.keys(d.roads).length<100)return;
     geodata=d;
-    if(ready&&screen==="discover"&&!dialog.open&&!drag)render();
+    if(ready&&screen==="discover"&&!dialog.open&&!swipe?.busy)render();
   }catch{ /* Optional fallback; leave the existing card and history intact. */ }
  }
  initDB().then(()=>{ready=true;render();if(!isDemo())refresh(true);});
