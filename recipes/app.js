@@ -10,6 +10,7 @@
   const MAX_PHOTO_LENGTH = 1000000;
   const VEGETABLE_ICONS = ["carrot", "sprig", "radish", "tomato", "mushroom", "pepper"];
   const SECTION_NAMES = { details: "Recipe details", ingredients: "Ingredients", steps: "Steps", notes: "Notes" };
+  const COOK_WEEKDAYS = ["Sun", "Mon", "Tues", "Weds", "Thurs", "Fri", "Sat"];
   let catalogue = { schemaVersion: 1, revision: -1, recipes: [] };
   let sharedRecipes = [];
   let loaded = false;
@@ -183,7 +184,7 @@
     if (!canEdit() || savingCooks.has(recipe.id)) return;
     const fromLog = dayToRemove || document.activeElement?.closest(".section-cooking-log");
     const confirmed = dayToRemove
-      ? await confirmDiscard("Remove the " + recipeDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
+      ? await confirmDiscard("Remove the " + cookingLogDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
       : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Are you cooking this now?", "Yes, log it", "Cancel");
     if (!confirmed || activeId() !== recipe.id) return;
     const day = dayToRemove || localDay();
@@ -701,7 +702,7 @@
       const list = el("ul", "cooking-log-list");
       for (const day of [...days].reverse()) {
         const row = el("li");
-        const date = recipeDate(day);
+        const date = cookingLogDate(day);
         const remove = el("button", "text-button", "Remove");
         remove.type = "button";
         remove.dataset.removeCook = day;
@@ -850,6 +851,12 @@
     if (value.length === 10) options.timeZone = "UTC";
     const time = el("time", "", new Date(value).toLocaleDateString(undefined, options));
     time.dateTime = value;
+    return time;
+  }
+
+  function cookingLogDate(day) {
+    const time = recipeDate(day);
+    time.prepend(COOK_WEEKDAYS[new Date(day).getUTCDay()] + ", ");
     return time;
   }
 
@@ -1229,7 +1236,7 @@
     order.setAttribute("aria-label", newestCookFirst ? "Newest first. Show oldest first" : "Oldest first. Show newest first");
     $("cookbook-log-entries").replaceChildren(...entries.map(({ day, title }) => {
       const row = el("li");
-      row.append(el("span", "", title), recipeDate(day));
+      row.append(el("span", "", title), cookingLogDate(day));
       return row;
     }));
     const empty = $("cookbook-log-empty");

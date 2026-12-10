@@ -2,10 +2,10 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v127";
+const CACHE_NAME = CACHE_PREFIX + "v128";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
-  "./", "./index.html", "./style.css", "./style.css?v=cooking-log-action", "./model.js", "./model.js?v=compact-sort", "./home-selection.js", "./home-selection.js?v=library-selection", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=cooking-log-action", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=plan-exclusion", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
+  "./", "./index.html", "./style.css", "./style.css?v=cooking-log-action", "./model.js", "./model.js?v=compact-sort", "./home-selection.js", "./home-selection.js?v=library-selection", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./app.js", "./app.js?v=cooking-log-weekdays", "../shared/connection.js", "../shared/connection.js?v=meal-plan", "./edit-ai.mjs", "./edit-ai.mjs?v=plan-exclusion", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
   "./shopping.css", "./shopping.css?v=drawer-actions", "./shopping.js", "./shopping.js?v=semantic-staples", "./meal-model.js?v=semantic-staples", "./meal-ai.js?v=semantic-staples", "./meal-ui.js?v=plan-exclusion", "./shopping-ai.js", "./shopping-ai.js?v=products-2", "../shared/shopping-products.mjs", "./shopping-ui.js", "./shopping-ui.js?v=drawer-actions",
   // Existing installed pages can still request the unversioned stylesheet.
   "./create.css", "./create.css?v=plan-exclusion", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=drawer-actions", "./form-fields.js", "./form-fields.js?v=meal-toggle-layout",
