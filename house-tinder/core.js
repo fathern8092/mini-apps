@@ -42,6 +42,7 @@ window.HouseTinderCore = (function coreFactory(){
     if(postcode&&index?.postcodes&&Object.hasOwn(index.postcodes,postcode)){
       const m=index.postcodes[postcode];if(validMiles(m))return {miles:m,source:"postcode"};
     }
+    if(validMiles(p.wokingStationMiles))return {miles:p.wokingStationMiles,source:"listing station distance"};
     const segments=String(p.address??"").split(/[,;·]/).map(s=>norm(s.replace(/^\s*\d+[a-z]?(?:\s*[-–]\s*\d+[a-z]?)?\s+/i,"").replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/gi,""))).filter(Boolean);
     const context=new Set(segments);
     const district=String(p.outcode||postcode.slice(0,-3)||"").toUpperCase().replace(/\s/g,"");
@@ -51,13 +52,15 @@ window.HouseTinderCore = (function coreFactory(){
       const local=all.filter(r=>r[1]&&context.has(norm(r[1])));
       const byDistrict=all.filter(r=>district&&r[2]===district);
       const intersection=local.filter(r=>district&&r[2]===district);
-      const chosen=intersection.length?intersection:local.length&&byDistrict.length?[]:local.length?local:byDistrict.length?byDistrict:all;
+      const chosen=intersection.length?intersection:local.length&&byDistrict.length?[]:local.length?local:byDistrict.length?byDistrict:district?[]:all;
       if(!chosen.length)continue;
       const vals=chosen.map(r=>r[0]),min=Math.min(...vals),max=Math.max(...vals);
       // Do not choose the nearest of several roads with the same name.
       if(max-min<=0.35)return {miles:(min+max)/2,source:"street estimate"};
+      // Multiple candidate street points in a matching locality/district: show
+      // their approximate distance span, not a fabricated midpoint.
+      if((local.length||byDistrict.length)&&max-min<=3)return {miles:null,minMiles:min,maxMiles:max,source:"street range"};
     }
-    if(validMiles(p.wokingStationMiles))return {miles:p.wokingStationMiles,source:"listing station distance"};
     return null;
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;

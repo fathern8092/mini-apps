@@ -28,3 +28,5 @@ test("distance falls back to postcode, disambiguated street or published Woking 
  assert.equal(C.stationDistance({address:"Unknown",wokingStationMiles:2.2},index).miles,2.2);
  assert.equal(C.stationDistance({latitude:51.318469,longitude:-0.556960,postcode:"GU21 5AA"},index).miles,0);
 });
+
+test("street range stays approximate and does not guess across unrelated districts",()=>{const d={postcodes:{},roads:{"chobham road":[[0.559,"Woking","GU21"],[2.659,"Woking","GU21"],[7.52,"Frimley","GU16"]]}};const r=C.stationDistance({address:"Chobham Road, Woking"},d);assert.equal(r.source,"street range");assert.equal(r.minMiles,0.559);assert.equal(r.maxMiles,2.659);assert.equal(C.stationDistance({address:"Chobham Road, Surrey",outcode:"GU99"},d),null);assert.equal(C.stationDistance({address:"Chobham Road, Woking",wokingStationMiles:1.2},d).miles,1.2);});
