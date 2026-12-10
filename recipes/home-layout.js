@@ -14,11 +14,13 @@
   }
   function nameNearbyCards(run) {
     // Measure first, then assign names, so the browser can batch layout work.
-    const nearby = Array.from(list.children).filter(card => {
-      if (card.hidden || run.parts.has(card)) return false;
+    const nearby = [];
+    for (const card of list.children) {
+      if (card.hidden) continue;
       const box = card.getBoundingClientRect();
-      return box.bottom >= -180 && box.top <= innerHeight + 180;
-    });
+      if (box.top > innerHeight + 24) break;
+      if (box.bottom >= -24 && !run.parts.has(card)) nearby.push(card);
+    }
     for (const card of nearby) {
       const parts = [
         [card, "tile"],

@@ -219,6 +219,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .card-image.has-photo img { opacity: 1 }
 .card-image.has-photo svg { visibility: hidden }
 .card-image svg { width: 32px; height: 32px; stroke-width: 1.75 }
+#recipe-list .card-image {
+  background: color-mix(in srgb, var(--card-tile) 72%, white);
+  color: color-mix(in srgb, var(--card-accent) 72%, var(--card-tile));
+}
+/* The morph scales the entire thumbnail. Keep its illustration at the same
+   proportion and contrast in the small and large frames. */
+#recipe-list .card-image > svg { width: 30%; height: auto; aspect-ratio: 1 }
 .card-copy { align-self: start; min-width: 0; padding-block: 4px }
 .card-title { display: block; overflow-wrap: anywhere; font-size: 1rem; font-weight: 500; line-height: 1.5; letter-spacing: .01em }
 .card-meta, .recipe-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: .875rem; line-height: 1.4 }
@@ -587,10 +594,8 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
   }
   .card-image {
     grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 1;
-    border-radius: 0; background: color-mix(in srgb, var(--card-tile) 65%, white);
+    border-radius: 14px 14px 0 0;
   }
-  .card-image > svg { width: 2.75rem; height: 2.75rem; opacity: .55 }
-  .card-image:has(img:not([hidden])) > svg { visibility: hidden }
   .card-copy { grid-area: 2 / 1; align-self: stretch; padding: .625rem .75rem }
   .card-title {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -660,9 +665,10 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
 /* List/grid morph. Capture the photo and text separately from the pastel surface. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-layout-motion] {
-    --layout-duration: 250ms;
+    --layout-duration: 210ms;
     /* Keep the library live so a second pinch can interrupt the first. */
     view-transition-name: none;
+    .recipe-card { view-transition-class: layout-tile }
     .card-image { view-transition-class: layout-photo }
     .card-copy { view-transition-class: layout-caption }
     #add-recipe, #library-selection { view-transition-name: layout-dock }
@@ -671,26 +677,27 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-layout-motion]::view-transition-group(*) {
     animation-duration: var(--layout-duration); animation-timing-function: cubic-bezier(.2, 0, 0, 1);
   }
-  :root[data-layout-motion]::view-transition-group(layout-dock) { z-index: 1 }
+  :root[data-layout-motion]::view-transition-group(layout-dock) { z-index: 1; animation: none }
+  /* Each matched card has one solid surface, and the dock stays in place. */
+  :root[data-layout-motion]::view-transition-old(.layout-tile),
+  :root[data-layout-motion]::view-transition-old(layout-dock) { display: none; animation: none }
+  :root[data-layout-motion]::view-transition-new(.layout-tile),
+  :root[data-layout-motion]::view-transition-new(layout-dock) { animation: none; mix-blend-mode: normal }
   :root[data-layout-motion]::view-transition-old(*),
   :root[data-layout-motion]::view-transition-new(*) { height: 100%; width: 100% }
 
   /* Use the square grid photo in either direction to avoid stretching or doubling it. */
-  :root[data-layout-motion]::view-transition-image-pair(.layout-photo) {
-    overflow: clip;
-    animation: layout-photo-corners var(--layout-duration) cubic-bezier(.2, 0, 0, 1) both;
-  }
-  :root[data-layout-motion="list"]::view-transition-image-pair(.layout-photo) { animation-direction: reverse }
-  @keyframes layout-photo-corners {
-    from { border-radius: var(--radius) }
-    to { border-radius: 14px 14px 0 0 }
-  }
   :root[data-layout-motion]::view-transition-old(.layout-photo),
   :root[data-layout-motion]::view-transition-new(.layout-photo) { object-fit: cover }
-  :root[data-layout-motion="grid"]::view-transition-old(.layout-photo):not(:only-child),
-  :root[data-layout-motion="list"]::view-transition-new(.layout-photo):not(:only-child) { display: none }
-  :root[data-layout-motion="grid"]::view-transition-new(.layout-photo):not(:only-child),
-  :root[data-layout-motion="list"]::view-transition-old(.layout-photo):not(:only-child) { animation: none }
+  :root[data-layout-motion="grid"]::view-transition-old(.layout-photo),
+  :root[data-layout-motion="list"]::view-transition-new(.layout-photo) { display: none; animation: none }
+  :root[data-layout-motion="grid"]::view-transition-new(.layout-photo),
+  :root[data-layout-motion="list"]::view-transition-old(.layout-photo) { animation: none; mix-blend-mode: normal }
+  /* Cards entering or leaving the captured area still get their native fade. */
+  :root[data-layout-motion]::view-transition-old(.layout-tile):only-child,
+  :root[data-layout-motion]::view-transition-new(.layout-tile):only-child,
+  :root[data-layout-motion]::view-transition-old(.layout-photo):only-child,
+  :root[data-layout-motion]::view-transition-new(.layout-photo):only-child { display: revert; animation: revert }
 
   :root[data-layout-motion]::view-transition-old(.layout-caption),
   :root[data-layout-motion]::view-transition-new(.layout-caption) {
