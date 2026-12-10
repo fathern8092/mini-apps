@@ -186,7 +186,7 @@
     const done = recipe?.cookedDates?.includes(localDay());
     const saving = savingCooks.has(id);
     const removing = savingCooks.get(id);
-    const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Log a meal";
+    const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Log meal";
     for (const button of document.querySelectorAll("#recipe-view .log-cook")) {
       button.disabled = !canEdit() || done || saving;
       button.toggleAttribute("data-recorded", Boolean(done));
@@ -203,7 +203,7 @@
     const fromLog = Boolean(dayToRemove || document.activeElement?.closest(".section-cooking-log"));
     const confirmed = dayToRemove
       ? await confirmDiscard("Remove the " + cookingLogDate(dayToRemove).textContent + " entry from the cooking log for “" + recipe.title + "”?", "Remove this cook?", "Remove", "Cancel")
-      : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Are you cooking this now?", "Yes, log it", "Cancel");
+      : await confirmDiscard("Record “" + recipe.title + "” in the cookbook’s cooking history for today.", "Do you want to log this meal?", "Yes, log it", "Cancel");
     if (!confirmed || activeId() !== recipe.id) return;
     await saveCookChange(recipe, dayToRemove, fromLog);
   }
@@ -1331,7 +1331,7 @@
     }));
     const empty = $("cookbook-log-empty");
     empty.hidden = !!entries.length;
-    empty.textContent = loaded ? "No cooks recorded yet. Tap “Log a meal” on a recipe to add it here." :
+    empty.textContent = loaded ? "No cooks recorded yet. Tap “Log meal” on a recipe to add it here." :
       loadFailed ? "The cooking log couldn’t load. Check your connection and try again." : "Loading cooking log…";
   }
   function openCookbookLog() {
