@@ -123,7 +123,9 @@
     chooseLayout(layout, card, y);
   }
 
-  // Wait for deliberate separation; parallel two-finger motion is not a pinch.
+  // A short change in finger spacing triggers the switch while both fingers are down.
+  const pinchFraction = .10;
+  const minPinchPixels = 12;
   const span = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   let initialSpan = 0, touchDone = false;
   list.addEventListener("touchstart", event => {
@@ -140,7 +142,8 @@
     if (event.cancelable) event.preventDefault();
     const [a, b] = event.touches;
     const change = span(a, b) - initialSpan;
-    if (Math.abs(change) < Math.max(20, initialSpan * .18)) return;
+    const threshold = Math.min(18, Math.max(minPinchPixels, initialSpan * pinchFraction));
+    if (Math.abs(change) < threshold) return;
     touchDone = true;
     pinchLayout(change > 0, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, a.target);
   }, { passive: false });
@@ -162,7 +165,7 @@
     if (wheelDone) return;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
     wheelDelta += event.deltaY * unit;
-    if (Math.abs(wheelDelta) < 18) return;
+    if (Math.abs(wheelDelta) < minPinchPixels) return;
     wheelDone = true;
     pinchLayout(wheelDelta < 0, event.clientX, event.clientY, event.target);
   }, { passive: true });
@@ -172,7 +175,7 @@
     let gestureDone = false;
     list.addEventListener("gesturestart", () => { gestureDone = false; });
     list.addEventListener("gesturechange", event => {
-      if (gestureDone || Math.abs(event.scale - 1) < .18) return;
+      if (gestureDone || Math.abs(event.scale - 1) < pinchFraction) return;
       gestureDone = true;
       pinchLayout(event.scale > 1, event.clientX, event.clientY, event.target);
     });
