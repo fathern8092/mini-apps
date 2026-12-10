@@ -1220,23 +1220,6 @@
 
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
   library = recipeBrowser($("library-tools"), $("recipe-list"), $("empty-state"));
-  const layoutKey = "kins-cookbook.home-layout.v1";
-  const layoutButtons = [$("layout-list"), $("layout-grid")];
-  function showLayout(value) {
-    const layout = value === "grid" ? "grid" : "list";
-    $("recipe-list").dataset.layout = layout;
-    for (const button of layoutButtons) button.setAttribute("aria-pressed", String(button.value === layout));
-  }
-  try { showLayout(localStorage.getItem(layoutKey)); }
-  catch { showLayout("list"); }
-  for (const button of layoutButtons) {
-    button.addEventListener("click", () => {
-      showLayout(button.value);
-      try { localStorage.setItem(layoutKey, button.value); }
-      catch { /* The layout still works for the current visit. */ }
-      $("options-dialog").close();
-    });
-  }
   $("retry-load").addEventListener("click", refreshCatalogue);
   $("add-recipe").addEventListener("click", event => createUI?.open(event.currentTarget));
   for (const [id, layout] of [["menu-blank", "form"], ["menu-ai-recipe", "paste"]]) {
