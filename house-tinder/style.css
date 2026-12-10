@@ -13,7 +13,7 @@
   font-synthesis: none;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; touch-action: pan-x pan-y; }
 body, h1, h2, p, dl, dd { margin: 0; }
 body { line-height: 1.45; background: var(--canvas); }
 button, a { -webkit-tap-highlight-color: transparent; }
@@ -80,7 +80,7 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
 #view { padding-bottom: 16px; }
 #view:has(> .deck) { flex: 1 0 auto; display: flex; flex-direction: column; padding: 0; }
 .deck { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); position: relative; isolation: isolate; }
-.card { --summary-overlap: 30px; display: flex; flex-direction: column; overflow: hidden; background: #000; border-radius: 12px 12px 0 0; touch-action: pan-y pinch-zoom; position: relative; }
+.card { --summary-overlap: 30px; display: flex; flex-direction: column; overflow: hidden; background: #000; border-radius: 12px 12px 0 0; touch-action: pan-y; position: relative; }
 .photo { flex: 1 0 10rem; position: relative; overflow: hidden; display: grid; place-items: center; background: linear-gradient(155deg, #363d46, #191d23 75%); }
 .photo > img, .saved-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .photo::before {

@@ -597,6 +597,18 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "live": switchMode("live"); break;
    }
  });
+ // Full-size photos open in their own document and keep the browser's zoom controls.
+ for (const type of ["gesturestart", "gesturechange"]) {
+   document.addEventListener(type, event => event.preventDefault(), {passive:false});
+ }
+ document.addEventListener("wheel", event => {
+   if (event.ctrlKey) event.preventDefault();
+ }, {passive:false});
+ document.addEventListener("keydown", event => {
+   if ((event.ctrlKey || event.metaKey) && !event.altKey && ["+", "=", "-", "0"].includes(event.key)) {
+     event.preventDefault();
+   }
+ });
  document.addEventListener("keydown",e=>{if(!ready||dialog.open||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)swipe?.choose(e.key==="ArrowRight"?"like":"pass");}});
  document.addEventListener("error", event => {
    const img = event.target;

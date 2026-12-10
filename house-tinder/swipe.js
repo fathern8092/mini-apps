@@ -143,19 +143,19 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); });
   }
 
-  function release(event, cancelled) {
-    if (!pointer || pointer.id !== event.pointerId) return;
+  function release(pointerId, upEvent) {
+    if (!pointer || pointer.id !== pointerId) return;
     const {dragging, samples} = pointer;
-    if (dragging && !cancelled) sample(event);
+    if (dragging && upEvent) sample(upEvent);
     pointer = null;
     card.classList.remove("dragging");
     stopFrame();
     if (!dragging && !x && !y) return;
-    if (cancelled || !dragging) { snapBack(); return; }
+    if (!upEvent || !dragging) { snapBack(); return; }
     const first = samples[0];
-    const elapsed = Math.max(1, event.timeStamp - first.timeStamp);
-    const vx = (event.clientX - first.clientX) / elapsed;
-    const vy = (event.clientY - first.clientY) / elapsed;
+    const elapsed = Math.max(1, upEvent.timeStamp - first.timeStamp);
+    const vx = (upEvent.clientX - first.clientX) / elapsed;
+    const vy = (upEvent.clientY - first.clientY) / elapsed;
     const flick = Math.abs(x) >= 22 && Math.abs(vx) >= .55 &&
       Math.sign(vx) === Math.sign(x) && Math.abs(vx) > Math.abs(vy);
     if (flick || Math.abs(x) >= Math.min(115, width * .28)) {
@@ -163,11 +163,18 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     } else snapBack();
   }
 
+  // A second finger cancels the drag before a pinch can become a decision.
+  window.addEventListener("pointerdown", event => {
+    if (pointer && event.pointerType === "touch" && !event.isPrimary) {
+      suppressClick = true;
+      release(pointer.id);
+    }
+  }, options);
   window.addEventListener("pointermove", move, options);
-  window.addEventListener("pointerup", e => release(e, false), options);
-  window.addEventListener("pointercancel", e => release(e, true), options);
+  window.addEventListener("pointerup", e => release(e.pointerId, e), options);
+  window.addEventListener("pointercancel", e => release(e.pointerId), options);
   card.addEventListener("lostpointercapture", e => {
-    if (e.target === pointer?.target) release(e, true);
+    if (e.target === pointer?.target) release(e.pointerId);
   }, options);
   card.addEventListener("click", event => {
     if (suppressClick && event.detail) {
