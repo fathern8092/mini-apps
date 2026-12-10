@@ -1,11 +1,11 @@
 "use strict";
-window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold"},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing the shortlist. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold"},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold"}];
+window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold"},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold"},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold"}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  const view = document.getElementById("view");
  const scroller = document.getElementById("scroll-content");
  const actions = main.querySelector(".actions");
- const undoButton = main.querySelector(".app-header .undo");
+ const undoButton = actions.querySelector(".undo");
  const localities = new Set();
  const noConnection = "Mini Apps is disconnected.";
  let geodata=null, locating=true, feedRequest=null, draft=null;
@@ -43,7 +43,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function facts(p){return [Number.isFinite(p.bedrooms)?p.bedrooms+" bed"+(p.bedrooms===1?"":"s"):null,Number.isFinite(p.bathrooms)?p.bathrooms+" bath"+(p.bathrooms===1?"":"s"):null,Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB").format(p.sizeSqFt)+" sq ft":null].filter(Boolean).map(x=>"<span>"+esc(x)+"</span>").join("")||"<span>Room and size details not supplied</span>";}
  function icon(name) {
-   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=3#'+name+'"></use></svg>';
+   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#'+name+'"></use></svg>';
  }
  function commute(p) {
    const distance = C.stationDistance(p,geodata);
@@ -111,7 +111,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const saved = C.likes(S()).length;
    count.textContent = saved;
    count.hidden = saved === 0;
-   count.closest("button").setAttribute("aria-label",saved ? "Shortlist, "+saved+" saved" : "Shortlist");
+   count.closest("button").setAttribute("aria-label",saved ? "Likes, "+saved+" saved" : "Likes");
  }
  function empty(title, copy, buttons = "") {
    return '<section class="empty"><h1>'+esc(title)+'</h1><p class="muted">'+esc(copy)+'</p>'+
@@ -127,7 +127,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        if (window.MiniAppsConnection?.available()) return empty("Listings unavailable", "Try refreshing the feed.", button("refresh","Try again","primary")+button("screen","Feed settings","secondary","settings"));
        return empty("Connect your property feed", "Connect Mini Apps to see homes for sale around Woking.", button("screen","Connection settings","primary","settings")+button("demo","Try the demo"));
      }
-     if(!S().listings.length)return empty("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Shortlist","secondary","shortlist"));
+     if(!S().listings.length)return empty("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Likes","secondary","shortlist"));
      if(C.unseen(S()).length){
        const source=activeSource(),narrow=radius()<source.radiusMiles;
        const waiting=locating&&!isDemo()&&narrow;
@@ -141,7 +141,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      const summary = C.likes(S()).length+" liked · "+passed+" passed. ";
      return empty(isDemo() ? "End of the demo" : "All homes reviewed",
        summary+(isDemo() ? "You’ve reviewed all the fictional listings." : S().custom ? "Choose a new search in Settings." : "Check back after the next feed update."),
-       button("screen","View shortlist","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
+       button("screen","View likes","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
      '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>';
@@ -160,7 +160,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="photo-taps" role="group" aria-label="Photo '+(index+1)+' of '+images.length+'">'+
      tap("prev-photo","Previous photo",index===0)+tap("next-photo","Next photo",index===images.length-1)+'</div>' :
      '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>';
-   return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+imageTag(images[index],"Property photo "+(index+1))+
+   const src = images[index];
+   const artwork = src ? '<div class="photo-art"><div class="photo-frame">'+
+     '<div class="photo-wash" aria-hidden="true">'+imageTag(src,"")+'</div>'+
+     imageTag(src,"Property photo "+(index+1))+'</div></div>' : "";
+   return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+artwork+
      gallery+(freshness?'<span class="freshness-badge'+(age.days <= 7 ? ' fresh' : '')+'" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>':"")+badge;
  }
  function propertyCard(p,index,under) {
@@ -170,15 +174,15 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function shortlist() {
    const list = C.likes(S());
-   if (!list.length) return empty("Your shortlist is empty", "Like a home in Discover to save it here.", button("screen","Discover houses","primary","discover"));
-   return '<div class="section-head"><h1>Shortlist</h1><span class="muted">'+list.length+' saved</span></div>'+
+   if (!list.length) return empty("No likes yet", "Homes you like in Discover appear here.", button("screen","Discover houses","primary","discover"));
+   return '<div class="section-head"><h1>Likes</h1><span class="muted">'+list.length+' saved</span></div>'+
      list.map(p => {
        const id = esc(p.id);
        return '<article class="saved"><button class="saved-open" data-action="detail" data-value="'+id+'">'+
          '<span class="saved-thumb">'+icon("photo")+imageTag(pics(p)[0],"",true)+'</span>'+
          '<span class="saved-copy"><span class="price">'+esc(money(p.price))+'</span><span class="address">'+esc(p.address)+'</span>'+
          '<span class="facts">'+facts(p)+'</span>'+(!active(p) && !isDemo() ? '<span class="muted">Outside current results</span>' : "")+'</span>'+
-         icon("next")+'</button><button class="remove" data-action="remove" data-value="'+id+'" aria-label="Remove '+esc(p.address)+' from shortlist">Remove</button></article>';
+         icon("next")+'</button><button class="remove" data-action="remove" data-value="'+id+'" aria-label="Remove '+esc(p.address)+' from Likes">Remove</button></article>';
      }).join("");
  }
  const pounds=n=>n.toLocaleString("en-GB");
@@ -295,7 +299,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    renderContext();
    view.innerHTML = screen === "discover" ? discover() : screen === "shortlist" ? shortlist() : settings();
    actions.hidden = screen !== "discover" || !current();
-   undoButton.hidden = actions.hidden;
    undoButton.disabled = !S().decisions.length;
    if (!actions.hidden) {
      attachSwipe();
@@ -386,7 +389,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        setState(C.decide(S(),current(),choice));
        photo=0;
        renderContext();
-       notify(choice==="like"?"Added to your shortlist":"Passed");
+       notify(choice==="like"?"Saved to Likes":"Passed");
      },
      advance(){
        const listings=pending();
@@ -577,7 +580,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "remove":
        setState(C.remove(S(), value));
        render();
-       notify("Removed from shortlist");
+       notify("Removed from Likes");
        break;
      case "reset-passes":
        if (confirm("Show passed properties again? Your likes will be kept.")) {
