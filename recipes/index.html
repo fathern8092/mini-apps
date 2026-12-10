@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=cooking-log-action">
+  <link rel="stylesheet" href="./style.css?v=home-grid">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=plan-exclusion">
   <script defer src="../shared/connection.js?v=meal-plan"></script>
@@ -26,7 +26,7 @@
   <script defer src="./create-ui.js?v=draft-review"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=draft-review"></script>
+  <script defer src="./app.js?v=home-grid"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -243,6 +243,13 @@
   </dialog>
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title"><img src="./icon-192.png?v=tomato-1" width="28" height="28" alt=""><span>Kin's Cookbook</span></h2><button id="close-menu" class="icon-button" aria-label="Close cookbook menu">×</button></div>
+    <section class="menu-actions" aria-labelledby="home-layout-title">
+      <h3 id="home-layout-title">Home layout</h3>
+      <div class="layout-options" role="group" aria-labelledby="home-layout-title">
+        <button id="layout-list" type="button" value="list" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg>List</button>
+        <button id="layout-grid" type="button" value="grid" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Grid</button>
+      </div>
+    </section>
     <section class="menu-actions" aria-labelledby="menu-create-title">
       <h3 id="menu-create-title">Create</h3>
       <button id="menu-blank" class="menu-button" type="button"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/></svg></span>Blank recipe</button>

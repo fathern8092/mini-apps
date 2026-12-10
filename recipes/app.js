@@ -388,9 +388,11 @@
     img.loading = loading;
     img.decoding = "async";
     img.addEventListener("load", () => {
+      img.hidden = false;
       if (img.parentNode === thumbnail) thumbnail.classList.add("has-photo");
     }, { once: true });
     img.addEventListener("error", () => {
+      img.hidden = true;
       // Retry a transient failure once. Keep the illustration if the photo stays unavailable.
       setTimeout(() => {
         if (img.isConnected && navigator.onLine) img.src = photo.src;
@@ -436,8 +438,10 @@
       items.push(time);
     }
     if (tags.length) {
-      const labels = el("span", "tags", tags.join(" · "));
-      labels.prepend(icon("tag"));
+      const labels = el("span", "tags");
+      const names = el("span", "", tags[0]);
+      if (tags.length > 1) names.append(el("span", "more-tags", " · " + tags.slice(1).join(" · ")));
+      labels.append(icon("tag"), names);
       items.push(labels);
     }
     return items;
@@ -1194,7 +1198,7 @@
 
   function setMenuBusy(value) {
     menuBusy = value;
-    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-blank", "menu-ai-recipe", "menu-staples", "menu-cooking-log"]) $(id).disabled = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-blank", "menu-ai-recipe", "menu-staples", "menu-cooking-log", "layout-list", "layout-grid"]) $(id).disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
     shoppingUI?.refresh();
   }
@@ -1216,6 +1220,23 @@
 
   document.querySelector(".skip-link").addEventListener("click", event => { event.preventDefault(); $("main").focus(); });
   library = recipeBrowser($("library-tools"), $("recipe-list"), $("empty-state"));
+  const layoutKey = "kins-cookbook.home-layout.v1";
+  const layoutButtons = [$("layout-list"), $("layout-grid")];
+  function showLayout(value) {
+    const layout = value === "grid" ? "grid" : "list";
+    $("recipe-list").dataset.layout = layout;
+    for (const button of layoutButtons) button.setAttribute("aria-pressed", String(button.value === layout));
+  }
+  try { showLayout(localStorage.getItem(layoutKey)); }
+  catch { showLayout("list"); }
+  for (const button of layoutButtons) {
+    button.addEventListener("click", () => {
+      showLayout(button.value);
+      try { localStorage.setItem(layoutKey, button.value); }
+      catch { /* The layout still works for the current visit. */ }
+      $("options-dialog").close();
+    });
+  }
   $("retry-load").addEventListener("click", refreshCatalogue);
   $("add-recipe").addEventListener("click", event => createUI?.open(event.currentTarget));
   for (const [id, layout] of [["menu-blank", "form"], ["menu-ai-recipe", "paste"]]) {
