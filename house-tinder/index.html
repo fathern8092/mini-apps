@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7f5"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>House Tinder</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=1"></script><script defer src="app.js?v=1"></script>
+</head>
+<body>
+<div class="app">
+<header><a class="brand" href="../launcher/" aria-label="Mini Apps launcher"><img src="icon-192.png" alt=""><span>House<span class="brand-accent">Tinder</span></span></a><button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings">↻</button></header>
+<div id="context" class="context"></div>
+<main id="main" aria-live="polite"><div class="empty"><h2>Opening House Tinder…</h2></div></main>
+<nav aria-label="Main navigation"><button data-action="screen" data-value="discover" aria-current="page"><span aria-hidden="true">▱</span>Discover</button><button data-action="screen" data-value="shortlist"><span aria-hidden="true">♡</span>Shortlist <span id="count" class="count">0</span></button><button data-action="screen" data-value="settings"><span aria-hidden="true">⚙</span>Settings</button></nav>
+</div>
+<dialog id="details" aria-label="Property details"></dialog><div id="toast" role="status" class="toast" hidden></div>
+</body></html>

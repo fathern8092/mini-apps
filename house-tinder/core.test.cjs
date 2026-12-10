@@ -1,0 +1,4 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+"/core.js","utf8"),sandbox);const C=sandbox.window.HouseTinderCore;
+const a={id:"a",price:900000},b={id:"b",price:1000000};
+test("likes, passes, undo and refresh preserve decisions",()=>{let s=C.feed(C.empty(),[a,b],"first");s=C.decide(s,a,"like");s=C.decide(s,b,"pass");assert.equal(C.unseen(s).length,0);assert.equal(C.likes(s).length,1);assert.equal(C.unseen(C.undo(s)).length,1);assert.equal(C.decide(s,a,"like"),s);s=C.feed(s,[{...a,price:950000}],"second");assert.equal(C.likes(s)[0].price,950000);s=C.feed(s,[],"third");assert.equal(C.likes(s).length,1);assert.equal(C.likes(C.remove(s,"a")).length,0);assert.equal(C.resetPasses(s).decisions.length,1);});
