@@ -24,6 +24,7 @@ button:disabled { opacity: .46; cursor: default; }
 [hidden] { display: none !important; }
 h1 { font-size: 1.5rem; letter-spacing: -.035em; line-height: 1.2; }
 h2 { font-size: 1.0625rem; line-height: 1.3; }
+.icon-palette { position: absolute; pointer-events: none; }
 .icon {
   display: inline-block;
   flex: none;
@@ -64,6 +65,14 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
 .brand { display: inline-flex; min-height: 52px; align-items: center; color: inherit; text-decoration: none; font-size: 1.5rem; font-weight: 750; letter-spacing: -.06em; }
 .brand img { width: 36px; height: 36px; margin-right: 9px; border-radius: 8px; }
 .brand span { color: var(--accent); }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .brand span {
+    background-image: linear-gradient(65deg, #fb2983, #ff4866 42%, #ff8139);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
 .icon-button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
 .icon-button .icon { width: 24px; height: 24px; }
 .context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .8125rem; color: var(--muted); padding-bottom: 10px; }
@@ -152,17 +161,17 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
 }
 .action { width: var(--decision-size); height: var(--decision-size); padding: 0; border: 1px solid #343d48; border-radius: 50%; background: var(--surface); }
 .action.undo, .action.super-like { width: calc(var(--decision-size) * .75); height: calc(var(--decision-size) * .75); }
-.action.undo { color: #ffb031; }
-.action.pass { color: #ff1768; }
-.action.like { color: #00d976; }
-.action.super-like { color: #47baff; }
-.action .icon { width: 32px; height: 32px; stroke-width: 3; }
+.action.undo { color: #ffb031; --icon-paint: url(#undo-gold) currentColor; }
+.action.pass { color: #ff1768; --icon-paint: url(#pass-pink) currentColor; }
+.action.like { color: #00d976; --icon-paint: url(#like-green) currentColor; }
+.action.super-like { color: #47baff; --icon-paint: url(#star-blue) currentColor; }
+.action .icon { width: 32px; height: 32px; stroke: var(--icon-paint); stroke-width: 3; }
 .action.pass .icon { width: 38px; height: 38px; stroke-width: 4; }
 .action.undo .icon, .action.super-like .icon { width: 23px; height: 23px; }
-.action.like .icon { width: 36px; height: 36px; fill: url(#like-green) currentColor; stroke-width: 1.5; }
-.action.super-like .icon { fill: currentColor; stroke-width: 1.5; }
+.action.like .icon { width: 36px; height: 36px; fill: var(--icon-paint); stroke-width: 1.5; }
+.action.super-like .icon { fill: var(--icon-paint); stroke-width: 1.5; }
 .action:disabled { opacity: 1; }
-.action:disabled .icon { opacity: .55; }
+.action:disabled .icon { opacity: .78; }
 .action:enabled:active { background: #323a45; }
 .primary { color: #250912; background: var(--accent); border-color: var(--accent); }
 .secondary { color: var(--ink); }
@@ -173,8 +182,8 @@ nav {
 }
 .app:has(.actions:not([hidden])) nav { padding-top: var(--decision-overlap); }
 nav button { position: relative; min-height: 68px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); border: 0; background: transparent; font-size: .75rem; font-weight: 500; }
-nav .icon { display: block; width: 26px; height: 26px; stroke-width: 2; }
-nav button[aria-current] .icon { color: var(--accent); fill: currentColor; }
+nav .icon { display: block; width: 26px; height: 26px; stroke: url(#tab-inactive) currentColor; stroke-width: 2; }
+nav button[aria-current] .icon { color: var(--accent); fill: url(#tab-active) currentColor; stroke: url(#tab-active) currentColor; }
 nav button[aria-current] { color: var(--ink); font-weight: 650; }
 .nav-icon { position: relative; }
 .count {
@@ -294,3 +303,9 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .search-actions:not(:has(button:not([hidden]))) { display:none; }
 .settings-section #apply-search { justify-self: stretch; }
 @media(max-width:350px){.pounds{padding:0 6px;gap:2px}.price-inputs{gap:6px}}
+
+@media (forced-colors: active) {
+  .brand span { color: LinkText; background: none; }
+  .action .icon, nav .icon, nav button[aria-current] .icon { stroke: currentColor; }
+  .action.like .icon, .action.super-like .icon, nav button[aria-current] .icon { fill: currentColor; }
+}
