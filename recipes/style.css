@@ -670,6 +670,7 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
     view-transition-name: none;
     .recipe-card { view-transition-class: layout-tile }
     .card-image { view-transition-class: layout-photo }
+    [role="checkbox"] .card-image::after { view-transition-name: var(--layout-badge-name, none); view-transition-class: layout-badge }
     .card-copy { view-transition-class: layout-caption }
     #add-recipe, #library-selection { view-transition-name: layout-dock }
   }
@@ -677,7 +678,8 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-layout-motion]::view-transition-group(*) {
     animation-duration: var(--layout-duration); animation-timing-function: cubic-bezier(.2, 0, 0, 1);
   }
-  :root[data-layout-motion]::view-transition-group(layout-dock) { z-index: 1; animation: none }
+  :root[data-layout-motion]::view-transition-group(layout-dock) { z-index: 2; animation: none }
+  :root[data-layout-motion]::view-transition-group(.layout-badge) { z-index: 1 }
   /* Each matched card has one solid surface, and the dock stays in place. */
   :root[data-layout-motion]::view-transition-old(.layout-tile),
   :root[data-layout-motion]::view-transition-old(layout-dock) { display: none; animation: none }
@@ -686,7 +688,20 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-layout-motion]::view-transition-old(*),
   :root[data-layout-motion]::view-transition-new(*) { height: 100%; width: 100% }
 
-  /* Use the square grid photo in either direction to avoid stretching or doubling it. */
+  /* Crop the original photo to the moving frame, including its changing corners. */
+  :root[data-layout-motion]::view-transition-image-pair(.layout-crop) {
+    height: 100%; background-position: center; background-size: cover; background-repeat: no-repeat;
+    animation: layout-crop-corners var(--layout-duration) cubic-bezier(.2, 0, 0, 1) both;
+  }
+  :root[data-layout-motion="list"] { --crop-start: 14px 14px 0 0; --crop-end: var(--radius) }
+  @keyframes layout-crop-corners {
+    from { border-radius: var(--crop-start, var(--radius)) }
+    to { border-radius: var(--crop-end, 14px 14px 0 0) }
+  }
+  :root[data-layout-motion]::view-transition-old(.layout-crop),
+  :root[data-layout-motion]::view-transition-new(.layout-crop) { visibility: hidden; animation: none }
+
+  /* The vegetable illustration already scales proportionally with its tile. */
   :root[data-layout-motion]::view-transition-old(.layout-photo),
   :root[data-layout-motion]::view-transition-new(.layout-photo) { object-fit: cover }
   :root[data-layout-motion="grid"]::view-transition-old(.layout-photo),

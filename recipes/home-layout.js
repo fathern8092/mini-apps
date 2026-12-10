@@ -19,23 +19,47 @@
       if (card.hidden) continue;
       const box = card.getBoundingClientRect();
       if (box.top > innerHeight + 24) break;
-      if (box.bottom >= -24 && !run.parts.has(card)) nearby.push(card);
+      if (box.bottom < -24 || run.parts.has(card)) continue;
+      const thumbnail = card.querySelector(".card-image");
+      const photo = thumbnail.querySelector("img");
+      const source = thumbnail.classList.contains("has-photo") && photo?.currentSrc;
+      nearby.push({ card, thumbnail, source, background: source && getComputedStyle(thumbnail).backgroundColor });
     }
-    for (const card of nearby) {
+    for (const { card, thumbnail, source, background } of nearby) {
       const parts = [
         [card, "tile"],
-        [card.querySelector(".card-image"), "photo"],
+        [thumbnail, "photo"],
         [card.querySelector(".card-copy"), "caption"]
       ];
       for (const [part, prefix] of parts) {
         part.style.viewTransitionName = CSS.escape("home-" + prefix + "-" + card.dataset.id);
         run.parts.add(part);
       }
+      if (source) {
+        // A captured square has already lost pixels that a wider thumbnail needs.
+        // Paint the original into the browser's interpolated frame at every size.
+        const sheet = run.styles.sheet;
+        const index = sheet.insertRule(`:root::view-transition-image-pair(${thumbnail.style.viewTransitionName}) {}`);
+        const style = sheet.cssRules[index].style;
+        style.backgroundImage = "url(" + JSON.stringify(source) + ")";
+        style.backgroundColor = background;
+        thumbnail.style.viewTransitionClass = "layout-crop";
+        if (card.getAttribute("role") === "checkbox") {
+          thumbnail.style.setProperty("--layout-badge-name", CSS.escape("home-badge-" + card.dataset.id));
+        }
+      }
     }
   }
   function clearMorph(run) {
     if (morph !== run) return;
-    for (const part of run.parts) part.style.removeProperty("view-transition-name");
+    for (const part of run.parts) {
+      part.style.removeProperty("view-transition-name");
+      if (part.style.viewTransitionClass === "layout-crop") {
+        part.style.removeProperty("view-transition-class");
+        part.style.removeProperty("--layout-badge-name");
+      }
+    }
+    run.styles.remove();
     delete root.dataset.layoutMotion;
     morph = null;
   }
@@ -65,7 +89,8 @@
       return;
     }
 
-    const run = { layout, parts: new Set() };
+    const run = { layout, parts: new Set(), styles: document.createElement("style") };
+    document.head.append(run.styles);
     morph = run;
     root.dataset.layoutMotion = layout;
     nameNearbyCards(run);
