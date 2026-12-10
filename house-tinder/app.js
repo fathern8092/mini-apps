@@ -44,14 +44,15 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function cardMetrics(p){
    const age=C.listingAge(p.firstListedDate),dist=C.stationDistance(p,geodata),ppf=C.pricePerSqFt(p);
-   const size=Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB",{maximumFractionDigits:0}).format(p.sizeSqFt)+" sq ft":null;
-   const tile=(name,value,missing)=>'<div class="metric">'+icon(name)+'<strong'+(!value?' class="metric-missing"':'')+'>'+esc(value||missing)+'</strong></div>';
-   const count=(n,unit)=>Number.isFinite(n)&&n>=0?n+" "+unit+(n===1?"":"s"):null;
+   const size = Number.isFinite(p.sizeSqFt) && p.sizeSqFt > 0 ? new Intl.NumberFormat("en-GB",{maximumFractionDigits:0}).format(p.sizeSqFt) : null;
+   const count = n => Number.isFinite(n) && n >= 0 ? n : null;
+   const metric = (name, label, value) => '<div class="metric"><dt>'+icon(name)+label+'</dt>'+
+     (value === null ? '<dd class="metric-missing">Unknown</dd>' : '<dd>'+esc(value)+'</dd>')+'</div>';
    return '<div class="price">'+esc(money(p.price))+'</div>'+
      '<div class="card-address">'+esc(p.address)+'</div>'+
      '<div class="listing-date">'+esc(p.type||"Property")+' · '+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+'</div>'+
-     '<div class="station-distance">'+icon("pin")+'<span>'+(dist===null?'Distance to Woking station unavailable':(dist.source==="listing coordinates"?"":"≈ ")+esc(dist.source==="street range"?dist.minMiles.toFixed(1)+"–"+dist.maxMiles.toFixed(1):dist.miles.toFixed(1))+' miles from Woking station <span class="distance-qualifier">('+esc(dist.source==="listing coordinates"?"straight-line":dist.source==="listing station distance"?"listing estimate":dist.source==="postcode"?"postcode estimate":dist.source)+')</span>')+'</span></div>'+
-     '<div class="card-metrics">'+tile("bed",count(p.bedrooms,"bed"),"Beds unknown")+tile("bath",count(p.bathrooms,"bath"),"Baths unknown")+tile("ruler",size,"Size unknown")+'</div>'+
+     '<div class="station-distance">'+icon("pin")+'<span>'+(dist===null?'Distance to Woking station unavailable':(dist.source==="listing coordinates"?"":"≈ ")+esc(dist.source==="street range"?dist.minMiles.toFixed(1)+"–"+dist.maxMiles.toFixed(1):dist.miles.toFixed(1))+' mi to Woking station <span class="distance-qualifier">('+esc(dist.source==="listing coordinates"?"straight-line":dist.source==="listing station distance"?"listing estimate":dist.source==="postcode"?"postcode estimate":dist.source)+')</span>')+'</span></div>'+
+     '<dl class="card-metrics">'+metric("bed","Beds",count(p.bedrooms))+metric("bath","Baths",count(p.bathrooms))+metric("ruler","Sq ft",size)+'</dl>'+
      '<div class="value-line">'+(ppf===null?'Price per sq ft unavailable':esc(money(ppf))+' per sq ft')+(p.tenure?' · '+esc(p.tenure):'')+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
@@ -68,13 +69,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return notes.join(" ");
  }
  function renderContext() {
-   const status = feedStatus();
    const discoverScreen = screen === "discover";
-   const search = discoverScreen ? '<strong>Woking + '+miles(radius())+'</strong><span>£850k–£1.3m</span>' : "";
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
-   const update = discoverScreen && status ? '<p class="status">'+esc(status)+'</p>' : "";
+   const feedError = discoverScreen && !isDemo() && !loading && message && (message !== noConnection || S().updatedAt);
+   const update = feedError ? '<p class="status warn">'+esc(message)+'</p>' : "";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
-   ctx.innerHTML = search + update + storage;
+   ctx.innerHTML = update + storage;
    ctx.hidden = !ctx.childElementCount;
    const refreshButton = document.querySelector(".app-header [data-action=refresh]");
    refreshButton.hidden = !discoverScreen || isDemo() || !window.MiniAppsConnection?.available();
