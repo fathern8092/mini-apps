@@ -180,14 +180,14 @@
     });
   }
 
-  function photoTile(host, prefix, { select, remove, readRecipe, setGenerating }) {
+  function photoTile(host, prefix, { select, remove, readRecipe, setGenerating, compact = prefix === "edit" }) {
     mount(host, "recipe-photo-tile", prefix);
     const tile = host.firstElementChild, preview = tile.querySelector("img"), clear = tile.querySelector(".tile-remove");
     const status = tile.querySelector(".photo-status");
     status.id = prefix === "edit" ? "photo-feedback" : "create-photo-status";
     const generate = tile.querySelector(".generate-photo"), label = generate.querySelector("span");
-    const editing = prefix === "edit";
-    if (editing) {
+    if (compact) {
+      tile.classList.add("compact-photo");
       tile.querySelector("legend").classList.remove("sr-only");
       for (const text of tile.querySelectorAll("[data-short-label]")) text.textContent = text.dataset.shortLabel;
       generate.classList.remove("ai-pill", "ai-outline");
@@ -226,7 +226,7 @@
         const recipe = readRecipe();
         if (!recipe.title.trim()) throw new Error("Enter a recipe name first.");
         setGenerating(true);
-        label.textContent = editing ? "Stop" : "Stop generating";
+        label.textContent = compact ? "Stop" : "Stop generating";
         generate.setAttribute("aria-label", "Stop generating photo");
         report("Generating photo…");
         const { generateRecipePhoto } = await import("./recipe-photo.mjs");

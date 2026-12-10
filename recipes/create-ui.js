@@ -30,22 +30,8 @@
     let sourceMode = false;
     let opener;
     let readMetadata;
-    const photoTile = root.RecipeFields.photoTile($("create-photo-tile"), "create", {
-      select: choosePhoto, readRecipe,
-      setGenerating(value) {
-        generatingPhoto = value;
-        updateAvailability();
-      },
-      remove() {
-        photoGeneration++;
-        photo = null;
-        photoBusy = false;
-        say("create-photo-status", "");
-        photoTile.show(null);
-        markEdited();
-        updateAvailability();
-      }
-    });
+    let organisedDraft = false;
+    let photoTile;
 
     function say(name, text) {
       $(name).textContent = text || "";
@@ -83,6 +69,10 @@
     function setPhase(next, focusId) {
       dialog.toggleAttribute("data-phase-change", dialog.open);
       dialog.dataset.layout = next;
+      const review = next === "form" && organisedDraft;
+      dialog.toggleAttribute("data-review", review);
+      $("create-edit-ai").hidden = !review;
+      $("create-details-heading").classList.toggle("sr-only", review);
       $("create-choice").hidden = next !== "choice";
       $("create-paste").hidden = next !== "paste";
       $("create-form").hidden = next !== "form";
@@ -245,20 +235,37 @@
 
     function populate(recipe, warnings = []) {
       draftId();
+      photoTile?.stop();
+      photoTile = root.RecipeFields.photoTile($("create-photo-tile"), "create", {
+        select: choosePhoto, readRecipe, compact: organisedDraft,
+        setGenerating(value) {
+          generatingPhoto = value;
+          updateAvailability();
+        },
+        remove() {
+          photoGeneration++;
+          photo = null;
+          photoBusy = false;
+          say("create-photo-status", "");
+          photoTile.show(null);
+          markEdited();
+          updateAvailability();
+        }
+      });
+      photoTile.show(photo);
       fillFields(recipe);
       $("create-warning-list").replaceChildren(...warnings.map(warning => element("li", "", warning)));
       $("create-warnings").hidden = warnings.length === 0;
       $("create-original-text").textContent = $("create-source").value;
       $("create-original").hidden = !$("create-source").value.trim();
       $("create-original").open = false;
-      $("create-review-help").hidden = !sourceMode;
       say("create-save-error", "");
       formExists = true;
       formEdited = false;
     }
 
     function reset() {
-      photoTile.stop();
+      photoTile?.stop();
       stopParsing();
       photoGeneration++;
       photoBusy = false;
@@ -268,15 +275,16 @@
       formExists = false;
       formEdited = false;
       sourceMode = false;
-      $("create-edit-ai").hidden = true;
+      organisedDraft = false;
       $("create-source").value = "";
       $("create-form").reset();
       $("create-groups").replaceChildren();
       $("create-steps").replaceChildren();
       readMetadata = null;
       $("create-metadata").replaceChildren();
-      for (const name of ["create-ai-status", "create-paste-error", "create-save-error", "create-photo-status"]) say(name, "");
-      photoTile.show(photo);
+      for (const name of ["create-ai-status", "create-paste-error", "create-save-error"]) say(name, "");
+      photoTile = null;
+      $("create-photo-tile").replaceChildren();
       setPhase("choice");
     }
 
@@ -336,10 +344,10 @@
         parsing = false;
         controller = null;
         sourceMode = true;
+        organisedDraft = true;
         populate(result.recipe, result.warnings);
-        $("create-edit-ai").hidden = false;
         say("create-ai-status", "");
-        setPhase("form", "create-edit-ai");
+        setPhase("form", "create-dialog-title");
       } catch (error) {
         if (signal.aborted || requestGeneration !== generation) return;
         say("create-ai-status", "");
