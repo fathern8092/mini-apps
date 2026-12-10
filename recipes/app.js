@@ -67,6 +67,7 @@
       check: '<path d="m5 12 4 4L19 6"/>',
       back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
       edit: '<path d="m16 3 5 5-12 12-6 1 1-6ZM13 6l5 5"/>',
+      sparkle: '<use href="#ai-spark-shape"/>',
       camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
       pot: '<path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 12h3m14 0h3M4 8h16m-10 0V6h4v2"/>',
       servings: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 5-5 10h5"/>',
@@ -342,9 +343,8 @@
     $("editor-fields").inert = busy || unavailable;
     if ($("edit-generate-photo")) $("edit-generate-photo").disabled = busy || unavailable || editorContext.photoBusy;
     $("save-editor").disabled = busy || unavailable || editorContext.photoBusy || editorContext.generatingPhoto || editorContext.conflict;
-    $("open-ai-edit").disabled = $("save-editor").disabled || !!editorContext.openingAI;
     $("editor-delete").hidden = editorContext.section !== "details";
-    $("editor-delete").disabled = $("open-ai-edit").disabled || !catalogue.recipes.some(recipe => recipe.id === editorContext.id);
+    $("editor-delete").disabled = $("save-editor").disabled || !catalogue.recipes.some(recipe => recipe.id === editorContext.id);
     $("save-editor").textContent = editorContext.deleting ? "Deleting…" : busy ? "Saving online…" : "Save changes";
     $("close-editor").disabled = busy;
     $("reload-latest-section").disabled = busy || unavailable;
@@ -815,7 +815,7 @@
     const overview = el("div", "recipe-overview");
     const details = el("div", "recipe-details");
     details.append(heading);
-    const tags = el("div", "recipe-tags");
+    const actions = el("div", "recipe-actions");
     if (!recipe.photo) {
       const addPhoto = el("button", "add-photo-pill recipe-action-pill", "Add photo");
       addPhoto.type = "button";
@@ -823,12 +823,29 @@
       addPhoto.dataset.onlineEdit = "";
       addPhoto.disabled = !canEdit();
       addPhoto.addEventListener("click", () => openEditor(recipe.id, "details", true));
-      tags.append(addPhoto);
+      actions.append(addPhoto);
     }
     const headerCookButton = cookButton(recipe);
     headerCookButton.id = "log-cook";
-    tags.append(headerCookButton, ...recipeMetadata(recipe, recipe.tags));
-    details.append(tags);
+    const ai = el("button", "recipe-action-pill edit-with-ai", "Edit with AI");
+    ai.type = "button";
+    ai.id = "recipe-edit-ai";
+    ai.setAttribute("aria-haspopup", "dialog");
+    ai.setAttribute("aria-controls", "ai-edit-dialog");
+    ai.dataset.onlineEdit = "";
+    ai.disabled = !canEdit();
+    const sparkle = icon("sparkle");
+    sparkle.classList.add("ai-spark");
+    ai.prepend(sparkle);
+    ai.addEventListener("click", () => editRecipeWithAI(recipe.id));
+    actions.append(headerCookButton, ai);
+    details.append(actions);
+    const metadata = recipeMetadata(recipe, recipe.tags);
+    if (metadata.length) {
+      const tags = el("div", "recipe-tags");
+      tags.append(...metadata);
+      details.append(tags);
+    }
     overview.append(details);
     if (recipe.photo) {
       const photo = new Image();
@@ -1110,7 +1127,7 @@
     const recipe = recipes().find(item => item.id === id);
     if (!recipe || !canEdit()) { toast("Connect to the internet to edit the shared cookbook."); return; }
     editorContext = {
-      id, section: name, originalSection: sharedSection(id, name), aiOriginal: storedRecipe(id),
+      id, section: name, originalSection: sharedSection(id, name), originalRecipe: storedRecipe(id),
       dirty: false, photo: recipe.photo, photoGeneration: 0,
       photoBusy: false, saving: false, conflict: false, reviewedSection: null
     };
@@ -1119,7 +1136,6 @@
     message("editor-error", "");
     $("editor-conflict").hidden = true;
     populateEditor(recipe);
-    editorContext.formBaseline = editorValue();
     updateEditorAvailability();
     const state = { ...history.state, cookbookEditor: { id, section: name } };
     if (history.state?.cookbookEditor) history.replaceState(state, "");
@@ -1201,6 +1217,16 @@
   }
 
   window.addEventListener("popstate", event => {
+    const aiRecipe = event.state?.cookbookAIRecipe;
+    if (aiRecipe && aiRecipe === activeId()) {
+      if (!$("ai-edit-dialog").open) editRecipeWithAI(aiRecipe);
+      return;
+    }
+    if ($("ai-edit-dialog").open && !$("create-dialog").open) {
+      if ($("ai-edit-close").disabled) history.pushState({ ...event.state, cookbookAIRecipe: activeId() }, "");
+      else $("ai-edit-close").click();
+      return;
+    }
     const entry = event.state?.cookbookEditor;
     if (entry) {
       if (!editorContext && entry.id === activeId() && canEdit() && Object.hasOwn(SECTION_NAMES, entry.section)) {
@@ -1209,13 +1235,12 @@
       return;
     }
     if (!editorContext || activeId() !== editorContext.id) return;
-    const discard = $("discard-dialog"), ai = $("ai-edit-dialog");
-    if (discard.open || ai.open || editorContext.dirty || editorContext.saving) {
+    const discard = $("discard-dialog");
+    if (discard.open || editorContext.dirty || editorContext.saving) {
       // Keep this history entry while a nested dialog or an unsaved edit is still on screen.
       history.pushState({ ...event.state, cookbookEditor: { id: editorContext.id, section: editorContext.section } }, "");
     }
     if (discard.open) discard.close("keep");
-    else if (ai.open) $("ai-edit-close").click();
     else closeEditor();
   });
 
@@ -1411,49 +1436,31 @@
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
   function loadEditAI() {
-    return import("./edit-ai.mjs?v=draft-review");
+    return import("./edit-ai.mjs?v=recipe-actions");
   }
-  $("open-ai-edit").addEventListener("click", async () => {
-    const context = editorContext;
-    if (!context || $("open-ai-edit").disabled || !$("editor-form").reportValidity()) return;
-    context.openingAI = true;
-    updateEditorAvailability();
+  async function editRecipeWithAI(id) {
     try {
       const { openEditAI } = await loadEditAI();
-      if (editorContext !== context || context.saving || context.photoBusy || context.generatingPhoto || context.conflict) return;
-      const original = context.aiOriginal;
-      const draft = { ...original };
-      if (context.dirty) {
-        const value = M.normalizeSection(context.section, editorValue());
-        const initial = M.normalizeSection(context.section, context.formBaseline);
-        if (context.section === "details") {
-          validatePhotoSize(value);
-          for (const key of new Set([...Object.keys(initial), ...Object.keys(value)])) {
-            if (JSON.stringify(value[key]) !== JSON.stringify(initial[key])) draft[key] = value[key];
-          }
-        } else if (JSON.stringify(value) !== JSON.stringify(initial)) {
-          draft[context.section] = value;
-        }
-      }
-      message("editor-error", "");
-      openEditAI({ original, draft, model: M, apiRequest, acceptCatalogue,
-        storedPhoto: photo => RecipeCreateSave.storedPhoto(photo, API_BASE), onSaved() {
-        closeEditor(true);
-        render();
-        toast("Recipe changes saved");
-      } });
+      if (activeId() !== id || !canEdit() || document.querySelector("dialog[open]")) return;
+      const recipe = storedRecipe(id);
+      openEditAI({ original: recipe, draft: recipe, model: M, apiRequest, acceptCatalogue,
+        storedPhoto: photo => RecipeCreateSave.storedPhoto(photo, API_BASE),
+        onSaved() { toast("Recipe changes saved"); }
+      });
+      if (history.state?.cookbookAIRecipe !== id) history.pushState({ ...history.state, cookbookAIRecipe: id }, "");
+      $("ai-edit-dialog").addEventListener("close", () => {
+        if (history.state?.cookbookAIRecipe === id) history.back();
+        if (activeId() === id) $("recipe-edit-ai")?.focus({ preventScroll: true });
+      }, { once: true });
     } catch (error) {
-      if (editorContext === context) message("editor-error", error.message || "Couldn’t open the AI editor. Try again.");
-    } finally {
-      context.openingAI = false;
-      if (editorContext === context) updateEditorAvailability();
+      if (activeId() === id) toast(error.message || "Couldn’t open the AI editor. Try again.");
     }
-  });
+  }
   $("editor-delete").addEventListener("click", async () => {
     const context = editorContext;
     if (!context || context.section !== "details" || $("editor-delete").disabled) return;
     try {
-      if (JSON.stringify(context.aiOriginal) !== JSON.stringify(storedRecipe(context.id))) {
+      if (JSON.stringify(context.originalRecipe) !== JSON.stringify(storedRecipe(context.id))) {
         throw new Error("This recipe changed online. Reopen its details to review it before deleting.");
       }
       const deleted = await deleteRecipes([context.id], () => {
@@ -1529,11 +1536,10 @@
     const recipe = context.section === "details" ? context.reviewedSection
       : { cardColor: recipes().find(item => item.id === context.id)?.cardColor, [context.section]: context.reviewedSection };
     context.originalSection = context.reviewedBase;
-    context.aiOriginal = context.reviewedRecipe;
+    context.originalRecipe = context.reviewedRecipe;
     context.conflict = false;
     context.dirty = false;
     populateEditor(recipe);
-    context.formBaseline = editorValue();
     $("editor-conflict").hidden = true;
     message("editor-error", "");
     updateEditorAvailability();
@@ -1542,9 +1548,8 @@
     const context = editorContext;
     if (!context?.conflict || context.saving) return;
     // An explicit review accepts the shown base, but does not publish the draft.
-    context.formBaseline = context.reviewedSection;
     context.originalSection = context.reviewedBase;
-    context.aiOriginal = context.reviewedRecipe;
+    context.originalRecipe = context.reviewedRecipe;
     context.conflict = false;
     $("editor-conflict").hidden = true;
     message("editor-error", "Your draft is still below. Review your changes, then Save changes to update the online section.");

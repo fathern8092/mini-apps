@@ -110,8 +110,7 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   const listen = (node, event, fn) => node.addEventListener(event, fn, { signal: listeners.signal });
   const say = message => { status.textContent = message; status.hidden = !message; };
   byId("help").textContent = applyToDraft ? "Choose which changes to apply to your draft." : "Choose which changes to save.";
-  byId("close").setAttribute("aria-label", applyToDraft ? "Return to recipe draft" : "Return to manual editor");
-  byId("manual-note").hidden = Object.keys(labels).every(key => same(draft[key] ?? "", original[key] ?? ""));
+  byId("close").setAttribute("aria-label", applyToDraft ? "Return to recipe draft" : "Return to recipe");
   const connected = () => connection.available();
   const setControls = () => {
     byId("connect").hidden = !!proposed || (connected() && !checkConnection);

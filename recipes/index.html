@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=card-edges">
+  <link rel="stylesheet" href="./style.css?v=recipe-actions">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=edit-photo-row">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -27,7 +27,7 @@
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=generate-photo"></script>
+  <script defer src="./app.js?v=recipe-actions"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -209,7 +209,6 @@
           <details open><summary>Latest online version</summary><pre id="conflict-latest"></pre><img id="conflict-photo" class="conflict-photo" alt="" hidden></details>
           <div class="conflict-actions"><button id="reload-latest-section" class="secondary-button" type="button">Load latest section</button><button id="keep-draft" class="secondary-button" type="button">Keep my draft</button></div>
         </section>
-        <button id="open-ai-edit" class="ai-pill ai-outline" type="button" aria-haspopup="dialog" aria-controls="ai-edit-dialog"><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Edit with AI</button>
         <div id="editor-fields"></div>
         <p id="editor-error" class="form-error" role="alert" tabindex="-1" hidden></p>
       </div>
@@ -220,7 +219,7 @@
     <div class="dialog-heading">
       <button id="ai-edit-back" class="icon-button sheet-back" type="button" aria-label="Edit your instruction" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
       <h2 id="ai-edit-title" tabindex="-1">Edit with AI</h2>
-      <button id="ai-edit-close" class="icon-button" type="button" aria-label="Return to manual editor">×</button>
+      <button id="ai-edit-close" class="icon-button" type="button" aria-label="Return to recipe">×</button>
     </div>
     <div class="sheet-panel">
       <div id="ai-edit-body" class="sheet-body">
@@ -233,7 +232,6 @@
         </div>
         <p id="ai-edit-status" class="notice" role="status" hidden></p>
         <div id="ai-edit-review" hidden>
-          <p id="ai-edit-manual-note" class="field-help" hidden>This comparison includes your manual edits.</p>
           <p id="ai-edit-help">Choose which changes to save.</p>
           <fieldset id="ai-edit-choices" aria-labelledby="ai-edit-help"></fieldset>
         </div>

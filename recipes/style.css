@@ -270,10 +270,21 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-heading { display: flex; align-items: flex-start; gap: 8px }
 .recipe-title { flex: 1; min-width: 0; font-size: clamp(1.65rem, 4vw, 2.25rem) }
 .recipe-details-edit { color: var(--card-accent, var(--muted)) }
+.recipe-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 6px; margin-top: 8px;
+  font-size: .875rem; line-height: 1.4;
+}
 .recipe-action-pill {
   position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none;
   min-height: 32px; padding: 4px 12px; border: 0; border-radius: 999px;
   background: rgba(0, 0, 0, 0.06); color: var(--card-accent, var(--ink)); font-weight: 500;
+}
+.recipe-actions .edit-with-ai {
+  color: color-mix(in srgb, var(--ai-berry) 80%, var(--ink));
+  background: color-mix(in srgb, var(--ai-berry) 8%, transparent);
+}
+@media (max-width: 380px) {
+  .recipe-actions .recipe-action-pill { gap: 4px; padding-inline: 7px }
 }
 .recipe-action-pill svg { width: 16px; height: 16px }
 .recipe-action-pill[data-recorded] { opacity: 1; cursor: default }
@@ -775,7 +786,6 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   @keyframes recipe-scrim { from { filter: brightness(1) } to { filter: brightness(.8) } }
 }
 
-#open-ai-edit { margin: 0 0 12px }
 #ai-edit-name { margin: 0 0 16px; font-weight: 600; overflow-wrap: anywhere }
 #ai-edit-choices { min-width: 0; padding: 0; margin: 0; border: 0 }
 #ai-edit-help { margin: 0 0 8px; color: var(--muted) }
