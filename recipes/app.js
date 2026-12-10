@@ -1382,13 +1382,16 @@
     const bounds = event.currentTarget.getBoundingClientRect();
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
+  function loadEditAI() {
+    return import("./edit-ai.mjs?v=draft-review");
+  }
   $("open-ai-edit").addEventListener("click", async () => {
     const context = editorContext;
     if (!context || $("open-ai-edit").disabled || !$("editor-form").reportValidity()) return;
     context.openingAI = true;
     updateEditorAvailability();
     try {
-      const { openEditAI } = await import("./edit-ai.mjs?v=plan-exclusion");
+      const { openEditAI } = await loadEditAI();
       if (editorContext !== context || context.saving || context.photoBusy || context.conflict) return;
       const original = context.aiOriginal;
       const draft = { ...original };
@@ -1651,6 +1654,7 @@
   if (shoppingUI) window.RecipeHomeSelection?.init(shoppingUI);
   createUI = window.RecipeCreateUI?.create({
     confirmDiscard,
+    loadEditAI,
     openPlanner: trigger => shoppingUI.openPlanner(trigger),
     openShopping: trigger => shoppingUI.open(trigger),
     preparePhoto,

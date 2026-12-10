@@ -45,6 +45,8 @@ The AI route is `POST /recipes/parse`, capability `recipes.parse`, in the canoni
 
 In a new recipe, paste review or **Edit steps**, select any words and tap **B** for bold or *I* for italic. You can combine the two or tap a style before typing. Ctrl/Cmd+B and Ctrl/Cmd+I also work. Existing bold step titles open with their emphasis intact.
 
+After organising a pasted recipe, choose **Edit with AI** on **Review your recipe** to refine the draft. Compare the suggestions, choose which ones to keep and tap **Apply to draft**. You can make another pass or tap **Add recipe** to save it.
+
 From any recipe pencil, choose **Edit with AI** and describe the change you want. For example, ask it to split a long step or group the ingredients by component. **Suggest changes** sends the current recipe text and your instruction through your Mini Apps AI connection. Compare the current and suggested values, untick anything you want to keep as it is, then choose **Save selected changes**. The back arrow lets you revise your instruction. Closing the review returns to the manual editor with your draft intact.
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.

@@ -98,7 +98,7 @@ function comparisonValue(key, value, model) {
   return box;
 }
 
-export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model, storedPhoto, onSaved }) {
+export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model, storedPhoto, onSaved, applyToDraft }) {
   const byId = id => document.getElementById("ai-edit-" + id);
   const dialog = byId("dialog"), prompt = byId("prompt"), status = byId("status");
   const title = byId("title"), save = byId("save"), suggest = byId("suggest");
@@ -109,6 +109,8 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   const listeners = new AbortController();
   const listen = (node, event, fn) => node.addEventListener(event, fn, { signal: listeners.signal });
   const say = message => { status.textContent = message; status.hidden = !message; };
+  byId("help").textContent = applyToDraft ? "Choose which changes to apply to your draft." : "Choose which changes to save.";
+  byId("close").setAttribute("aria-label", applyToDraft ? "Return to recipe draft" : "Return to manual editor");
   byId("manual-note").hidden = Object.keys(labels).every(key => same(draft[key] ?? "", original[key] ?? ""));
   const connected = () => connection.available();
   const setControls = () => {
@@ -124,8 +126,8 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     byId("stop").hidden = !controller;
     prompt.readOnly = !!controller;
     save.hidden = !proposed;
-    save.disabled = saving || !selected.size || !navigator.onLine;
-    save.textContent = saving ? "Saving…" : "Save selected changes";
+    save.disabled = saving || !selected.size || (!applyToDraft && !navigator.onLine);
+    save.textContent = applyToDraft ? "Apply to draft" : saving ? "Saving…" : "Save selected changes";
     title.textContent = proposed ? "Review recipe changes" : "Edit with AI";
     byId("choices").disabled = saving;
   };
@@ -164,7 +166,10 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   listen(byId("stop"), "click", stop);
   listen(prompt, "input", setControls);
   listen(window, "online", setControls);
-  listen(window, "offline", () => { stop(); say("Reconnect to continue. Your edit is still here."); });
+  listen(window, "offline", () => {
+    stop();
+    if (!(applyToDraft && proposed)) say("Reconnect to continue. Your edit is still here.");
+  });
   const unsubscribe = connection.onChange(() => {
     checkConnection = false;
     if (controller) { stop(); say("Your AI connection changed. Review your prompt and try again."); }
@@ -204,6 +209,11 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     saving = true; say(""); setControls();
     try {
       const changes = Object.fromEntries([...selected].map(key => [key, proposed[key]]));
+      if (applyToDraft) {
+        applyToDraft(changes);
+        dialog.close();
+        return;
+      }
       const review = await saveReviewed(base, changes, { apiRequest, acceptCatalogue, model, storedPhoto });
       if (review) {
         // New versions of previously unchecked fields also need fresh consent.

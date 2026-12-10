@@ -128,6 +128,7 @@
       $("create-connect-ai").hidden = connected;
       $("create-fields").disabled = saving || photoBusy;
       $("create-fields").inert = saving || photoBusy;
+      $("create-edit-ai").disabled = !canSave();
       updateSaveButton();
       $("create-save").textContent = saving ? "Saving online…" : photoBusy ? "Preparing photo…" : "Add recipe";
       $("create-close").disabled = saving;
@@ -215,16 +216,28 @@
       if (focus) block.querySelector(".step-input").focus();
     }
 
+    function fillFields(recipe, changes = recipe) {
+      if ("title" in changes) {
+        titleInput.value = recipe.title;
+        setTitleError(false);
+      }
+      if (["tags", "servings", "totalTime"].some(key => key in changes)) {
+        readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes, options.cardColorField(recipe.cardColor));
+      }
+      if ("notes" in changes) $("create-notes").value = recipe.notes;
+      if ("ingredients" in changes) {
+        $("create-groups").replaceChildren();
+        (recipe.ingredients.length ? recipe.ingredients : [{ title: "", items: [] }]).forEach(group => addGroup(group));
+      }
+      if ("steps" in changes) {
+        $("create-steps").replaceChildren();
+        (recipe.steps.length ? recipe.steps : [""]).forEach(step => addStep(step));
+      }
+    }
+
     function populate(recipe, warnings = []) {
       draftId();
-      titleInput.value = recipe.title;
-      setTitleError(false);
-      readMetadata = root.RecipeFields.metadata($("create-metadata"), "create", recipe, options.getRecipes, options.cardColorField(recipe.cardColor));
-      $("create-notes").value = recipe.notes;
-      $("create-groups").replaceChildren();
-      $("create-steps").replaceChildren();
-      (recipe.ingredients.length ? recipe.ingredients : [{ title: "", items: [] }]).forEach(group => addGroup(group));
-      (recipe.steps.length ? recipe.steps : [""]).forEach(step => addStep(step));
+      fillFields(recipe);
       $("create-warning-list").replaceChildren(...warnings.map(warning => element("li", "", warning)));
       $("create-warnings").hidden = warnings.length === 0;
       $("create-original-text").textContent = $("create-source").value;
@@ -246,6 +259,7 @@
       formExists = false;
       formEdited = false;
       sourceMode = false;
+      $("create-edit-ai").hidden = true;
       $("create-source").value = "";
       $("create-form").reset();
       $("create-groups").replaceChildren();
@@ -314,8 +328,9 @@
         controller = null;
         sourceMode = true;
         populate(result.recipe, result.warnings);
+        $("create-edit-ai").hidden = false;
         say("create-ai-status", "");
-        setPhase("form", "create-title");
+        setPhase("form", "create-edit-ai");
       } catch (error) {
         if (signal.aborted || requestGeneration !== generation) return;
         say("create-ai-status", "");
@@ -356,18 +371,40 @@
       }
     }
 
-    function readRecipe() {
+    function readRecipe(fallbackTitle = "") {
       const ingredients = [...$("create-groups").children].map(group => ({
         title: group.querySelector(".create-group-title").value,
         items: group.querySelector(".create-group-items").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
       }));
       const steps = root.RecipeFields.readSteps($("create-steps"));
       return root.RecipeModel.normalizeRecipe({
-        id: draftId(), title: $("create-title").value, ...readMetadata(),
+        id: draftId(), title: titleInput.value.trim() || fallbackTitle, ...readMetadata(),
         cardColor: $("create-form").elements.cardColor.value,
         ingredients, steps, notes: $("create-notes").value,
         photo: photo ? { src: photo.src, alt: "" } : null
       });
+    }
+
+    async function editDraftWithAI() {
+      const draftAtOpen = id;
+      try {
+        const { openEditAI } = await options.loadEditAI();
+        if (!dialog.open || dialog.dataset.layout !== "form" || draftAtOpen !== id ||
+            $("create-edit-ai").hidden || !canSave() || $("ai-edit-dialog").open) return;
+        const invalid = $("create-form").querySelector("input:invalid:not(#create-title), textarea:invalid");
+        if (invalid) { invalid.reportValidity(); return; }
+        // An import can omit the name. Give AI a working title without filling the user's field.
+        const draft = readRecipe("Untitled recipe");
+        say("create-save-error", "");
+        openEditAI({ original: draft, draft, model: root.RecipeModel, applyToDraft(changes) {
+          fillFields({ ...draft, ...changes }, changes);
+          markEdited();
+          updateAvailability();
+          root.RecipeFields.fitTextareas($("create-form"));
+        } });
+      } catch (error) {
+        if (dialog.open && draftAtOpen === id) showError("create-save-error", error.message || "Couldn’t open the AI editor. Your draft is still here.");
+      }
     }
 
     async function save(event) {
@@ -453,6 +490,7 @@
       updateAvailability();
     });
     $("create-organise").addEventListener("click", organise);
+    $("create-edit-ai").addEventListener("click", editDraftWithAI);
     $("create-stop").addEventListener("click", () => stopParsing());
     $("create-add-group").addEventListener("click", () => { addGroup(undefined, true); markEdited(); });
     $("create-add-step").addEventListener("click", () => { addStep("", true); markEdited(); });

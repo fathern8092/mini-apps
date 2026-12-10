@@ -23,10 +23,10 @@
   <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=meal-toggle-layout"></script>
-  <script defer src="./create-ui.js?v=drawer-actions"></script>
+  <script defer src="./create-ui.js?v=draft-review"></script>
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
-  <script defer src="./app.js?v=cooking-log-weekdays"></script>
+  <script defer src="./app.js?v=draft-review"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -453,6 +453,7 @@
     <form id="create-form" class="sheet-panel" novalidate hidden>
       <div class="sheet-body">
 
+        <button id="create-edit-ai" class="ai-pill ai-outline" type="button" aria-haspopup="dialog" aria-controls="ai-edit-dialog" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Edit with AI</button>
         <p id="create-review-help" class="create-review-help" hidden>Check the quantities and steps against your original recipe before saving.</p>
         <section id="create-warnings" class="notice warning" aria-label="Things to check" hidden><strong>Things to check</strong><ul id="create-warning-list"></ul></section>
         <details id="create-original" class="create-original" hidden><summary>Compare with original text</summary><pre id="create-original-text"></pre></details>
