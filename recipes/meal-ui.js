@@ -23,6 +23,7 @@
     let hasRecipes = false, shownStaples = null;
     let originals = new Map(), reviewScroll = 0, reviewFocus = null;
     const pantryRows = new Map(), matches = new Map();
+    const swappedOut = new Set();
     const noRecipes = "Add a recipe with ingredients or turn off “Exclude from meal plans” on an existing recipe.";
     function planningRecipes() {
       return getRecipes().filter(recipe => !recipe.excludeFromMealPlans && recipe.ingredients.some(group => group.items.length));
@@ -71,6 +72,7 @@
       stop();
       generatedInput = "";
       book = []; pantry = []; meals = []; rows = []; locks.clear(); overrides.clear();
+      swappedOut.clear();
       $("meal-status").textContent = "";
       $("meal-match-status").textContent = "";
       $("meal-nights").querySelector("input[checked]").checked = true;
@@ -122,6 +124,10 @@
     }
     function fixedMeals() {
       return new Map(meals.flatMap((r,i) => locks.has(i) ? [[i,r.id]] : []));
+    }
+    function recommendDinners(nights, fixed, omit) {
+      const eligible = book.filter(recipe => !swappedOut.has(recipe.id));
+      return M.recommend(eligible,pantry,nights,fixed,omit,matchFor);
     }
     function openSubpage(phase, focus = () => $("meal-matches")) {
       reviewFocus = focus;
@@ -217,10 +223,19 @@
         if (nights.length) copy.append(node("small","Night " + nights.join(", ")));
         const exchange = !adding && nights.length > 0 && book.length >= meals.length;
         const select = button(adding ? "Add" : exchange ? "Swap" : "Choose",() => {
+          swappedOut.delete(recipe.id);
           if (adding) meals.push(recipe);
           else {
-            if (exchange) meals[nights[0]-1] = meals[day];
-            meals[day] = recipe;
+            const outgoing = meals[day].id;
+            swappedOut.add(outgoing);
+            const fixed = new Map();
+            const vacated = exchange ? nights[0]-1 : null;
+            meals.forEach((meal,i) => {
+              if (meal.id === outgoing) locks.delete(i);
+              else if (i !== vacated) fixed.set(i,meal.id);
+            });
+            fixed.set(day,recipe.id);
+            meals = recommendDinners(meals.length,fixed);
           }
           renderReview();
           returnToReview();
@@ -292,11 +307,12 @@
         return li;
       }));
       $("meal-add-dinner").hidden = meals.length >= 7;
+      $("meal-next").disabled = !meals.length;
       const selectedIds = new Set(meals.map(meal => meal.id));
       const unlocked = meals.filter((_,day) => !locks.has(day));
       const hasFallback = unlocked.some(recipe => !matchFor(recipe).fraction);
       $("meal-replan").disabled = !unlocked.length || !book.some(recipe =>
-        !selectedIds.has(recipe.id) && (matchFor(recipe).fraction > 0 || hasFallback));
+        !swappedOut.has(recipe.id) && !selectedIds.has(recipe.id) && (matchFor(recipe).fraction > 0 || hasFallback));
     }
     function statusOf(row) { return overrides.get(row.signature) || row.status; }
     function updateShoppingTotal() {
@@ -385,7 +401,7 @@
     }
     function recalculate() {
       matches.clear();
-      meals = M.recommend(book,pantry,meals.length,fixedMeals(),undefined,matchFor);
+      meals = recommendDinners(meals.length,fixedMeals());
       renderReview();
     }
     function showUnmatched() {
@@ -485,7 +501,7 @@
         if (!book.length) { $("meal-status").textContent = noRecipes; return; }
         cancelReview();
         locks.clear(); overrides.clear();
-        meals = M.recommend(book,pantry,n,undefined,undefined,matchFor);
+        meals = recommendDinners(n);
         $("meal-match-status").textContent = result.basic && entryIssue === "disconnected" ? "Basic matching active" : result.message || "";
         $("meal-match-notice").hidden = !$("meal-match-status").textContent;
         canAssess = !result.basic && result.allowCoverage !== false;
@@ -507,7 +523,7 @@
     $("meal-replan").addEventListener("click",() => {
       const day = meals.findLastIndex((_,i)=>!locks.has(i));
       if (day < 0) return;
-      meals = M.recommend(book,pantry,meals.length,fixedMeals(),new Map([[day,meals[day].id]]),matchFor);
+      meals = recommendDinners(meals.length,fixedMeals(),new Map([[day,meals[day].id]]));
       renderReview();
     });
     async function finish() {
