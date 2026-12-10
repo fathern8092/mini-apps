@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=undo-meal">
+  <link rel="stylesheet" href="./style.css?v=ai-prompt-chips">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=import-review">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -27,7 +27,7 @@
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=undo-meal"></script>
+  <script defer src="./app.js?v=ai-prompt-chips"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -220,28 +220,30 @@
       <div class="dialog-actions"><button class="primary-button" id="save-editor" type="submit">Save changes</button></div>
     </form>
   </dialog>
-  <dialog id="ai-edit-dialog" class="recipe-sheet" aria-labelledby="ai-edit-title">
+  <dialog id="ai-edit-dialog" class="recipe-sheet" aria-labelledby="ai-edit-title" aria-describedby="ai-edit-name">
     <div class="dialog-heading">
       <button id="ai-edit-back" class="icon-button sheet-back" type="button" aria-label="Edit your instruction" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
-      <h2 id="ai-edit-title" tabindex="-1">Edit with AI</h2>
+      <div class="ai-edit-heading">
+        <h2 id="ai-edit-title" tabindex="-1">Edit with AI</h2>
+        <p id="ai-edit-name"></p>
+      </div>
       <button id="ai-edit-close" class="icon-button" type="button" aria-label="Return to recipe">×</button>
     </div>
     <div class="sheet-panel">
       <div id="ai-edit-body" class="sheet-body">
-        <p id="ai-edit-name"></p>
         <div id="ai-edit-prompt-panel">
           <label class="field" for="ai-edit-prompt"><span>What would you like to change?</span>
-            <textarea id="ai-edit-prompt" rows="4" maxlength="2000" placeholder="e.g. Split the method into shorter steps and group the ingredients by sauce and filling."></textarea>
+            <textarea id="ai-edit-prompt" rows="5" maxlength="2000" placeholder="e.g. Group the ingredients by sauce and filling."></textarea>
           </label>
           <fieldset id="ai-edit-shortcuts">
             <legend>Common actions</legend>
             <div class="ai-edit-chips">
-              <button type="button" data-action="titles" aria-pressed="false">Add titles to steps</button>
-              <button type="button" data-action="combine" aria-pressed="false">Combine steps</button>
-              <button type="button" data-action="expand" aria-pressed="false">Expand steps</button>
-              <button type="button" data-action="typos" aria-pressed="false">Fix typos</button>
+              <button type="button" data-action="titles" aria-pressed="false"><span aria-hidden="true"></span>Add step titles</button>
+              <button type="button" data-action="expand" aria-pressed="false"><span aria-hidden="true"></span>Shorten steps</button>
+              <button type="button" data-action="group" aria-pressed="false"><span aria-hidden="true"></span>Group ingredients</button>
+              <button type="button" data-action="metric" aria-pressed="false"><span aria-hidden="true"></span>Convert to metric</button>
+              <button type="button" data-action="typos" aria-pressed="false"><span aria-hidden="true"></span>Fix typos</button>
             </div>
-            <p id="ai-edit-action-detail" aria-live="polite"></p>
           </fieldset>
           <a id="ai-edit-connect" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span id="ai-edit-connect-label">Connect AI to edit recipes</span></a>
         </div>

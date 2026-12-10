@@ -41,6 +41,18 @@ test("invalid responses and rejected instructions never become drafts", async ()
   assert.deepEqual(await suggestEdits(base, "Check", null, call({ proposal: keep }), model), base);
 });
 
+test("only an unmodified standalone shortcut restricts the scope of the edit", async () => {
+  const typo = "Correct clear spelling mistakes in ingredients and steps. Keep quantities and cooking details intact.";
+  for (const instruction of [typo, typo + "\nGroup my ingredients by course.", "Fix typos in the notes too."]) {
+    const connection = { async request(_path, { body }) {
+      assert.equal(body.instruction, instruction);
+      assert.equal(body.action, instruction === typo ? "typos" : undefined);
+      return Response.json({ proposal: keep });
+    } };
+    await suggestEdits(base, instruction, null, connection, model);
+  }
+});
+
 test("a selective save uses the fresh revision and preserves concurrent changes outside the selected fields", async () => {
   const latest = { ...base, notes: "Chill overnight.", cardColor: "yellow", excludeFromMealPlans: true };
   const changes = { steps: ["Simmer.", "Blend."] };

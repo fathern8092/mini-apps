@@ -789,14 +789,21 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   @keyframes recipe-scrim { from { filter: brightness(1) } to { filter: brightness(.8) } }
 }
 
-#ai-edit-name { margin: 0 0 16px; font-weight: 600; overflow-wrap: anywhere }
+.ai-edit-heading { flex: 1; min-width: 0 }
+#ai-edit-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: .875rem; line-height: 1.4 }
+#ai-edit-prompt-panel .field { margin-top: 4px; gap: 8px }
+#ai-edit-prompt {
+  --control-ink: var(--ai-berry);
+  min-height: calc(5lh + 22px); border-color: rgb(40 32 38 / 25%); border-radius: var(--radius); background: rgb(255 255 255 / 45%);
+}
+#ai-edit-prompt:focus { border-color: var(--ai-berry) }
 #ai-edit-shortcuts { min-width: 0; margin: 0 0 16px; padding: 0; border: 0 }
 #ai-edit-shortcuts legend { margin-bottom: 6px; padding: 0; font-size: .9375rem; font-weight: 600 }
 .ai-edit-chips { display: flex; flex-wrap: wrap; gap: 6px }
-.ai-edit-chips button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer }
+.ai-edit-chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 6px 12px; border: 1px solid rgb(40 32 38 / 14%); border-radius: 999px; background: rgb(0 0 0 / 4%); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer }
+.ai-edit-chips button span::before { content: "+" }
+.ai-edit-chips button[aria-pressed="true"] span::before { content: "✓" }
 .ai-edit-chips button[aria-pressed="true"] { border-color: var(--ai-berry); background: var(--ai-blush-hover); color: var(--ai-berry); font-weight: 600 }
-#ai-edit-action-detail { margin: 8px 0 0; color: var(--muted); font-size: .875rem }
-#ai-edit-action-detail:empty { margin: 0 }
 #ai-edit-choices { min-width: 0; padding: 0; margin: 0; border: 0 }
 #ai-edit-help { margin: 0 0 8px; color: var(--muted) }
 #ai-edit-choices section { padding-block: 6px 16px; border-top: 1px solid var(--line) }
