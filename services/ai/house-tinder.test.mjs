@@ -46,3 +46,22 @@ test("trim secrets and follow only same-origin API redirects",async()=>{
  await assert.rejects(houseTinderListings(env,async()=>{n++;return new Response(null,{status:302,headers:{Location:"https://other.example/v2/steal"}});}),e=>e.status===502&&e.message.includes("redirect"));
  assert.equal(n,1);
 });
+
+test("listing metrics preserve signed coordinates, original listing day and measured size",()=>{
+ const p=normalize([{...fixture,latitude:"51.32",longitude:"-0.56",firstVisibleDate:"2025-11-19T15:09:48Z",addedOrReduced:"Added on 16/10/2025"}])[0];
+ assert.equal(p.latitude,51.32);assert.equal(p.longitude,-0.56);assert.equal(p.firstListedDate,"2025-10-16");
+ const reduced=normalize([{...fixture,firstVisibleDate:"2025-11-19T15:09:48Z",addedOrReduced:"Reduced on 22/11/2025"}])[0];
+ assert.equal(reduced.firstListedDate,"2025-11-19");
+ const missing=normalize([{...fixture,firstVisibleDate:null,addedOrReduced:"Reduced on 22/11/2025",latitude:0,longitude:0,sizeSqFt:0}])[0];
+ assert.equal(missing.firstListedDate,null);assert.equal(missing.latitude,null);assert.equal(missing.sizeSqFt,null);
+ const metric=normalize([{...fixture,sizeSqFt:null,sizeSqM:200}])[0];
+ assert.ok(Math.abs(metric.sizeSqFt-2152.782)<0.001);
+ const invalid=normalize([{...fixture,addedOrReduced:"Added on 31/02/2025",firstVisibleDate:"2025-02-30T12:00:00Z",latitude:999,longitude:-1}])[0];
+ assert.equal(invalid.firstListedDate,null);assert.equal(invalid.longitude,null);
+});
+test("dataset field projection includes listing metrics",async()=>{
+ const calls=[];
+ await houseTinderListings(env,async(url)=>{calls.push(new URL(url));return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:[fixture]);});
+ const fields=calls[1].searchParams.get("fields").split(",");
+ for(const field of ["firstVisibleDate","addedOrReduced","latitude","longitude","sizeSqFt"])assert.ok(fields.includes(field));
+});

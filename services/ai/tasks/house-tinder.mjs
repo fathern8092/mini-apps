@@ -1,6 +1,31 @@
 const normalize = (function normalizeFactory(){
  const strings=(v,max=250)=>typeof v==="string"?v.trim().slice(0,max):"";
- const num=v=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^\d+(\.\d+)?$/.test(v.trim())?Number(v):null;
+ const num=v=>typeof v==="number"&&Number.isFinite(v)?v:typeof v==="string"&&/^-?\d+(?:\.\d+)?$/.test(v.trim())?Number(v):null;
+ // Preserve the original listing date, never the date of a reduction.
+ const ukDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"});
+ function dayKey(d){const parts=Object.fromEntries(ukDay.formatToParts(d).map(x=>[x.type,x.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
+ function validDay(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const n=Date.parse(s+"T00:00:00Z");return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===s?s:null;}
+ function firstListed(r){
+  const visible=strings(r.firstVisibleDate,64), candidates=[];
+  const day=validDay(visible.slice(0,10));
+  if(day&&visible.length===10)candidates.push(day);
+  else if(day&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(visible)&&/(Z|[+-]\d{2}:?\d{2})$/i.test(visible)&&Number.isFinite(Date.parse(visible)))candidates.push(dayKey(new Date(visible)));
+  const added=/^Added on\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/i.exec(strings(r.addedOrReduced,100));
+  if(added){const d=validDay(added[3]+"-"+added[2].padStart(2,"0")+"-"+added[1].padStart(2,"0"));if(d)candidates.push(d);}
+  // Rightmove's explicit Added date can precede firstVisibleDate.
+  return candidates.filter(d=>d>= "1900-01-01"&&d<=dayKey(new Date())).sort()[0]??null;
+ }
+ function coordinates(r){
+  const lat=num(r.latitude),lon=num(r.longitude);
+  // Only valid geographic coordinates; (0,0) is a common missing-data sentinel.
+  return lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat!==0||lon!==0)?{latitude:lat,longitude:lon}:{latitude:null,longitude:null};
+ }
+ function floorArea(r){
+  const ft=[r.sizeSqFt,r.floorAreaSqFt,r.squareFeet].map(num).find(n=>n!==null&&n>0);
+  if(ft!==undefined)return ft;
+  const m=[r.sizeSqM,r.floorAreaSqM,r.squareMeters].map(num).find(n=>n!==null&&n>0);
+  return m===undefined?null:m*10.7639104167;
+ }
  function safeURL(v){if(typeof v!=="string"||v.length>1500)return "";try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
  function links(v,max){return [...new Set((Array.isArray(v)?v:[]).map(x=>safeURL(typeof x==="string"?x:x?.url??x?.src??x?.originalUrl)).filter(Boolean))].slice(0,max);}
  function normalize(rows){
@@ -18,8 +43,8 @@ const normalize = (function normalizeFactory(){
     const key=new URL(url).hostname.toLowerCase()+":"+id;if(seen.has(key))continue;seen.add(key);
     let photos=links(r.images??r.photos??r.imageUrls,36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
     const features=Array.isArray(r.keyFeatures)?r.keyFeatures:Array.isArray(r.features)?r.features:[];
-    const size=num(r.sizeSqFt??r.floorAreaSqFt??r.squareFeet);
-    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size&&size>0?Math.round(size):null,images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
+    const size=floorArea(r);
+    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
   }
   if(rows.length&&!valid)throw Error("The listing source returned no recognisable property records.");
   return result;
@@ -75,7 +100,7 @@ export async function houseTinderListings(env,fetcher=fetch){
  const run=meta.data.items[0];
  if(!run)throw fail(503,"No successful Apify task run was found. Complete the first run.");
  if(run.status!=="SUCCEEDED"||typeof run.defaultDatasetId!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(run.defaultDatasetId)||!Number.isFinite(Date.parse(run.finishedAt)))throw fail(502,"No valid completed listing run was found.");
- const fields="id,propertyId,listingId,url,propertyUrl,listingUrl,displayAddress,address,title,price,askingPrice,currency,listingType,channel,status,displayStatus,isSoldStc,soldSTC,propertySubType,propertyType,type,bedrooms,beds,bathrooms,baths,sizeSqFt,floorAreaSqFt,squareFeet,images,photos,imageUrls,imageUrl,image,mainImage,floorplans,floorPlans,description,summary,keyFeatures,features,tenure,agentName,branch";
+ const fields="id,propertyId,listingId,url,propertyUrl,listingUrl,displayAddress,address,title,price,askingPrice,currency,listingType,channel,status,displayStatus,isSoldStc,soldSTC,propertySubType,propertyType,type,bedrooms,beds,bathrooms,baths,sizeSqFt,floorAreaSqFt,squareFeet,sizeSqM,floorAreaSqM,squareMeters,firstVisibleDate,addedOrReduced,latitude,longitude,images,photos,imageUrls,imageUrl,image,mainImage,floorplans,floorPlans,description,summary,keyFeatures,features,tenure,agentName,branch";
  const rows=await get("/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&limit="+LIMIT+"&fields="+encodeURIComponent(fields),"listing dataset");
  let listings;
  try{listings=normalize(rows);}catch{throw fail(502,"The Apify dataset has an unexpected format. Your previous feed is unchanged.");}

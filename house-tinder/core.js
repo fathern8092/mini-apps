@@ -11,5 +11,27 @@ window.HouseTinderCore = (function coreFactory(){
   function undo(s){return s.decisions.length?{...s,decisions:s.decisions.slice(0,-1)}:s;}
   function remove(s,id){return {...s,decisions:s.decisions.filter(d=>d.id!==id||d.choice!=="like")};}
   function resetPasses(s){return {...s,decisions:s.decisions.filter(d=>d.choice==="like")};}
-  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses};
+  // Woking railway station (NaPTAN/UK Passenger Transport WOK), WGS84.
+  const STATION={lat:51.318469,lon:-0.556960};
+  const dayFormatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"});
+  const displayDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
+  function listingAge(value,now=new Date()){
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+    const listed=Date.parse(value+"T00:00:00Z");
+    if(!Number.isFinite(listed)||new Date(listed).toISOString().slice(0,10)!==value)return null;
+    const p=Object.fromEntries(dayFormatter.formatToParts(now).map(x=>[x.type,x.value]));
+    const today=Date.UTC(+p.year,+p.month-1,+p.day);
+    const days=(today-listed)/86400000;
+    if(days<0)return null;
+    return {date:displayDate.format(new Date(listed)),days,relative:days===0?"Today":days===1?"1 day ago":days+" days ago"};
+  }
+  function distanceMiles(p){
+    const {latitude:lat,longitude:lon}=p;
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(lat===0&&lon===0))return null;
+    const rad=x=>x*Math.PI/180;
+    const a=Math.sin(rad(lat-STATION.lat)/2)**2+Math.cos(rad(STATION.lat))*Math.cos(rad(lat))*Math.sin(rad(lon-STATION.lon)/2)**2;
+    return 3958.7613*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
+  }
+  const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
+  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,pricePerSqFt};
 })();

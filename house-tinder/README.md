@@ -25,3 +25,7 @@ Each row needs a stable `id` (or propertyId/listingId), HTTPS `url`, `displayAdd
 
 Run `node --test house-tinder/core.test.cjs` and `cd services/ai && npm test`. For phone testing: try the demo; swipe both directions, undo, open detail, switch photos, remove a like, reload, and confirm separate demo/live state. Verify the manifest ID `/mini-apps/house-tinder/`, start URL/scope `./`, both PNGs, and launcher discovery. Check Worker deployment independently; an unauthenticated GET to /house-tinder/listings must return 401 once deployed. A successful live call requires a configured task/token and authorised source. Never publish a dataset of live listings to GitHub.
 
+
+## Discover card metrics
+
+The card shows the first listed date (earliest valid original “Added on” date and firstVisibleDate, never a “Reduced on” date), its age in UK calendar days, and the published floor area in square feet (explicit square metre fields are converted if present). Price per square foot is calculated from current asking price and the unrounded area. Distance is the great-circle straight-line distance from the listing coordinates to Woking railway station (51.318469, -0.556960; [station data](https://www.botric.co.uk/locations/ukpt%3Alocation%3Arail%3A9100WOKING)). Listing coordinates may be approximate. Missing fields display as unavailable, never zero or a guessed value. Existing swipes remain intact and liked listings update on successful feed refresh. No new actor run or mapping service is needed. Demo records are fictional.

@@ -2,3 +2,18 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+"/core.js","utf8"),sandbox);const C=sandbox.window.HouseTinderCore;
 const a={id:"a",price:900000},b={id:"b",price:1000000};
 test("likes, passes, undo and refresh preserve decisions",()=>{let s=C.feed(C.empty(),[a,b],"first");s=C.decide(s,a,"like");s=C.decide(s,b,"pass");assert.equal(C.unseen(s).length,0);assert.equal(C.likes(s).length,1);assert.equal(C.unseen(C.undo(s)).length,1);assert.equal(C.decide(s,a,"like"),s);s=C.feed(s,[{...a,price:950000}],"second");assert.equal(C.likes(s)[0].price,950000);s=C.feed(s,[],"third");assert.equal(C.likes(s).length,1);assert.equal(C.likes(C.remove(s,"a")).length,0);assert.equal(C.resetPasses(s).decisions.length,1);});
+
+test("card metrics: UK listing age, station distance and price per square foot",()=>{
+ const p={price:1050000,sizeSqFt:2350,latitude:51.318469,longitude:-0.556960,firstListedDate:"2026-12-04"};
+ assert.equal(Math.round(C.pricePerSqFt(p)),447);
+ assert.equal(C.distanceMiles(p),0);
+ assert.ok(Math.abs(C.distanceMiles({...p,latitude:p.latitude+1/69.093})-1)<0.02);
+ assert.equal(C.listingAge(p.firstListedDate,new Date("2026-12-10T05:00:00Z")).days,6);
+ assert.equal(C.listingAge("2026-06-02",new Date("2026-06-01T23:30:00Z")).relative,"Today");
+ assert.equal(C.listingAge("2026-02-30",new Date("2026-12-10")),null);
+ assert.equal(C.listingAge("2026-12-11",new Date("2026-12-10")),null);
+ assert.equal(C.distanceMiles({latitude:null,longitude:null}),null);
+ assert.equal(C.distanceMiles({latitude:0,longitude:0}),null);
+ assert.equal(C.pricePerSqFt({price:1000000,sizeSqFt:0}),null);
+ assert.equal(C.pricePerSqFt({price:1000000}),null);
+});
