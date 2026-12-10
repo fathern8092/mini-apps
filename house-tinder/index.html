@@ -6,15 +6,35 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=4">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=4"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=5"></script>
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=5">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=4"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=6"></script>
 </head>
 <body>
 <div class="app">
-<header><a class="brand" href="../launcher/" aria-label="Mini Apps launcher"><img src="icon-192.png" alt=""><span>House<span class="brand-accent">Tinder</span></span></a><button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings">↻</button></header>
-<div id="context" class="context"></div>
-<main id="main" aria-live="polite"><div class="empty"><h2>Opening House Tinder…</h2></div></main>
-<nav aria-label="Main navigation"><button data-action="screen" data-value="discover" aria-current="page"><span aria-hidden="true">▱</span>Discover</button><button data-action="screen" data-value="shortlist"><span aria-hidden="true">♡</span>Shortlist <span id="count" class="count">0</span></button><button data-action="screen" data-value="settings"><span aria-hidden="true">⚙</span>Settings</button></nav>
+  <main id="main">
+    <div id="scroll-content" class="scroll-content">
+      <header class="app-header">
+        <a class="brand" href="../launcher/" aria-label="Mini Apps launcher"><img src="icon-192.png" alt="">House<span>Tinder</span></a>
+        <span id="demo-mode" class="mode-label" hidden>Fictional demo</span>
+        <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"></use></svg></button>
+      </header>
+      <div id="context" class="context"></div>
+      <div id="view"><div class="empty"><h1>Opening House Tinder…</h1></div></div>
+    </div>
+    <div class="decisions">
+      <div id="toast" role="status" class="toast" hidden></div>
+      <div class="actions" role="group" aria-label="Property decisions" hidden>
+        <button class="action pass" data-action="pass"><svg class="icon" aria-hidden="true"><use href="icons.svg#pass"></use></svg>Pass</button>
+        <button class="action undo" data-action="undo" aria-label="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg#undo"></use></svg>Undo</button>
+        <button class="action like" data-action="like"><svg class="icon" aria-hidden="true"><use href="icons.svg#heart"></use></svg>Like</button>
+      </div>
+    </div>
+  </main>
+  <nav aria-label="Main navigation">
+    <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg><span>Discover</span></button>
+    <button data-action="screen" data-value="shortlist"><svg class="icon" aria-hidden="true"><use href="icons.svg#heart"></use></svg><span>Shortlist<span id="count" class="count" hidden></span></span></button>
+    <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"></use></svg><span>Settings</span></button>
+  </nav>
 </div>
-<dialog id="details" aria-label="Property details"></dialog><div id="toast" role="status" class="toast" hidden></div>
+<dialog id="details" aria-labelledby="detail-title"></dialog>
 </body></html>
