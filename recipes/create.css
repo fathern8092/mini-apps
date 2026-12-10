@@ -98,19 +98,25 @@
   .meal-plan-setting input { appearance: auto }
   .meal-plan-setting input::before { content: none }
 }
-.photo-tile { min-width: 0; margin: 16px 0; padding: 0; border: 0 }
-.photo-tile legend { margin-bottom: 6px; padding: 0; font-size: .9375rem; font-weight: 600 }
-.photo-tile-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
-.photo-tile .photo-action {
-  flex-direction: column; gap: 4px; min-height: 56px; padding: 8px 4px;
-  font-size: .875rem; color: var(--control-ink); text-align: center;
+.photo-tile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.photo-tile .photo-action { min-height: 44px; padding: 8px 4px; gap: 6px; color: var(--control-ink); text-align: center }
+.photo-tile { min-width: 0; margin: 0; padding: 0; border: 0 }
+#create-photo-tile { container-type: inline-size }
+#create-photo-tile .generate-photo { grid-column: 1 / -1; min-height: 44px }
+@container (min-width: 28rem) {
+  .photo-tile-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  #create-photo-tile .generate-photo { grid-column: auto }
 }
-.photo-tile .generate-photo {
+#editor .photo-tile { margin-block: 16px }
+#editor .photo-tile legend { margin-bottom: 6px; padding: 0; font-size: .9375rem; font-weight: 600 }
+#editor .photo-tile-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#editor .photo-action { flex-direction: column; gap: 4px; min-height: 56px; font-size: .875rem }
+#editor .generate-photo {
   color: color-mix(in srgb, var(--ai-berry) 80%, var(--ink));
   background: color-mix(in srgb, var(--ai-berry) 6%, transparent);
   border-color: color-mix(in srgb, var(--ai-berry) 48%, transparent);
 }
-.generate-photo:hover:enabled { background: color-mix(in srgb, var(--ai-berry) 12%, transparent) }
+#editor .generate-photo:hover:enabled { background: color-mix(in srgb, var(--ai-berry) 12%, transparent) }
 .photo-attachment:has(.generated-preview) .tile-preview { width: min(45%, 180px); height: auto; aspect-ratio: 1 }
 .photo-attachment { display: flex; align-items: center; gap: 8px; margin-top: 8px }
 .tile-preview { width: 40px; height: 40px; border-radius: 6px; object-fit: cover }

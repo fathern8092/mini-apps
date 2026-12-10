@@ -2,13 +2,13 @@
 
 // Only the application shell is cached. Recipes and saves always use the server.
 const CACHE_PREFIX = "kins-cookbook-";
-const CACHE_NAME = CACHE_PREFIX + "v140";
+const CACHE_NAME = CACHE_PREFIX + "v141";
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./", "./index.html", "./style.css", "./style.css?v=card-edges", "./model.js", "./model.js?v=compact-sort", "./home-selection.js", "./home-selection.js?v=library-selection", "./home-overscroll.js", "./home-overscroll.js?v=pull-360", "./home-layout.js?v=card-edges", "./app.js", "./app.js?v=generate-photo", "../shared/connection.js", "../shared/connection.js?v=generate-photo", "./recipe-photo.mjs", "./edit-ai.mjs", "./edit-ai.mjs?v=draft-review", "../shared/recipe-edit-format.mjs", "../shared/recipe-edit-format.mjs?v=inline-steps",
   "./shopping.css", "./shopping.css?v=drawer-actions", "./shopping.js", "./shopping.js?v=semantic-staples", "./meal-model.js?v=semantic-staples", "./meal-ai.js?v=semantic-staples", "./meal-ui.js?v=plan-exclusion", "./shopping-ai.js", "./shopping-ai.js?v=products-2", "../shared/shopping-products.mjs", "./shopping-ui.js", "./shopping-ui.js?v=drawer-actions",
   // Existing installed pages can still request the unversioned stylesheet.
-  "./create.css", "./create.css?v=photo-row", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=generate-photo", "./form-fields.js", "./form-fields.js?v=photo-row",
+  "./create.css", "./create.css?v=edit-photo-row", "./create-ai.js", "./create-save.js", "./create-save.js?v=ai-edit", "./create-ui.js", "./create-ui.js?v=generate-photo", "./form-fields.js", "./form-fields.js?v=edit-photo-row",
   "./fonts/google-sans-latin.woff2", "./fonts/google-sans-latin-italic.woff2",
   "./fonts/google-sans-latin-ext.woff2", "./fonts/google-sans-latin-ext-italic.woff2",
   "./manifest.webmanifest", "./icon-192.png?v=tomato-1", "./icon-512.png?v=tomato-1",

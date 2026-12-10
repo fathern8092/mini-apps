@@ -186,6 +186,14 @@
     const status = tile.querySelector(".photo-status");
     status.id = prefix === "edit" ? "photo-feedback" : "create-photo-status";
     const generate = tile.querySelector(".generate-photo"), label = generate.querySelector("span");
+    const editing = prefix === "edit";
+    if (editing) {
+      tile.querySelector("legend").classList.remove("sr-only");
+      for (const text of tile.querySelectorAll("[data-short-label]")) text.textContent = text.dataset.shortLabel;
+      generate.classList.remove("ai-pill", "ai-outline");
+      generate.classList.add("secondary-button", "photo-action");
+    }
+    const idleLabel = label.textContent;
     const connect = tile.querySelector(".photo-connect");
     let current = null;
     function report(message) {
@@ -196,7 +204,7 @@
       if (!current) return;
       current.abort();
       current = null;
-      label.textContent = "Generate";
+      label.textContent = idleLabel;
       generate.setAttribute("aria-label", "Generate photo");
       setGenerating(false);
       report(message);
@@ -218,7 +226,7 @@
         const recipe = readRecipe();
         if (!recipe.title.trim()) throw new Error("Enter a recipe name first.");
         setGenerating(true);
-        label.textContent = "Stop";
+        label.textContent = editing ? "Stop" : "Stop generating";
         generate.setAttribute("aria-label", "Stop generating photo");
         report("Generating photo…");
         const { generateRecipePhoto } = await import("./recipe-photo.mjs");
