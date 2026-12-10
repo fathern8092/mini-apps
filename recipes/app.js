@@ -170,7 +170,7 @@
     const done = recipe?.cookedDates?.includes(localDay());
     const saving = savingCooks.has(id);
     const removing = savingCooks.get(id);
-    const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Cooked it";
+    const label = done ? "Cooked today" : saving && !removing ? "Recording…" : "Log a meal";
     for (const button of document.querySelectorAll("#recipe-view .log-cook")) {
       button.disabled = !canEdit() || done || saving;
       button.toggleAttribute("data-recorded", Boolean(done));
@@ -1302,7 +1302,7 @@
     }));
     const empty = $("cookbook-log-empty");
     empty.hidden = !!entries.length;
-    empty.textContent = loaded ? "No cooks recorded yet. Tap Cooked it on a recipe to add it here." :
+    empty.textContent = loaded ? "No cooks recorded yet. Tap “Log a meal” on a recipe to add it here." :
       loadFailed ? "The cooking log couldn’t load. Check your connection and try again." : "Loading cooking log…";
   }
   function openCookbookLog() {

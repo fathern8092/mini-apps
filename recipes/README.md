@@ -51,7 +51,7 @@ From any recipe pencil, choose **Edit with AI** and describe the change you want
 
 On an open recipe, tap **Share** to share its link or copy it on browsers without native sharing. Tap **Recipe info** (ⓘ) to see when it was first added and last edited. Older recipes show “Not recorded” for any missing date.
 
-On an open recipe, tap **Cooked it** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Choose **Cooking log** in the cookbook menu to see all recorded cooks in date order. Tap **Newest first** to reverse the order. On a recipe, expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
+On an open recipe, tap **Log a meal** and confirm to record today in the shared cookbook. Each recipe keeps one entry per local calendar day. **Recipe info** shows its last cook, and **Sort → Last cooked** puts recently cooked dishes first. Choose **Cooking log** in the cookbook menu to see all recorded cooks in date order. Tap **Newest first** to reverse the order. On a recipe, expand **Cooking log** below Notes to see each date, newest first. Choose **Remove** beside a date and confirm to delete that entry. Cooking dates are included in recipe exports and backups.
 
 ## Shopping lists
 
