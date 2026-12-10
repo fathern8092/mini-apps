@@ -17,3 +17,14 @@ test("card metrics: UK listing age, station distance and price per square foot",
  assert.equal(C.pricePerSqFt({price:1000000,sizeSqFt:0}),null);
  assert.equal(C.pricePerSqFt({price:1000000}),null);
 });
+
+test("distance falls back to postcode, disambiguated street or published Woking distance",()=>{
+ const index={postcodes:{"GU215AA":1.2},roads:{"high street":[[1.1,"Woking","GU21"],[4.8,"Ripley","GU23"]],"oak road":[[2.4,"Horsell","GU21"],[2.6,"Horsell","GU21"]]}};
+ const p={address:"High Street, Ripley, Surrey"};
+ assert.equal(C.stationDistance(p,index).miles,4.8);
+ assert.equal(C.stationDistance({address:"High Street, Surrey"},index),null);
+ assert.equal(C.stationDistance({address:"12 Oak Road, Horsell"},index).miles,2.5);
+ assert.equal(C.stationDistance({...p,postcode:"GU21 5AA"},index).source,"postcode");
+ assert.equal(C.stationDistance({address:"Unknown",wokingStationMiles:2.2},index).miles,2.2);
+ assert.equal(C.stationDistance({latitude:51.318469,longitude:-0.556960,postcode:"GU21 5AA"},index).miles,0);
+});

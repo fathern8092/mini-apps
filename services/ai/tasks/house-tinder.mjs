@@ -20,6 +20,12 @@ const normalize = (function normalizeFactory(){
   // Only valid geographic coordinates; (0,0) is a common missing-data sentinel.
   return lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat!==0||lon!==0)?{latitude:lat,longitude:lon}:{latitude:null,longitude:null};
  }
+ function wokingStation(stations){
+  if(!Array.isArray(stations))return null;
+  const match=stations.find(s=>s&&typeof s.name==="string"&&/^woking(?: railway| train)? station$|^woking$/i.test(s.name.trim())&&(!Array.isArray(s.types)||s.types.includes("NATIONAL_TRAIN")));
+  const n=num(match?.distanceMiles);
+  return n!==null&&n>=0&&n<=15?n:null;
+ }
  function floorArea(r){
   const ft=[r.sizeSqFt,r.floorAreaSqFt,r.squareFeet].map(num).find(n=>n!==null&&n>0);
   if(ft!==undefined)return ft;
@@ -44,7 +50,7 @@ const normalize = (function normalizeFactory(){
     let photos=links(r.images??r.photos??r.imageUrls,36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
     const features=Array.isArray(r.keyFeatures)?r.keyFeatures:Array.isArray(r.features)?r.features:[];
     const size=floorArea(r);
-    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
+    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
   }
   if(rows.length&&!valid)throw Error("The listing source returned no recognisable property records.");
   return result;
@@ -100,7 +106,7 @@ export async function houseTinderListings(env,fetcher=fetch){
  const run=meta.data.items[0];
  if(!run)throw fail(503,"No successful Apify task run was found. Complete the first run.");
  if(run.status!=="SUCCEEDED"||typeof run.defaultDatasetId!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(run.defaultDatasetId)||!Number.isFinite(Date.parse(run.finishedAt)))throw fail(502,"No valid completed listing run was found.");
- const fields="id,propertyId,listingId,url,propertyUrl,listingUrl,displayAddress,address,title,price,askingPrice,currency,listingType,channel,status,displayStatus,isSoldStc,soldSTC,propertySubType,propertyType,type,bedrooms,beds,bathrooms,baths,sizeSqFt,floorAreaSqFt,squareFeet,sizeSqM,floorAreaSqM,squareMeters,firstVisibleDate,addedOrReduced,latitude,longitude,images,photos,imageUrls,imageUrl,image,mainImage,floorplans,floorPlans,description,summary,keyFeatures,features,tenure,agentName,branch";
+ const fields="id,propertyId,listingId,url,propertyUrl,listingUrl,displayAddress,address,title,price,askingPrice,currency,listingType,channel,status,displayStatus,isSoldStc,soldSTC,propertySubType,propertyType,type,bedrooms,beds,bathrooms,baths,sizeSqFt,floorAreaSqFt,squareFeet,sizeSqM,floorAreaSqM,squareMeters,firstVisibleDate,addedOrReduced,latitude,longitude,postcode,outcode,nearestStations,images,photos,imageUrls,imageUrl,image,mainImage,floorplans,floorPlans,description,summary,keyFeatures,features,tenure,agentName,branch";
  const rows=await get("/datasets/"+encodeURIComponent(run.defaultDatasetId)+"/items?clean=true&limit="+LIMIT+"&fields="+encodeURIComponent(fields),"listing dataset");
  let listings;
  try{listings=normalize(rows);}catch{throw fail(502,"The Apify dataset has an unexpected format. Your previous feed is unchanged.");}

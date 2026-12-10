@@ -65,3 +65,9 @@ test("dataset field projection includes listing metrics",async()=>{
  const fields=calls[1].searchParams.get("fields").split(",");
  for(const field of ["firstVisibleDate","addedOrReduced","latitude","longitude","sizeSqFt"])assert.ok(fields.includes(field));
 });
+
+test("distance fallback retains postcode and only exact Woking railway station",()=>{
+ const r=normalize([{...fixture,postcode:"GU21 5AA",outcode:"GU21",nearestStations:[{name:"Wokingham Station",distanceMiles:0.1},{name:"Woking Station",types:["NATIONAL_TRAIN"],distanceMiles:2.2}]}])[0];
+ assert.equal(r.postcode,"GU21 5AA");assert.equal(r.wokingStationMiles,2.2);
+ assert.equal(normalize([{...fixture,nearestStations:[{name:"West Byfleet Station",distanceMiles:0.1}]}])[0].wokingStationMiles,null);
+});

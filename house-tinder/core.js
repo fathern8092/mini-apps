@@ -32,6 +32,34 @@ window.HouseTinderCore = (function coreFactory(){
     const a=Math.sin(rad(lat-STATION.lat)/2)**2+Math.cos(rad(STATION.lat))*Math.cos(rad(lat))*Math.sin(rad(lon-STATION.lon)/2)**2;
     return 3958.7613*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
   }
+  const norm=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const fullPostcode=s=>String(s??"").toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/)?.[0].replace(/\s/g,"")||"";
+  const validMiles=n=>Number.isFinite(n)&&n>=0&&n<=15;
+  function stationDistance(p,index){
+    const native=distanceMiles(p);
+    if(validMiles(native))return {miles:native,source:"listing coordinates"};
+    const postcode=fullPostcode(p.postcode)||fullPostcode(p.address);
+    if(postcode&&index?.postcodes&&Object.hasOwn(index.postcodes,postcode)){
+      const m=index.postcodes[postcode];if(validMiles(m))return {miles:m,source:"postcode"};
+    }
+    const segments=String(p.address??"").split(/[,;·]/).map(s=>norm(s.replace(/^\s*\d+[a-z]?(?:\s*[-–]\s*\d+[a-z]?)?\s+/i,"").replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/gi,""))).filter(Boolean);
+    const context=new Set(segments);
+    const district=String(p.outcode||postcode.slice(0,-3)||"").toUpperCase().replace(/\s/g,"");
+    for(const street of segments){
+      if(!index?.roads||!Object.hasOwn(index.roads,street))continue;
+      const all=index.roads[street].filter(r=>Array.isArray(r)&&validMiles(r[0]));
+      const local=all.filter(r=>r[1]&&context.has(norm(r[1])));
+      const byDistrict=all.filter(r=>district&&r[2]===district);
+      const intersection=local.filter(r=>district&&r[2]===district);
+      const chosen=intersection.length?intersection:local.length&&byDistrict.length?[]:local.length?local:byDistrict.length?byDistrict:all;
+      if(!chosen.length)continue;
+      const vals=chosen.map(r=>r[0]),min=Math.min(...vals),max=Math.max(...vals);
+      // Do not choose the nearest of several roads with the same name.
+      if(max-min<=0.35)return {miles:(min+max)/2,source:"street estimate"};
+    }
+    if(validMiles(p.wokingStationMiles))return {miles:p.wokingStationMiles,source:"listing station distance"};
+    return null;
+  }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,pricePerSqFt};
+  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt};
 })();

@@ -2,6 +2,7 @@
 window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold"},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing the shortlist. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold"},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold"}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
+ let geodata=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
  let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,drag=null,blockClickUntil=0,detailsId=null,saveChain=Promise.resolve();
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo", pending=()=>C.unseen(S()), current=()=>pending()[0];
@@ -31,13 +32,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
  }
  function cardMetrics(p){
-   const age=C.listingAge(p.firstListedDate),dist=C.distanceMiles(p),ppf=C.pricePerSqFt(p);
+   const age=C.listingAge(p.firstListedDate),dist=C.stationDistance(p,geodata),ppf=C.pricePerSqFt(p);
    const size=Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB",{maximumFractionDigits:0}).format(p.sizeSqFt)+" sq ft":null;
    const tile=(icon,value,missing)=>'<div class="metric">'+metricIcon(icon)+'<strong'+(!value?' class="metric-missing"':'')+'>'+esc(value||missing)+'</strong></div>';
    const count=(n,unit)=>Number.isFinite(n)&&n>=0?n+" "+unit+(n===1?"":"s"):null;
    return '<div class="price-date"><div class="price">'+esc(money(p.price))+'</div><div class="listing-date">'+(age?'<span>Listed '+esc(age.date)+'</span><strong>'+esc(age.relative)+'</strong>':'<span>Listing date</span><strong>Not supplied</strong>')+'</div></div>'+
      '<div class="card-address">'+esc(p.type||"Property")+' · '+esc(p.address)+'</div>'+
-     '<div class="station-distance">'+metricIcon("pin")+'<span>'+(dist===null?'Distance to Woking station unavailable':esc(dist.toFixed(1))+' miles from Woking station <span class="distance-qualifier">(straight-line)</span>')+'</span></div>'+
+     '<div class="station-distance">'+metricIcon("pin")+'<span>'+(dist===null?'Distance to Woking station unavailable':(dist.source==="listing coordinates"?"":"≈ ")+esc(dist.miles.toFixed(1))+' miles from Woking station <span class="distance-qualifier">('+esc(dist.source==="listing coordinates"?"straight-line":dist.source==="listing station distance"?"listing estimate":dist.source+" · OS Open Names")+')</span>')+'</span></div>'+
      '<div class="card-metrics">'+tile("bed",count(p.bedrooms,"bed"),"Beds unknown")+tile("bath",count(p.bathrooms,"bath"),"Baths unknown")+tile("ruler",size,"Size unknown")+'</div>'+
      '<div class="value-line">'+(ppf===null?'Price per sq ft unavailable':esc(money(ppf))+' per sq ft')+(p.tenure?' · '+esc(p.tenure):'')+'</div>';
  }
@@ -92,5 +93,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  document.addEventListener("error",e=>{if(e.target instanceof HTMLImageElement&&!e.target.closest("header")){e.target.hidden=true;}},true);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
  window.MiniAppsConnection?.onChange(()=>{if(!isDemo())refresh(true);});
+ async function loadGeodata(){
+  try{
+    const r=await fetch("woking-geodata.json",{cache:"no-cache",credentials:"omit"});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d?.version!==1||!d.roads||!d.postcodes||Object.keys(d.roads).length<100)return;
+    geodata=d;
+    if(ready&&screen==="discover"&&!dialog.open)render();
+  }catch{ /* Optional fallback; leave the existing card and history intact. */ }
+ }
  initDB().then(()=>{ready=true;render();if(!isDemo())refresh(true);});
+ loadGeodata();
 })();
