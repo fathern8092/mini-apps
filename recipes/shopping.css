@@ -134,6 +134,12 @@
 .meal-option-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 12px; align-items: center }
 .meal-cards > .meal-option-planned { --card-tint: #f3f3f3; --card-accent: var(--muted); color: var(--muted) }
 .meal-option-planned .card-image { filter: grayscale(1) }
+.meal-plan-status {
+  display: grid; justify-items: center; gap: 2px; max-inline-size: 5.5rem;
+  color: var(--ink); font-size: .875rem; line-height: 1.25; text-align: center; text-wrap: balance;
+}
+.meal-plan-status small { color: var(--muted); font-size: .78rem }
+.meal-status-check { display: grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%; background: var(--muted); color: white; font-size: .75rem; font-weight: 700 }
 .ingredient-match { margin-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) }
 .ingredient-match > summary { gap: 8px; color: var(--card-accent); font-size: .9rem; font-weight: 600 }
 .ingredient-match > summary::before { order: 1; margin-inline-start: auto; transform: rotate(45deg) }

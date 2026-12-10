@@ -221,12 +221,21 @@
         const meta = node("span",null,"card-meta");
         meta.append(...recipeMetadata(full,[]));
         copy.append(meta);
-        const plannedSwap = !adding && nights.length > 0;
+        heading.append(recipeThumbnail(full),copy);
+        item.append(heading,ingredientDisclosure(matchFor(recipe)));
         if (nights.length) {
           const nightLabel = (nights.length === 1 ? "Night " : "Nights ") + nights.join(", ");
-          copy.append(node("small",plannedSwap ? "Already in meal plan · " + nightLabel : nightLabel));
+          if (!adding) {
+            item.classList.add("meal-option-planned");
+            const status = node("div",null,"meal-plan-status");
+            const check = node("span","✓","meal-status-check");
+            check.setAttribute("aria-hidden","true");
+            status.append(check,node("strong","Already in meal plan"),node("small",nightLabel));
+            heading.append(status);
+            return item;
+          }
+          copy.append(node("small",nightLabel));
         }
-        if (plannedSwap) item.classList.add("meal-option-planned");
         const select = button(adding ? "Add" : "Choose",() => {
           swappedOut.delete(recipe.id);
           if (adding) meals.push(recipe);
@@ -245,9 +254,8 @@
           returnToReview();
         },(adding ? "Add " : "Choose ") + recipe.title);
         select.classList.add("meal-swap");
-        select.disabled = plannedSwap || (adding && nights.length > 0 && book.length > meals.length);
-        heading.append(recipeThumbnail(full),copy,select);
-        item.append(heading,ingredientDisclosure(matchFor(recipe)));
+        select.disabled = adding && nights.length > 0 && book.length > meals.length;
+        heading.append(select);
         return item;
       });
       $("meal-options").replaceChildren(...options);
