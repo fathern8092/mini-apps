@@ -279,7 +279,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   min-height: 32px; padding: 4px 12px; border: 0; border-radius: 999px;
   background: rgba(0, 0, 0, 0.06); color: var(--card-accent, var(--ink)); font-weight: 500;
 }
-.recipe-actions .edit-with-ai {
+.recipe-action-pill.edit-with-ai {
+  font-size: .875rem; line-height: 1.4;
   color: color-mix(in srgb, var(--ai-berry) 80%, var(--ink));
   background: color-mix(in srgb, var(--ai-berry) 8%, transparent);
 }

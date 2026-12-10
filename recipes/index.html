@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=recipe-actions">
+  <link rel="stylesheet" href="./style.css?v=recipe-header-tools">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=edit-photo-row">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -27,7 +27,7 @@
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=recipe-actions"></script>
+  <script defer src="./app.js?v=recipe-header-tools"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -46,6 +46,7 @@
       <div id="recipe-tools" hidden>
         <button class="icon-button" id="show-recipe-info" type="button" aria-label="Recipe info" title="Recipe info" aria-haspopup="dialog" aria-controls="recipe-info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button>
         <button class="icon-button" id="share-recipe" type="button" aria-label="Share recipe" title="Share recipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10.5 8-5m-8 8 8 5"/><circle cx="5.5" cy="12" r="2.7"/><circle cx="18.5" cy="4.5" r="2.7"/><circle cx="18.5" cy="19.5" r="2.7"/></svg></button>
+        <button id="delete-recipe" class="icon-button delete-recipes" type="button" title="Delete recipe" aria-label="Delete recipe" aria-haspopup="dialog" aria-controls="discard-dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button>
       </div>
       <div id="library-tools" class="cookbook-tools"></div>
     </header>
@@ -199,7 +200,11 @@
     </fieldset>
   </template>
   <dialog id="editor" class="editor-dialog recipe-sheet" aria-labelledby="editor-title">
-    <div class="dialog-heading"><h2 id="editor-title">Edit recipe</h2><button id="editor-delete" class="icon-button delete-recipes" type="button" title="Delete recipe" aria-label="Delete recipe" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trash-shape"/></svg></button><button class="icon-button" id="close-editor" type="button" autofocus aria-label="Close editor">×</button></div>
+    <div class="dialog-heading">
+      <h2 id="editor-title">Edit recipe</h2>
+      <button id="editor-edit-ai" class="recipe-action-pill edit-with-ai" type="button" aria-haspopup="dialog" aria-controls="ai-edit-dialog" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg>Edit with AI</button>
+      <button class="icon-button" id="close-editor" type="button" autofocus aria-label="Close editor">×</button>
+    </div>
     <form id="editor-form" class="sheet-panel">
       <div class="sheet-body">
 

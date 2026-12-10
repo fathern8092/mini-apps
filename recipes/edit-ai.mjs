@@ -98,7 +98,7 @@ function comparisonValue(key, value, model) {
   return box;
 }
 
-export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model, storedPhoto, onSaved, applyToDraft }) {
+export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model, storedPhoto, onSaved, applyToDraft, returnLabel = "Return to recipe" }) {
   const byId = id => document.getElementById("ai-edit-" + id);
   const dialog = byId("dialog"), prompt = byId("prompt"), status = byId("status");
   const title = byId("title"), save = byId("save"), suggest = byId("suggest");
@@ -109,8 +109,9 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   const listeners = new AbortController();
   const listen = (node, event, fn) => node.addEventListener(event, fn, { signal: listeners.signal });
   const say = message => { status.textContent = message; status.hidden = !message; };
-  byId("help").textContent = applyToDraft ? "Choose which changes to apply to your draft." : "Choose which changes to save.";
-  byId("close").setAttribute("aria-label", applyToDraft ? "Return to recipe draft" : "Return to recipe");
+  byId("help").textContent = applyToDraft ? "Choose which changes to apply to your draft."
+    : !same(original, draft) ? "Your manual edits are included. Choose which changes to save." : "Choose which changes to save.";
+  byId("close").setAttribute("aria-label", applyToDraft ? "Return to recipe draft" : returnLabel);
   const connected = () => connection.available();
   const setControls = () => {
     byId("connect").hidden = !!proposed || (connected() && !checkConnection);
