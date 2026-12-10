@@ -720,12 +720,6 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-layout-motion]::view-transition-new(.layout-photo) { animation: none; mix-blend-mode: normal }
   :root[data-layout-from="grid"]::view-transition-old(.layout-photo) { display: block; mix-blend-mode: normal }
   :root[data-layout-from="grid"]::view-transition-new(.layout-photo) { display: none }
-  /* Cards entering or leaving the captured area still get their native fade. */
-  :root[data-layout-motion]::view-transition-old(.layout-tile):only-child,
-  :root[data-layout-motion]::view-transition-new(.layout-tile):only-child,
-  :root[data-layout-motion]::view-transition-old(.layout-photo):only-child,
-  :root[data-layout-motion]::view-transition-new(.layout-photo):only-child { display: revert; animation: revert }
-
   :root[data-layout-motion]::view-transition-old(.layout-caption),
   :root[data-layout-motion]::view-transition-new(.layout-caption) {
     object-fit: none; object-position: left top; mix-blend-mode: normal;
@@ -734,6 +728,15 @@ button:enabled:active, .back-link:active { filter: brightness(.88) }
   :root[data-layout-motion]::view-transition-new(.layout-caption) { animation-name: layout-caption-in }
   @keyframes layout-caption-out { 0% { opacity: 1 } 40%, 100% { opacity: 0 } }
   @keyframes layout-caption-in { 0%, 24% { opacity: 0 } 82%, 100% { opacity: 1 } }
+
+  /* Edge cards use just their on-screen snapshot. Preserve the native group's
+     position and slide its surface, photo, text and selection badge in sync. */
+  @keyframes layout-edge-out { to { translate: 0 var(--edge-distance) } }
+  @keyframes layout-edge-in { from { translate: 0 var(--edge-distance) } }
+  :root[data-layout-motion]::view-transition-old(*):only-child,
+  :root[data-layout-motion]::view-transition-new(*):only-child {
+    display: block; animation: none; mix-blend-mode: normal;
+  }
 }
 
 /* Material container transform. The browser measures the card and viewport at
