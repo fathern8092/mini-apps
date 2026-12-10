@@ -24,7 +24,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     const isLike = direction > 0;
     like.style.opacity = isLike ? strength : 0;
     pass.style.opacity = isLike ? 0 : strength;
-    const label = isLike ? "LIKE" : "PASS";
+    const label = isLike ? "LIKE" : "NOPE";
     if (stamp.textContent !== label) stamp.textContent = label;
     stamp.classList.toggle("pass", !isLike);
     stamp.style.opacity = strength;
@@ -93,7 +93,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     animations.push(glow.animate([
       {opacity: Number(glow.style.opacity)}, {opacity: .95, offset: .24}, {opacity: 0}
     ], timing));
-    stamp.textContent = direction > 0 ? "LIKE" : "PASS";
+    stamp.textContent = direction > 0 ? "LIKE" : "NOPE";
     stamp.classList.toggle("pass", direction < 0);
     stamp.style.opacity = 1;
     flight.onfinish = advance;

@@ -7,7 +7,7 @@
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
 <link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=13">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=6"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=12"></script>
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=6"></script><script defer src="swipe.js?v=3"></script><script defer src="app.js?v=13"></script>
 </head>
 <body>
 <div class="app">
@@ -25,6 +25,7 @@
       <div id="context" class="context" hidden></div>
     </div>
     <div class="decisions">
+      <span id="decision-status" class="sr-only" role="status"></span>
       <div id="toast" role="status" class="toast" hidden></div>
       <div class="actions" role="group" aria-label="Property decisions" hidden>
         <button class="action undo" disabled data-action="undo" aria-label="Undo last decision" title="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#undo"></use></svg></button>

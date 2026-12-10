@@ -4,6 +4,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  const view = document.getElementById("view");
  const scroller = document.getElementById("scroll-content");
+ const decisionStatus = document.getElementById("decision-status");
  const actions = main.querySelector(".actions");
  const undoButton = actions.querySelector(".undo");
  const localities = new Set();
@@ -385,7 +386,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        setState(C.decide(S(),current(),choice));
        photo=0;
        renderContext();
-       notify(choice==="like"?"Saved to Likes":"Passed");
+       decisionStatus.textContent = choice === "like" ? "Saved to Likes" : "Passed";
      },
      advance(){
        const listings=pending();
@@ -570,13 +571,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
          setState(C.undo(S()));
          photo = 0;
          render();
-         notify("Last swipe undone");
+         decisionStatus.textContent = "Last swipe undone";
        }
        break;
      case "remove":
        setState(C.remove(S(), value));
        render();
-       notify("Removed from Likes");
+       decisionStatus.textContent = "Removed from Likes";
        break;
      case "reset-passes":
        if (confirm("Show passed properties again? Your likes will be kept.")) {
@@ -589,7 +590,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
          setState({...S(), decisions:[]});
          photo = 0;
          render();
-         notify("Swipe history cleared");
+         decisionStatus.textContent = "Swipe history cleared";
        }
        break;
      case "demo": switchMode("demo"); break;
