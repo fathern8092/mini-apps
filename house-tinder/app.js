@@ -66,7 +66,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const spec = (symbol,label,text) => '<span class="spec" title="'+esc(label)+'">'+icon(symbol)+
      '<span class="sr-only">'+esc(label)+': </span>'+(text == null ? '<span aria-hidden="true">—</span><span class="sr-only">Unavailable</span>' : esc(text))+'</span>';
    return '<div class="card-copy"><div class="price-row"><strong class="price">'+esc(money(p.price))+'</strong>'+
-     (value === null ? '<span class="value-missing">Value/sq ft unavailable</span>' : '<span class="price-value">'+esc(money(value))+'/sq ft</span>')+'</div>'+
+     (value === null ? "" : '<span class="price-value">'+esc(money(value))+'/sq ft</span>')+'</div>'+
      '<div class="card-location"><span><strong>'+esc(location.area)+'</strong>'+
      (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+icon("next")+'</div>'+
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
@@ -323,7 +323,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
      '<div class="facts">'+esc(p.type||"Property")+(p.tenure?" · "+esc(p.tenure):"")+'</div><div class="facts">'+facts(p)+'</div>'+
      '<p class="muted">'+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+
-     ' · '+(value===null?'Price per sq ft unavailable':esc(money(value))+'/sq ft')+'</p><p class="muted">'+esc(commute(p).full)+'</p>'+
+     (value === null ? '' : ' · '+esc(money(value))+'/sq ft')+'</p><p class="muted">'+esc(commute(p).full)+'</p>'+
      (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
      gallery("Photos","photo",pics(p))+gallery("Floorplans","floorplan",pics(p,"floorplans"))+
      (features.length?'<section><h2>Key features</h2><ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></section>':"")+
