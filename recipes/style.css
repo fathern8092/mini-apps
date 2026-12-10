@@ -271,7 +271,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .recipe-title { flex: 1; min-width: 0; font-size: clamp(1.65rem, 4vw, 2.25rem) }
 .recipe-details-edit { color: var(--card-accent, var(--muted)) }
 .recipe-actions {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 6px; margin-top: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 6px;
   font-size: .875rem; line-height: 1.4;
 }
 .recipe-action-pill {
@@ -593,7 +593,6 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
   .recipe-card { gap: 16px }
   .card-title { font-size: 1.125rem }
   .app-shell:has(#recipe-view:not([hidden])) > main { max-width: 760px; margin-inline: auto }
-  .recipe-overview:has(.recipe-photo:not([hidden])) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 24px }
 }
 @media (min-width: 860px) {
   .recipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px }

@@ -818,6 +818,21 @@
     const overview = el("div", "recipe-overview");
     const details = el("div", "recipe-details");
     details.append(heading);
+    const metadata = recipeMetadata(recipe, recipe.tags);
+    if (metadata.length) {
+      const tags = el("div", "recipe-tags");
+      tags.append(...metadata);
+      details.append(tags);
+    }
+    overview.append(details);
+    if (recipe.photo) {
+      const photo = new Image();
+      photo.className = "recipe-photo";
+      photo.alt = recipe.photo.alt || recipe.title;
+      photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
+      photo.src = recipe.photo.src;
+      overview.append(photo);
+    }
     const actions = el("div", "recipe-actions");
     if (!recipe.photo) {
       const addPhoto = el("button", "add-photo-pill recipe-action-pill", "Add photo");
@@ -842,22 +857,7 @@
     ai.prepend(sparkle);
     ai.addEventListener("click", () => editRecipeWithAI(recipe.id));
     actions.append(headerCookButton, ai);
-    details.append(actions);
-    const metadata = recipeMetadata(recipe, recipe.tags);
-    if (metadata.length) {
-      const tags = el("div", "recipe-tags");
-      tags.append(...metadata);
-      details.append(tags);
-    }
-    overview.append(details);
-    if (recipe.photo) {
-      const photo = new Image();
-      photo.className = "recipe-photo";
-      photo.alt = recipe.photo.alt || recipe.title;
-      photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
-      photo.src = recipe.photo.src;
-      overview.append(photo);
-    }
+    overview.append(actions);
     view.append(overview);
     const ingredientsCount = recipe.ingredients.reduce((total, group) => total + group.items.length, 0);
     view.append(section(recipe, "ingredients", String(ingredientsCount), ingredientsContent(recipe)));
