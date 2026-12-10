@@ -6,12 +6,20 @@ const labels = {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export async function suggestEdits(draft, instruction, signal, connection, model) {
+const commonActions = {
+  titles: "Give each step a short bold title followed by a bold colon. Keep the original step text.",
+  combine: "Group consecutive steps that belong together. Keep every instruction in its original order.",
+  expand: "Split compound steps into separate actions. Keep the original wording and order.",
+  typos: "Correct clear spelling mistakes in ingredients and steps. Keep quantities and cooking details intact."
+};
+
+export async function suggestEdits(draft, instruction, signal, connection, model, action = "") {
   const recipe = Object.fromEntries(editFields.map(key => [key, draft[key] ?? ""]));
   recipe.steps = draft.steps.map(step => ({ runs: model.stepRuns(step).filter(run => run.text) }));
-  const body = { recipe, richSteps: true, instruction: instruction.trim() };
+  const body = { recipe, richSteps: true, instruction: instruction.trim() || commonActions[action] };
   if (!matches(body, richInputSchema) || new TextEncoder().encode(JSON.stringify(body)).length > 128 * 1024)
     throw new Error("This recipe or instruction is too long for AI editing. You can still edit it by hand.");
+  if (action) body.action = action;
   const response = await connection.request("/recipes/edit", { method: "POST", body, signal, timeoutMs: 55000 });
   if (!response.ok) {
     const errors = { 401: "Check your AI access code in Mini Apps settings.", 403: "Check your AI connection in Mini Apps settings.",
@@ -102,6 +110,8 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   const byId = id => document.getElementById("ai-edit-" + id);
   const dialog = byId("dialog"), prompt = byId("prompt"), status = byId("status");
   const title = byId("title"), save = byId("save"), suggest = byId("suggest");
+  const shortcuts = byId("shortcuts"), detail = byId("action-detail");
+  let action = "";
   const connection = window.MiniAppsConnection;
   let base = original, proposed = null, controller = null, saving = false, selected = new Set();
   // Track only fields included in the original review, even if other fields change on the server.
@@ -122,7 +132,8 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     byId("back").disabled = saving;
     byId("close").disabled = saving;
     suggest.hidden = !!proposed || !!controller || !connected();
-    suggest.disabled = !prompt.value.trim() || !navigator.onLine;
+    suggest.disabled = !(action || prompt.value.trim()) || !navigator.onLine;
+    shortcuts.disabled = !!controller;
     byId("stop").hidden = !controller;
     prompt.readOnly = !!controller;
     save.hidden = !proposed;
@@ -165,6 +176,17 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
   listen(byId("close"), "click", close);
   listen(byId("stop"), "click", stop);
   listen(prompt, "input", setControls);
+  function selectAction(next) {
+    action = next;
+    for (const button of shortcuts.querySelectorAll("[data-action]"))
+      button.setAttribute("aria-pressed", String(button.dataset.action === action));
+    detail.textContent = commonActions[action] || "";
+    setControls();
+  }
+  listen(shortcuts, "click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (button) selectAction(action === button.dataset.action ? "" : button.dataset.action);
+  });
   listen(window, "online", setControls);
   listen(window, "offline", () => {
     stop();
@@ -180,11 +202,11 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     proposed = null; selected.clear(); say(""); setControls(); prompt.focus();
   });
   listen(suggest, "click", async () => {
-    if (controller || !connected() || !prompt.value.trim()) return;
+    if (controller || !connected() || !(action || prompt.value.trim())) return;
     const request = new AbortController();
     controller = request; say("Preparing suggestions…"); setControls();
     try {
-      const result = await suggestEdits(draft, prompt.value, request.signal, connection, model);
+      const result = await suggestEdits(draft, prompt.value, request.signal, connection, model, action);
       if (request.signal.aborted || !dialog.open) return;
       fields = Object.keys(labels).filter(key => !same(result[key] ?? "", original[key] ?? ""));
       if (!fields.length) { say("No changes suggested. Try a more specific instruction."); return; }
@@ -230,7 +252,7 @@ export function openEditAI({ original, draft, apiRequest, acceptCatalogue, model
     finally { saving = false; setControls(); }
   });
   prompt.value = ""; byId("name").textContent = draft.title;
-  byId("choices").replaceChildren(); say(""); setControls();
+  byId("choices").replaceChildren(); say(""); selectAction("");
   if (draft.cardColor) dialog.dataset.cardColor = draft.cardColor; else delete dialog.dataset.cardColor;
   dialog.showModal(); byId("body").scrollTop = 0;
 }

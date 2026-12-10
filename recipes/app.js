@@ -1444,7 +1444,7 @@
     if (event.clientX > bounds.right || event.clientX < bounds.left) event.currentTarget.close();
   });
   function loadEditAI() {
-    return import("./edit-ai.mjs?v=recipe-header-tools");
+    return import("./edit-ai.mjs?v=ai-shortcuts");
   }
   function recipeDraftForAI(original, context) {
     if (!context?.dirty) return original;

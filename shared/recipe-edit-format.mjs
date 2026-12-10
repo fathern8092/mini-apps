@@ -28,6 +28,7 @@ export function matches(value, schema) {
   switch (schema.type) {
     case "null": return value === null;
     case "boolean": return typeof value === "boolean";
+    case "integer": return Number.isSafeInteger(value) && value >= schema.minimum;
     case "string": return typeof value === "string" && value.length <= schema.maxLength &&
       value.trim().length >= schema.minLength && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
     case "array": return Array.isArray(value) && value.length <= schema.maxItems && value.every(item => matches(item, schema.items));

@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=photo-before-actions">
+  <link rel="stylesheet" href="./style.css?v=ai-shortcuts">
   <link rel="stylesheet" href="./shopping.css?v=drawer-actions">
   <link rel="stylesheet" href="./create.css?v=import-review">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -27,7 +27,7 @@
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=section-ai"></script>
+  <script defer src="./app.js?v=ai-shortcuts"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -233,6 +233,16 @@
           <label class="field" for="ai-edit-prompt"><span>What would you like to change?</span>
             <textarea id="ai-edit-prompt" rows="4" maxlength="2000" placeholder="e.g. Split the method into shorter steps and group the ingredients by sauce and filling."></textarea>
           </label>
+          <fieldset id="ai-edit-shortcuts">
+            <legend>Common actions</legend>
+            <div class="ai-edit-chips">
+              <button type="button" data-action="titles" aria-pressed="false">Add titles to steps</button>
+              <button type="button" data-action="combine" aria-pressed="false">Combine steps</button>
+              <button type="button" data-action="expand" aria-pressed="false">Expand steps</button>
+              <button type="button" data-action="typos" aria-pressed="false">Fix typos</button>
+            </div>
+            <p id="ai-edit-action-detail" aria-live="polite"></p>
+          </fieldset>
           <a id="ai-edit-connect" class="ai-pill ai-outline" href="../launcher/settings.html" target="_blank" rel="noopener" hidden><svg class="ai-spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ai-spark-shape"/></svg><span id="ai-edit-connect-label">Connect AI to edit recipes</span></a>
         </div>
         <p id="ai-edit-status" class="notice" role="status" hidden></p>
