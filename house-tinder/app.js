@@ -160,11 +160,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="photo-taps" role="group" aria-label="Photo '+(index+1)+' of '+images.length+'">'+
      tap("prev-photo","Previous photo",index===0)+tap("next-photo","Next photo",index===images.length-1)+'</div>' :
      '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>';
-   const src = images[index];
-   const artwork = src ? '<div class="photo-art"><div class="photo-frame">'+
-     '<div class="photo-wash" aria-hidden="true">'+imageTag(src,"")+'</div>'+
-     imageTag(src,"Property photo "+(index+1))+'</div></div>' : "";
-   return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+artwork+
+   return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+imageTag(images[index],"Property photo "+(index+1))+
      gallery+(freshness?'<span class="freshness-badge'+(age.days <= 7 ? ' fresh' : '')+'" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>':"")+badge;
  }
  function propertyCard(p,index,under) {
