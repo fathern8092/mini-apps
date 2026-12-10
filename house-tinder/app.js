@@ -70,7 +70,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="card-location"><span><strong>'+esc(location.area)+'</strong>'+
      (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+icon("next")+'</div>'+
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
-     spec("ruler","Floor area",size || null)+spec("home","Property type",type || null)+'</div>'+
+     spec("home","Property type",type || null)+spec("ruler","Floor area",size || null)+'</div>'+
      '<div class="station-distance" title="'+esc(station.full)+'">'+icon("train")+'<span>'+esc(station.short)+'</span></div>'+
      '<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button></div>';
  }
