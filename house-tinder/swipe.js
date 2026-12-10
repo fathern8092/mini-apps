@@ -111,7 +111,11 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
       tilt = grabY < rect.height / 2 ? 1 : -1;
     }
     stopFrame();
-    pointer = {id: event.pointerId, startX: event.clientX, startY: event.clientY,
+    // Keep capture on the original hit target, including nested photo controls.
+    // Transferring it mid-drag emits a bubbling lostpointercapture on touchscreens.
+    const target = event.target;
+    target.setPointerCapture(event.pointerId);
+    pointer = {id: event.pointerId, target, startX: event.clientX, startY: event.clientY,
       baseX: x, baseY: y, dragging: false, samples: [event]};
   }, options);
 
@@ -128,12 +132,11 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     if (!pointer.dragging) {
       const dx = Math.abs(event.clientX - pointer.startX);
       const dy = Math.abs(event.clientY - pointer.startY);
-      if (Math.max(dx, dy) < 5) return;
-      if (dy > dx) { pointer = null; snapBack(); return; }
+      // Wait for horizontal intent. Native pan-y sends pointercancel for a scroll.
+      if (dx < 5 || dx < dy) return;
       pointer.dragging = true;
       suppressClick = true;
       card.classList.add("dragging");
-      card.setPointerCapture(event.pointerId);
     }
     for (const point of event.getCoalescedEvents?.() || []) sample(point);
     sample(event);
@@ -164,7 +167,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
   window.addEventListener("pointerup", e => release(e, false), options);
   window.addEventListener("pointercancel", e => release(e, true), options);
   card.addEventListener("lostpointercapture", e => {
-    if (e.target === card) release(e, true);
+    if (e.target === pointer?.target) release(e, true);
   }, options);
   card.addEventListener("click", event => {
     if (suppressClick && event.detail) {
