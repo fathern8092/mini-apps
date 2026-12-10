@@ -381,18 +381,30 @@
     if (current?.getAttribute("src") === photo?.src) return;
     current?.remove();
     thumbnail.classList.remove("has-photo");
+    thumbnail.style.removeProperty("--photo-ratio");
     if (!photo) return;
 
     const img = new Image();
     img.alt = "";
     img.loading = loading;
     img.decoding = "async";
-    img.addEventListener("load", () => {
-      img.hidden = false;
-      if (img.parentNode === thumbnail) thumbnail.classList.add("has-photo");
-    }, { once: true });
+    function displayPhoto(loaded) {
+      if (img.parentNode !== thumbnail) return;
+      const card = thumbnail.parentElement;
+      const before = scrollY > 0 && card?.parentElement?.dataset.layout === "full" && card.getBoundingClientRect();
+      if (loaded) thumbnail.style.setProperty("--photo-ratio", img.naturalWidth + " / " + img.naturalHeight);
+      img.hidden = !loaded;
+      thumbnail.classList.toggle("has-photo", loaded);
+      // A lazy photo can resize a card that the reader has already scrolled past.
+      if (before && before.top < 0) {
+        const y = Math.min(0, before.bottom);
+        const after = card.getBoundingClientRect();
+        window.scrollBy(0, after.top + (y - before.top) / before.height * after.height - y);
+      }
+    }
+    img.addEventListener("load", () => displayPhoto(true), { once: true });
     img.addEventListener("error", () => {
-      img.hidden = true;
+      displayPhoto(false);
       // Retry a transient failure once. Keep the illustration if the photo stays unavailable.
       setTimeout(() => {
         if (img.isConnected && navigator.onLine) img.src = photo.src;
@@ -1198,7 +1210,8 @@
 
   function setMenuBusy(value) {
     menuBusy = value;
-    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-blank", "menu-ai-recipe", "menu-staples", "menu-cooking-log", "layout-list", "layout-grid"]) $(id).disabled = value;
+    for (const id of ["export-recipes", "import-recipes", "close-menu", "menu-blank", "menu-ai-recipe", "menu-staples", "menu-cooking-log"]) $(id).disabled = value;
+    for (const button of $("options-dialog").querySelectorAll(".layout-options button")) button.disabled = value;
     $("options-dialog").setAttribute("aria-busy", String(value));
     shoppingUI?.refresh();
   }

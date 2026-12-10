@@ -3,6 +3,7 @@
 
   const list = document.getElementById("recipe-list");
   const buttons = document.querySelectorAll(".layout-options button");
+  const levels = Array.from(buttons, button => button.value);
   const key = "kins-cookbook.home-layout.v1";
   const root = document.documentElement;
   const motionPreference = matchMedia("(prefers-reduced-motion: no-preference)");
@@ -61,6 +62,7 @@
     }
     run.styles.remove();
     delete root.dataset.layoutMotion;
+    delete root.dataset.layoutFrom;
     morph = null;
   }
   function stopMorph() {
@@ -72,7 +74,7 @@
     if (layout === (morph?.layout || list.dataset.layout)) return;
     stopMorph();
     if (layout === list.dataset.layout) return;
-    const before = scrollY > 0 && card && card.getBoundingClientRect();
+    const before = card?.getBoundingClientRect();
     function apply() {
       showLayout(layout);
       if (before && card.isConnected && !card.hidden) {
@@ -92,6 +94,7 @@
     const run = { layout, parts: new Set(), styles: document.createElement("style") };
     document.head.append(run.styles);
     morph = run;
+    root.dataset.layoutFrom = list.dataset.layout;
     root.dataset.layoutMotion = layout;
     nameNearbyCards(run);
     run.transition = document.startViewTransition(() => {
@@ -101,13 +104,17 @@
     });
     run.transition.finished.then(() => clearMorph(run), () => clearMorph(run));
   }
-  try { showLayout(localStorage.getItem(key) === "grid" ? "grid" : "list"); }
+  try {
+    const saved = localStorage.getItem(key);
+    showLayout(levels.includes(saved) ? saved : "list");
+  }
   catch { showLayout("list"); }
   for (const button of buttons) {
     button.addEventListener("click", () => {
       document.getElementById("options-dialog").close();
       const x = innerWidth / 4, y = innerHeight / 2;
-      chooseLayout(button.value, document.elementFromPoint(x, y)?.closest(".recipe-card"), y);
+      const card = scrollY > 0 ? document.elementFromPoint(x, y)?.closest(".recipe-card") : null;
+      chooseLayout(button.value, card, y);
     });
   }
   window.addEventListener("hashchange", stopMorph);
@@ -116,7 +123,9 @@
   }, true);
 
   function pinchLayout(spreading, x, y, target) {
-    const layout = spreading ? "grid" : "list";
+    const current = levels.indexOf(morph?.layout || list.dataset.layout);
+    const layout = levels[current + (spreading ? 1 : -1)];
+    if (!layout) return;
     if (!list.offsetHeight || document.querySelector("dialog[open]")) return;
     // Whilst browsing further down, keep the recipe under the gesture at the same height.
     const card = document.elementFromPoint(x, y)?.closest(".recipe-card") || target.closest(".recipe-card");
