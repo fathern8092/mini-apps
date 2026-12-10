@@ -6,15 +6,15 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const scroller = document.getElementById("scroll-content");
  const actions = main.querySelector(".actions");
  const noConnection = "Mini Apps is disconnected.";
- let geodata=null, locating=true, feedRequest=null;
+ let geodata=null, locating=true, feedRequest=null, draft=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
  let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,saveChain=Promise.resolve();
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo";
- const radius=()=>C.radiusMiles(S().radiusMiles);
+ const radius=()=>C.filters(S()).radiusMiles;
  const miles=n=>n+(n===1?" mile":" miles");
  function pending(){
-   const homes=C.unseen(S()),limit=radius();
-   return limit===C.MAX_RADIUS?homes:homes.filter(p=>C.inRadius(p,limit,geodata));
+   const f=C.filters(S()),source=activeSource();
+   return C.unseen(S()).filter(p=>C.matches(p,f,source,geodata));
  }
  // A postcode match may arrive during a gesture. Act on the card that's on screen.
  const current=()=>lookup(main.querySelector("#swipe-card")?.dataset.id);
@@ -60,7 +60,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function feedStatus() {
    const state = S(), notes = [];
    if (!isDemo()) {
-     if (message && message !== noConnection && !(loading && !state.updatedAt)) notes.push(message);
+     if (state.custom) notes.push("One-off search ·");
+     if (message && message !== noConnection && !(loading && !state.updatedAt && screen==="discover")) notes.push(message);
      else if (state.updatedAt) notes.push(dateLabel(state.updatedAt));
      if (message === noConnection && state.updatedAt) notes.push(noConnection);
      if (Date.now() - Date.parse(state.updatedAt) > 36 * 3600000) notes.push("Feed older than 36 hours.");
@@ -79,6 +80,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const refreshButton = document.querySelector(".app-header [data-action=refresh]");
    refreshButton.hidden = !discoverScreen || isDemo() || !window.MiniAppsConnection?.available();
    refreshButton.disabled = loading || !ready;
+   refreshButton.title = S().job ? "Check search results" : S().custom ? "Open search settings" : "Refresh listings";
+   refreshButton.setAttribute("aria-label",refreshButton.title);
    document.querySelectorAll("nav button").forEach(tab => {
      if (tab.dataset.value === screen) tab.setAttribute("aria-current", "page");
      else tab.removeAttribute("aria-current");
@@ -96,21 +99,25 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const listings = pending(), p = listings[0];
    if (!p) {
      if (!isDemo() && !S().updatedAt) {
+       if (S().job) return empty("Searching Rightmove", "You can come back later. The app will check your search automatically.",button("screen","Search progress","primary","settings"));
        if (loading) return empty("Loading properties", "Reading the latest saved listings.");
        if (window.MiniAppsConnection?.available()) return empty("Listings unavailable", "Try refreshing the feed.", button("refresh","Try again","primary")+button("screen","Feed settings","secondary","settings"));
        return empty("Connect your property feed", "Connect Mini Apps to see homes for sale around Woking.", button("screen","Connection settings","primary","settings")+button("demo","Try the demo"));
      }
-     if (!S().listings.length) return empty("No matching properties", "The latest feed contains no homes in your search.", button("refresh","Check for updates","primary")+button("screen","View shortlist","secondary","shortlist"));
-     if(radius()<C.MAX_RADIUS&&C.unseen(S()).length){
-       const waiting=locating&&!isDemo();
-       return empty(waiting?"Checking distances…":"No more homes within "+miles(radius()),
-         waiting?"Looking up postcodes and streets around Woking.":"A wider search includes more homes. At "+miles(C.MAX_RADIUS)+", you’ll also see homes with unknown distances.",
-         button("full-radius","Widen to "+miles(C.MAX_RADIUS),"primary")+(S().decisions.length?button("undo","Undo last decision"):""));
+     if(!S().listings.length)return empty("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Shortlist","secondary","shortlist"));
+     if(C.unseen(S()).length){
+       const source=activeSource(),narrow=radius()<source.radiusMiles;
+       const waiting=locating&&!isDemo()&&narrow;
+       const priceChanged=S().minPrice!==undefined&&(S().minPrice!==source.minPrice||S().maxPrice!==source.maxPrice);
+       return empty(waiting?"Checking distances…":priceChanged?"No more homes match your filters":"No more homes within "+miles(radius()),
+         waiting?"Looking up postcodes and streets around Woking.":"You can change your filters or show all the homes in these results.",
+         button("full-radius",narrow&&!priceChanged?"Widen to "+miles(source.radiusMiles):"Clear filters","primary")+
+         button("screen","Edit search","secondary","settings")+(S().decisions.length?button("undo","Undo last decision"):""));
      }
      const passed = S().decisions.filter(d => d.choice === "pass").length;
      const summary = C.likes(S()).length+" liked · "+passed+" passed. ";
      return empty(isDemo() ? "End of the demo" : "All homes reviewed",
-       summary+(isDemo() ? "You’ve reviewed all the fictional listings." : "Check back after the next feed update."),
+       summary+(isDemo() ? "You’ve reviewed all the fictional listings." : S().custom ? "Choose a new search in Settings." : "Check back after the next feed update."),
        button("screen","View shortlist","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
@@ -138,51 +145,114 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        return '<article class="saved"><button class="saved-open" data-action="detail" data-value="'+id+'">'+
          '<span class="saved-thumb">'+icon("photo")+imageTag(pics(p)[0],"",true)+'</span>'+
          '<span class="saved-copy"><span class="price">'+esc(money(p.price))+'</span><span class="address">'+esc(p.address)+'</span>'+
-         '<span class="facts">'+facts(p)+'</span>'+(!active(p) && !isDemo() ? '<span class="muted">Not in latest feed</span>' : "")+'</span>'+
+         '<span class="facts">'+facts(p)+'</span>'+(!active(p) && !isDemo() ? '<span class="muted">Outside current results</span>' : "")+'</span>'+
          icon("next")+'</button><button class="remove" data-action="remove" data-value="'+id+'" aria-label="Remove '+esc(p.address)+' from shortlist">Remove</button></article>';
      }).join("");
  }
- function radiusSetting(){
-   const selected=radius();
-   const options=Array.from({length:C.MAX_RADIUS},(_,i)=>{
-     const n=i+1;
-     return '<option value="'+n+'"'+(n===selected?' selected':'')+'>'+miles(n)+'</option>';
-   }).join("");
+ const pounds=n=>n.toLocaleString("en-GB");
+ const compactPrice=n=>n>=1000000&&n%10000===0?"£"+n/1000000+"m":n>=1000&&n%1000===0?"£"+n/1000+"k":money(n);
+ const priceBand=f=>compactPrice(f.minPrice)+" – "+compactPrice(f.maxPrice);
+ const fullCriteria=f=>miles(f.radiusMiles)+" · "+priceBand(f);
+ const activeSource=()=>C.validSearch(S().custom)?S().custom:C.DAILY;
+ function formValues(){
+   const f=C.filters(S());
+   return draft||{radiusMiles:f.radiusMiles,minPrice:pounds(f.minPrice),maxPrice:pounds(f.maxPrice)};
+ }
+ function plan(){
+   const values=formValues();
+   const f={radiusMiles:values.radiusMiles,minPrice:C.priceInput(values.minPrice),maxPrice:C.priceInput(values.maxPrice)};
+   if(!C.validSearch(f))return {error:f.minPrice!==null&&f.maxPrice!==null&&f.minPrice>f.maxPrice?
+     "Minimum price must be no higher than maximum price.":"Enter both prices in whole pounds, up to £100,000,000. The maximum must be above £0."};
+   if(isDemo()||C.covers(activeSource(),f))return {f,kind:"local"};
+   return {f,kind:C.covers(C.DAILY,f)?"daily":"run"};
+ }
+ function actionText(p){
+   if(p.error)return [p.error,"Apply filters"];
+   if(isDemo())return ["Demo only. Filters apply to the fictional homes.","Apply filters"];
+   if(p.kind==="run"){
+     const native=C.sourceSearch(p.f);
+     const shorter=native.radiusMiles!==p.f.radiusMiles?" We’ll search "+miles(native.radiusMiles)+" and filter to "+miles(p.f.radiusMiles)+" from Woking station.":"";
+     return ["One-off Rightmove search · up to $0.15 of Apify credit and 250 homes. Your daily search stays the same."+shorter,"Search Rightmove"];
+   }
+   if(p.kind==="daily")return ["These filters fit the daily search. No extra Apify cost.","Use daily results"];
+   return [p.f.radiusMiles<activeSource().radiusMiles?"Filters these results by distance from Woking station. Homes without a reliable distance are hidden.":"Filters these results on this device. No extra Apify cost.","Apply filters"];
+ }
+ function searchControls(){
+   const job=!isDemo()&&data.live.job;
+   if(job)return '<p class="muted">Searching Woking · '+esc(fullCriteria(job.filters))+'</p>'+
+     '<p class="muted">You can keep browsing your previous results while Apify works.</p>'+
+     (loading?'':button("refresh","Check results","primary")+button("dismiss-job","Stop checking"));
+   const values=formValues(),p=plan(),[help,action]=actionText(p);
+   const disabled=!isDemo()&&loading?" disabled":"";
+   const reset=!S().custom&&p.f&&C.sameSearch(p.f,C.DAILY)&&C.sameSearch(C.filters(S()),C.DAILY);
+   const options=C.RADII.map(n=>'<option value="'+n+'"'+(n===values.radiusMiles?' selected':'')+'>'+miles(n)+'</option>').join("");
+   const input=(id,label,value)=>'<label for="'+id+'">'+label+'<span class="pounds"><span aria-hidden="true">£</span>'+
+     '<input id="'+id+'" aria-describedby="search-help" type="text" inputmode="numeric" maxlength="14" autocomplete="off" value="'+esc(value)+'"'+disabled+'></span></label>';
    return '<div class="setting-row radius-row"><label for="radius">Radius from Woking</label>'+
-     '<select id="radius" aria-describedby="radius-help">'+options+'</select></div>'+
-     '<p id="radius-help" class="muted">'+(isDemo()?'Applies to demo listings on this device. ':'')+
-     'At '+miles(C.MAX_RADIUS)+' you see the full search. Choose less to show only homes we can place within that distance of Woking station.</p>';
+     '<select id="radius" aria-describedby="search-help"'+disabled+'>'+options+'</select></div>'+
+     '<div class="price-inputs">'+input("min-price","Min price",values.minPrice)+input("max-price","Max price",values.maxPrice)+'</div>'+
+     '<p id="search-help" role="status" class="muted'+(p.error?' invalid':'')+'">'+esc(help)+'</p>'+
+     '<button class="primary" data-action="apply-search" id="apply-search"'+(disabled||p.error?' disabled':'')+'>'+action+'</button>'+
+     (isDemo()?"":'<div class="search-actions">'+
+       '<button class="secondary" data-action="daily" id="daily-search"'+disabled+(reset?' hidden':'')+'>Back to daily search</button>'+
+       (S().custom||S().capped?'<button class="secondary" data-action="new-run" id="new-run"'+(disabled||p.error?' disabled':'')+(p.kind==="run"?' hidden':'')+'>New search · up to $0.15</button>':"")+
+       '</div><p class="muted">Daily · '+fullCriteria(C.DAILY)+' · 7am UK</p>');
  }
- function setRadius(value){
-   const radiusMiles=C.radiusMiles(value);
-   if(radiusMiles===radius())return;
-   photo=0;
-   setState({...S(),radiusMiles});
-   if(screen==="settings"){
-     renderContext();
-     if(S().listings.length&&(!locating||isDemo()||radiusMiles===C.MAX_RADIUS)){
-       const count=pending().length;
-       notify(count+(count===1?" home":" homes")+" left to discover");
-     }
-   }else render();
+ function editCriteria(e){
+   if(!ready||screen!=="settings"||!["radius","min-price","max-price"].includes(e.target.id))return;
+   const values=formValues();
+   if(e.target.id==="radius")values.radiusMiles=C.radiusMiles(Number(e.target.value));
+   else values[e.target.id==="min-price"?"minPrice":"maxPrice"]=e.target.value;
+   draft=values;
+   const p=plan(),[help,action]=actionText(p);
+   const note=document.getElementById("search-help"),apply=document.getElementById("apply-search"),again=document.getElementById("new-run");
+   note.textContent=help;
+   note.className=p.error?"muted invalid":"muted";
+   apply.textContent=action;
+   apply.disabled=!!p.error;
+   if(again){again.hidden=p.kind==="run";again.disabled=!!p.error;}
+   const daily=document.getElementById("daily-search");
+   if(daily)daily.hidden=!S().custom&&p.f&&C.sameSearch(p.f,C.DAILY)&&C.sameSearch(C.filters(S()),C.DAILY);
  }
- document.addEventListener("change",e=>{
-   if(ready&&screen==="settings"&&e.target.id==="radius")setRadius(Number(e.target.value));
- });
+ document.addEventListener("input",editCriteria);
+ document.addEventListener("change",editCriteria);
+ function showLocal(f){
+   draft=null;
+   setState({...S(),...f});
+   navigateTo("discover");
+ }
+ function applyFilters(fresh=false){
+   if((loading||data.live.job)&&!isDemo())return;
+   const p=plan();
+   if(p.error){notify(p.error);return;}
+   if(isDemo()||(!fresh&&p.kind==="local"))return showLocal(p.f);
+   if(!fresh&&p.kind==="daily")return readDaily(p.f);
+   if(!window.MiniAppsConnection?.read()){notify("Connect Mini Apps to search Rightmove.");return;}
+   const source=C.sourceSearch(p.f);
+   if(!confirm("Search for homes within "+miles(source.radiusMiles)+" of Woking, "+money(source.minPrice)+" to "+money(source.maxPrice)+"?\n\nThis one-off search uses up to $0.15 of Apify credit for up to 250 listings. Your daily search stays unchanged."))return;
+   return checkSearch(p.f);
+ }
+ function backToDaily(){
+   if(isDemo()||data.live.job||loading)return;
+   if(data.live.custom)return readDaily(C.DAILY);
+   showLocal(C.DAILY);
+   if(!data.live.updatedAt)refresh(true);
+ }
  function settings() {
-   const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : "Live feed";
+   const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : S().custom ? "One-off results" : "Daily feed";
    const connect = '<a class="'+(connected || isDemo() ? "secondary" : "primary")+'" href="../launcher/settings.html">Mini Apps connection settings</a>';
    const switchFeed = isDemo() ? button("live","Use live feed",connected ? "primary" : "secondary") : button("demo","Try fictional demo");
    const feedControls = isDemo() && connected ? switchFeed+connect : connect+switchFeed;
    const status = feedStatus();
-   const criteria = [["Price","£850k–£1.3m"],["Bedrooms / property type","Any"],["Listing type","For sale"]];
+   const criteria = [["Bedrooms / property type","Any"],["Listing type","For sale"]];
    return '<div class="section-head"><h1>Settings</h1></div>'+
      '<section class="settings-section"><h2>Property feed</h2><p><strong>'+modeName+'</strong> · Mini Apps '+(connected?"connected":"disconnected")+'</p>'+
+     '<p class="muted">Woking + '+esc(fullCriteria(C.filters(S())))+'</p>'+
      (status?'<p class="muted">'+esc(status)+'</p>':"")+feedControls+'</section>'+
-     '<section class="settings-section"><h2>Search criteria</h2>'+radiusSetting()+'<dl>'+criteria.map(([label,value])=>'<div class="setting-row"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>'+
+     '<section class="settings-section"><h2>Search criteria</h2>'+searchControls()+'<dl>'+criteria.map(([label,value])=>'<div class="setting-row"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>'+
      '<section class="settings-section"><h2>History</h2><p class="muted">Likes and passes are saved on this device. Live and demo histories are separate.</p>'+
      button("reset-passes","Review passed homes")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>'+
-     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The saved Apify search supplies the listings. Refresh reads its latest completed run.</p>'+
+     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The daily feed updates on refresh. A one-off search stays on this device until you return to the daily feed or choose another search.</p>'+
      '<div class="setup-links"><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
      '<p class="muted">Distances are straight-line estimates. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
@@ -258,6 +328,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    } else {
      if (detailOrigin) restoreOrigin(detailOrigin);
      detailOrigin = null;
+     if(!isDemo()&&data.live.job&&!loading&&!pollTimer) scheduleCheck();
    }
  }
  dialog.addEventListener("cancel", event => { event.preventDefault(); closeDetails(); });
@@ -290,58 +361,131 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    });
  }
  async function readJSON(response){const maximum=8*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
- async function refresh(force = false) {
-   if (!ready || dialog.open || loading || isDemo() || (!force && Date.now()-lastFetch < 900000)) return;
-   const conn = window.MiniAppsConnection?.read();
-   if (!conn) {
-     message = noConnection;
-     render();
-     return;
-   }
-   loading = true;
-   message = "Checking latest completed listing feed…";
-   lastFetch = Date.now();
-   render();
-   const controller = new AbortController();
-   feedRequest = controller;
-   const timer = setTimeout(()=>controller.abort(), 25000);
-   try {
-     const response = await fetch(conn.url+"/house-tinder/listings", {
-       method:"GET", headers:{Authorization:"Bearer "+conn.token}, signal:controller.signal,
-       cache:"no-store", credentials:"omit", redirect:"error", referrerPolicy:"no-referrer"
-     });
-     const body = await readJSON(response);
+ let pollTimer=null,checks=0;
+ function validFeed(body){
+   return Array.isArray(body?.listings)&&body.listings.length<=250&&Number.isFinite(Date.parse(body.updatedAt))&&
+     body.listings.every(p=>p&&typeof p.id==="string"&&typeof p.address==="string"&&Number.isFinite(p.price));
+ }
+ async function service(path,payload){
+   const conn=window.MiniAppsConnection?.read();
+   if(!conn)throw Error("Connect Mini Apps in Settings to enable the live feed.");
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+   if(path!=="search")feedRequest=controller;
+   try{
+     const headers={Authorization:"Bearer "+conn.token};
+     if(payload)headers["Content-Type"]="application/json";
+     const r=await fetch(conn.url+"/house-tinder/"+path,{method:payload?"POST":"GET",headers,
+       body:payload?JSON.stringify(payload):undefined,signal:controller.signal,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+     const body=await readJSON(r);
      controller.signal.throwIfAborted();
-     if (!response.ok) throw Error(response.status===404 ? "House Tinder feed is not deployed yet." : body?.error || "Could not read the listing feed.");
-     if (!Array.isArray(body.listings) || !Number.isFinite(Date.parse(body.updatedAt)) ||
-         body.listings.some(p=>!p || typeof p.id!=="string" || typeof p.address!=="string" || !Number.isFinite(p.price))) {
-       throw Error("Invalid listing feed. Your previous data is unchanged.");
-     }
-     const previousId = current()?.id;
-     data.live = C.feed(data.live, body.listings, body.updatedAt, body.capped===true);
-     persist();
-     if (!isDemo() && pending()[0]?.id !== previousId) photo = 0;
-     message = "";
-   } catch (error) {
-     if (controller.signal.reason === "details-open") message = "";
-     else if (error.name === "AbortError") message = "Listing feed timed out. Last successful data kept.";
-     else message = String(error.message || "Feed unavailable. Last successful data kept.").slice(0,220);
-     lastFetch = 0;
-   } finally {
+     if(!r.ok)throw Object.assign(Error(r.status===404?"House Tinder search service needs updating.":body?.error||"The property service is unavailable."),{status:r.status});
+     return body;
+   }catch(error){
+     if(controller.signal.reason==="details-open")throw Error("details-open");
+     throw error;
+   }finally{
      clearTimeout(timer);
-     feedRequest = null;
-     loading = false;
-     if (dialog.open) renderContext();
-     else render();
+     if(feedRequest===controller)feedRequest=null;
    }
  }
+ function refresh(force=false,manual=false){
+   if(!ready||loading||isDemo()||dialog.open)return;
+   if(data.live.job){
+     if(force)checks=0;
+     if(force||(!pollTimer&&checks<60))return checkSearch();
+     return;
+   }
+   if(data.live.custom){
+     if(manual){navigateTo("settings");notify("Choose New search to update one-off results.");}
+     return;
+   }
+   if(force||Date.now()-lastFetch>=900000)return readDaily();
+ }
+ async function readDaily(filters){
+   if(loading||isDemo()||data.live.job)return;
+   if(!window.MiniAppsConnection?.read()){message=noConnection;render();return;}
+   loading=true;message="Checking the daily search…";lastFetch=Date.now();render();
+   try{
+     const body=await service("listings");
+     if(!validFeed(body))throw Error("Invalid listing feed. Your previous data is unchanged.");
+     if(swipe?.busy){message="Refresh again after swiping to see the latest homes.";lastFetch=0;return;}
+     const previousId=current()?.id;
+     data.live={...C.feed(data.live,body.listings,body.updatedAt,body.capped===true),...filters,custom:null};
+     if(!isDemo()){
+       if(filters||previousId!==pending()[0]?.id)photo=0;
+       if(filters&&screen==="settings"){draft=null;screen="discover";scroller.scrollTop=0;}
+     }
+     persist();message="";
+   }catch(e){
+     message=e.message==="details-open"?"":e.name==="AbortError"?"Listing feed timed out. Previous results kept.":String(e.message||"Feed unavailable. Previous results kept.").slice(0,220);
+     lastFetch=0;
+   }finally{loading=false;finishUpdate();}
+ }
+ function finishUpdate(){
+   if(dialog.open||swipe?.busy)renderContext();
+   else render();
+ }
+ function scheduleCheck(){
+   if(checks>=60){message="Still waiting. Tap Refresh to check this search again.";return;}
+   if(document.hidden||isDemo())return;
+   pollTimer=setTimeout(()=>{pollTimer=null;checkSearch();},5000);
+ }
+ async function checkSearch(requested){
+   if(loading||isDemo()||dialog.open)return;
+   if(requested?data.live.job:!data.live.job)return;
+   clearTimeout(pollTimer);pollTimer=null;
+   loading=true;message=requested?"Starting your one-off search…":"Checking your search…";
+   if(requested||screen==="settings")render();
+   else renderContext();
+   let starting=!!requested;
+   try{
+     if(requested){
+       const {ticket}=await service("search",{...C.sourceSearch(requested),confirmCharge:true});
+       if(typeof ticket!=="string"||!ticket||ticket.length>512)throw Error("Missing search receipt.");
+       data.live.job={ticket,filters:requested};
+       checks=0;persist();starting=false;
+     }
+     if(dialog.open||isDemo()){message="Check your search when you return.";return;}
+     const {ticket,filters}=data.live.job;
+     checks++;
+     const body=await service("search/status",{ticket});
+     if(body?.status==="pending"||swipe?.busy){
+       message="Searching Rightmove · "+fullCriteria(filters)+". Showing previous results.";
+       scheduleCheck();
+       return;
+     }
+     if(body?.status!=="ready"||!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.sourceSearch(filters)))
+       throw Error("Unexpected results. Your previous search is unchanged.");
+     const rows=body.listings.filter(p=>p.price>=filters.minPrice&&p.price<=filters.maxPrice);
+     data.live={...C.feed(data.live,rows,body.updatedAt,body.capped===true),...filters,custom:body.search,job:null};
+     if(!isDemo()){
+       draft=null;photo=0;
+       if(screen==="settings")screen="discover";
+       if(screen==="discover")scroller.scrollTop=0;
+     }
+     persist();message="";
+   }catch(e){
+     if(e.message==="details-open"){message="Check your search when you return.";return;}
+     if(!starting&&(e.status===410||e.status===400)){data.live.job=null;persist();}
+     message=starting&&(!e.status||e.status===502||e.status===504)?"Start unconfirmed. Check Apify runs before starting another search.":
+       String(e.name==="AbortError"?"Search check timed out.":e.message||"Search unavailable.").slice(0,200);
+     if(data.live.job)message+=" Refresh checks again at no cost.";
+   }finally{loading=false;finishUpdate();}
+ }
+ function dismissJob(){
+   if(loading||isDemo()||!data.live.job||!confirm("Stop checking this search? The Apify run may still finish and use credit."))return;
+   clearTimeout(pollTimer);pollTimer=null;
+   data.live.job=null;message="";draft=null;persist();render();
+ }
  function navigateTo(next) {
+   draft=null;
    screen = next;
    photo = 0;
    render();
    scroller.scrollTop = 0;
  }
  function switchMode(next) {
+   clearTimeout(pollTimer);pollTimer=null;
    data.mode = next;
    message = "";
    persist();
@@ -360,9 +504,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if (!el || !ready || (swipe?.exiting && el.closest("#swipe-card"))) return;
    const action = el.dataset.action, value = el.dataset.value;
    switch (action) {
-     case "full-radius": setRadius(C.MAX_RADIUS); break;
+     case "full-radius": showLocal(activeSource()); break;
+     case "apply-search": applyFilters(); break;
+     case "new-run": applyFilters(true); break;
+     case "daily": backToDaily(); break;
+     case "dismiss-job": dismissJob(); break;
      case "screen": navigateTo(value); break;
-     case "refresh": refresh(true); break;
+     case "refresh": refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
      case "prev-photo": changePhoto(-1, action); break;

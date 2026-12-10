@@ -25,6 +25,9 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `GET /health` | Router | Public fixed runtime marker: `service`, `apiVersion` and `status`. No credential, provider or billing check. |
 | `GET /connection` | Router | Authenticated readiness and supported capabilities. Retains `ready: true` and `shoppingList: true` for older clients. |
 | `GET /v1/capabilities` | Router | The same explicit capability contract. |
+| `GET /house-tinder/listings` | `tasks/house-tinder.mjs` | Read the latest successful run of the saved Woking task. |
+| `POST /house-tinder/search` | `tasks/house-search.mjs` | Start one fixed Rightmove Actor with the requested radius and price range after cost confirmation. Returns an encrypted receipt. |
+| `POST /house-tinder/search/status` | `tasks/house-search.mjs` | Check a receipt and return pending or validated results. No Actor starts. |
 | `POST /scan` | `tasks/sleevenote.mjs` | Record image identification, catalogue hints and optional Discogs matching. |
 | `POST /album-match` | `tasks/sleevenote.mjs` | Separate `plan`, `choose`, `taste` and `about` stages, with the existing schemas and cited research. |
 | `POST /game-scan` and `/game-scan/terra` | `tasks/kart-klub.mjs` | Terra game identification with optional console constraint. Both paths use the same task. |
@@ -32,6 +35,8 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `POST /recipes/photo` | `tasks/recipe-photo.mjs` | Generate a draft recipe photo using the Images API. |
 | `POST /recipes/edit` | `tasks/recipe-edit.mjs` | Suggest field replacements from the cook’s prompt for review before saving. |
 | `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
+
+House Tinder uses the same private access code without an OpenAI key. Keep `APIFY_API_TOKEN` and the saved `HOUSE_TINDER_TASK_ID` on the Worker. The saved task and on-demand Actor runs are independent. Search starts require `confirmCharge: true`, an allowed numeric radius and whole-pound `minPrice` and `maxPrice`. Only the fixed Woking sale search can run, with a $0.15 cap and a 250-item limit. All connected clients can start searches if the token has Run permission. Never automatically retry a start. The status route accepts only a server-issued receipt valid for 24 hours. Rotating the Apify token invalidates pending receipts. [House Tinder setup and usage](../../house-tinder/README.md)
 
 All task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
 

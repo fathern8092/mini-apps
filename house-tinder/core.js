@@ -34,7 +34,7 @@ window.HouseTinderCore = (function coreFactory(){
   }
   const norm=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
   const fullPostcode=s=>String(s??"").toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/)?.[0].replace(/\s/g,"")||"";
-  const validMiles=n=>Number.isFinite(n)&&n>=0&&n<=15;
+  const validMiles=n=>Number.isFinite(n)&&n>=0&&n<=45;
   function stationDistance(p,index){
     const native=distanceMiles(p);
     if(validMiles(native))return {miles:native,source:"listing coordinates"};
@@ -63,15 +63,43 @@ window.HouseTinderCore = (function coreFactory(){
     }
     return null;
   }
-  const MAX_RADIUS=10;
-  const radiusMiles=value=>Number.isInteger(value)&&value>=1&&value<=MAX_RADIUS?value:MAX_RADIUS;
-  function inRadius(p,radius,index){
+  const DAILY=Object.freeze({radiusMiles:10,minPrice:850000,maxPrice:1300000});
+  const RADII=Object.freeze([1,2,3,4,5,6,7,8,9,10,15,20,30,40]);
+  const sourceRadii=[1,3,5,10,15,20,30,40];
+  const radiusMiles=value=>RADII.includes(value)?value:DAILY.radiusMiles;
+  function validSearch(s){
+    return RADII.includes(s?.radiusMiles)&&Number.isInteger(s.minPrice)&&Number.isInteger(s.maxPrice)
+      &&s.minPrice>=0&&s.maxPrice>0&&s.minPrice<=s.maxPrice&&s.maxPrice<=100000000;
+  }
+  function priceInput(value){
+    const text=String(value??"").trim().replace(/^£\s*/,"");
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text))return null;
+    const price=Number(text.replaceAll(",",""));
+    return Number.isInteger(price)&&price<=100000000?price:null;
+  }
+  function filters(s){
+    if(validSearch(s))return {radiusMiles:s.radiusMiles,minPrice:s.minPrice,maxPrice:s.maxPrice};
+    // Older snapshots stored only the local radius.
+    return {...DAILY,radiusMiles:Math.min(DAILY.radiusMiles,radiusMiles(s?.radiusMiles))};
+  }
+  const covers=(source,requested)=>requested.radiusMiles<=source.radiusMiles
+    &&requested.minPrice>=source.minPrice&&requested.maxPrice<=source.maxPrice;
+  const sameSearch=(a,b)=>covers(a,b)&&covers(b,a);
+  function sourceSearch(requested){
+    if(!validSearch(requested))throw Error("Invalid search.");
+    return {...requested,radiusMiles:sourceRadii.find(r=>r>=requested.radiusMiles)};
+  }
+  function inRadius(p,radius,index,sourceRadius=DAILY.radiusMiles){
     const limit=radiusMiles(radius);
-    // The full Woking search includes homes with no reliable station distance.
-    if(limit===MAX_RADIUS)return true;
+    // Keep the source's full result set even when some distances are missing.
+    if(limit===sourceRadius)return true;
     const distance=stationDistance(p,index);
     return distance!==null&&(distance.maxMiles??distance.miles)<=limit;
   }
+  function matches(p,criteria,source,index){
+    return p.price>=criteria.minPrice&&p.price<=criteria.maxPrice
+      &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
+  }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,MAX_RADIUS,radiusMiles,inRadius};
+  return {empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();

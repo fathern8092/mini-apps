@@ -32,7 +32,7 @@ test("distance falls back to postcode, disambiguated street or published Woking 
 test("street range stays approximate and does not guess across unrelated districts",()=>{const d={postcodes:{},roads:{"chobham road":[[0.559,"Woking","GU21"],[2.659,"Woking","GU21"],[7.52,"Frimley","GU16"]]}};const r=C.stationDistance({address:"Chobham Road, Woking"},d);assert.equal(r.source,"street range");assert.equal(r.minMiles,0.559);assert.equal(r.maxMiles,2.659);assert.equal(C.stationDistance({address:"Chobham Road, Surrey",outcode:"GU99"},d),null);assert.equal(C.stationDistance({address:"Chobham Road, Woking",wokingStationMiles:1.2},d).miles,1.2);});
 
 test("radius defaults to the full Woking feed for legacy or invalid preferences",()=>{
- assert.equal(C.MAX_RADIUS,10);
+ assert.equal(C.DAILY.radiusMiles,10);
  for(let miles=1;miles<=10;miles++)assert.equal(C.radiusMiles(miles),miles);
  for(const value of [undefined,null,"5",true,NaN,Infinity,-1,0,2.5,11])assert.equal(C.radiusMiles(value),10);
  assert.equal(C.inRadius(a,undefined),true);
@@ -68,4 +68,31 @@ test("narrowing and widening keep the full snapshot, likes and passes",()=>{
  assert.equal(s.listings,rows);
  s=C.undo(s);
  assert.deepEqual(visible(10),["near","a","b"]);
+});
+
+test("editable whole-pound prices and legacy local filters",()=>{
+ for(const raw of ["850000","£850,000"," £ 850000 "])assert.equal(C.priceInput(raw),850000);
+ for(const raw of ["","-10","1.4m","750,00","2e6","1.2","100000001","invalid",null])assert.equal(C.priceInput(raw),null);
+ const legacy=C.filters({radiusMiles:4});
+ assert.equal(legacy.radiusMiles,4);assert.equal(legacy.minPrice,850000);assert.equal(legacy.maxPrice,1300000);
+ assert.equal(C.validSearch({...legacy,minPrice:2000000}),false);
+ assert.equal(C.validSearch({...legacy,minPrice:0,maxPrice:0}),false);
+ assert.equal(C.validSearch({...legacy,minPrice:0}),true);
+ assert.equal(C.validSearch({...legacy,minPrice:1000000,maxPrice:1000000}),true);
+});
+
+test("local narrowing and expanded searches use independent ranges",()=>{
+ const wide={radiusMiles:30,minPrice:650000,maxPrice:1600000};
+ for(const n of [15,20,30,40])assert.equal(C.sourceSearch({...wide,radiusMiles:n}).radiusMiles,n);
+ for(const [selected,native] of [[2,3],[4,5],[6,10],[9,10]])assert.equal(C.sourceSearch({...wide,radiusMiles:selected}).radiusMiles,native);
+ assert.throws(()=>C.sourceSearch({...wide,radiusMiles:50}));
+ assert.ok(C.covers(wide,C.DAILY));
+ for(const key of Object.keys(wide))assert.equal(C.covers(C.DAILY,{...C.DAILY,[key]:wide[key]}),false);
+ assert.equal(C.matches({price:650000},wide,wide),true);
+ assert.equal(C.matches({price:1600000},wide,wide),true);
+ assert.equal(C.matches({price:1600001},wide,wide),false);
+ assert.equal(C.matches({price:900000},C.DAILY,wide),false);
+ assert.equal(C.matches({price:900000,wokingStationMiles:17},{...wide,radiusMiles:20},wide),true);
+ assert.equal(C.matches({price:900000,wokingStationMiles:17},{...wide,radiusMiles:15},wide),false);
+ assert.ok(C.stationDistance({latitude:51.758469,longitude:-0.55696}).miles>30);
 });

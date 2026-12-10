@@ -214,3 +214,25 @@ dialog::backdrop { background: #3023278c; }
   cursor: pointer;
 }
 .radius-row select:focus-visible { outline: 3px solid #b72c57; outline-offset: 3px; }
+
+.price-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.price-inputs label { min-width:0; font-size:13px; font-weight:600; }
+.pounds {
+  display:flex; align-items:center; gap:4px; color:var(--muted);
+  border:1px solid var(--line); border-radius:8px; padding:0 10px;
+  margin-top:6px; font-size:1rem;
+}
+.pounds input {
+  width:100%; min-width:0; min-height:44px; border:0; padding:0;
+  background:transparent; color:#302327;
+  font:inherit; font-weight:600;
+}
+.pounds:focus-within { outline:3px solid #b72c57; outline-offset:2px; }
+.pounds input:focus { outline:none; }
+#search-help.invalid { color:#a12942; }
+.search-actions button { padding:9px 7px; font-size:13px; min-height:44px; }
+.search-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.search-actions button { flex:1 1 115px; }
+.search-actions:not(:has(button:not([hidden]))) { display:none; }
+.settings-section #apply-search { justify-self: stretch; }
+@media(max-width:350px){.pounds{padding:0 6px;gap:2px}.price-inputs{gap:6px}}
