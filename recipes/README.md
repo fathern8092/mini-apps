@@ -55,6 +55,8 @@ On an open recipe, tap **Log meal** and confirm to record today in the shared co
 
 ## Shopping lists
 
+Tap a photo inside a recipe to view it full screen. Pinch to zoom, then drag to look around. The **+** and **−** controls also change the zoom. Close the viewer to return to the recipe.
+
 Choose **List**, **Grid** or **Full width** under **Home layout** in the cookbook menu. Spread two fingers on the cards to move one level from List to Grid to Full width. Pinch them together to return one level. The choice is saved on this device. Grid shows two square thumbnails per row. Full width shows the entire photo at its original proportions, with the recipe name and metadata underneath. Recipes without a photo have a compact pastel card with a vegetable icon beside the name.
 
 The search bar has **Filter** (sliders) and **Sort** (up and down arrows) on the right. Each time you open or reload the cookbook, the library starts in Name order (A–Z), with both toolbar arrows neutral. The checked row in Sort shows the current order. Tap it to reverse the list, including on the first tap of Name. Switching to Date created or Last cooked starts newest first, Total time starts shortest first and Servings starts fewest first. After a selection, the toolbar emphasises the current direction. **Filter** narrows the results by a recipe tag or by whether a recipe has a photo. Choose **All recipes** to clear the filter. Search works within the filtered results.

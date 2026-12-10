@@ -149,14 +149,7 @@
       const meta = node("div",null,"card-meta");
       meta.append(...recipeMetadata(recipe,recipe.tags));
       body.replaceChildren(node("h3",recipe.title,"recipe-title"),meta);
-      if (recipe.photo) {
-        const photo = new Image();
-        photo.alt = recipe.photo.alt || recipe.title;
-        photo.className = "recipe-photo";
-        photo.addEventListener("error",() => { photo.hidden = true; },{ once:true });
-        photo.src = recipe.photo.src;
-        body.append(photo);
-      }
+      if (recipe.photo) body.append(window.RecipePhotoViewer.trigger(recipe));
       body.append(node("h4","Ingredients"));
       for (const group of recipe.ingredients) {
         if (group.title) body.append(node("h5",group.title));

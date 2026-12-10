@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=drawer-layout-rows">
+  <link rel="stylesheet" href="./style.css?v=photo-viewer">
   <link rel="stylesheet" href="./shopping.css?v=plan-tick">
   <link rel="stylesheet" href="./create.css?v=import-review">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -19,7 +19,8 @@
   <script defer src="./shopping-ai.js?v=products-2"></script>
   <script defer src="./meal-model.js?v=semantic-staples"></script>
   <script defer src="./meal-ai.js?v=semantic-staples"></script>
-  <script defer src="./meal-ui.js?v=plan-tick"></script>
+  <script defer src="./photo-viewer.js"></script>
+  <script defer src="./meal-ui.js?v=photo-viewer"></script>
   <script defer src="./shopping-ui.js?v=drawer-actions"></script>
   <script defer src="./create-ai.js"></script>
   <script defer src="./form-fields.js?v=prompt-headings"></script>
@@ -27,7 +28,7 @@
   <script defer src="./home-selection.js?v=library-selection"></script>
   <script defer src="./home-overscroll.js?v=pull-360"></script>
   <script defer src="./home-layout.js?v=card-edges"></script>
-  <script defer src="./app.js?v=log-meal"></script>
+  <script defer src="./app.js?v=photo-viewer"></script>
   <title>Kin's Cookbook</title>
 </head>
 <body>
@@ -77,6 +78,14 @@
       <article id="recipe-view" hidden></article>
     </main>
   </div>
+  <dialog id="photo-viewer" aria-label="Recipe photo">
+    <div class="photo-stage"><img alt="" draggable="false"></div>
+    <div class="photo-controls">
+      <button id="photo-zoom-out" type="button" aria-label="Zoom out" disabled>−</button>
+      <button id="photo-zoom-in" type="button" aria-label="Zoom in">+</button>
+      <button id="close-photo" type="button" aria-label="Close photo" autofocus>×</button>
+    </div>
+  </dialog>
   <dialog id="recipe-info" closedby="any" aria-labelledby="recipe-info-title">
     <form method="dialog" class="dialog-heading"><h2 id="recipe-info-title">Recipe info</h2><button class="icon-button" type="submit" aria-label="Close recipe info">×</button></form>
     <dl>

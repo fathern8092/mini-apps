@@ -853,14 +853,7 @@
       details.append(tags);
     }
     overview.append(details);
-    if (recipe.photo) {
-      const photo = new Image();
-      photo.className = "recipe-photo";
-      photo.alt = recipe.photo.alt || recipe.title;
-      photo.addEventListener("error", () => { photo.hidden = true; }, { once: true });
-      photo.src = recipe.photo.src;
-      overview.append(photo);
-    }
+    if (recipe.photo) overview.append(window.RecipePhotoViewer.trigger(recipe));
     const actions = el("div", "recipe-actions");
     if (!recipe.photo) {
       const addPhoto = el("button", "add-photo-pill recipe-action-pill", "Add photo");
@@ -905,7 +898,7 @@
 
   function syncStatusBarColor() {
     // The floating Add recipe chooser leaves the page header visible.
-    const sheet = document.querySelector("#ai-edit-dialog[open]") || document.querySelector('.options-dialog[open], .recipe-sheet[open]:not([data-layout="choice"])');
+    const sheet = document.querySelector("#photo-viewer[open], #ai-edit-dialog[open]") || document.querySelector('.options-dialog[open], .recipe-sheet[open]:not([data-layout="choice"])');
     themeColor.content = getComputedStyle(sheet || document.documentElement).backgroundColor;
   }
 
@@ -1763,6 +1756,7 @@
   });
   const themeObserver = new MutationObserver(syncStatusBarColor);
   themeObserver.observe($("library-tools"), { attributeFilter: ["hidden"] });
+  themeObserver.observe($("photo-viewer"), { attributeFilter: ["open"] });
   themeObserver.observe(staplesDialog, { attributeFilter: ["open"] });
   themeObserver.observe($("options-dialog"), { attributeFilter: ["open"] });
   themeObserver.observe(document.documentElement, { attributeFilter: ["data-card-color"] });
