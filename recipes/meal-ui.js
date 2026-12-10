@@ -224,16 +224,16 @@
         heading.append(recipeThumbnail(full),copy);
         item.append(heading,ingredientDisclosure(matchFor(recipe)));
         if (nights.length) {
-          const nightLabel = (nights.length === 1 ? "Night " : "Nights ") + nights.join(", ");
           if (!adding) {
             item.classList.add("meal-option-planned");
             const status = node("div",null,"meal-plan-status");
             const check = node("span","✓","meal-status-check");
             check.setAttribute("aria-hidden","true");
-            status.append(check,node("strong","Already in meal plan"),node("small",nightLabel));
+            status.append(check,node("strong","Already in meal plan"));
             heading.append(status);
             return item;
           }
+          const nightLabel = (nights.length === 1 ? "Night " : "Nights ") + nights.join(", ");
           copy.append(node("small",nightLabel));
         }
         const select = button(adding ? "Add" : "Choose",() => {
