@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon-192.png?v=tomato-1">
   <link rel="apple-touch-icon" href="./icon-192.png?v=tomato-1">
   <link rel="preload" href="./fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=prompt-headings">
+  <link rel="stylesheet" href="./style.css?v=drawer-layout-rows">
   <link rel="stylesheet" href="./shopping.css?v=plan-tick">
   <link rel="stylesheet" href="./create.css?v=import-review">
   <script defer src="../shared/connection.js?v=generate-photo"></script>
@@ -265,13 +265,11 @@
   </dialog>
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-heading"><h2 id="options-title"><img src="./icon-192.png?v=tomato-1" width="28" height="28" alt=""><span>Kin's Cookbook</span></h2><button id="close-menu" class="icon-button" aria-label="Close cookbook menu">×</button></div>
-    <section class="menu-actions" aria-labelledby="home-layout-title">
+    <section class="menu-actions layout-options" aria-labelledby="home-layout-title">
       <h3 id="home-layout-title">Home layout</h3>
-      <div class="layout-options" role="group" aria-labelledby="home-layout-title">
-        <button id="layout-list" type="button" value="list" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg>List</button>
-        <button id="layout-grid" type="button" value="grid" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Grid</button>
-        <button id="layout-full" type="button" value="full" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 15h16"/></svg>Full width</button>
-      </div>
+      <button class="menu-button" id="layout-list" type="button" value="list" aria-pressed="true"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg></span>List</button>
+      <button class="menu-button" id="layout-grid" type="button" value="grid" aria-pressed="false"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>Grid</button>
+      <button class="menu-button" id="layout-full" type="button" value="full" aria-pressed="false"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 15h16"/></svg></span>Full width</button>
     </section>
     <section class="menu-actions" aria-labelledby="menu-create-title">
       <h3 id="menu-create-title">Create</h3>

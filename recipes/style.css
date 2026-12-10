@@ -523,15 +523,9 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 .menu-button[aria-current="page"] { background: var(--brand-tint); color: var(--tomato-dark); font-weight: 620 }
 @media (hover: hover) { .menu-button:enabled:hover { background: var(--surface) } }
 .menu-icon { display: grid; place-items: center; flex: none; width: 24px }
-.layout-options { display: flex; gap: 4px; margin: 6px 8px 0; padding: 3px; border: 1px solid var(--line); border-radius: 999px }
-.layout-options button {
-  display: flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 4px; min-height: 44px;
-  padding-inline: 5px; white-space: nowrap;
-  border: 0; border-radius: inherit; background: transparent; color: inherit; font-weight: 500;
-}
-.layout-options button[aria-pressed="true"] { background: var(--brand-tint); color: var(--tomato-dark); font-weight: 650 }
-@media (forced-colors: active) {
-  .layout-options button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px }
+.layout-options .menu-button[aria-pressed="true"]::after {
+  content: ""; width: 6px; height: 12px; flex: none; margin-inline-start: auto;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 /* AI actions share one symbol. Only Organise recipe uses a filled gradient. */
 .ai-symbols { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none }
@@ -580,7 +574,6 @@ body:has(dialog[open]) #add-recipe { visibility: hidden }
 #recipe-list .recipe-card { scroll-margin-bottom: var(--fab-clearance) }
 
 @media (max-width: 379px) {
-  .layout-options button svg { display: none }
   .app-header:has(#library-tools:not([hidden])) { margin-inline: -10px; gap: 0 }
   .search-box { padding-inline: 10px 4px }
 }
