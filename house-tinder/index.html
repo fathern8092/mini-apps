@@ -2,11 +2,11 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101418"><meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#101418"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=11">
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=12">
 <script defer src="../shared/connection.js"></script><script defer src="core.js?v=6"></script><script defer src="swipe.js?v=2"></script><script defer src="app.js?v=12"></script>
 </head>
 <body>
@@ -29,7 +29,12 @@
       <div class="actions" role="group" aria-label="Property decisions" hidden>
         <button class="action undo" disabled data-action="undo" aria-label="Undo last decision" title="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#undo"></use></svg></button>
         <button class="action pass" data-action="pass" aria-label="Pass" title="Pass"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#pass"></use></svg></button>
-        <button class="action like" data-action="like" aria-label="Like" title="Like"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#heart"></use></svg></button>
+        <button class="action like" data-action="like" aria-label="Like" title="Like">
+          <svg class="icon" aria-hidden="true">
+            <defs><linearGradient id="like-green" x2="55%" y2="100%"><stop stop-color="#b8f500"/><stop offset="1" stop-color="#00d976"/></linearGradient></defs>
+            <use href="icons.svg?v=4#heart"></use>
+          </svg>
+        </button>
         <button class="action super-like" disabled aria-label="Super Like, unavailable" title="Super Like, unavailable"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#star"></use></svg></button>
       </div>
     </div>
