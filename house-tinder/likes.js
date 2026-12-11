@@ -60,7 +60,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     return withName?'<span>'+esc(Rail.railLabel(row.p))+'</span><br>'+value:value;
   }
   function cardDrives(r) {
-    return '<div class="likes-drive"><span>'+icon("train")+esc(Rail.railLabel(r.p))+'</span><b>'+railValue(r)+'</b></div>'+destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d.label))+
+    return '<div class="likes-drive"><span>'+icon("train")+esc(Rail.railLabel(r.p))+'</span><b>'+railValue(r)+'</b></div>'+destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d))+
       esc(d.label)+'</span><b>'+driveValue(r,i)+'</b></div>').join("")+(r.routes?.some(Boolean) ? credit : "");
   }
   function syncRoutes(property = detail) {
