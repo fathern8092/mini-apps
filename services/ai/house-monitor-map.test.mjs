@@ -73,7 +73,7 @@ test("explicit status, verified delisting and unconfirmed absence remain distinc
   ];
   const snap = map(rows);
   assert.deepEqual(snap.unavailable,["sold_stc","under_offer","reserved","off_market","missing",
-    "missing","off_market","missing","missing"].map((status,i)=>({id:"www.rightmove.co.uk:"+(i+1),status})));
+    "missing","off_market","missing","missing"].map((status,i)=>({id:"www.rightmove.co.uk:"+(i+1),status,inSearch:![5,7].includes(i+1)})));
   assert.deepEqual(snap.listings.map(p=>p.price),[850000,1300000]);
   assert.equal(snap.listings.length + snap.unavailable.length,rows.length);
 });

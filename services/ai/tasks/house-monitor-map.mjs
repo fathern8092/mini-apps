@@ -57,15 +57,19 @@ export function normalizeMonitor(rows, updatedAt) {
     if (seen.has(id)) invalid("duplicate listing IDs");
     seen.add(id);
 
+    // The Actor reports all rows it found, including listings whose page
+    // now says sold or shows a changed price. Only separately emitted
+    // removals are outside the search count. Keep that distinct from status.
+    const inSearch = row.changeType !== "removed";
     const status = listingStatus(row);
     if (row.changeType === "removed" || status === "off_market") {
       // A listing can simply move out of the search. Only the monitor's
       // confirmation against its property page proves it was delisted.
-      unavailable.push({id, status:row.removalVerified === true ? "off_market" : "missing"});
+      unavailable.push({id, status:row.removalVerified === true ? "off_market" : "missing", inSearch});
       continue;
     }
     if (status) {
-      unavailable.push({id, status});
+      unavailable.push({id, status, inSearch});
       continue;
     }
     if (typeof row.status !== "string" || !/^(?:available|active|for[ _-]?sale)$/i.test(row.status.trim())) {
@@ -77,7 +81,7 @@ export function normalizeMonitor(rows, updatedAt) {
       invalid("an invalid sale listing");
     }
     if (price < DAILY.minPrice || price > DAILY.maxPrice) {
-      unavailable.push({id, status:"missing"});
+      unavailable.push({id, status:"missing", inSearch});
       continue;
     }
     active.push({

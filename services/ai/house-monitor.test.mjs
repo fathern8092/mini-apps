@@ -305,3 +305,29 @@ test("replay after a missed sync stops at the damaged page and resumes at the la
   assert.equal(f.pages.filter(p=>p.id===failed.run.id).length,2);
   assert.equal(f.sql.prepare("SELECT count(*) AS n FROM house_prices").get().n,4);
 });
+
+test("returned sold, withdrawn and out-of-range listings count towards coverage without showing in Discover",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2),home(3),home(4)],{full:true});
+  assert.equal(await f.sync(),true);
+  const changed=[home(1,{changeType:"status_changed",status:"sold"}),
+    home(2,{changeType:"status_changed",status:"withdrawn"}),
+    home(3,{changeType:"price_reduced",price:800000})];
+  f.add(changed,{unchanged:1});
+  assert.equal(await f.sync(),true);
+  for(const full of [false,true]){
+    if(full){
+      f.add([...changed,home(4,{changeType:"unchanged"})],{full:true});
+      assert.equal(await f.sync(),true);
+    }
+    const {status,body}=await f.read();
+    assert.equal(status,200);
+    assert.equal(body.rawCount,4);
+    assert.deepEqual(body.listings.map(h=>h.id),[key(4)]);
+    assert.deepEqual(Object.fromEntries(body.unavailable.map(r=>[r.id,r.status])),{[key(1)]:"sold",[key(2)]:"withdrawn"});
+    assert.ok(body.unavailable.every(r=>!("inSearch" in r)));
+  }
+  f.add([{id:"3",changeType:"removed",removalVerified:true}],{unchanged:3});
+  assert.equal(await f.sync(),true);
+  assert.equal((await f.read()).body.rawCount,3);
+});

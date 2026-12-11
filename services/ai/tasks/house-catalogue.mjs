@@ -163,7 +163,8 @@ export async function applyCatalogue(db, snapshot) {
   let records = old.size, activeCount = prior?.activeCount ?? 0, changes = 0;
   let sourceCount = full ? 0 : includedBefore;
   function merge(id, status, home, included = inSearch.has(status)) {
-    if (!validId(id) || seen.has(id) || (home ? status !== active : !closed.has(status))) throw invalid();
+    if (!validId(id) || seen.has(id) || typeof included !== "boolean" ||
+        (home ? status !== active : !closed.has(status))) throw invalid();
     seen.add(id);
     const before = old.get(id);
     if (!before) records++;
@@ -190,7 +191,7 @@ export async function applyCatalogue(db, snapshot) {
     }
   }
   for (const home of listings) merge(home?.id, active, home);
-  for (const row of unavailable) merge(row?.id, row?.status, null);
+  for (const row of unavailable) merge(row?.id, row?.status, null, row?.inSearch);
 
   // A complete snapshot is authoritative for Discover. Only a confirmed
   // closure should be labelled sold or withdrawn in a saved shortlist.

@@ -130,7 +130,8 @@ export async function syncMonitor(env, fetcher = fetch) {
       const {total, emitted, removed} = validateReport(report, full);
       stage = "dataset";
       const rows = await dataset(get, run.defaultDatasetId, emitted);
-      check(rows.filter(r => r?.changeType === "removed" && r.removalVerified === true).length === removed);
+      const removals = rows.filter(r => r?.changeType === "removed");
+      check(removals.length === removed && removals.every(r => r.removalVerified === true));
       stage = "mapping";
       const {listings, unavailable} = normalizeMonitor(rows, updatedAt);
       stage = "catalogue";
