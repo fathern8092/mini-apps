@@ -1,5 +1,6 @@
 import { ApiError } from "../shared/http.mjs";
 import { DAILY, listingStatus, normalize } from "./house-tinder.mjs";
+import { listingDates, londonDay } from "./house-listing-dates.mjs";
 
 function invalid(reason) {
   // Provider values, addresses and links must never appear in diagnostics.
@@ -51,6 +52,13 @@ export function normalizeMonitor(rows, updatedAt) {
     invalid("an invalid dataset or check time");
   }
   const seen = new Set(), active = [], unavailable = [], changes = new Map();
+  const today = londonDay(new Date(updatedAt));
+  function markInactive(row,id,status,inSearch) {
+    const dates = listingDates(row,today);
+    const marker = {id,status,inSearch};
+    if (dates.firstListedDate) Object.assign(marker,dates);
+    unavailable.push(marker);
+  }
   for (const row of rows) {
     const number = listingId(row);
     const id = "www.rightmove.co.uk:" + number;
@@ -65,11 +73,11 @@ export function normalizeMonitor(rows, updatedAt) {
     if (row.changeType === "removed" || status === "off_market") {
       // A listing can simply move out of the search. Only the monitor's
       // confirmation against its property page proves it was delisted.
-      unavailable.push({id, status:row.removalVerified === true ? "off_market" : "missing", inSearch});
+      markInactive(row,id,row.removalVerified === true ? "off_market" : "missing",inSearch);
       continue;
     }
     if (status) {
-      unavailable.push({id, status, inSearch});
+      markInactive(row,id,status,inSearch);
       continue;
     }
     if (typeof row.status !== "string" || !/^(?:available|active|for[ _-]?sale)$/i.test(row.status.trim())) {
@@ -81,7 +89,7 @@ export function normalizeMonitor(rows, updatedAt) {
       invalid("an invalid sale listing");
     }
     if (price < DAILY.minPrice || price > DAILY.maxPrice) {
-      unavailable.push({id, status:"missing", inSearch});
+      markInactive(row,id,"missing",inSearch);
       continue;
     }
     active.push({
@@ -96,7 +104,7 @@ export function normalizeMonitor(rows, updatedAt) {
       changes.set(id, {previousPrice, priceChange:price - previousPrice, priceChangedAt:updatedAt});
     }
   }
-  const listings = normalize(active, {allMedia:true});
+  const listings = normalize(active, {allMedia:true,today,includeMinimum:true});
   if (listings.length !== active.length) invalid("an incomplete sale listing");
   for (const listing of listings) {
     if (changes.has(listing.id)) Object.assign(listing, changes.get(listing.id));

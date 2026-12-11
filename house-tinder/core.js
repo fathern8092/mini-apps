@@ -144,16 +144,34 @@ window.HouseTinderCore = (function coreFactory(){
     const completed=Date.parse(latest);
     return !Number.isFinite(completed) || dayFormatter.format(now)!==dayFormatter.format(completed) || ukClock.format(completed)<"07:00";
   }
-  const displayDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
+  const displayDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"});
+  const shortDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short"});
   function listingAge(value,now=new Date()){
-    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<"1900-01-01")return null;
     const listed=Date.parse(value+"T00:00:00Z");
     if(!Number.isFinite(listed)||new Date(listed).toISOString().slice(0,10)!==value)return null;
     const p=Object.fromEntries(dayFormatter.formatToParts(now).map(x=>[x.type,x.value]));
     const today=Date.UTC(+p.year,+p.month-1,+p.day);
     const days=(today-listed)/86400000;
     if(days<0)return null;
-    return {date:displayDate.format(new Date(listed)),days,relative:days===0?"Today":days===1?"1 day ago":days+" days ago"};
+    const short=shortDate.format(listed)+(value.slice(0,4)===p.year?"":" "+value.slice(0,4));
+    return {date:displayDate.format(listed),short,days,relative:days===0?"Today":days===1?"1 day ago":days+" days ago"};
+  }
+  function listingDates(p,now=new Date()){
+    // Only a dated reduction from the listing counts. priceChangedAt is when
+    // the monitor observed a change and can be much later than the event.
+    const reduced=listingAge(p.lastReducedDate,now);
+    const listed=listingAge(p.firstListedDate,now);
+    const bound=reduced&&(!listed||reduced.days>=listed.days);
+    const age=bound?reduced:listed;
+    const minimum=!!bound||p.listingDateIsMinimum===true;
+    // A minimum of zero days tells us nothing about whether the home is new.
+    if(!age||(minimum&&!age.days))return {age:null,reduced};
+    const relative=minimum?age.days+"+ days ago":age.relative;
+    const compact=minimum?relative:age.days?age.days+"d ago":"Today";
+    const badge=minimum?"Listed "+relative:age.days?"Added "+compact:"New today";
+    const label=(minimum?"Listed by ":"Listed ")+age.date;
+    return {age:{...age,minimum,relative,compact,badge,label,fresh:!minimum&&age.days<=7},reduced};
   }
   function hasCoordinates({latitude,longitude}){
     return Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180&&(latitude!==0||longitude!==0);
@@ -255,5 +273,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

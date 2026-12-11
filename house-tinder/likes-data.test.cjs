@@ -27,6 +27,19 @@ test("both directions keep missing values last and ties in a stable save order",
   assert.equal(entries[0].address.area,"Weybridge");
   assert.equal(entries[1].address.area,"Weybridge");
 });
+test("Listed sorts by earliest evidence and only confirmed listings can be highlighted as fresh",()=>{
+  const state=saved();
+  state.decisions[0].property={...homes[0],firstListedDate:"2023-06-01",lastReducedDate:"2023-01-01"};
+  state.decisions[1].property={...homes[1],firstListedDate:"2023-04-01"};
+  state.decisions[2].property={...homes[2],firstListedDate:"2023-05-01",listingDateIsMinimum:true};
+  const entries=rows(state);
+  assert.deepEqual(ids(D.ordered(entries,"listed",-1)),["c","b","a","d"]);
+  assert.deepEqual(ids(D.ordered(entries,"listed",1)),["a","b","c","d"]);
+  assert.equal(entries[0].age.minimum,true);
+  assert.equal(entries[1].age.minimum,false);
+  assert.match(entries[2].age.compact,/\+ days ago$/);
+  assert.equal(entries[2].age.fresh,false);
+});
 test("ties, partial data, all-equal values and bedroom tie-breaks",()=>{
   const entries = rows(saved()), win = D.winners(entries);
   assert.deepEqual([...win.price],["a","b"]);

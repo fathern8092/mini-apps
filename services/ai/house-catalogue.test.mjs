@@ -139,6 +139,58 @@ test("empty deltas and unchanged full scans advance the timestamp without replac
   assert.equal((await readCatalogue(db)).listings[0].id,"1");
 });
 
+test("legacy sort days and actual earlier observations prevent false new dates",async t=>{
+  const {db,sql}=await storage(t);
+  const undated = id => ({...home(id),firstListedDate:null});
+  await applyCatalogue(db,snapshot(1,true,[home(1),undated(2),undated(3),undated(4),undated(5)]));
+  // Simulate an old installation with sort_day and price history only.
+  sql.exec("DELETE FROM house_listing_dates");
+  sql.exec("UPDATE house_prices SET observed_at='2026-02-30T01:00:00Z' WHERE id='4'");
+  await applyCatalogue(db,snapshot(2,false,[undated(1),undated(2),undated(3),undated(4),undated(5)]));
+  const deck=await readCatalogue(db);
+  assert.equal(deck.listings[0].firstListedDate,"2026-11-01");
+  for(const h of deck.listings.slice(1)) assert.equal(h.firstListedDate,null);
+  const restored = (id,day) => ({...home(id),firstListedDate:day});
+  await applyCatalogue(db,snapshot(3,true,[restored(1,"2026-12-03"),restored(2,"2026-12-03"),
+    restored(3,"2026-12-01"),restored(4,"2026-12-03"),
+    {...restored(5,"2026-02-30"),lastReducedDate:"2026-12-04",listingDateIsMinimum:true}]));
+  const after=await readCatalogue(db);
+  const fields = h => [h.id,h.firstListedDate,h.listingDateIsMinimum,h.lastReducedDate];
+  assert.deepEqual(after.listings.map(fields),[
+    ["4","2026-12-03",undefined,undefined],
+    ["3","2026-12-01",undefined,undefined],
+    ["2","2026-12-01",true,undefined],
+    ["1","2026-11-01",undefined,undefined],
+    ["5",null,undefined,undefined],
+  ]);
+  assert.equal(sql.prepare("SELECT count(*) n FROM house_listing_dates").get().n,4);
+  assert.equal(sql.prepare("SELECT sort_day FROM house_listings WHERE id='5'").get().sort_day,"");
+});
+
+test("date writes share the listing and price transaction and only change with new evidence",async t=>{
+  const {db,sql}=await storage(t);
+  const listing={...home(1),listingDateIsMinimum:true,lastReducedDate:"2026-11-01"};
+  await applyCatalogue(db,snapshot(1,true,[listing]));
+  const before=await readCatalogue(db);
+  const changes=()=>sql.prepare("SELECT total_changes() n").get().n;
+  const start=changes();
+  await applyCatalogue(db,snapshot(2,true,[{...home(1),firstListedDate:"2026-12-02"}]));
+  assert.equal(changes()-start,1);
+  sql.exec("CREATE TRIGGER fail_date BEFORE INSERT ON house_listing_dates BEGIN SELECT RAISE(ABORT,'date failure'); END");
+  const update=snapshot(3,false,[{...home(1,900000),firstListedDate:"2026-09-12",lastReducedDate:"2026-12-02"}]);
+  await assert.rejects(applyCatalogue(db,update),/date failure/);
+  assert.deepEqual((await readCatalogue(db)).listings,before.listings);
+  assert.equal((await catalogueCursor(db)).runId,"run2");
+  assert.equal(sql.prepare("SELECT count(*) n FROM house_prices").get().n,1);
+  sql.exec("DROP TRIGGER fail_date");
+  await applyCatalogue(db,update);
+  const [h]=(await readCatalogue(db)).listings;
+  assert.equal(h.firstListedDate,"2026-09-12");
+  assert.equal(h.listingDateIsMinimum,undefined);
+  assert.equal(h.lastReducedDate,"2026-12-02");
+  assert.equal(h.priceChangedAt,at(3));
+});
+
 test("partial, corrupt, duplicate and disconnected updates leave the preceding catalogue intact",async t=>{
   const {db,sql}=await storage(t);
   await applyCatalogue(db,snapshot(1,true,[home(1),home(2)]));

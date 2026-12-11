@@ -166,7 +166,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       case "beds": return (r.beds === null ? missing : r.beds+"b")+" · "+(r.baths === null ? missing : r.baths+"ba");
       case "type": return esc((r.p.type || "").replace(/^semi[- ]detached(?: house)?$/i,"Semi")) || missing;
       case "tenure": return esc((r.p.tenure || "").toLowerCase().replace(/^./,c=>c.toUpperCase())) || missing;
-      case "listed": return r.age ? (r.age.days ? r.age.days+"d ago" : "Today") : missing;
+      case "listed": return r.age ? esc(r.age.compact) : missing;
     }
   }
   function matrix() {
@@ -208,7 +208,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       cells(visible.map(headerCell).join("")+(ghost ? '<th scope="col" class="matrix-ghost"><span>Like another house to compare side-by-side</span></th>' : ""))+'</tr></thead>'+
       '<tbody>'+metricRows.map(([k,label])=>'<tr class="metric-'+k+'"><th scope="row">'+esc(label)+'</th>'+cells(visible.map(r=>{
         const cls = best[k]?.has(r.id) ? "winner" : k === "tenure" && /^leasehold$/i.test(r.p.tenure) ? "leasehold" :
-          k === "listed" && r.age && r.age.days <= 7 ? "fresh" : "";
+          k === "listed" && r.age?.fresh ? "fresh" : "";
         return '<td data-house="'+esc(r.id)+'" class="'+cls+'">'+metric(r,k)+'</td>';
       }).join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr>').join("")+
       '<tr class="matrix-footer"><th scope="row"><span class="sr-only">Property details</span></th>'+cells(visible.map(r=>

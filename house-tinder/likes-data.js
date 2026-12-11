@@ -15,7 +15,7 @@ window.HouseTinderLikesData = (() => {
       const p = decision.property;
       const [town, street] = String(p.address || "").split(" · ");
       const address = street ? {area:town, street} : C.cardLocation(p.address, localities, true);
-      const age = C.listingAge(p.firstListedDate);
+      const {age} = C.listingDates(p);
       const saved = Date.parse(decision.at);
       return [{id:decision.id, p, index, address, age, starred:decision.starred === true,
         recent:Number.isFinite(saved) ? saved : null, price:positive(p.price), value:C.pricePerSqFt(p),

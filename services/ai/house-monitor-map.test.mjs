@@ -37,6 +37,8 @@ test("the monitor keeps existing swipe IDs and all unique photos and plans", () 
   assert.equal(legacy.images.length,36);
   assert.equal(legacy.floorplans.length,8);
   assert.equal(home.firstListedDate,"2025-09-01");
+  assert.equal(home.lastReducedDate,"2025-10-10");
+  assert.equal(home.listingDateIsMinimum,undefined);
   assert.equal(home.type,row.propertyType);
   assert.equal(home.agent,row.agentName);
   assert.equal(home.sizeSqFt,1795);
@@ -48,6 +50,71 @@ test("the monitor keeps existing swipe IDs and all unique photos and plans", () 
   assert.deepEqual(home.nearestRailStation,{name:"Brookwood",id:"9100BRKWOOD",source:"listing"});
   assert.equal(home.wokingStationMiles,3.2);
   assert.deepEqual(unavailable,[]);
+});
+
+test("a visibility reset after a reduction gives a minimum age, even on the same day", () => {
+  const visible = "2026-12-11T02:00:00.000Z";
+  const {listings} = map([
+    listing(1,{firstVisibleDate:visible,addedOrReduced:"Reduced on 04/08/2026",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-08-04T23:07:00Z"}),
+    listing(2,{firstVisibleDate:visible,addedOrReduced:"Reduced today",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-12-11 02:01:00 UTC"}),
+    listing(3,{addedOrReduced:"Reduced on 9/4/2026"}),
+    listing(4,{firstVisibleDate:visible,addedOrReduced:"Added on 08/04/2026",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-07-31T23:30:00Z"}),
+    listing(5,{firstVisibleDate:visible,addedOrReduced:"Added on 11/12/2026",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-12-11"}),
+  ]);
+  const fields = h => [h.firstListedDate,h.listingDateIsMinimum,h.lastReducedDate];
+  assert.deepEqual(listings.map(fields),[
+    ["2026-08-04",true,"2026-08-04"],
+    ["2026-12-11",true,"2026-12-11"],
+    ["2026-04-09",true,"2026-04-09"],
+    ["2026-04-08",undefined,"2026-08-01"],
+    ["2026-12-11",undefined,"2026-12-11"],
+  ]);
+});
+
+test("structured updates and explicit Added dates distinguish dates from age bounds", () => {
+  const row = {firstVisibleDate:"2026-12-11 01:22:33 UTC",listingUpdateDate:"2026-04-03"};
+  const {listings,unavailable} = map([
+    listing(1,{...row,listingUpdateReason:"size_change"}),
+    listing(2,{...row,listingUpdateReason:"price_increased"}),
+    listing(3,{...row,listingUpdateReason:"new"}),
+    listing(4,{...row,listingUpdateReason:"new",addedOrReduced:"Added on 02/04/2026"}),
+    listing(5,{...row,listingUpdateReason:"size_change",firstVisibleDate:"2026-01-09"}),
+    listing(6,{...row,listingUpdateReason:"price_reduced",status:"sold_stc"}),
+  ]);
+  const fields = h => [h.firstListedDate,h.listingDateIsMinimum,h.lastReducedDate];
+  assert.deepEqual(listings.map(fields),[
+    ["2026-04-03",true,undefined],
+    ["2026-04-03",true,undefined],
+    ["2026-04-03",undefined,undefined],
+    ["2026-04-02",undefined,undefined],
+    ["2026-01-09",undefined,undefined],
+  ]);
+  assert.deepEqual(fields(unavailable[0]),["2026-04-03",true,"2026-04-03"]);
+});
+
+test("invalid, future or undated events cannot invent listing or reduction dates", () => {
+  const {listings} = map([
+    listing(1,{addedOrReduced:"Reduced on 31/02/2026",firstVisibleDate:"2026-02-29T01:00:00Z",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-08-01T24:00:00Z"}),
+    listing(2,{addedOrReduced:"Added on 12/12/2026",firstVisibleDate:"2026-12-12",
+      listingUpdateReason:"price_reduced",listingUpdateDate:"2026-12-12T00:00:00Z"}),
+    listing(3,{changeType:"price_reduced",previousPrice:1000000,addedOrReduced:"Reduced yesterday"}),
+    listing(4,{firstVisibleDate:"2026-01-01T12:00:00",listingUpdateDate:"2026-01-01"}),
+    listing(5,{addedOrReduced:"Added on 01/01/1800",listingUpdateReason:"unknown",listingUpdateDate:"2026-01-01"}),
+  ]);
+  for (const h of listings) {
+    assert.equal(h.firstListedDate,null);
+    assert.equal(h.listingDateIsMinimum,undefined);
+    assert.equal(h.lastReducedDate,undefined);
+  }
+  const {listings:[summer]} = normalizeMonitor([listing(6,{firstVisibleDate:"2026-05-01T23:30:00Z",
+    addedOrReduced:"Reduced on 03/05/2026"})],"2026-05-01T23:31:00Z");
+  assert.equal(summer.firstListedDate,"2026-05-02");
+  assert.equal(summer.lastReducedDate,undefined);
 });
 
 test("missing optional details use only supported fallbacks", () => {

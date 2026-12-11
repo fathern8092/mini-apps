@@ -192,7 +192,50 @@ test("a change-only dataset merges price cuts, sales, verified removals and new 
   assert.equal(reduced.previousPrice,1000000);
   assert.equal(reduced.priceChange,-45000);
   assert.equal(reduced.priceChangedAt,change.run.finishedAt);
+  assert.equal(reduced.lastReducedDate,undefined);
+  assert.equal(reduced.firstListedDate,null);
   assert.equal(body.listings.find(h=>h.id===key(5)).previousPrice,undefined);
+});
+
+test("the monitor keeps the earliest date and latest confirmed reduction through inactive and relisted runs",async t=>{
+  const f=fixture(t);
+  const check=async (day,minimum,reduced,active=true)=>{
+    assert.equal(await f.sync(),true);
+    const {body,status}=await f.read();
+    assert.equal(status,200);
+    const row=f.sql.prepare(`SELECT listed_day,is_minimum,reduced_day,sort_day,payload
+      FROM house_listings JOIN house_listing_dates USING(id) WHERE id=?`).get(key(1));
+    assert.deepEqual([row.listed_day,row.is_minimum,row.reduced_day,row.sort_day],[day,Number(minimum),reduced,day]);
+    if (!active) {
+      assert.equal(row.payload,null);
+      assert.deepEqual(body.listings,[]);
+      assert.deepEqual(body.unavailable,[{id:key(1),status:"under_offer"}]);
+      return;
+    }
+    const h=body.listings[0];
+    assert.deepEqual(JSON.parse(row.payload),h);
+    assert.equal(h.firstListedDate,day);
+    assert.equal(h.listingDateIsMinimum,minimum || undefined);
+    assert.equal(h.lastReducedDate,reduced);
+  };
+  // The fixture projects only fields requested from the dataset.
+  f.add([home(1,{firstVisibleDate:"2026-12-11T01:00:00Z",listingUpdateReason:"price_reduced",
+    listingUpdateDate:"2026-07-21T15:45:00.000Z",addedOrReduced:"Reduced yesterday"})],{full:true});
+  await check("2026-07-21",true,"2026-07-21");
+  f.add([home(1,{changeType:"status_changed",status:"under_offer"})]);
+  await check("2026-07-21",true,"2026-07-21",false);
+  // An inactive home can receive new information without changing status.
+  f.add([home(1,{changeType:"unchanged",status:"under_offer",listingUpdateReason:"size_change",
+    listingUpdateDate:"2026-04-15"})],{full:true});
+  await check("2026-04-15",true,"2026-07-21",false);
+  f.add([home(1,{changeType:"unchanged",status:"under_offer",addedOrReduced:"Reduced on 12/12/2026"})],{full:true});
+  await check("2026-04-15",true,"2026-12-12",false);
+  f.add([home(1,{firstVisibleDate:"2026-12-15",addedOrReduced:"Reduced on 20/07/2026"})]);
+  await check("2026-04-15",true,"2026-12-12");
+  f.add([home(1,{changeType:"unchanged",addedOrReduced:"Added on 09/01/2026"})],{full:true});
+  await check("2026-01-09",false,"2026-12-12");
+  f.add([home(1,{changeType:"unchanged"})],{full:true});
+  await check("2026-01-09",false,"2026-12-12");
 });
 
 test("a failed latest task blocks conditional reads until a weekly full reconciliation repairs coverage",async t=>{

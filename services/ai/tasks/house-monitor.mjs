@@ -6,7 +6,7 @@ import { ensureCatalogue, catalogueCursor, readCatalogue, applyCatalogue } from 
 // Only Apify's scheduler starts a paid run. The Worker has read-only access.
 // Never take a task, storage ID, field projection or filter from the phone.
 const actor = "n4naRluZssknRCX3u";
-const fields = "id,url,channel,currency,price,previousPrice,changeType,changes,firstVisibleDate,addedOrReduced,removalVerified,status,title,address,latitude,longitude,postcode,outcode,bedrooms,bathrooms,propertyType,tenure,sizeSqft,sizeSqm,description,summary,keyFeatures,mainImage,images,floorplans,nearestStations,agentName";
+const fields = "id,url,channel,currency,price,previousPrice,changeType,changes,firstVisibleDate,addedOrReduced,listingUpdateDate,listingUpdateReason,removalVerified,status,title,address,latitude,longitude,postcode,outcode,bedrooms,bathrooms,propertyType,tenure,sizeSqft,sizeSqm,description,summary,keyFeatures,mainImage,images,floorplans,nearestStations,agentName";
 const resource = value => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 const count = n => Number.isSafeInteger(n) && n >= 0;
 function check(ok) {

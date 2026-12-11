@@ -18,6 +18,49 @@ test("card metrics: UK listing age, station distance and price per square foot",
  assert.equal(C.pricePerSqFt({price:1000000}),null);
 });
 
+test("a reduction on or before first visibility gives a minimum age without a new badge",()=>{
+ const today=new Date("2026-09-25T12:00:00Z"), lastReducedDate="2026-04-18";
+ for(const property of [
+   {lastReducedDate},
+   {lastReducedDate,firstListedDate:"2026-09-25"},
+   {lastReducedDate,firstListedDate:lastReducedDate,listingDateIsMinimum:true}
+ ]){
+   const {age,reduced}=C.listingDates(property,today);
+   assert.equal(age.badge,"Listed 160+ days ago");
+   assert.equal(age.label,"Listed by 18 April 2026");
+   assert.equal(age.compact,"160+ days ago");
+   assert.equal(age.fresh,false);
+   assert.equal(reduced.short,"18 Apr");
+   assert.equal(reduced.date,"18 April 2026");
+ }
+ const sameDay=C.listingDates({firstListedDate:"2026-09-25",lastReducedDate:"2026-09-25"},today);
+ assert.equal(sameDay.age,null);
+ assert.equal(sameDay.reduced.short,"25 Sept");
+ assert.equal(C.listingDates({firstListedDate:"2026-09-25",listingDateIsMinimum:true},today).age,null);
+ const bound=C.listingDates({firstListedDate:"2026-09-22",listingDateIsMinimum:true},today);
+ assert.equal(bound.age.relative,"3+ days ago");
+ assert.equal(bound.age.fresh,false);
+ assert.equal(bound.reduced,null);
+});
+test("exact dates stay exact, UK midnight changes age, earlier years stay visible and seen dates never imply reduction dates",()=>{
+ const home={firstListedDate:"2026-06-01",previousPrice:995000,price:900000,priceChangedAt:"2026-06-01T13:00:00Z"};
+ const now=new Date("2026-06-01T22:59:59Z");
+ for(const lastReducedDate of [undefined,null,"2026-06-02","2026-02-30","2026-05-31T10:00:00Z","0000-01-01"]){
+   const {age,reduced}=C.listingDates({...home,lastReducedDate},now);
+   assert.equal(age.badge,"New today");
+   assert.equal(age.fresh,true);
+   assert.equal(reduced,null);
+ }
+ const next=C.listingDates({...home,lastReducedDate:"2026-06-02"},new Date(+now+1000));
+ assert.equal(next.age.badge,"Added 1d ago");
+ assert.equal(next.age.relative,"1 day ago");
+ assert.equal(next.age.label,"Listed 1 June 2026");
+ assert.equal(next.reduced.short,"2 Jun");
+ const older=C.listingDates({...home,lastReducedDate:"2026-11-04"},new Date("2027-01-01T00:00:00Z"));
+ assert.equal(older.reduced.short,"4 Nov 2026");
+ assert.equal(older.age.minimum,false);
+});
+
 test("map pin uses the supplied coordinates and falls back to a UK address or postcode",()=>{
  const p={latitude:51.32,longitude:-0.56,address:"High Street, Woking",postcode:"GU21 5AA"};
  assert.equal(C.mapLocation(p).query,"51.32,-0.56");
@@ -235,6 +278,18 @@ function snapshot(patch={}){
    baselineAt:atDay(1),updatedAt:atDay(2),lastRunChanges:1,search:C.DAILY,...patch};
 }
 const now=Date.parse(atDay(2));
+test("reopening a backfilled catalogue with the same check time corrects saved dates without losing decisions",()=>{
+ const body=snapshot(), [liked,passed]=body.listings;
+ const saved=C.decide(C.decide(C.readCatalogue(C.empty(),body,now),liked,"super-like",now),passed,"pass",now);
+ const dates={firstListedDate:"2026-10-15",listingDateIsMinimum:true,lastReducedDate:"2026-10-15"};
+ const next=C.readCatalogue(saved,{...body,listings:[passed,{...liked,...dates}]},now);
+ assert.equal(next.updatedAt,saved.updatedAt);
+ assert.equal(C.likes(next)[0].lastReducedDate,dates.lastReducedDate);
+ assert.equal(C.listingDates(C.likes(next)[0],now).age.minimum,true);
+ assert.equal(next.decisions[0].starred,true);
+ assert.equal(next.decisions[1].choice,"pass");
+ assert.equal(C.unseen(next).length,0);
+});
 test("one complete catalogue replaces a custom search, preserving decisions, filters, manual marks and cooldown",()=>{
  const far={id:"far",address:"Outside Woking",price:950000};
  let old=C.decide(C.decide(C.feed(C.empty(),[far,a],atDay(1)),far,"super-like",now),a,"pass",now);

@@ -67,7 +67,11 @@ Run `node --test house-tinder/*.test.cjs shared/*.test.cjs services/ai/*.test.mj
 
 ## Discover card metrics
 
-The card shows the first listed date (earliest valid original “Added on” date and firstVisibleDate, never a “Reduced on” date), its age in UK calendar days, and the published floor area in square feet (explicit square metre fields are converted if present). Price per square foot is calculated from current asking price and the unrounded area. The local radius filter uses great-circle straight-line distance from the listing coordinates to Woking railway station (51.318469, -0.556960; [station data](https://www.botric.co.uk/locations/ukpt%3Alocation%3Arail%3A9100WOKING)). Listing coordinates may be approximate. Cards and property details omit the price per square foot when it cannot be calculated. Other missing fields display as unavailable. Existing swipes remain intact and liked listings update on successful feed refresh. Demo records and demo drive times are illustrative.
+The card measures age in UK calendar days. If an earlier price reduction or other dated update proves the listing was already online, the card shows a minimum age such as **Listed 90+ days ago**. In details, **Listed by** gives the earliest date we can confirm. A minimum age never earns a **New today** badge.
+
+**Reduced** shows the latest known price cut for the same Rightmove listing. The card includes the year for older reductions. Details always show the full date. If the only evidence is that the app observed a lower price, it can show the amount and when it was seen without guessing a reduction date.
+
+The card shows the published floor area in square feet and converts explicit square metre fields where needed. Price per square foot is calculated from current asking price and the unrounded area. The local radius filter uses great-circle straight-line distance from the listing coordinates to Woking railway station (51.318469, -0.556960; [station data](https://www.botric.co.uk/locations/ukpt%3Alocation%3Arail%3A9100WOKING)). Listing coordinates may be approximate. Cards and property details omit the price per square foot when it cannot be calculated. Other missing fields display as unavailable. Existing swipes remain intact and liked listings update on successful feed refresh. Demo records and demo drive times are illustrative.
 
 ### Driving destinations
 

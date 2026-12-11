@@ -1,5 +1,5 @@
 "use strict";
-window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold","nearestRailStation":{"id":"9100WOKING","name":"Woking","source":"naptan"}},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}},{"id":"demo-3","price":925000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}}];
+window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","listingDateIsMinimum":true,"lastReducedDate":"2026-12-04","tenure":"Freehold","nearestRailStation":{"id":"9100WOKING","name":"Woking","source":"naptan"}},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}},{"id":"demo-3","price":925000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  const view = document.getElementById("view");
@@ -343,13 +343,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function photoContent(p, index) {
    const images = pics(p);
    index = Math.max(0,Math.min(index, images.length-1));
-   const age = C.listingAge(p.firstListedDate);
-   const freshness = age && (age.days === 0 ? "New today" : "Added "+age.days+"d ago");
+   const {age,reduced} = C.listingDates(p);
    const tenure = String(p.tenure || "").trim();
-   const ageBadge = freshness ? '<span class="freshness-badge'+(age.days <= 7 ? ' fresh' : '')+'" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>' : "";
+   const ageBadge = age ? '<span class="freshness-badge'+(age.fresh ? ' fresh' : '')+'" title="'+esc(age.label)+'">'+esc(age.badge)+'</span>' : "";
+   const reductionBadge = reduced ? '<span class="reduction-badge" title="Reduced '+esc(reduced.date)+'">Reduced '+esc(reduced.short)+'</span>' : "";
    const tenureBadge = tenure && !/^free[\s-]*hold$/i.test(tenure) ? '<span class="tenure-badge">'+esc(tenure)+'</span>' : "";
-   const change = priceChange(p);
-   const badges = change || ageBadge || tenureBadge ? '<div class="photo-badges">'+change+ageBadge+tenureBadge+'</div>' : "";
+   const labels = ageBadge+reductionBadge+priceChange(p)+tenureBadge;
+   const badges = labels ? '<div class="photo-badges">'+labels+'</div>' : "";
    const tap = (action, label, unavailable) => '<button data-action="'+action+'" aria-label="'+label+'"'+
      (unavailable ? ' aria-disabled="true" tabindex="-1"' : "")+'></button>';
    const gallery = images.length > 1 ? '<div class="photo-segments" aria-hidden="true">'+
@@ -640,8 +640,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    // A background refresh must not replace the card the Back control returns to.
    feedRequest?.abort("details-open");
    const url = safeURL(p.url), features = Array.isArray(p.features) ? p.features : [];
-   const age = C.listingAge(p.firstListedDate);
-   const metadata = [p.tenure, age && "Listed "+age.date+" ("+age.relative+")", isDemo() && "Fictional demo listing"].filter(Boolean);
+   const {age,reduced} = C.listingDates(p);
+   const metadata = [p.tenure, age && age.label+" ("+age.relative+")", reduced && "Reduced "+reduced.date, isDemo() && "Fictional demo listing"].filter(Boolean);
    const floorplans = pics(p,"floorplans");
    dialog.innerHTML = '<header class="detail-header"><button class="icon-button" data-action="close-detail" aria-label="Back" title="Back" autofocus>'+icon("back")+'</button>'+
      '<h1 id="detail-title">Property details</h1>'+

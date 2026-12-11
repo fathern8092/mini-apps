@@ -1,6 +1,7 @@
 // Dedicated House Tinder database. No credentials, swipes, Likes or routes.
 // Payloads are stored individually so a price change never rewrites the deck.
 import { ApiError } from "../shared/http.mjs";
+import { londonDay, mergeListingDates } from "./house-listing-dates.mjs";
 
 const active = "available";
 const closed = new Set(["sold", "sold_stc", "under_offer", "withdrawn", "reserved",
@@ -30,6 +31,10 @@ export async function ensureCatalogue(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS house_prices (
       id TEXT NOT NULL, observed_at TEXT NOT NULL, price INTEGER NOT NULL, previous_price INTEGER,
       PRIMARY KEY(id, observed_at)
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS house_listing_dates (
+      id TEXT PRIMARY KEY, listed_day TEXT NOT NULL, is_minimum INTEGER NOT NULL CHECK (is_minimum IN (0,1)),
+      reduced_day TEXT
     )`)
   ]);
 }
@@ -103,7 +108,7 @@ function priceDetails(home, old, at) {
 // carries the scalar fields, avoiding a second encoding of photos and text.
 // This fits 95 listings + 1 metadata binding under D1's 100-parameter limit.
 // Only positional indexes (never provider values) enter the SQL string.
-function appendWrites(statements, db, writes, prices) {
+function appendWrites(statements, db, writes, prices, dates) {
   for (let i = 0; i < writes.length; i += 95) {
     const group = writes.slice(i, i + 95);
     const slots = group.map((_, index) => "(" + index + ",?)").join(",");
@@ -119,14 +124,23 @@ function appendWrites(statements, db, writes, prices) {
         previous_price=excluded.previous_price,changed_at=excluded.changed_at,sort_day=excluded.sort_day,
         in_search=excluded.in_search
         WHERE house_listings.status IS NOT excluded.status OR house_listings.payload IS NOT excluded.payload
-        OR house_listings.in_search IS NOT excluded.in_search`)
+        OR house_listings.in_search IS NOT excluded.in_search OR house_listings.sort_day IS NOT excluded.sort_day`)
       .bind(...group.map(row => row[2]), JSON.stringify(fields)));
   }
-  for (let i = 0; i < prices.length; i += 256) {
+  // Date and price rows carry only an ID and a few scalars per listing.
+  for (let i = 0; i < prices.length; i += 512) {
     statements.push(db.prepare(`INSERT INTO house_prices (id,observed_at,price,previous_price)
       SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'),
         json_extract(value,'$[2]'), json_extract(value,'$[3]') FROM json_each(?)`)
-      .bind(JSON.stringify(prices.slice(i, i + 256))));
+      .bind(JSON.stringify(prices.slice(i, i + 512))));
+  }
+  for (let i = 0; i < dates.length; i += 512) {
+    statements.push(db.prepare(`INSERT INTO house_listing_dates (id,listed_day,is_minimum,reduced_day)
+      SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'),
+        json_extract(value,'$[2]'), json_extract(value,'$[3]') FROM json_each(?) WHERE 1
+      ON CONFLICT(id) DO UPDATE SET listed_day=excluded.listed_day,
+        is_minimum=excluded.is_minimum,reduced_day=excluded.reduced_day`)
+      .bind(JSON.stringify(dates.slice(i, i + 512))));
   }
 }
 
@@ -143,7 +157,13 @@ export async function applyCatalogue(db, snapshot) {
   // are never read back into the sync Worker to process a daily delta.
   const [head, rows] = await db.batch([
     db.prepare(latest),
-    db.prepare("SELECT id, status, price, previous_price, changed_at, sort_day, in_search FROM house_listings")
+    // Only listings without stored evidence need the first price observation.
+    // The (id,observed_at) primary key supports this single-row lookup.
+    db.prepare(`SELECT id, status, price, previous_price, changed_at, sort_day, in_search,
+      listed_day, is_minimum, reduced_day,
+      CASE WHEN listed_day IS NULL THEN (SELECT observed_at FROM house_prices
+        WHERE house_prices.id=house_listings.id ORDER BY observed_at LIMIT 1) END AS first_observation
+      FROM house_listings LEFT JOIN house_listing_dates USING(id)`)
   ]);
   const prior = cursor(head.results[0]);
   if (prior && (prior.runId === runId || prior.updatedAt >= updatedAt)) return prior;
@@ -159,10 +179,11 @@ export async function applyCatalogue(db, snapshot) {
   if (old.size !== (prior?.records ?? 0) || includedBefore !== (prior?.rawCount ?? 0) ||
       activeBefore !== (prior?.activeCount ?? 0)) throw damaged();
 
-  const seen = new Set(), writes = [], prices = [];
+  const seen = new Set(), writes = [], prices = [], dates = [];
+  const today = londonDay(new Date(updatedAt));
   let records = old.size, activeCount = prior?.activeCount ?? 0, changes = 0;
   let sourceCount = full ? 0 : includedBefore;
-  function merge(id, status, home, included = inSearch.has(status)) {
+  function merge(id, status, home, included = inSearch.has(status), evidence = home) {
     if (!validId(id) || seen.has(id) || typeof included !== "boolean" ||
         (home ? status !== active : !closed.has(status))) throw invalid();
     seen.add(id);
@@ -174,24 +195,34 @@ export async function applyCatalogue(db, snapshot) {
     if (status === active) activeCount++;
     const repriced = home && before?.price !== home.price;
     if (before?.status !== status || repriced) changes++;
-    if (!home && before?.status === status && before.in_search === Number(included)) return;
+
+    const combined = mergeListingDates(before,evidence,today);
+    const day = combined.firstListedDate ?? "";
+    const minimum = Number(!!combined.listingDateIsMinimum);
+    const reduced = combined.lastReducedDate ?? null;
+    if (day && (day !== before?.listed_day || minimum !== before.is_minimum || reduced !== before.reduced_day)) {
+      dates.push([id,day,minimum,reduced]);
+    }
+    if (!home && before?.status === status && before.in_search === Number(included) && before.sort_day === day) return;
 
     if (home) {
       if (!amount(home.price) || typeof home.address !== "string" || !home.address.trim()) throw invalid();
       const listing = priceDetails(home, before, updatedAt);
+      delete listing.listingDateIsMinimum;
+      delete listing.lastReducedDate;
+      Object.assign(listing,combined);
       const payload = JSON.stringify(listing);
       if (payload.length > 400000) throw invalid();
-      const day = listing.firstListedDate || before?.sort_day || "";
       writes.push([id, status, payload, listing.price, listing.previousPrice ?? null,
         listing.priceChangedAt ?? null, day, Number(included)]);
       if (repriced) prices.push([id, updatedAt, listing.price, listing.previousPrice ?? null]);
     } else {
       writes.push([id, status, null, before?.price ?? null, before?.previous_price ?? null,
-        before?.changed_at ?? null, before?.sort_day ?? "", Number(included)]);
+        before?.changed_at ?? null, day, Number(included)]);
     }
   }
   for (const home of listings) merge(home?.id, active, home);
-  for (const row of unavailable) merge(row?.id, row?.status, null, row?.inSearch);
+  for (const row of unavailable) merge(row?.id, row?.status, null, row?.inSearch, row);
 
   // A complete snapshot is authoritative for Discover. Only a confirmed
   // closure should be labelled sold or withdrawn in a saved shortlist.
@@ -218,7 +249,7 @@ export async function applyCatalogue(db, snapshot) {
     VALUES (?, CASE WHEN COALESCE((SELECT run_id FROM house_runs ORDER BY updated_at DESC LIMIT 1), '') = ?
       THEN ? ELSE NULL END, ?, ?, ?, ?, ?, ?, ?)`).bind(
     runId, parent, parent, updatedAt, baselineAt, Number(full), count, activeCount, records, changes)];
-  appendWrites(statements, db, writes, prices);
+  appendWrites(statements, db, writes, prices, dates);
   try {
     await db.batch(statements);
   } catch (e) {
