@@ -55,19 +55,21 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  );
  const extraDestinations=()=>data.cardDestinations.filter(d=>d.address);
  const mapDestinations=()=>destinationList([...data.destinations,...extraDestinations().map(d=>d.address)]);
- function extraText(routes) {
+ function extraText(routes, detailed=false) {
    const destinations=extraDestinations();
-   return destinations.map((d,i)=>{
+   const hasRoutes=!isDemo()&&Array.isArray(routes)&&routes.some(Boolean);
+   const credit=hasRoutes?'<span class="station-source route-credit" translate="no">Google Maps</span>':"";
+   return credit+destinations.map((d,i)=>{
      const route=Array.isArray(routes)?routes[i]:null;
      const value=isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
      return '<span class="station-name">'+icon("car")+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
-   }).join("")+(destinations.length?(isDemo()?'<span class="station-note">Illustrative destinations</span>':Array.isArray(routes)&&routes.some(Boolean)?'<span class="station-note">'+esc("By car · "+routes.find(Boolean).location)+'</span><span class="station-source" translate="no">Google Maps</span>':""):"");
+   }).join("")+(detailed&&destinations.length?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
  }
  function paintExtras(routes) {
    const target=dialog.open?lookup(detailOrigin?.id):current();
    if(!target)return;
    const html=extraText(routes);
-   if(dialog.open){const el=dialog.querySelector(".extra-drives");if(el)el.innerHTML=html;}
+   if(dialog.open){const el=dialog.querySelector(".extra-drives");if(el)el.innerHTML=extraText(routes,true);}
    const front=view.querySelector("#swipe-card .extra-drives");
    if(front&&target.id===current()?.id)front.innerHTML=html;
  }
@@ -98,7 +100,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
      (interactive?propertyType+floorArea:floorArea+propertyType)+'</div>'+
 
-     (extraDestinations().length?'<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(undefined)+'</div>':"")+
+     (extraDestinations().length?'<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(undefined,!interactive)+'</div>':"")+
      (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
