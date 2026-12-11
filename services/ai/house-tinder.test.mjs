@@ -41,6 +41,18 @@ test("use the successful task run's input and dataset without an Actor-wide look
  await assert.rejects(houseTinderListings(env,fetcher),e=>e.status===502);
  assert.equal(paths.length,4);
 });
+
+test("the feed preserves the new-homes listing type as a badge flag",async()=>{
+ const run={data:{items:[{status:"SUCCEEDED",id:"run123",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
+ const result=await houseTinderListings(env,async url=>{
+  const request=new URL(url);
+  if(request.pathname.includes("/actor-tasks/"))return Response.json(run);
+  if(request.pathname.endsWith("/records/INPUT"))return Response.json(dailyInput);
+  assert.ok(request.searchParams.get("fields").split(",").includes("listingType"));
+  return Response.json([{...fixture,id:"new",listingType:"newHomes"},fixture]);
+ });
+ assert.deepEqual(result.listings.map(p=>p.isNewBuild),[true,false]);
+});
 test("no successful run and malformed responses fail without claiming empty listing feed",async()=>{
  await assert.rejects(houseTinderListings(env,async()=>new Response(null,{status:404})),e=>e.status===503);
  await assert.rejects(houseTinderListings(env,async()=>Response.json({data:{status:"FAILED"}})),e=>e.status===502);

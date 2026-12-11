@@ -348,7 +348,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const ageBadge = age ? '<span class="freshness-badge'+(age.fresh ? ' fresh' : '')+'" title="'+esc(age.label)+'">'+esc(age.badge)+'</span>' : "";
    const reductionBadge = reduced ? '<span class="reduction-badge" title="Reduced '+esc(reduced.date)+'">Reduced '+esc(reduced.short)+'</span>' : "";
    const tenureBadge = tenure && !/^free[\s-]*hold$/i.test(tenure) ? '<span class="tenure-badge">'+esc(tenure)+'</span>' : "";
-   const labels = ageBadge+reductionBadge+priceChange(p)+tenureBadge;
+   const newBuild = p.isNewBuild === true || (Array.isArray(p.features) && p.features.some(feature => /^new[\s-]+(?:build|home)$/i.test(String(feature).trim())));
+   const newBuildBadge = newBuild ? '<span class="new-build-badge">New build</span>' : "";
+   const labels = ageBadge+reductionBadge+priceChange(p)+tenureBadge+newBuildBadge;
    const badges = labels ? '<div class="photo-badges">'+labels+'</div>' : "";
    const tap = (action, label, unavailable) => '<button data-action="'+action+'" aria-label="'+label+'"'+
      (unavailable ? ' aria-disabled="true" tabindex="-1"' : "")+'></button>';

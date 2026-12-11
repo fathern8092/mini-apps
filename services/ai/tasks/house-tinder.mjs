@@ -74,7 +74,8 @@ const normalize = (function normalizeFactory(){
     }
     if(!address||price===null)continue;
     valid++;
-    if(price<minPrice||price>maxPrice||r.currency&&String(r.currency).toUpperCase()!=="GBP"||["rent","student","lettings"].includes(String(r.listingType??r.channel??"").toLowerCase()))continue;
+    const listingType=String(r.listingType??r.channel??"").trim().toLowerCase();
+    if(price<minPrice||price>maxPrice||r.currency&&String(r.currency).toUpperCase()!=="GBP"||["rent","student","lettings"].includes(listingType))continue;
     if(seen.has(key)||unavailable.has(key))continue;seen.add(key);
     let photos=links(r.images??r.photos??r.imageUrls,allMedia?Infinity:36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
     const features=Array.isArray(r.keyFeatures)?r.keyFeatures:Array.isArray(r.features)?r.features:[];
@@ -85,7 +86,7 @@ const normalize = (function normalizeFactory(){
       dates.firstListedDate=null;
       delete dates.listingDateIsMinimum;
     }
-    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,...dates,...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),nearestRailStation:nearestRailStation(r.nearestStations,coordinates(r)),images:photos,floorplans:links(r.floorplans??r.floorPlans,allMedia?Infinity:8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
+    result.push({id:key,url,address,price,isNewBuild:listingType==="newhomes",type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,...dates,...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),nearestRailStation:nearestRailStation(r.nearestStations,coordinates(r)),images:photos,floorplans:links(r.floorplans??r.floorPlans,allMedia?Infinity:8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
   }
   if(rows.length&&!valid)throw Error("The listing source returned no recognisable property records.");
   return result.filter(p=>!unavailable.has(p.id));
