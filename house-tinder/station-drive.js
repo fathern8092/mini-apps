@@ -28,9 +28,34 @@ window.StationDrive = (function () {
       return {label:text(row?.label,28)||d.label,address:typeof row?.address==="string"?text(row.address,240):d.address};
     });
   }
+  // Older saved feed/like snapshots predate nearestRailStation. Identify
+  // the station from the existing listing pin and bundled public NaPTAN
+  // index, without starting another Apify run or changing stored listings.
+  // Only station metadata (not Google route data) is memoised per object.
+  const stationMemo=new WeakMap();
+  const validRail=s=>s&&typeof s.name==="string"&&s.name.trim()&&s.name.length<=120&&typeof s.id==="string"&&/^910[A-Z0-9]{4,12}$/.test(s.id);
   function railStation(p) {
-    const s=p?.nearestRailStation;
-    return s&&typeof s.name==="string"&&s.name.trim()&&s.name.length<=120&&typeof s.id==="string"&&/^910[A-Z0-9]{4,12}$/.test(s.id)?s:null;
+    if(!p||typeof p!=="object")return null;
+    if(validRail(p.nearestRailStation))return p.nearestRailStation;
+    const {latitude,longitude}=p;
+    const localMiles=window.HouseTinderCore.distanceMiles(p);
+    const points=window.HouseTinderRailStations;
+    if(localMiles===null||localMiles>45||!Array.isArray(points)||!points.length)return null;
+    const cached=stationMemo.get(p);
+    if(cached&&cached.latitude===latitude&&cached.longitude===longitude&&cached.points===points)return cached.station;
+    const rad=x=>x*Math.PI/180;
+    const cos=Math.cos(rad(latitude));
+    let min=Infinity,station=null;
+    for(const row of points){
+      if(!Array.isArray(row)||row.length!==4)continue;
+      const [id,name,lat,lon]=row;
+      if(!validRail({id,name})||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+      // Haversine's intermediate value is monotonic in great-circle distance.
+      const h=Math.sin(rad(lat-latitude)/2)**2+cos*Math.cos(rad(lat))*Math.sin(rad(lon-longitude)/2)**2;
+      if(h<min){min=h;station={id,name,source:"naptan"};}
+    }
+    stationMemo.set(p,{latitude,longitude,points,station});
+    return station;
   }
   function railLabel(p) {
     const s=railStation(p);

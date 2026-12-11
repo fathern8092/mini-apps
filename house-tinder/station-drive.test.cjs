@@ -4,10 +4,10 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const {setImmediate:tick} = require("node:timers/promises");
 
-function setup() {
+function setup(withRail=false) {
   const timers = new Map();
   const ctx = {window:{},AbortController,setTimeout:fn=>{timers.set(fn,fn);return fn;},clearTimeout:fn=>timers.delete(fn)};
-  for (const file of ["core","station-drive"]) vm.runInNewContext(fs.readFileSync(__dirname+"/"+file+".js","utf8"),ctx);
+  for (const file of withRail?["core","rail-stations-data","station-drive"]:["core","station-drive"]) vm.runInNewContext(fs.readFileSync(__dirname+"/"+file+".js","utf8"),ctx);
   return {D:ctx.window.StationDrive,run:()=>{
     for (const fn of timers.values()) { timers.delete(fn); fn(); }
   }};
@@ -224,4 +224,44 @@ test("next card retains its own dynamic station on promotion",async()=>{
  ui.show([b],destinations);assert.equal(calls.length,2);
  assert.equal(ui.result(b,destinations)[1].miles,"1.0");
  assert.equal(ui.result(a,destinations),undefined);
+});
+
+
+test("older saved live listings and one-off results identify their rail station locally",()=>{
+ const {D}=setup(true);
+ const old={...pin,latitude:51.3038,longitude:-0.6357};
+ assert.equal(D.railLabel(old),"Brookwood station");
+ const payload=D.extraPayload(old,["GU21 1AA","GU22 1AA","KT22 7TW"]);
+ assert.equal(payload.stationId,"9100BRKWOOD");
+ assert.equal(payload.destinations.length,3);
+ assert.equal(D.describeExtras({routes:[route,route,route,route]},payload).length,4);
+ assert.equal(Object.hasOwn(old,"nearestRailStation"),false);
+ const another={...old,id:"another",latitude:51.3392,longitude:-.5055,nearestRailStation:null};
+ assert.equal(D.railStation(another).id,"9100WBYFLET");
+ // Coordinates are part of identity; do not retain the old station after a change.
+ old.latitude=51.211905;old.longitude=-.792427;
+ assert.equal(D.railLabel(old),"Farnham station");
+ assert.equal(D.railStation({address:"Example Road, Woking"}),null);
+ assert.equal(D.railStation({latitude:0,longitude:0}),null);
+ assert.equal(D.railStation({latitude:53.8,longitude:-1.5}),null);
+});
+test("fresh verified station metadata takes precedence over the offline lookup",()=>{
+ const {D}=setup(true);
+ const p={...pin,nearestRailStation:{id:"9100BRKWOOD",name:"Brookwood",source:"listing"}};
+ assert.equal(D.railStation(p).id,"9100BRKWOOD");
+ assert.equal(D.railLabel({...p,nearestRailStation:{id:"invalid",name:"Not a station"}}),"Woking station");
+});
+test("two old cached homes retain their respective station routes when the next card is promoted",async()=>{
+ const {D,run}=setup(true),calls=[];
+ const a={...pin,latitude:51.318469,longitude:-.556960};
+ const b={...pin,id:"b",latitude:51.303758,longitude:-.635748};
+ const ui=D.createDeck((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),()=>{});
+ const addresses=["GU21 1AA"];
+ ui.show([a,b],addresses);run();
+ assert.equal(calls[0].body.stationId,"9100WOKING");
+ assert.equal(calls[1].body.stationId,"9100BRKWOOD");
+ calls[1].done({routes:[route,{...route,distanceMeters:1609}]});await tick();
+ ui.show([b],addresses);
+ assert.equal(calls.length,2);
+ assert.equal(ui.result(b,addresses)[1].miles,"1.0");
 });
