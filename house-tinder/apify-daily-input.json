@@ -1,0 +1,14 @@
+{
+  "locations": [
+    "Woking"
+  ],
+  "listingType": "buy",
+  "radiusMiles": "5.0",
+  "minPrice": 900000,
+  "maxPrice": 1250000,
+  "includeDetails": true,
+  "includeUnavailable": true,
+  "sort": "newest",
+  "maxItems": 500,
+  "maxItemsPerSearch": 500
+}

@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "./worker.mjs";
-import { normalize, houseTinderListings } from "./tasks/house-tinder.mjs";
+import { normalize, houseTinderListings, matchesDailyInput, listingSnapshot } from "./tasks/house-tinder.mjs";
 const token="private-access-code-test-12345";
 const env={SCAN_TOKEN:token,APIFY_API_TOKEN:"not-a-real-key",HOUSE_TINDER_TASK_ID:"test-task"};
+const dailyInput={"locations":["Woking"],"listingType":"buy","radiusMiles":"5.0","minPrice":900000,"maxPrice":1250000,"includeDetails":true,"includeUnavailable":true,"sort":"newest","maxItems":500,"maxItemsPerSearch":500};
 const fixture={id:"123",url:"https://example.com/123",displayAddress:"Example Road",price:995000,listingType:"buy",bedrooms:4,bathrooms:2,sizeSqFt:1900,images:["https://example.com/photo.jpg","javascript:alert(1)"],floorplans:["https://example.com/plan.png"],description:"A house",keyFeatures:["Garden"]};
 test("normalisation, deduplication, range, no unsafe URLs",()=>{
  const result=normalize([fixture,fixture,{...fixture,id:"2",price:849999},{...fixture,id:"3",price:1300001},{...fixture,id:"4",listingType:"rent"},{...fixture,id:"5",status:"Sold STC"}]);
@@ -17,8 +18,8 @@ test("private route requires authentication and never triggers a run",async()=>{
  const missing=await worker.fetch(new Request("https://worker.example/house-tinder/listings",{headers:{Authorization:"Bearer "+token}}),{SCAN_TOKEN:token});assert.equal(missing.status,503);
 });
 test("read last completed dataset only",async()=>{
- const calls=[];const mock=async(url,options)=>{calls.push({url,method:options.method,auth:options.headers.Authorization});return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:[fixture]);};
- const data=await houseTinderListings(env,mock);assert.equal(data.listings.length,1);assert.equal(data.updatedAt,"2026-12-10T06:00:00.000Z");assert.equal(calls.length,2);assert.ok(calls.every(c=>c.method==="GET"&&c.auth==="Bearer "+env.APIFY_API_TOKEN&&!c.url.includes(env.APIFY_API_TOKEN)));assert.match(calls[0].url,/status=SUCCEEDED/);
+ const calls=[];const mock=async(url,options)=>{calls.push({url,method:options.method,auth:options.headers.Authorization});return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",id:"run123",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:url.includes("/records/INPUT")?dailyInput:[fixture]);};
+ const data=await houseTinderListings(env,mock);assert.equal(data.listings.length,1);assert.equal(data.updatedAt,"2026-12-10T06:00:00.000Z");assert.equal(calls.length,3);assert.ok(calls.every(c=>c.method==="GET"&&c.auth==="Bearer "+env.APIFY_API_TOKEN&&!c.url.includes(env.APIFY_API_TOKEN)));assert.match(calls[0].url,/status=SUCCEEDED/);
 });
 test("no successful run and malformed responses fail without claiming empty listing feed",async()=>{
  await assert.rejects(houseTinderListings(env,async()=>new Response(null,{status:404})),e=>e.status===503);
@@ -26,21 +27,21 @@ test("no successful run and malformed responses fail without claiming empty list
 });
 
 test("task and dataset permission failures are distinguishable",async()=>{
- const run={data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
+ const run={data:{items:[{status:"SUCCEEDED",id:"run123",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
  await assert.rejects(houseTinderListings(env,async()=>new Response(null,{status:403})),e=>e.status===503&&e.message.includes("task runs"));
  let n=0;
- await assert.rejects(houseTinderListings(env,async()=>++n===1?Response.json(run):new Response(null,{status:403})),e=>e.status===503&&e.message.includes("listing dataset"));
+ await assert.rejects(houseTinderListings(env,async()=>++n===1?Response.json(run):n===2?Response.json(dailyInput):new Response(null,{status:403})),e=>e.status===503&&e.message.includes("listing dataset"));
  await assert.rejects(houseTinderListings(env,async()=>{throw new Error("private diagnostic");}),e=>e.status===502&&e.message.includes("task runs")&&!e.message.includes("private diagnostic"));
  await assert.rejects(houseTinderListings(env,async()=>Response.json({data:{items:[]}})),e=>e.status===503);
 });
 test("trim secrets and follow only same-origin API redirects",async()=>{
  const calls=[];
- const run={data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
+ const run={data:{items:[{status:"SUCCEEDED",id:"run123",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}};
  const result=await houseTinderListings({...env,APIFY_API_TOKEN:" "+env.APIFY_API_TOKEN+"\n",HOUSE_TINDER_TASK_ID:" "+env.HOUSE_TINDER_TASK_ID+" "},async(url,options)=>{
   calls.push({url,auth:options.headers.Authorization,redirect:options.redirect});
-  return calls.length===1?new Response(null,{status:302,headers:{Location:"https://api.apify.com/v2/actor-tasks/test-task/runs?status=SUCCEEDED&desc=1&limit=1"}}):calls.length===2?Response.json(run):Response.json([fixture]);
+  return calls.length===1?new Response(null,{status:302,headers:{Location:"https://api.apify.com/v2/actor-tasks/test-task/runs?status=SUCCEEDED&desc=1&limit=1"}}):calls.length===2?Response.json(run):url.includes("/records/INPUT")?Response.json(dailyInput):Response.json([fixture]);
  });
- assert.equal(result.listings.length,1);assert.equal(calls.length,3);
+ assert.equal(result.listings.length,1);assert.equal(calls.length,4);
  assert.ok(calls.every(c=>c.auth==="Bearer "+env.APIFY_API_TOKEN&&c.redirect==="manual"));
  let n=0;
  await assert.rejects(houseTinderListings(env,async()=>{n++;return new Response(null,{status:302,headers:{Location:"https://other.example/v2/steal"}});}),e=>e.status===502&&e.message.includes("redirect"));
@@ -61,8 +62,8 @@ test("listing metrics preserve signed coordinates, original listing day and meas
 });
 test("dataset field projection includes listing metrics",async()=>{
  const calls=[];
- await houseTinderListings(env,async(url)=>{calls.push(new URL(url));return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:[fixture]);});
- const fields=calls[1].searchParams.get("fields").split(",");
+ await houseTinderListings(env,async(url)=>{calls.push(new URL(url));return Response.json(calls.length===1?{data:{items:[{status:"SUCCEEDED",id:"run123",defaultDatasetId:"dataset123",finishedAt:"2026-12-10T06:00:00Z"}]}}:url.includes("/records/INPUT")?dailyInput:[fixture]);});
+ const fields=calls[2].searchParams.get("fields").split(",");
  for(const field of ["firstVisibleDate","addedOrReduced","latitude","longitude","sizeSqFt"])assert.ok(fields.includes(field));
 });
 
@@ -95,9 +96,10 @@ test("unavailable listings are separated from active homes with only a stable ID
  const active={...fixture,id:"active",status:null,isSoldStc:false,isUnderOffer:false,sold:"false",saleHistory:[{status:"sold"}],description:"Sold STC in the past"};
  const items=cases.map(([signals],i)=>({...fixture,id:i+1,...signals}));
  const rows=[...items,active,{...fixture,id:"gone",status:"Removed",price:null,displayAddress:null}];
- const run={status:"SUCCEEDED",defaultDatasetId:"dailyStatus",finishedAt:"2026-12-11T07:01:00Z"};
+ const run={status:"SUCCEEDED",id:"run123",defaultDatasetId:"dailyStatus",finishedAt:"2026-12-11T07:01:00Z"};
  const read=async list=>houseTinderListings(env,async url=>{
    if(url.includes("/runs?"))return Response.json({data:{items:[run]}});
+   if(url.includes("/records/INPUT"))return Response.json(dailyInput);
    const fields=new URL(url).searchParams.get("fields").split(",");
    for(const [flags] of cases)for(const field of Object.keys(flags))assert.ok(fields.includes(field),field);
    return Response.json(list);
@@ -113,4 +115,18 @@ test("a conflicting duplicate cannot leak back into discovery regardless of row 
  const gone={...fixture,status:"Under Offer",price:120000};
  for(const pair of [[gone,fixture],[fixture,gone]]) assert.deepEqual(normalize(pair),[]);
  assert.deepEqual(normalize([{...fixture,status:"For sale",isSold:"false",available:true}]).map(p=>p.id),["example.com:123"]);
+});
+
+test("old broad daily run is rejected; 337 and 500 results remain distinguishable",async()=>{
+ assert.ok(matchesDailyInput(dailyInput));
+ for(const change of [{radiusMiles:"10.0"},{maxItems:250},{minPrice:850000},{includeUnavailable:false},{addedWithinDays:"7"},{startUrls:["https://example.com"]}])assert.equal(matchesDailyInput({...dailyInput,...change}),false);
+ const run={id:"run123",status:"SUCCEEDED",defaultDatasetId:"dataset123",finishedAt:"2026-12-11T07:01:00Z"};
+ let calls=0;
+ await assert.rejects(houseTinderListings(env,async url=>{calls++;return Response.json(url.includes("/runs?")?{data:{items:[run]}}:{...dailyInput,radiusMiles:"10.0"});}),e=>e.status===503);
+ assert.equal(calls,2);
+ for(const n of [337,500]){
+  const rows=Array.from({length:n},(_,i)=>({...fixture,id:String(i),...(i===0?{status:"Sold STC"}:{})}));
+  const snap=await listingSnapshot(async path=>{assert.ok(path.includes("limit=500"));return rows;},run);
+  assert.equal(snap.rawCount,n);assert.equal(snap.listings.length,n-1);assert.equal(snap.unavailable.length,1);assert.equal(snap.capped,n===500);assert.equal(snap.limit,500);
+ }
 });

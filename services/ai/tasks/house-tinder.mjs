@@ -61,7 +61,7 @@ const normalize = (function normalizeFactory(){
  }
  function safeURL(v){if(typeof v!=="string"||v.length>1500)return "";try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
  function links(v,max){return [...new Set((Array.isArray(v)?v:[]).map(x=>safeURL(typeof x==="string"?x:x?.url??x?.src??x?.originalUrl)).filter(Boolean))].slice(0,max);}
- function normalize(rows,{minPrice=850000,maxPrice=1300000}={},unavailable=new Map()){
+ function normalize(rows,{minPrice=900000,maxPrice=1250000}={},unavailable=new Map()){
   if(!Array.isArray(rows))throw Error("Invalid listing dataset");
   const seen=new Set(),result=[];let valid=0;
   for(const r of rows){
@@ -97,7 +97,19 @@ const normalize = (function normalizeFactory(){
 export { normalize };
 
 const root="https://api.apify.com/v2";
-export const LIMIT=250;
+export const LIMIT=500;
+export const DAILY=Object.freeze({radiusMiles:5,minPrice:900000,maxPrice:1250000});
+export function matchesDailyInput(input){
+ const blank=v=>v===undefined||v===null||v===""||(Array.isArray(v)&&v.length===0);
+ return !!input&&Array.isArray(input.locations)&&input.locations.length===1&&
+  String(input.locations[0]).trim().toLowerCase()==="woking"&&
+  input.listingType==="buy"&&Number(input.radiusMiles)===5&&
+  input.minPrice===DAILY.minPrice&&input.maxPrice===DAILY.maxPrice&&
+  input.maxItems===LIMIT&&input.maxItemsPerSearch===LIMIT&&
+  input.includeDetails===true&&input.includeUnavailable===true&&input.sort==="newest"&&
+  ["startUrls","propertyTypes","mustHave","dontShow","furnishTypes","addedWithinDays","maxBedrooms"].every(k=>blank(input[k]))&&
+  (blank(input.minBedrooms)||input.minBedrooms===0);
+}
 function fail(status,message){return new ApiError(status,message);}
 
 export function apifyToken(env){
@@ -133,6 +145,7 @@ export function apifyReader(token,fetcher=fetch,{daily=false}={}){
      if(response.status===403)throw fail(503,"Apify denied read access (403) to "+stage+". Check the token's read permissions.");
      if(response.status===404&&!daily)throw fail(410,"This search is no longer available in Apify. Your saved homes are unchanged.");
      if(response.status===404)throw fail(503,stage==="task runs"?"Apify task not found (404). Check HOUSE_TINDER_TASK_ID and task access.":"Apify listing dataset not found (404). Check dataset read access.");
+     if(response.status===402)throw fail(503,"Apify usage limit reached. Check Billing. Your saved houses are unchanged.");
      if(response.status===429)throw fail(503,"Apify rate limited the request (429). Try refreshing later.");
      if(!response.ok)throw fail(502,"Apify returned HTTP "+response.status+" while reading "+stage+".");
      try{return await response.json();}catch{
@@ -153,7 +166,11 @@ export async function houseTinderListings(env,fetcher=fetch){
  if(!Array.isArray(meta?.data?.items))throw fail(502,"Apify returned an unexpected task-runs response.");
  const run=meta.data.items[0];
  if(!run)throw fail(503,"No successful Apify task run was found. Complete the first run.");
- return listingSnapshot(get,run);
+ // Validate the completed run input, not today's mutable task settings.
+ if(typeof run.id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(run.id))throw fail(502,"Missing daily run ID.");
+ const input=await get("/actor-runs/"+encodeURIComponent(run.id)+"/key-value-store/records/INPUT","daily run input");
+ if(!matchesDailyInput(input))throw fail(503,"Update and run the saved Woking task: 5 miles, £900k–£1.25m, 500 properties, include Sold STC.");
+ return listingSnapshot(get,run,DAILY);
 }
 
 export async function listingSnapshot(get,run,search){
@@ -163,5 +180,5 @@ export async function listingSnapshot(get,run,search){
  const unavailable=new Map();
  let listings;
  try{listings=normalize(Array.isArray(rows)?rows.slice(0,LIMIT):rows,search,unavailable);}catch{throw fail(502,"The Apify dataset has an unexpected format. Your previous feed is unchanged.");}
- return {listings,unavailable:Array.from(unavailable,([id,status])=>({id,status})),updatedAt:new Date(run.finishedAt).toISOString(),capped:rows.length>=LIMIT};
+ return {listings,unavailable:Array.from(unavailable,([id,status])=>({id,status})),updatedAt:new Date(run.finishedAt).toISOString(),capped:rows.length>=LIMIT,rawCount:Math.min(rows.length,LIMIT),limit:LIMIT,search:search||DAILY};
 }

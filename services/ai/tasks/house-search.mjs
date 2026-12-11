@@ -3,8 +3,8 @@ import { apifyReader, apifyToken, listingSnapshot, LIMIT } from "./house-tinder.
 
 // Run the Rightmove Actor directly. A task run would replace the latest daily feed.
 const ACTOR = "P7qVwhagNWSj7OITw";
-const START = "https://api.apify.com/v2/actors/" + ACTOR + "/runs?maxTotalChargeUsd=0.15&restartOnError=false";
-const RADII = [1, 3, 5, 10, 15, 20, 30, 40];
+const START = "https://api.apify.com/v2/actors/" + ACTOR + "/runs?maxTotalChargeUsd=0.35&restartOnError=false";
+const RADII = [1, 3, 5];
 const DAY = 86400000;
 const encoder = new TextEncoder();
 
@@ -22,9 +22,9 @@ function criteria(body) {
   }
   const { radiusMiles, minPrice, maxPrice } = body;
   if (!RADII.includes(radiusMiles)) throw new ApiError(400, "Choose a supported Woking search radius.");
-  if (!Number.isInteger(minPrice) || !Number.isInteger(maxPrice) || minPrice < 0 ||
-      maxPrice <= 0 || maxPrice > 100000000 || minPrice > maxPrice) {
-    throw new ApiError(400, "Enter a valid minimum and maximum price in whole pounds.");
+  if (!Number.isInteger(minPrice) || !Number.isInteger(maxPrice) || minPrice < 900000 ||
+      maxPrice > 1250000 || minPrice > maxPrice) {
+    throw new ApiError(400, "Enter prices between £900,000 and £1,250,000 in whole pounds.");
   }
   return { radiusMiles, minPrice, maxPrice };
 }
@@ -35,7 +35,7 @@ function criteria(body) {
 async function ticketKey(token) {
   const secret = await crypto.subtle.importKey("raw", encoder.encode(token),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const key = await crypto.subtle.sign("HMAC", secret, encoder.encode("house-tinder/search-ticket/v1"));
+  const key = await crypto.subtle.sign("HMAC", secret, encoder.encode("house-tinder/search-ticket/v2"));
   return crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
@@ -68,7 +68,7 @@ export async function startHouseSearch(request, env, fetcher = fetch) {
   const body = JSON.stringify({
     locations: ["Woking"], listingType: "buy", radiusMiles: search.radiusMiles.toFixed(1),
     minPrice: search.minPrice, maxPrice: search.maxPrice, includeDetails: true,
-    includeUnavailable: false, sort: "newest", maxItems: LIMIT, maxItemsPerSearch: LIMIT
+    includeUnavailable: true, sort: "newest", maxItems: LIMIT, maxItemsPerSearch: LIMIT
   });
   const uncertain = "The search may already have started. Check Apify before trying again to avoid a second charge.";
   if (request.signal?.aborted) throw new ApiError(408, "Search cancelled before it started.");
@@ -105,6 +105,7 @@ export async function pollHouseSearch(request, env, fetcher = fetch) {
   }
   const token = apifyToken(env);
   const { id, search } = await unseal(token, body.ticket);
+  criteria({...search,confirmCharge:true});
   const get = apifyReader(token, fetcher);
   const run = (await get("/actor-runs/" + encodeURIComponent(id), "search status"))?.data;
   if (run?.id !== id || run.actId !== ACTOR) throw new ApiError(502, "Apify returned an unexpected search. Your previous homes are unchanged.");
