@@ -1,3 +1,5 @@
+import { accountRoute, houseSession } from "./tasks/house-accounts.mjs";
+import { deliverPush } from "./tasks/house-push.mjs";
 import { startHouseSearch, pollHouseSearch } from "./tasks/house-search.mjs";
 import { houseTinderListings } from "./tasks/house-tinder.mjs";
 import { monitorCatalogue, syncMonitor } from "./tasks/house-monitor.mjs";
@@ -30,9 +32,9 @@ const routes = Object.freeze({
 
 export default {
   async scheduled(event, env) {
-    await syncMonitor(env);
+    await Promise.all([syncMonitor(env), deliverPush(env).catch(()=>console.warn("House Tinder notification retry unavailable."))]);
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const headers = { "Content-Type": "application/json", "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" };
@@ -47,14 +49,23 @@ export default {
       if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405);
       return reply({ service: "mini-apps", apiVersion: 1, status: "ok" });
     }
+    if (path.startsWith("/house-tinder/account/")) {
+      try { return reply(await accountRoute(request,env,ctx)); }
+      catch (e) { return e instanceof ApiError ? reply({error:e.message},e.status) : reply({error:"Household service unavailable."},503); }
+    }
     // House Tinder uses the shared access code without needing an AI key.
     const catalogue = path === "/house-tinder/catalogue";
     const daily = path === "/house-tinder/listings";
     const drive = path === "/house-tinder/station-drive";
     const extraDrive = path === "/house-tinder/extra-drives";
     if (catalogue || daily || drive || extraDrive || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
-      if (typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) return reply({ error: "Mini Apps private access code is not configured." }, 503);
-      if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check your Mini Apps connection." }, 401);
+      if ((catalogue || daily || drive || extraDrive) && request.headers.get("Authorization") !== "Bearer "+env.SCAN_TOKEN && request.headers.get("Authorization")?.startsWith("Bearer ht_")) {
+        try { await houseSession(request,env); }
+        catch (e) { return reply({error:"House Tinder session unavailable."},e instanceof ApiError ? e.status : 503); }
+      } else {
+        if (typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) return reply({ error: "Mini Apps private access code is not configured." }, 503);
+        if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check your Mini Apps connection." }, 401);
+      }
       if (request.method !== (catalogue || daily ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
       try {
         if (catalogue) {

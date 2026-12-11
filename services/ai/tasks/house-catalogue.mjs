@@ -1,4 +1,4 @@
-// Dedicated House Tinder database. No credentials, swipes, Likes or routes.
+// Shared catalogue tables. Account and decision tables are managed separately.
 // Payloads are stored individually so a price change never rewrites the deck.
 import { ApiError } from "../shared/http.mjs";
 import { londonDay, mergeListingDates } from "./house-listing-dates.mjs";
