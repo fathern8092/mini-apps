@@ -295,7 +295,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const age = C.listingAge(p.firstListedDate);
    const freshness = age && (age.days === 0 ? "New today" : "Added "+age.days+"d ago");
    const tenure = String(p.tenure || "").trim();
-   const badge = tenure && '<span class="tenure-badge'+(/^leasehold$/i.test(tenure) ? ' leasehold' : '')+'">'+esc(tenure)+'</span>';
+   const ageBadge = freshness ? '<span class="freshness-badge'+(age.days <= 7 ? ' fresh' : '')+'" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>' : "";
+   const tenureBadge = tenure && !/^free[\s-]*hold$/i.test(tenure) ? '<span class="tenure-badge">'+esc(tenure)+'</span>' : "";
+   const badges = ageBadge || tenureBadge ? '<div class="photo-badges">'+ageBadge+tenureBadge+'</div>' : "";
    const tap = (action, label, unavailable) => '<button data-action="'+action+'" aria-label="'+label+'"'+
      (unavailable ? ' aria-disabled="true" tabindex="-1"' : "")+'></button>';
    const gallery = images.length > 1 ? '<div class="photo-segments" aria-hidden="true">'+
@@ -304,7 +306,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      tap("prev-photo","Previous photo",index===0)+tap("next-photo","Next photo",index===images.length-1)+'</div>' :
      '<button class="photo-open" data-action="detail" aria-label="Open property details"></button>';
    return '<span class="no-photo">'+icon("photo")+'Photo unavailable</span>'+imageTag(images[index],"Property photo "+(index+1))+
-     gallery+(freshness?'<span class="freshness-badge'+(age.days <= 7 ? ' fresh' : '')+'" title="Listed '+esc(age.date)+'">'+esc(freshness)+'</span>':"")+badge;
+     gallery+badges;
  }
  function propertyCard(p,index,under) {
    const attributes = under ? 'class="card under-card" inert aria-hidden="true"' : 'class="card" id="swipe-card"';
