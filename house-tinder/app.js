@@ -309,17 +309,22 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
  }
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
- function detailSection(title, content, count) {
+ function detailSection(title, content, count, action = "") {
    const total = count > 1 ? '<span class="detail-count">'+count+'</span>' : "";
-   return '<section class="detail-section"><h2>'+title+total+'</h2>'+content+'</section>';
+   const heading = '<h2>'+title+total+'</h2>';
+   const header = action ? '<div class="gallery-heading">'+heading+action+'</div>' : heading;
+   return '<section class="detail-section">'+header+content+'</section>';
  }
  function gallery(title, label, urls) {
    if (!urls.length) return "";
+   const photos = label === "photo";
+   const cue = photos ? "" : '<span class="zoom-cue" aria-hidden="true">Tap to zoom</span>';
    const images = urls.map((src,i)=>
-     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),i>0)+'</a>'
+     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),i>0)+cue+'</a>'
    ).join("");
-   const strip = label === "photo" ? " photo-strip" : "";
-   return detailSection(title, '<div class="detail-images'+strip+'">'+images+'</div>', urls.length);
+   if (!photos) return detailSection(title, '<div class="detail-images floorplans">'+images+'</div>', urls.length);
+   const toggle = urls.length > 1 ? '<button class="gallery-toggle" data-action="photo-grid" aria-controls="detail-photos" aria-expanded="false"><span>See all</span>'+icon("next")+'</button>' : "";
+   return detailSection(title, '<div id="detail-photos" class="detail-images photo-strip">'+images+'</div>', urls.length, toggle);
  }
  function locationSection(p) {
    const location = C.mapLocation(p);
@@ -609,6 +614,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "refresh": refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
+     case "photo-grid": {
+       const photos = dialog.querySelector("#detail-photos");
+       const expanded = photos.classList.toggle("photo-grid");
+       photos.classList.toggle("photo-strip", !expanded);
+       el.setAttribute("aria-expanded", String(expanded));
+       el.querySelector("span").textContent = expanded ? "View strip" : "See all";
+       break;
+     }
      case "description": {
        const rest = dialog.querySelector("#description-rest");
        rest.hidden = !rest.hidden;

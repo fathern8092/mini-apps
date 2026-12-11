@@ -220,12 +220,17 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .detail-header h1 { font-size: 1rem; text-align: center; }
 .detail-header .icon-button { color: var(--ink); }
 .detail-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 32px; scroll-padding-block: 16px; background: #000; }
-.detail-overview { padding-block: 18px 16px; }
+.detail-overview { padding-block: 18px 22px; }
 .detail-overview .card-copy { padding: 0; margin: 0; }
 .detail-metadata { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .detail-section { display: grid; gap: 12px; padding-block: 18px; border-top: 1px solid var(--line); }
 .detail-section h2 { display: flex; align-items: baseline; gap: 8px; font-size: 1.1875rem; }
 .detail-count { color: var(--muted); font-size: .875rem; font-weight: 500; }
+.gallery-heading, .gallery-toggle { display: flex; align-items: center; }
+.gallery-heading { justify-content: space-between; gap: 12px; }
+.gallery-toggle { gap: 3px; min-height: 44px; padding: 0 2px 0 8px; border: 0; background: transparent; color: var(--muted); font-size: .875rem; font-weight: 600; }
+.gallery-toggle .icon { width: 16px; height: 16px; }
+.gallery-toggle[aria-expanded="true"] .icon { transform: rotate(-90deg); }
 .detail-images { display: grid; gap: 8px; }
 .detail-images a { display: grid; min-height: 44px; align-items: center; background: var(--surface); border-radius: 7px; overflow: hidden; }
 .detail-images img { display: block; width: 100%; max-height: 360px; object-fit: contain; }
@@ -233,6 +238,11 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .photo-strip > * { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
 .photo-strip > :only-child { flex-basis: 100%; }
 .photo-strip img { aspect-ratio: 3 / 2; object-fit: cover; }
+.photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 380px) { .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.photo-grid img { aspect-ratio: 4 / 3; object-fit: cover; }
+.floorplans a { gap: 4px; padding: 12px; background: white; text-decoration: none; }
+.zoom-cue { justify-self: end; padding: 3px 8px; border-radius: 999px; background: #20262e; color: #fff; font-size: .75rem; font-weight: 600; }
 .location-map { width: 100%; height: clamp(210px, 34dvh, 320px); border: 0; border-radius: 8px; color-scheme: light; background: #f2f3f4; }
 .map-address { color: var(--muted); overflow-wrap: anywhere; }
 .map-link { width: 100%; }
