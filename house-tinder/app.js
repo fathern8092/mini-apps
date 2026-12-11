@@ -325,12 +325,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const location = C.mapLocation(p);
    if (!location) return "";
    const query = encodeURIComponent(location.query);
-   const map = "location-map.html#"+(location.approximate?"address=":"pin=")+query;
+   const map = "location-map.html?v=2#"+(location.approximate?"address=":"pin=")+query;
    const link = "https://www.google.com/maps/search/?api=1&query="+query;
    const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
    return detailSection("Location",
      (p.address?'<p class="map-address">'+esc(p.address)+'</p>':"")+
-     '<iframe class="location-map" title="Map of the listing location" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" src="'+esc(map)+'" referrerpolicy="no-referrer"></iframe>'+
+     '<iframe class="location-map" title="Map of the listing location" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="'+esc(map)+'" referrerpolicy="no-referrer"></iframe>'+
      (caption?'<p class="muted">'+caption+'</p>':"")+
      '<a class="secondary map-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open in Google Maps '+icon("external")+'</a>');
  }

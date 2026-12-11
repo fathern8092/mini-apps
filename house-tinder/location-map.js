@@ -26,9 +26,9 @@
     if (!window.L || point?.length !== 2 || !point.every(Number.isFinite)) throw Error();
     const map = L.map("map", {zoomControl:false, scrollWheelZoom:false}).setView(point, 15);
     map.attributionControl.setPrefix(false);
-    const tiles = L.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png", {
-      maxZoom:19,
-      attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
+    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom:19, className:"street-tiles", referrerPolicy:"origin",
+      attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
     });
     tiles.once("tileload", () => { status.hidden = true; });
     tiles.on("tileerror", () => { status.textContent = "Map tiles unavailable."; });
