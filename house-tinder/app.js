@@ -48,9 +48,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#'+name+'"></use></svg>';
  }
  const stationName = "Woking Railway Station, Woking, Surrey, UK";
- const extraDrive=window.StationDrive.createDeck(
-   (payload,controller)=>service("extra-drives",payload,controller),paintExtras
- );
+ const requestDrives = (payload,controller)=>service("extra-drives",payload,controller);
+ const extraDrive = window.StationDrive.createDeck(requestDrives,paintExtras);
  const extraDestinations=()=>data.cardDestinations.filter(d=>d.address);
  const mapDestinations=()=>destinationList([...data.destinations,...extraDestinations().map(d=>d.address)]);
  function destinationIcon(label) {
@@ -94,6 +93,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return detail?[detail,...cards.filter(p=>p.id!==detail.id)].slice(0,2):cards.slice(0,2);
  }
  function syncDrive() {
+   if (screen === "shortlist") {
+     extraDrive.reset();
+     likesPage.syncRoutes(dialog.open ? lookup(detailOrigin?.id) : null);
+     return;
+   }
    const targets=driveTargets();
    if (!targets.length || isDemo() || !window.MiniAppsConnection?.available() || document.hidden) {
      extraDrive.reset();
@@ -218,7 +222,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
- const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getGeo:()=>geodata,
+ const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getDestinations:()=>data.cardDestinations,
+   requestDrives, destinationIcon, paintExtras,
    localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
  const compactPrice=n=>n>=1000000&&n%10000===0?"£"+n/1000000+"m":n>=1000&&n%1000===0?"£"+n/1000+"k":money(n);
@@ -799,9 +804,17 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    } else img.hidden = true;
  }, true);
  document.addEventListener("visibilitychange",()=>{if(ready){syncDrive();if(!document.hidden)refresh();}});
- window.addEventListener("online",()=>{if(ready&&extraDrive.failed()){extraDrive.retryFailed();syncDrive();}});
+ window.addEventListener("offline",()=>{
+   if (ready && screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
+ });
+ window.addEventListener("online",()=>{
+   if (!ready) return;
+   if (screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
+   else if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
+ });
  window.MiniAppsConnection?.onChange(()=>{
    extraDrive.reset();
+   likesPage.resetRoutes();
    if(ready && !isDemo()){syncDrive();refresh(true);}
  });
  async function loadGeodata(){

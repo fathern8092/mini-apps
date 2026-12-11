@@ -1,5 +1,5 @@
 "use strict";
-// The two rendered Discover cards and the open detail view use live routes.
+// Discover, Likes and Property Details share the same live route format.
 // Route results are view state, never a listing, persistent cache or saved history.
 window.StationDrive = (function () {
   function origin(p) {
@@ -17,7 +17,7 @@ window.StationDrive = (function () {
     const miles = m < 81 && m > 0 ? "<0.1" : (m / 1609.344).toFixed(1);
     const minutes = s < 30 && s > 0 ? "<1" : Math.round(s / 60);
     const location = source === "pin" ? "Listing pin" : source === "postcode" ? "Postcode estimate" : "Street estimate";
-    return {miles,minutes,location};
+    return {miles,minutes,location,distanceMeters:m};
   }
   // Preserve the two existing private destinations. The third default is a public business address.
   const DEFAULT_DESTINATIONS=[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}];
@@ -128,5 +128,50 @@ window.StationDrive = (function () {
     }
     return {show,result,reset,retryFailed,failed:()=>[...entries.values()].some(unsuccessful)};
   }
-  return {create,createExtras,createDeck,origin,describe,cardDestinations,extraPayload,describeExtras};
+  // Likes shares a route between its list, matrix and detail view for one visit.
+  function createShortlist(request, update) {
+    const results = new Map();
+    let wanted = [], active = null, blocked = false;
+    function info(property, addresses) {
+      const payload = extraPayload(property, addresses);
+      return payload && {property, payload, key:JSON.stringify([property.id,payload])};
+    }
+    function result(property, addresses) {
+      const item = info(property,addresses);
+      if (!item) return null;
+      return results.has(item.key) ? results.get(item.key) : blocked ? null : undefined;
+    }
+    async function next() {
+      if (active || blocked) return;
+      const item = wanted.find(item => !results.has(item.key));
+      if (!item) return;
+      const controller = active = new AbortController();
+      let value = null;
+      try {
+        value = describeExtras(await request(item.payload,controller),item.payload);
+      } catch (error) {
+        if (controller !== active) return;
+        // An account or quota failure affects every remaining home.
+        blocked = [401,403,404,429,503].includes(error.status) || error instanceof TypeError;
+      }
+      if (controller !== active) return;
+      results.set(item.key,value);
+      active = null;
+      update(item.property);
+      next();
+    }
+    function show(properties, addresses) {
+      wanted = properties.map(p=>info(p,addresses)).filter(Boolean);
+      next();
+    }
+    function reset() {
+      wanted = [];
+      active?.abort();
+      active = null;
+      blocked = false;
+      results.clear();
+    }
+    return {show,result,reset};
+  }
+  return {create,createExtras,createDeck,createShortlist,origin,describe,cardDestinations,extraPayload,describeExtras};
 })();

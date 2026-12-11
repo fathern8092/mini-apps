@@ -4,23 +4,22 @@ window.HouseTinderLikesData = (() => {
   const sorts = {
     recent: {label:"Recent", direction:-1}, price: {label:"Price", direction:1},
     value: {label:"£/sq ft", direction:1}, size: {label:"Size", direction:-1},
-    station: {label:"Station", direction:1}, listed: {label:"Listed", direction:-1}
+    listed: {label:"Listed", direction:-1}
   };
   const count = n => Number.isFinite(n) && n >= 0 ? n : null;
   const positive = n => n > 0 ? count(n) : null;
 
-  function entries(state, geodata, localities) {
+  function entries(state, localities) {
     return state.decisions.flatMap((decision, index) => {
       if (decision.choice !== "like" || !decision.property) return [];
       const p = decision.property;
       const [town, street] = String(p.address || "").split(" · ");
       const address = street ? {area:town, street} : C.cardLocation(p.address, localities, true);
       const age = C.listingAge(p.firstListedDate);
-      const distance = C.stationDistance(p, geodata);
       const saved = Date.parse(decision.at);
-      return [{id:decision.id, p, index, address, age, distance, starred:decision.starred === true,
+      return [{id:decision.id, p, index, address, age, starred:decision.starred === true,
         recent:Number.isFinite(saved) ? saved : null, price:positive(p.price), value:C.pricePerSqFt(p),
-        size:positive(p.sizeSqFt), station:distance?.miles ?? null, listed:age ? -age.days : null,
+        size:positive(p.sizeSqFt), listed:age ? -age.days : null,
         beds:count(p.bedrooms), baths:count(p.bathrooms)}];
     });
   }
@@ -30,9 +29,11 @@ window.HouseTinderLikesData = (() => {
       return direction * (a[key] - b[key]) || (key === "recent" ? direction : -1) * (a.index - b.index);
     });
   }
-  function winners(rows) {
+  function winners(rows, driveKeys = []) {
     const best = {};
-    for (const [key, direction] of Object.entries({price:1,value:1,size:-1,beds:-1,station:1})) {
+    const rankings = {price:1,value:1,size:-1,beds:-1};
+    for (const key of driveKeys) rankings[key] = 1;
+    for (const [key, direction] of Object.entries(rankings)) {
       const valid = rows.filter(r => r[key] !== null && (key !== "beds" || r.baths !== null));
       const compare = (a,b) => direction * (a[key] - b[key] || (key === "beds" ? a.baths - b.baths : 0));
       const ranked = valid.sort(compare);

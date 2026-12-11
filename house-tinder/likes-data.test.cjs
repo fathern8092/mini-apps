@@ -15,7 +15,7 @@ function saved() {
   const state = C.feed(C.empty(),homes,"snapshot");
   return {...state,decisions:homes.map((p,i)=>({id:p.id,property:p,choice:"like",at:"2026-01-0"+(i+1)+"T00:00:00Z",starred:i===0}))};
 }
-const rows = s => D.entries(s,null,new Set(["weybridge"]));
+const rows = s => D.entries(s,new Set(["weybridge"]));
 const ids = items => Array.from(items,item=>item.id);
 test("both directions keep missing values last and ties in a stable save order",()=>{
   const entries = rows(saved());
@@ -33,9 +33,8 @@ test("ties, partial data, all-equal values and bedroom tie-breaks",()=>{
   assert.deepEqual([...win.beds],["b","c"]);
   assert.deepEqual([...win.size],["c"]);
   assert.deepEqual([...win.value],["c"]);
-  assert.deepEqual([...win.station],["a"]);
   const equal = D.winners([entries[0],entries[1],entries[3]]);
-  for (const key of ["price","size","station","value"]) assert.equal(equal[key].size,0);
+  for (const key of ["price","size","value"]) assert.equal(equal[key].size,0);
   assert.equal(D.winners([entries[0]]).beds.size,0);
 });
 test("removal undo preserves the saved time and star and uses the latest listing",()=>{
@@ -47,4 +46,19 @@ test("removal undo preserves the saved time and star and uses the latest listing
   assert.equal(restored.decisions[0].at,removed.at);
   assert.equal(rows(restored)[0].starred,true);
   assert.equal(D.restoreDecision(restored,removed,0),restored);
+});
+
+test("each drive independently ranks its valid distances with ties and unknowns last",()=>{
+  const rows = [
+    {id:"a",index:0,drive0:0,drive1:1200,drive2:null},
+    {id:"b",index:1,drive0:200,drive1:null,drive2:500},
+    {id:"c",index:2,drive0:200,drive1:900,drive2:500},
+    {id:"d",index:3,drive0:null,drive1:900,drive2:500}
+  ];
+  const winners=D.winners(rows,["drive0","drive1","drive2"]);
+  assert.deepEqual([...winners.drive0],["a"]);
+  assert.deepEqual([...winners.drive1],["c","d"]);
+  assert.equal(winners.drive2.size,0);
+  assert.deepEqual(ids(D.ordered(rows,"drive1",1)),["d","c","a","b"]);
+  assert.deepEqual(ids(D.ordered(rows,"drive0",-1)),["c","b","a","d"]);
 });

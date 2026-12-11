@@ -1,10 +1,13 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, getGeo, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, destinationIcon, paintExtras, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const sheet = document.querySelector("#likes-menu");
   const notice = document.querySelector("#likes-removal");
   const size = new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
-  const metricRows = [["price","Price"],["value","£/sq ft"],["size","Size"],["beds","Beds / Baths"],["type","Type"],["station","Woking"],["tenure","Tenure"],["listed","Listed"]];
+  const propertyMetrics = [["price","Price"],["value","£/sq ft"],["size","Size"],["beds","Beds / Baths"],["type","Type"]];
+  let destinations = [], addresses = [], sorts = {}, metricRows = [], visibleCards, detail = null;
+  const visibleIds = new Set();
+  const drives = window.StationDrive.createShortlist(requestDrives, routesChanged);
   const columnWidth = 142, labelWidth = 86;
   let layout = "list", sort = "recent", direction = -1;
   try { if (sessionStorage.getItem("house-tinder.likes.view") === "compare") layout = "compare"; } catch {}
@@ -16,10 +19,89 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
   const attr = id => ' data-value="'+esc(id)+'"';
   const name = r => r.address.area || "Property";
   const num = (n, format = String) => n === null ? missing : esc(format(n));
-  function station(r) {
-    if (!r.distance) return missing;
-    if (r.station === null) return '≈ '+r.distance.minMiles.toFixed(1)+'–'+r.distance.maxMiles.toFixed(1)+' mi';
-    return (r.distance.source === "listing coordinates" ? "" : "≈ ")+r.station.toFixed(1)+" mi";
+  function configureDestinations() {
+    destinations = getDestinations().map((d,i)=>({...d,key:"drive"+i})).filter(d=>d.address);
+    addresses = destinations.map(d=>d.address);
+    sorts = {...D.sorts};
+    for (const {key,label} of destinations) sorts[key] = {label,direction:1};
+    metricRows = [...propertyMetrics,...destinations.map(d=>[d.key,d.label]),["tenure","Tenure"],["listed","Listed"]];
+    if (!sorts[sort]) {sort="recent"; direction=-1;}
+  }
+  const connected = () => mode() === "live" && window.MiniAppsConnection?.available() && navigator.onLine;
+  const getRoutes = (p, live = connected()) => live ? drives.result(p,addresses) : null;
+  const driveSort = () => destinations.some(d=>d.key===sort);
+  function readRoutes() {
+    const changed = new Map(), live = connected();
+    for (const row of rows) {
+      const result = getRoutes(row.p,live);
+      if (row.routes !== result) changed.set(row.id,row);
+      row.routes = result;
+      destinations.forEach(({key},i)=>{row[key] = row.routes?.[i]?.distanceMeters ?? null;});
+    }
+    return changed;
+  }
+  function driveValue(row,i) {
+    if (mode()==="demo") return "Demo";
+    if (row.routes === undefined) return '<span class="likes-pending" aria-label="Calculating drive">…</span>';
+    const route = row.routes?.[i];
+    return route ? esc(route.miles)+" mi · "+esc(route.minutes)+" min" : missing;
+  }
+  const credit = '<span class="likes-route-credit" translate="no">Google Maps</span>';
+  function cardDrives(r) {
+    return destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d.label))+
+      esc(d.label)+'</span><b>'+driveValue(r,i)+'</b></div>').join("")+(r.routes?.some(Boolean) ? credit : "");
+  }
+  function syncRoutes(property = detail) {
+    detail = property;
+    if (!select(".likes-screen")) return;
+    let targets = [];
+    if (connected() && addresses.length && !document.hidden) {
+      if (detail) targets=[detail];
+      else if (layout==="compare" || driveSort()) targets=rows.map(r=>r.p);
+      else targets=rows.filter(r=>visibleIds.has(r.id)).map(r=>r.p);
+    }
+    drives.show(targets,addresses);
+    if (detail) paintExtras(detail,getRoutes(detail));
+  }
+  function readyDrives() { return rows.every(r=>r.routes !== undefined); }
+  function highlight() {
+    return D.winners(rows,readyDrives() ? destinations.map(d=>d.key) : []);
+  }
+  function routesChanged() {
+    if (!select(".likes-screen")) return;
+    const changed = readRoutes();
+    if (detail) paintExtras(detail,getRoutes(detail));
+    if (driveSort() && readyDrives()) {
+      // Reorder once, after the whole shortlist can be ranked.
+      const ordered = D.ordered(rows,sort,direction);
+      if (ordered.some((r,i)=>r!==rows[i])) {mount(); return;}
+    }
+    if (layout==="compare") {
+      best=highlight();
+      const table=select(".compare-scroll table");
+      if (!table) return;
+      for (const [i,d] of destinations.entries()) {
+        for (const cell of table.querySelectorAll(".metric-"+d.key+" td[data-house]")) {
+          const row=entry(cell.dataset.house);
+          if (!row) continue;
+          cell.innerHTML=driveValue(row,i);
+          cell.classList.toggle("winner",!!best[d.key]?.has(row.id));
+        }
+      }
+      const attribution=table.querySelector(".likes-route-credit");
+      if (attribution) attribution.hidden=!rows.some(r=>r.routes?.some(Boolean));
+    } else {
+      select(".likes-list")?.querySelectorAll(".likes-item").forEach(el=>{
+        const row=changed.get(el.dataset.house), group=el.querySelector(".likes-drives");
+        if (group && row) {
+          group.innerHTML=cardDrives(row);
+        }
+      });
+    }
+  }
+  function resetRoutes() {
+    drives.reset();
+    if (select(".likes-screen")) routesChanged();
   }
   function thumb(r) {
     return icon("photo")+imageTag(pics(r.p)[0],"",true)+(r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "");
@@ -34,16 +116,18 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
       '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
       '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
-      '<p class="likes-commute">'+icon("train")+' '+station(r)+' · Woking'+(r.p.type ? ' · '+esc(r.p.type) : "")+'</p></div>'+
+      (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
+      (destinations.length ? '<div class="likes-drives">'+cardDrives(r)+'</div>' : "")+
       '<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button></div></article>';
   }
   function controls() {
     const segment = (key,label,symbol) => '<button data-likes="layout"'+attr(key)+' aria-pressed="'+(layout === key)+'">'+icon(symbol)+label+'</button>';
     return '<header class="likes-heading"><h1>Likes <span>'+rows.length+'</span></h1>'+
       (rows.length ? '<div class="likes-toggle" role="group" aria-label="Shortlist view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>' : "")+'</header>'+
-      (rows.length ? '<div class="likes-sorts" role="group" aria-label="Sort saved houses">'+Object.entries(D.sorts).map(([key,option])=>{
+      (rows.length ? '<div class="likes-sorts" role="group" aria-label="Sort saved houses">'+Object.entries(sorts).map(([key,option])=>{
         const active = sort === key;
-        return '<button data-likes="sort"'+attr(key)+' aria-pressed="'+active+'" aria-label="'+option.label+(active ? (direction === 1 ? ", ascending" : ", descending") : "")+'">'+option.label+(active ? ' <span aria-hidden="true">'+(direction === 1 ? "↑" : "↓")+'</span>' : "")+'</button>';
+        const label = destinations.some(d=>d.key===key) ? "Driving distance to "+option.label : option.label;
+        return '<button data-likes="sort"'+attr(key)+' title="'+esc(label)+'" aria-pressed="'+active+'" aria-label="'+esc(label)+(active ? (direction === 1 ? ", ascending" : ", descending") : "")+'">'+esc(option.label)+(active ? ' <span aria-hidden="true">'+(direction === 1 ? "↑" : "↓")+'</span>' : "")+'</button>';
       }).join("")+'</div>' : "");
   }
   function headerCell(r) {
@@ -52,13 +136,14 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
       '<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button></th>';
   }
   function metric(r,key) {
+    const i = destinations.findIndex(d=>d.key===key);
+    if (i>=0) return driveValue(r,i);
     switch(key) {
       case "price": return num(r.price,money);
       case "value": return num(r.value,money);
       case "size": return num(r.size,n=>size.format(n)+" sq ft");
       case "beds": return (r.beds === null ? missing : r.beds+"b")+" · "+(r.baths === null ? missing : r.baths+"ba");
       case "type": return esc((r.p.type || "").replace(/^semi[- ]detached(?: house)?$/i,"Semi")) || missing;
-      case "station": return station(r);
       case "tenure": return esc((r.p.tenure || "").toLowerCase().replace(/^./,c=>c.toUpperCase())) || missing;
       case "listed": return r.age ? (r.age.days ? r.age.days+"d ago" : "Today") : missing;
     }
@@ -97,9 +182,10 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     const group = document.createElement("colgroup");
     widths.forEach(w=>{ const col=document.createElement("col"); col.style.width=w+"px"; group.append(col); });
     const cue = n > 2 ? '<span class="matrix-cue">Swipe →</span>' : "";
-    table.innerHTML = '<thead><tr><th class="matrix-corner" scope="col"><span class="sr-only">Metric</span>'+cue+'</th>'+
+    const attribution = destinations.length ? '<span class="likes-route-credit" translate="no"'+(rows.some(r=>r.routes?.some(Boolean)) ? "" : " hidden")+'>Google Maps</span>' : "";
+    table.innerHTML = '<thead><tr><th class="matrix-corner" scope="col"><span class="sr-only">Metric</span>'+attribution+cue+'</th>'+
       cells(visible.map(headerCell).join("")+(ghost ? '<th scope="col" class="matrix-ghost"><span>Like another house to compare side-by-side</span></th>' : ""))+'</tr></thead>'+
-      '<tbody>'+metricRows.map(([k,label])=>'<tr class="metric-'+k+'"><th scope="row">'+label+'</th>'+cells(visible.map(r=>{
+      '<tbody>'+metricRows.map(([k,label])=>'<tr class="metric-'+k+'"><th scope="row">'+esc(label)+'</th>'+cells(visible.map(r=>{
         const cls = best[k]?.has(r.id) ? "winner" : k === "tenure" && /^leasehold$/i.test(r.p.tenure) ? "leasehold" :
           k === "listed" && r.age && r.age.days <= 7 ? "fresh" : "";
         return '<td data-house="'+esc(r.id)+'" class="'+cls+'">'+metric(r,k)+'</td>';
@@ -115,6 +201,8 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     if (compare) {pos.compare = compare.scrollTop; pos.x = compare.scrollLeft;}
     if (strip) pos.strip = strip.scrollLeft;
     observer?.disconnect();
+    visibleCards?.disconnect();
+    visibleIds.clear();
     cancelAnimationFrame(frame);
   }
   function mount({resetX=false, fade=false, resetTop=false}={}) {
@@ -125,8 +213,11 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     const pos = position();
     if (resetX) pos.x = 0;
     if (resetTop) pos[layout] = 0;
-    rows = D.ordered(D.entries(getState(),getGeo(),localities),sort,direction);
-    best = layout === "compare" ? D.winners(rows) : {};
+    configureDestinations();
+    rows = D.entries(getState(),localities);
+    readRoutes();
+    rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
+    best = layout === "compare" ? highlight() : {};
     const body = !rows.length ? '<div class="likes-empty"><h2>No likes yet</h2><p>Swipe right on properties in Discover to build your shortlist.</p><button class="primary" data-action="screen" data-value="discover">Go to Discover</button></div>' :
       layout === "list" ? '<div class="likes-list">'+rows.map(card).join("")+'</div>' :
       '<div class="compare-scroll" tabindex="0" role="region" aria-label="Compare saved houses"><div class="matrix-inner"><table aria-label="Property comparison"></table><div class="matrix-snaps" aria-hidden="true"></div></div></div>'+
@@ -141,7 +232,18 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     }
     const freshBody = select(".likes-body");
     const compare = freshBody.querySelector(".compare-scroll"), list = freshBody.querySelector(".likes-list");
-    if (list) list.scrollTop = pos.list;
+    if (list) {
+      list.scrollTop = pos.list;
+      visibleCards = new IntersectionObserver(changes=>{
+        if (!list.isConnected || list.closest(".likes-outgoing")) return;
+        for (const change of changes) {
+          if (change.isIntersecting) visibleIds.add(change.target.dataset.house);
+          else visibleIds.delete(change.target.dataset.house);
+        }
+        syncRoutes();
+      },{root:list});
+      for (const card of list.children) visibleCards.observe(card);
+    }
     if (compare) {
       range = "";
       const snaps = compare.querySelector(".matrix-snaps");
@@ -157,6 +259,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     }
     const strip = select(".likes-sorts");
     if (strip) strip.scrollLeft = pos.strip;
+    syncRoutes();
   }
   function menu(r) {
     const url = safeURL(r.p.url);
@@ -198,7 +301,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
         focusButton("layout",id);
         break;
       case "sort":
-        direction = sort === id ? -direction : D.sorts[id].direction;
+        direction = sort === id ? -direction : sorts[id].direction;
         sort=id;
         mount({resetX:true,resetTop:true});
         focusButton("sort",id);
@@ -261,5 +364,13 @@ window.createHouseTinderLikes = function({view, getState, setState, getGeo, loca
     if (suppressClick) {e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
     else if (e.target.closest(".revealed .likes-open")) {e.stopImmediatePropagation();reveal(e.target.closest(".likes-item"),false);}
   },true);
-  return {mount, leave(){remember();dismissUndo();}};
+  function leave() {
+    remember();
+    dismissUndo();
+    detail=null;
+    rows=[];
+    best={};
+    drives.reset();
+  }
+  return {mount, syncRoutes, resetRoutes, leave};
 };

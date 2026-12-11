@@ -159,3 +159,41 @@ test("route deck clears on changed destinations and retries failed views without
  assert.equal(calls[3].body.destinations[0],"GU22 1AA");
  ui.show([],addresses);run();assert.equal(calls.length,4);assert.ok(calls[3].ctl.signal.aborted);
 });
+
+test("Likes shares route matrices, limits concurrency and discards stale replies", async()=>{
+  const {D}=setup(), calls=[], updates=[];
+  const ui=D.createShortlist((payload,controller)=>new Promise(resolve=>calls.push({payload,controller,resolve})),p=>updates.push(p.id));
+  const destinations=["GU21 1AA","GU22 1AA","KT22 7TW"];
+  ui.show([pin,road],destinations);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].payload.destinations.length,3);
+  ui.show([pin,road],destinations);
+  calls[0].resolve({routes:[null,route,{...route,distanceMeters:0,durationSeconds:0}]});
+  await tick();
+  assert.equal(calls.length,2);
+  assert.equal(ui.result(pin,destinations)[0],null);
+  assert.equal(ui.result(pin,destinations)[1].miles,"7.6");
+  assert.equal(ui.result(pin,destinations)[2].distanceMeters,0);
+  ui.show([pin],destinations);
+  assert.equal(calls.length,2);
+  ui.reset();
+  assert.equal(calls[1].controller.signal.aborted,true);
+  calls[1].resolve({routes:[route,route,route]}); await tick();
+  assert.deepEqual(updates,["p"]);
+  assert.equal(ui.result(road,destinations),undefined);
+  assert.equal(ui.result({},destinations),null);
+  ui.show([pin],["GU22 1AA"]);
+  calls[2].resolve({routes:[route]});await tick();
+  assert.equal(ui.result(pin,destinations),undefined);
+  assert.equal(ui.result({...pin,latitude:51.32},["GU22 1AA"]),undefined);
+});
+
+test("a quota failure stops the remaining shortlist requests", async()=>{
+  const {D}=setup(),addresses=["GU21 1AA"];
+  let calls=0;
+  const ui=D.createShortlist(async()=>{calls++;throw Object.assign(Error("quota"),{status:429});},()=>{});
+  ui.show([pin,road],addresses); await tick();
+  assert.equal(calls,1);
+  assert.equal(ui.result(road,addresses),null);
+  ui.show([road],addresses);assert.equal(calls,1);
+});
