@@ -195,7 +195,7 @@ window.HouseTinderCore = (function coreFactory(){
     }
     return null;
   }
-  const DAILY=Object.freeze({radiusMiles:5,minPrice:900000,maxPrice:1250000});
+  const DAILY=Object.freeze({radiusMiles:5,minPrice:850000,maxPrice:1300000});
   const RADII=Object.freeze([1,2,3,4,5]);
   const sourceRadii=[1,3,5];
   const radiusMiles=value=>RADII.includes(value)?value:DAILY.radiusMiles;
@@ -214,11 +214,9 @@ window.HouseTinderCore = (function coreFactory(){
     // Older snapshots stored only the local radius.
     return {...DAILY,radiusMiles:Math.min(DAILY.radiusMiles,radiusMiles(s?.radiusMiles))};
   }
-  // The cutover discards both old search histories, retaining only preferences.
-  function resetSearchData(previous,defaults){
-    const next={...defaults,live:empty(),demo:feed(empty(),defaults.demo.listings,null),mode:"live"};
-    for(const k of ["destinations","cardDestinations","driveTo"])if(previous?.[k]!==undefined)next[k]=previous[k];
-    return next;
+  function freshState(demoRows,cardDestinations){
+    return {live:empty(),demo:feed(empty(),demoRows,null),mode:"live",
+      destinations:[],driveTo:"",cardDestinations,swipeHintSeen:false};
   }
   const covers=(source,requested)=>requested.radiusMiles<=source.radiusMiles
     &&requested.minPrice>=source.minPrice&&requested.maxPrice<=source.maxPrice;
@@ -239,5 +237,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,resetSearchData,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();

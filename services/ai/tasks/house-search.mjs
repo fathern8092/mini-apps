@@ -1,5 +1,5 @@
 import { ApiError, readBoundedJson } from "../shared/http.mjs";
-import { apifyReader, apifyToken, listingSnapshot, LIMIT } from "./house-tinder.mjs";
+import { apifyReader, apifyToken, listingSnapshot, LIMIT, DAILY } from "./house-tinder.mjs";
 
 // Run the Rightmove Actor directly. A task run would replace the latest daily feed.
 const ACTOR = "P7qVwhagNWSj7OITw";
@@ -22,9 +22,9 @@ function criteria(body) {
   }
   const { radiusMiles, minPrice, maxPrice } = body;
   if (!RADII.includes(radiusMiles)) throw new ApiError(400, "Choose a supported Woking search radius.");
-  if (!Number.isInteger(minPrice) || !Number.isInteger(maxPrice) || minPrice < 900000 ||
-      maxPrice > 1250000 || minPrice > maxPrice) {
-    throw new ApiError(400, "Enter prices between £900,000 and £1,250,000 in whole pounds.");
+  if (!Number.isInteger(minPrice) || !Number.isInteger(maxPrice) || minPrice < DAILY.minPrice ||
+      maxPrice > DAILY.maxPrice || minPrice > maxPrice) {
+    throw new ApiError(400, "Enter prices between £850,000 and £1,300,000 in whole pounds.");
   }
   return { radiusMiles, minPrice, maxPrice };
 }

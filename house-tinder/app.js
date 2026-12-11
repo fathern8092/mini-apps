@@ -11,7 +11,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const noConnection = "Mini Apps is disconnected.";
  let geodata=null, locating=true, feedRequest=null, draft=null, destinationDraft=null, cardDestinationDraft=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
- let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live",destinations:["Middle Bourne Lane, Farnham"],driveTo:"",cardDestinations:window.StationDrive.cardDestinations()},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,saveChain=Promise.resolve();
+ let data=C.freshState(demoRows,window.StationDrive.cardDestinations()),screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,saveChain=Promise.resolve();
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo";
  const radius=()=>C.filters(S()).radiusMiles;
  const miles=n=>n+(n===1?" mile":" miles");
@@ -28,7 +28,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s){data[mode()]=s;persist();}
  // New keys isolate the one-time reset from still-open older app versions.
- const appKey="app-5mi-500-v1",allowanceKey="super-like-allowance-5mi-500-v1";
+ const appKey="app-v2",allowanceKey="super-like-allowance-v2";
+ const legacyKeys=["app","super-like-allowance","app-5mi-500-v1","super-like-allowance-5mi-500-v1"];
  async function initDB(){
    try{
     db=await new Promise((resolve,reject)=>{const req=indexedDB.open("house-tinder-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("state");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Storage blocked"));});
@@ -37,13 +38,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
       let snapshot;
       const current=store.get(appKey);
       current.onsuccess=()=>{
-        if(current.result){snapshot=current.result;return;}
-        const legacy=store.get("app");
-        legacy.onsuccess=()=>{
-          snapshot=C.resetSearchData(legacy.result,data);
-          store.put(snapshot,appKey);
-          store.delete("app");store.delete("super-like-allowance");
-        };
+        // Remove prior snapshots and cooldowns atomically. A tab running old
+        // code can still write legacy keys, but we never import them again.
+        for(const key of legacyKeys)store.delete(key);
+        snapshot=current.result??data;
+        if(!current.result)store.put(snapshot,appKey);
       };
       tx.oncomplete=()=>resolve(snapshot);
       tx.onabort=()=>reject(tx.error);
@@ -349,7 +348,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const values=formValues();
    const f={radiusMiles:values.radiusMiles,minPrice:C.priceInput(values.minPrice),maxPrice:C.priceInput(values.maxPrice)};
    if(!C.validSearch(f))return {error:f.minPrice!==null&&f.maxPrice!==null&&f.minPrice>f.maxPrice?
-     "Minimum price must be no higher than maximum price.":"Enter both prices between £900,000 and £1,250,000 in whole pounds."};
+     "Minimum price must be no higher than maximum price.":"Enter both prices between £850,000 and £1,300,000 in whole pounds."};
    if(isDemo()||C.covers(activeSource(),f))return {f,kind:"local"};
    return {f,kind:C.covers(C.DAILY,f)?"daily":"run"};
  }
@@ -629,7 +628,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  let detailOrigin = null, closingDetails = false;
  function openDetails(p, trigger) {
    if (!p || dialog.open) return;
-   detailOrigin = {id:p.id, mode:mode(), screen, photo, top:scroller.scrollTop, trigger:trigger.className};
+   detailOrigin = {version:appKey, id:p.id, mode:mode(), screen, photo, top:scroller.scrollTop, trigger:trigger.className};
    history.pushState({...history.state, houseTinderDetail:detailOrigin}, "");
    showDetails(p);
  }
@@ -656,7 +655,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function syncDetailHistory() {
    if (!ready) return;
-   const next = history.state?.houseTinderDetail;
+   let next = history.state?.houseTinderDetail;
+   if(next && next.version!==appKey){
+     const state={...history.state};
+     delete state.houseTinderDetail;
+     history.replaceState(state,"");
+     next=null;
+   }
    closingDetails = false;
    if (dialog.open) {
      dialog.close();
@@ -762,7 +767,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    loading=true;message="Checking the daily search…";lastFetch=Date.now();render();
    try{
      const body=await service("listings");
-     if(!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.DAILY))throw Error("Waiting for the new 5-mile, £900k–£1.25m, 500-property daily search. Previous data is unchanged.");
+     if(!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.DAILY))throw Error("Waiting for the new 5-mile, £850k–£1.3m, 500-property daily search. Previous data is unchanged.");
      if(swipe?.busy){message="Refresh again after swiping to see the latest homes.";lastFetch=0;return;}
      const previousId=current()?.id;
      if(Date.parse(body.updatedAt)<Date.parse(lastDaily()))

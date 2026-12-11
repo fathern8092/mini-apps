@@ -19,13 +19,13 @@ window.StationDrive = (function () {
     const location = source === "pin" ? "Listing pin" : source === "postcode" ? "Postcode estimate" : "Street estimate";
     return {miles,minutes,location,distanceMeters:m};
   }
-  // Preserve the two existing private destinations. The third default is a public business address.
-  const DEFAULT_DESTINATIONS=[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}];
+  // Keep all optional routes blank until the user supplies a destination.
   function cardDestinations(saved) {
-    return DEFAULT_DESTINATIONS.map((d,i) => {
+    return Array.from({length:3},(_,i) => {
       const row=Array.isArray(saved)?saved[i]:null;
       const text=(s,max)=>typeof s==="string"?s.trim().slice(0,max):"";
-      return {label:text(row?.label,28)||d.label,address:typeof row?.address==="string"?text(row.address,240):d.address};
+      const address=text(row?.address,240);
+      return {label:text(row?.label,28)||(address?"Destination "+(i+1):""),address};
     });
   }
   // Older saved feed/like snapshots predate nearestRailStation. Identify

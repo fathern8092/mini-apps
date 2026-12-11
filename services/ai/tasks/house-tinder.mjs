@@ -61,7 +61,7 @@ const normalize = (function normalizeFactory(){
  }
  function safeURL(v){if(typeof v!=="string"||v.length>1500)return "";try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
  function links(v,max){return [...new Set((Array.isArray(v)?v:[]).map(x=>safeURL(typeof x==="string"?x:x?.url??x?.src??x?.originalUrl)).filter(Boolean))].slice(0,max);}
- function normalize(rows,{minPrice=900000,maxPrice=1250000}={},unavailable=new Map()){
+ function normalize(rows,{minPrice=DAILY.minPrice,maxPrice=DAILY.maxPrice}={},unavailable=new Map()){
   if(!Array.isArray(rows))throw Error("Invalid listing dataset");
   const seen=new Set(),result=[];let valid=0;
   for(const r of rows){
@@ -98,7 +98,7 @@ export { normalize };
 
 const root="https://api.apify.com/v2";
 export const LIMIT=500;
-export const DAILY=Object.freeze({radiusMiles:5,minPrice:900000,maxPrice:1250000});
+export const DAILY=Object.freeze({radiusMiles:5,minPrice:850000,maxPrice:1300000});
 export function matchesDailyInput(input){
  const blank=v=>v===undefined||v===null||v===""||(Array.isArray(v)&&v.length===0);
  return !!input&&Array.isArray(input.locations)&&input.locations.length===1&&
@@ -142,6 +142,8 @@ export function apifyReader(token,fetcher=fetch,{daily=false}={}){
        url=next.href;
      }
      if(response.status===401)throw fail(503,"Apify rejected the API token (401) while reading "+stage+". Check APIFY_API_TOKEN.");
+     if(stage==="daily run input"&&(response.status===403||response.status===404))
+       throw fail(503,"Apify could not read the daily run input ("+response.status+"). Check read access to the run’s default key-value store.");
      if(response.status===403)throw fail(503,"Apify denied read access (403) to "+stage+". Check the token's read permissions.");
      if(response.status===404&&!daily)throw fail(410,"This search is no longer available in Apify. Your saved homes are unchanged.");
      if(response.status===404)throw fail(503,stage==="task runs"?"Apify task not found (404). Check HOUSE_TINDER_TASK_ID and task access.":"Apify listing dataset not found (404). Check dataset read access.");
@@ -168,8 +170,13 @@ export async function houseTinderListings(env,fetcher=fetch){
  if(!run)throw fail(503,"No successful Apify task run was found. Complete the first run.");
  // Validate the completed run input, not today's mutable task settings.
  if(typeof run.id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(run.id))throw fail(502,"Missing daily run ID.");
- const input=await get("/actor-runs/"+encodeURIComponent(run.id)+"/key-value-store/records/INPUT","daily run input");
- if(!matchesDailyInput(input))throw fail(503,"Update and run the saved Woking task: 5 miles, £900k–£1.25m, 500 properties, include Sold STC.");
+ // The saved task has its own read permission. Use the same run's storage
+ // IDs for both reads without assuming permission to list the entire Actor.
+ const store=run.defaultKeyValueStoreId;
+ if(store!=null&&(typeof store!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(store)))throw fail(502,"Invalid daily input store ID.");
+ const inputPath=store?"/key-value-stores/"+store:"/actor-runs/"+run.id+"/key-value-store";
+ const input=await get(inputPath+"/records/INPUT","daily run input");
+ if(!matchesDailyInput(input))throw fail(503,"Update and run the saved Woking task: 5 miles, £850k–£1.3m, 500 properties, include Sold STC.");
  return listingSnapshot(get,run,DAILY);
 }
 

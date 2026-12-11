@@ -11,7 +11,11 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   const drives = window.StationDrive.createShortlist(requestDrives, routesChanged);
   const columnWidth = 142, labelWidth = 86;
   let layout = "list", sort = "recent", direction = -1;
-  try { if (sessionStorage.getItem("house-tinder.likes.view") === "compare") layout = "compare"; } catch {}
+  const viewKey="house-tinder.likes.view.v2";
+  try {
+    sessionStorage.removeItem("house-tinder.likes.view");
+    if (sessionStorage.getItem(viewKey) === "compare") layout = "compare";
+  } catch {}
   let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
   const missing = '<span class="likes-missing" aria-label="Unavailable">—</span>';
   const position = () => positions[mode()] ||= {list:0,compare:0,x:0,strip:0};
@@ -313,7 +317,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       case "layout":
         if (layout === id) return;
         layout=id;
-        try {sessionStorage.setItem("house-tinder.likes.view",id);} catch {}
+        try {sessionStorage.setItem(viewKey,id);} catch {}
         mount({resetX:true,fade:true});
         focusButton("layout",id);
         break;

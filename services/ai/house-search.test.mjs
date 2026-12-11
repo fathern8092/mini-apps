@@ -6,7 +6,7 @@ const env = { SCAN_TOKEN: "test-house-tinder-private-code", APIFY_API_TOKEN: "fi
 const actor = "P7qVwhagNWSj7OITw";
 const run = { actId: actor, id: "privateRun42", status: "SUCCEEDED", defaultDatasetId: "privateData42", finishedAt: "2026-12-11T06:00:00Z" };
 const search = { radiusMiles: 3, minPrice: 925000, maxPrice: 1200000 };
-const dailyInput = {"locations":["Woking"],"listingType":"buy","radiusMiles":"5.0","minPrice":900000,"maxPrice":1250000,"includeDetails":true,"includeUnavailable":true,"sort":"newest","maxItems":500,"maxItemsPerSearch":500};
+const dailyInput = {"locations":["Woking"],"listingType":"buy","radiusMiles":"5.0","minPrice":850000,"maxPrice":1300000,"includeDetails":true,"includeUnavailable":true,"sort":"newest","maxItems":500,"maxItemsPerSearch":500};
 const start = { ...search, confirmCharge: true };
 const listing = (price, id = price) => ({ price, id, url: "https://example.test/" + id, address: "Example", listingType: "buy" });
 const origin = "https://fathern8092.github.io";
@@ -56,7 +56,7 @@ test("authentication, methods, origin and input checks prevent any upstream call
     { ...start, confirmCharge: false }, { ...start, confirmCharge: 1 }, search,
     { ...start, minPrice: -1 }, { ...start, minPrice: 1.5 }, { ...start, maxPrice: 100000001 },
     { ...start, minPrice: 0, maxPrice: 0 }, { ...start, maxPrice: 500000 }, { ...start, minPrice: "1" },
-    { ...start, radiusMiles: "10.0" }, { ...start, radiusMiles: 2 }, { ...start, radiusMiles: 41 }, { ...start, radiusMiles: 10 }, { ...start, minPrice: 899999 }, { ...start, maxPrice: 1250001 }
+    { ...start, radiusMiles: "10.0" }, { ...start, radiusMiles: 2 }, { ...start, radiusMiles: 41 }, { ...start, radiusMiles: 10 }, { ...start, minPrice: 849999 }, { ...start, maxPrice: 1300001 }
   ]) await reply(request("search", invalid), 400);
   await reply(request("search/status", { ticket: "abc", dataset: "other" }), 400);
   await reply(request("search", start, {}, "POST", env, AbortSignal.abort()), 408);

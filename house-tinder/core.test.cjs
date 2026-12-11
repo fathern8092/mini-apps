@@ -89,7 +89,7 @@ test("editable whole-pound prices and legacy local filters",()=>{
  for(const raw of ["850000","£850,000"," £ 850000 "])assert.equal(C.priceInput(raw),850000);
  for(const raw of ["","-10","1.4m","750,00","2e6","1.2","100000001","invalid",null])assert.equal(C.priceInput(raw),null);
  const legacy=C.filters({radiusMiles:4});
- assert.equal(legacy.radiusMiles,4);assert.equal(legacy.minPrice,900000);assert.equal(legacy.maxPrice,1250000);
+ assert.equal(legacy.radiusMiles,4);assert.equal(legacy.minPrice,850000);assert.equal(legacy.maxPrice,1300000);
  assert.equal(C.validSearch({...legacy,minPrice:2000000}),false);
  assert.equal(C.validSearch({...legacy,minPrice:0,maxPrice:0}),false);
  assert.equal(C.validSearch({...legacy,minPrice:0}),false);
@@ -99,20 +99,32 @@ test("editable whole-pound prices and legacy local filters",()=>{
 test("search hard limits and local narrowing",()=>{
  const full=C.DAILY;
  assert.ok(C.validSearch(full));
+ const task=JSON.parse(fs.readFileSync(__dirname+"/apify-daily-input.json","utf8"));
+ assert.deepEqual({...full},{radiusMiles:Number(task.radiusMiles),minPrice:task.minPrice,maxPrice:task.maxPrice});
+ for(const price of [850000,1300000])assert.equal(C.matches({price},full,full),true);
  for(const r of [1,2,3,4,5])assert.ok(C.validSearch({...full,radiusMiles:r}));
  for(const [selected,native] of [[2,3],[4,5]])assert.equal(C.sourceSearch({...full,radiusMiles:selected}).radiusMiles,native);
- for(const invalid of [{...full,radiusMiles:6},{...full,minPrice:899999},{...full,maxPrice:1250001}]){assert.equal(C.validSearch(invalid),false);assert.throws(()=>C.sourceSearch(invalid));}
+ for(const invalid of [{...full,radiusMiles:6},{...full,minPrice:849999},{...full,maxPrice:1300001}]){assert.equal(C.validSearch(invalid),false);assert.throws(()=>C.sourceSearch(invalid));}
  const narrow={radiusMiles:3,minPrice:950000,maxPrice:1200000};
  assert.ok(C.covers(full,narrow));assert.equal(C.covers(narrow,full),false);
  assert.equal(C.matches({price:950000,wokingStationMiles:2},narrow,full),true);
  assert.equal(C.matches({price:949999,wokingStationMiles:2},narrow,full),false);
  assert.equal(C.matches({price:950000,wokingStationMiles:4},narrow,full),false);
 });
-test("fresh release clears only House Tinder listing, decision and search history",()=>{
- const previous={live:{...C.decide(C.feed(C.empty(),[a,b],"today"),a,"super-like"),offMarket:[b],custom:{radiusMiles:40}},demo:C.decide(C.empty(),b,"like"),mode:"demo",destinations:["fixture"],cardDestinations:[{label:"Fixture",address:"private"}],driveTo:"fixture",swipeHintSeen:true};
- const next=C.resetSearchData(previous,{live:C.empty(),demo:C.feed(C.empty(),[b],null),mode:"live",destinations:[]});
- assert.equal(next.live.listings.length,0);assert.equal(next.live.decisions.length,0);assert.equal(next.live.nextSuperLikeAt,undefined);assert.equal(next.live.offMarket,undefined);assert.equal(next.live.custom,undefined);
- assert.equal(next.demo.decisions.length,0);assert.equal(next.mode,"live");assert.equal(next.cardDestinations[0].address,"private");assert.equal(next.driveTo,"fixture");assert.equal(previous.live.decisions.length,1);
+test("a fresh install has no previous search, decision, route or cooldown",()=>{
+ const original=C.freshState([a],[]);
+ original.live={...C.decide(C.feed(C.empty(),[a,b],"today"),a,"super-like"),offMarket:[b],custom:{radiusMiles:4},job:{ticket:"pending"}};
+ original.destinations.push("Example");
+ original.demo.decisions.push({choice:"like",id:"a"});
+ const next=C.freshState([b],[]);
+ assert.deepEqual(next.live,C.empty());
+ assert.equal(next.demo.decisions.length,0);
+ assert.equal(next.demo.listings[0].id,b.id);
+ assert.equal(next.mode,"live");
+ assert.equal(next.destinations.length,0);
+ assert.equal(next.driveTo,"");
+ assert.equal(next.swipeHintSeen,false);
+ assert.equal(original.live.decisions.length,1);
 });
 test("card location leads with the village and preserves uncertain addresses",()=>{
   const places = new Set(["west horsley","leatherhead","woking"]);

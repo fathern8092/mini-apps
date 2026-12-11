@@ -78,8 +78,10 @@ test("route failure is isolated and retryable, missing origin never results in a
  
 test("extra card destinations are bounded, private and safely decoded",()=>{
  const {D}=setup(),json=v=>JSON.parse(JSON.stringify(v));
- assert.deepEqual(json(D.cardDestinations()),[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}]);
- assert.deepEqual(json(D.cardDestinations([{label:" Family ",address:" GU21 1AA "}])),[{label:"Family",address:"GU21 1AA"},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}]);
+ const blank={label:"",address:""};
+ assert.deepEqual(json(D.cardDestinations()),[blank,blank,blank]);
+ assert.deepEqual(json(D.cardDestinations([{label:" Family ",address:" GU21 1AA "}])),[{label:"Family",address:"GU21 1AA"},blank,blank]);
+ assert.deepEqual(json(D.cardDestinations([{address:"GU21 1AA"}]))[0],{label:"Destination 1",address:"GU21 1AA"});
  assert.equal(D.extraPayload(pin,[]),null);
  assert.equal(D.extraPayload(pin,["a","b","c","d"]),null);
  const payload=D.extraPayload(pin,["GU21 1AA","GU22 1AA"]);
@@ -101,13 +103,13 @@ test("extra routes keep individual failures and discard stale card replies",asyn
 });
 
  
-test("existing two private destinations migrate unchanged, Datapharm is third",()=>{
+test("two user destinations leave the third route blank until configured",()=>{
  const {D}=setup(),json=v=>JSON.parse(JSON.stringify(v));
  const previous=[{label:"Family",address:"Example Road, Farnham"},{label:"Nursery",address:"GU21 1AA"}];
  const migrated=json(D.cardDestinations(previous));
  assert.deepEqual(migrated.slice(0,2),previous);
- assert.equal(migrated[2].label,"Datapharm");
- assert.match(migrated[2].address,/KT22 7TW/);
+ assert.deepEqual(migrated[2],{label:"",address:""});
+ migrated[2]={label:"Work",address:"GU22 1AA"};
  const payload=D.extraPayload(pin,migrated.map(x=>x.address));
  assert.equal(payload.destinations.length,3);
  assert.equal(D.describeExtras({routes:[route,null,route]},payload)[2].miles,"7.6");
