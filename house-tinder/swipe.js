@@ -2,14 +2,25 @@
 
 // One controller owns the visible card until it leaves the deck.
 window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
-  const pass = document.querySelector(".glow-pass");
-  const like = document.querySelector(".glow-like");
+  const glows = {
+    pass:document.querySelector(".glow-pass"), like:document.querySelector(".glow-like"),
+    "super-like":document.querySelector(".glow-super")
+  };
+  const labels = {pass:"NOPE", like:"LIKE", "super-like":"SUPER LIKE"};
+  const scroller = card.closest(".scroll-content");
+  const header = scroller.querySelector(".app-header");
+  function checkSpace() {
+    card.classList.toggle("scrollable-summary", card.offsetHeight + header.offsetHeight > scroller.clientHeight + 1);
+  }
+  const sizeObserver = new ResizeObserver(checkSpace);
+  for (const el of [scroller,header,card]) sizeObserver.observe(el);
+  checkSpace();
   const stamp = card.querySelector(".swipe-stamp");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const lifetime = new AbortController();
   const options = {signal: lifetime.signal};
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  let width = card.offsetWidth;
+  let width = card.offsetWidth, height = card.offsetHeight;
   let pointer = null;
   let frame = 0;
   let x = 0, y = 0, tilt = 1;
@@ -20,21 +31,32 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     return `translate3d(${dx}px, ${dy}px, 0) rotate(${angle}deg)`;
   }
 
-  function showChoice(direction, strength) {
-    const isLike = direction > 0;
-    like.style.opacity = isLike ? strength : 0;
-    pass.style.opacity = isLike ? 0 : strength;
-    const label = isLike ? "LIKE" : "NOPE";
+  function dragChoice() {
+    if (y < -Math.abs(x) * 1.25) return "super-like";
+    if (x && Math.abs(x) >= Math.abs(y)) return x > 0 ? "like" : "pass";
+    return null;
+  }
+
+  function showChoice(choice, strength) {
+    for (const [name, glow] of Object.entries(glows)) glow.style.opacity = name === choice ? strength : 0;
+    const label = labels[choice] || "";
     if (stamp.textContent !== label) stamp.textContent = label;
-    stamp.classList.toggle("pass", !isLike);
+    stamp.classList.toggle("pass", choice === "pass");
+    stamp.classList.toggle("super-like", choice === "super-like");
     stamp.style.opacity = strength;
   }
 
+  function distanceToCommit(choice) {
+    return choice === "super-like" ? clamp(height * .23, 82, 145) : Math.min(115, width * .28);
+  }
+
   function paint() {
-    const strength = Math.min(1, Math.abs(x) / (width * .28));
-    const angle = motion.matches ? 0 : clamp(x / width * 18 * tilt, -16, 16);
+    const choice = dragChoice();
+    const vertical = choice === "super-like";
+    const strength = choice ? Math.min(1, (vertical ? -y : Math.abs(x)) / distanceToCommit(choice)) : 0;
+    const angle = motion.matches ? 0 : clamp(x / width * (vertical ? 5 : 18) * tilt, -16, 16);
     card.style.transform = transform(x, y, angle);
-    showChoice(x, strength);
+    showChoice(choice, strength);
     if (under) {
       const depth = motion.matches ? 0 : 1 - strength;
       under.style.transform = `translateY(${6 * depth}px) scale(${1 - .025 * depth})`;
@@ -72,30 +94,32 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     commit(choice);
     if (motion.matches) { advance(); return; }
 
-    const direction = choice === "like" ? 1 : -1;
+    const app = card.closest(".app");
+    const vertical = choice === "super-like";
+    const direction = choice === "pass" ? -1 : 1;
     // Clear the clipped app even when the grab point is at a rotated corner.
-    const travel = Math.max(card.closest(".app").clientWidth + card.offsetHeight * .45, Math.abs(x) + 80);
-    const endX = direction * travel;
-    const remaining = Math.abs(endX - x);
-    const speed = clamp(Math.abs(vx), 1.35, 4);
-    const duration = clamp(remaining / speed, 155, 340);
-    const endY = y + clamp(vy * duration * .55, -width * .55, width * .55);
+    const travel = vertical ? Math.max(app.clientHeight, height) + 80 : app.clientWidth + height * .45;
+    const delta = vertical ? y : x;
+    const end = Math.max(travel, Math.abs(delta) + 80) * (vertical ? -1 : direction);
+    const speed = clamp(Math.abs(vertical ? vy : vx), 1.35, 4);
+    const duration = clamp(Math.abs(end - delta) / speed, 155, 340);
+    const endX = vertical ? x + clamp(vx * duration * .4, -width * .25, width * .25) : end;
+    const endY = vertical ? end : y + clamp(vy * duration * .55, -width * .55, width * .55);
     const timing = {duration, easing: "cubic-bezier(.18,.42,.54,1)", fill: "forwards"};
     const flight = card.animate([
       {transform: card.style.transform},
-      {transform: transform(endX, endY, direction * tilt * 19)}
+      {transform: transform(endX, endY, vertical ? 0 : direction * tilt * 19)}
     ], timing);
     animations.push(flight);
     if (under) animations.push(under.animate([
       {transform: under.style.transform}, {transform: "none"}
     ], timing));
-    const glow = direction > 0 ? like : pass;
+    const glow = glows[choice];
+    const opacity = Number(glow.style.opacity);
+    showChoice(choice, 1);
     animations.push(glow.animate([
-      {opacity: Number(glow.style.opacity)}, {opacity: .95, offset: .24}, {opacity: 0}
+      {opacity}, {opacity: .95, offset: .24}, {opacity: 0}
     ], timing));
-    stamp.textContent = direction > 0 ? "LIKE" : "NOPE";
-    stamp.classList.toggle("pass", direction < 0);
-    stamp.style.opacity = 1;
     flight.onfinish = advance;
   }
 
@@ -105,6 +129,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     if (event.target.closest(".photo-nav,.details-link")) return;
     const rect = card.parentElement.getBoundingClientRect();
     width = rect.width;
+    height = rect.height;
     if (!returning) {
       const grabX = event.clientX - rect.left, grabY = event.clientY - rect.top;
       card.style.transformOrigin = `${grabX}px ${grabY}px`;
@@ -132,8 +157,10 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     if (!pointer.dragging) {
       const dx = Math.abs(event.clientX - pointer.startX);
       const dy = Math.abs(event.clientY - pointer.startY);
-      // Wait for horizontal intent. Native pan-y sends pointercancel for a scroll.
-      if (dx < 5 || dx < dy) return;
+      if (Math.max(dx, dy) < 7) return;
+      // Overflowing summaries still support native vertical scrolling on touch.
+      if (event.pointerType === "touch" && dy > dx && card.classList.contains("scrollable-summary") &&
+          pointer.target.closest(".card-copy")) return;
       pointer.dragging = true;
       suppressClick = true;
       card.classList.add("dragging");
@@ -156,11 +183,15 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     const elapsed = Math.max(1, upEvent.timeStamp - first.timeStamp);
     const vx = (upEvent.clientX - first.clientX) / elapsed;
     const vy = (upEvent.clientY - first.clientY) / elapsed;
-    const flick = Math.abs(x) >= 22 && Math.abs(vx) >= .55 &&
-      Math.sign(vx) === Math.sign(x) && Math.abs(vx) > Math.abs(vy);
-    if (flick || Math.abs(x) >= Math.min(115, width * .28)) {
-      choose(x > 0 ? "like" : "pass", vx, vy);
-    } else snapBack();
+    const choice = dragChoice();
+    if (!choice) { snapBack(); return; }
+    const vertical = choice === "super-like";
+    const distance = vertical ? -y : Math.abs(x);
+    const flick = vertical
+      ? distance >= 48 && vy < -.7 && -vy > Math.abs(vx) * 1.25
+      : distance >= 22 && Math.abs(vx) >= .55 && Math.sign(vx) === Math.sign(x) && Math.abs(vx) > Math.abs(vy);
+    if (flick || distance >= distanceToCommit(choice)) choose(choice, vx, vy);
+    else snapBack();
   }
 
   // A second finger cancels the drag before a pinch can become a decision.
@@ -190,13 +221,14 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     get busy() { return !!pointer || returning || exiting; },
     destroy() {
       lifetime.abort();
+      sizeObserver.disconnect();
       stopFrame();
       for (const animation of animations) {
         animation.onfinish = null;
         animation.cancel();
       }
       if (under) under.style.removeProperty("transform");
-      pass.style.opacity = like.style.opacity = 0;
+      for (const glow of Object.values(glows)) glow.style.opacity = 0;
     }
   };
 };

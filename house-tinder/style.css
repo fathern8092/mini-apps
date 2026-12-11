@@ -281,6 +281,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .app { overflow-x: clip; }
 .deck .card { user-select: none; -webkit-user-select: none; }
 #swipe-card { z-index: 1; cursor: grab; }
+#swipe-card .photo, #swipe-card:not(.scrollable-summary) .card-copy { touch-action: none; }
 #swipe-card.dragging, #swipe-card.dragging button { cursor: grabbing; }
 .under-card {
   position: absolute;
@@ -306,7 +307,21 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   right: 0;
   background: radial-gradient(ellipse at right center, rgb(24 187 117 / 66%), transparent 74%);
 }
+.glow-super {
+  inset: 0 0 auto;
+  width: 100%;
+  height: min(32vh, 220px);
+  background: radial-gradient(ellipse at top center, rgb(0 168 255 / 72%), transparent 74%);
+}
 .deck .swipe-stamp { top: 52px; }
+.deck .swipe-stamp.super-like {
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  white-space: nowrap;
+  color: #48c5ff;
+  background: rgb(4 19 38 / 84%);
+}
 .radius-row { flex-wrap: wrap; align-items: center; border-bottom: 0; padding: 0; }
 .radius-row label { font-weight: 600; }
 .radius-row select {

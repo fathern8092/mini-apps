@@ -4,7 +4,7 @@ Mobile-first solo property discovery app. Open https://fathern8092.github.io/min
 
 ## MVP
 
-The daily search covers homes for sale within 10 miles of Woking, Surrey, priced £850,000–£1,300,000. It includes all property types and bedroom counts and excludes unavailable stock. Discovery supports horizontal swipes, like/pass buttons, undo, photos, property detail, original listing, shortlist, and pass-history reset. Demo and live state are separate. IndexedDB stores the last successful snapshot and local likes/passes. Likes persist even if a listing is no longer in the latest feed; no inference about whether it sold. No cross-device sync or couples mode yet. The latest successful daily run is read, not launched, by the app.
+The daily search covers homes for sale within 10 miles of Woking, Surrey, priced £850,000–£1,300,000. It includes all property types and bedroom counts and excludes unavailable stock. Swipe right to like a home, left to pass, or up to Super Like. The blue star in Discover and its Property Details view also saves a Super Like. Super Liked homes show a blue star in Likes. Undo restores the last home to Discover. You can browse photos and property details, open the original listing, or reset pass history. Demo and live state are separate. IndexedDB stores the last successful snapshot and local likes/passes. Likes persist even if a listing is no longer in the latest feed; no inference about whether it sold. No cross-device sync or couples mode yet. The latest successful daily run is read, not launched, by the app.
 
 ## Change the search
 

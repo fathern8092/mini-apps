@@ -201,7 +201,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        summary+(isDemo() ? "You’ve reviewed all the fictional listings." : S().custom ? "Choose a new search in Settings." : "Check back after the next feed update."),
        button("screen","View likes","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
    }
-   return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div>'+
+   return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div><div class="swipe-glow glow-super" aria-hidden="true"></div>'+
      '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>';
  }
  function photoContent(p, index) {
@@ -399,7 +399,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if (!data.swipeHintSeen) {
        data.swipeHintSeen = true;
        persist();
-       notify("Swipe left to pass or right to like.");
+       notify("Swipe left to pass, right to like, or up to Super Like.");
      }
    }
  }
@@ -537,7 +537,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    setState(C.decide(S(),property,choice));
    photo = 0;
    renderContext();
-   decisionStatus.textContent = choice === "like" ? "Saved to Likes" : "Passed";
+   decisionStatus.textContent = {"like":"Saved to Likes", "pass":"Passed", "super-like":"Super Liked and saved to Likes"}[choice];
  }
  function decideFromDetails(choice) {
    const property = current();
@@ -753,6 +753,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "prev-photo": changePhoto(-1, el); break;
      case "next-photo": changePhoto(1, el); break;
      case "like":
+     case "super-like":
      case "pass":
        if (dialog.open) decideFromDetails(action);
        else swipe?.choose(action);

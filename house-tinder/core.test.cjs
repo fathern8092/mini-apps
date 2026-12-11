@@ -124,3 +124,21 @@ test("card location leads with the village and preserves uncertain addresses",()
   check("Flat 2, Station Road", "Flat 2, Station Road", "");
   check("Woking", "Woking", "");
 });
+
+test("a Super Like is one starred saved decision through refresh, remove and undo",()=>{
+ const start=C.feed(C.empty(),[a,b],"today");
+ const state=C.decide(start,a,"super-like");
+ assert.equal(state.decisions.length,1);
+ assert.equal(state.decisions[0].choice,"like");
+ assert.equal(state.decisions[0].starred,true);
+ assert.equal(C.likes(state)[0].id,a.id);
+ assert.equal(C.decide(state,a,"like"),state);
+ const updated=C.feed(state,[{...a,price:910000},b],"tomorrow");
+ assert.equal(updated.decisions[0].starred,true);
+ assert.equal(C.likes(updated)[0].price,910000);
+ assert.equal(C.likes(C.remove(updated,a.id)).length,0);
+ const undone=C.undo(updated);
+ assert.equal(C.unseen(undone)[0].id,a.id);
+ const ordinary=C.decide(undone,a,"like");
+ assert.ok(!ordinary.decisions[0].starred);
+});

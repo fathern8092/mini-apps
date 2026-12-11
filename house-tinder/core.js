@@ -7,7 +7,13 @@ window.HouseTinderCore = (function coreFactory(){
   }
   const unseen=s=>{const seen=new Set(s.decisions.map(x=>x.id));return s.listings.filter(x=>!seen.has(x.id));};
   const likes=s=>s.decisions.filter(x=>x.choice==="like").slice().reverse().map(x=>x.property);
-  function decide(s,p,choice){if(!p||!["pass","like"].includes(choice)||s.decisions.some(d=>d.id===p.id))return s;return {...s,decisions:[...s.decisions,{id:p.id,choice,at:new Date().toISOString(),...(choice==="like"?{property:p}:{})}]};}
+  function decide(s,p,choice){
+    if (!p || !["pass","like","super-like"].includes(choice) || s.decisions.some(d=>d.id===p.id)) return s;
+    const decision = {id:p.id, choice:choice==="pass" ? "pass" : "like", at:new Date().toISOString()};
+    if (decision.choice==="like") decision.property=p;
+    if (choice==="super-like") decision.starred=true;
+    return {...s,decisions:[...s.decisions,decision]};
+  }
   function undo(s){return s.decisions.length?{...s,decisions:s.decisions.slice(0,-1)}:s;}
   function remove(s,id){return {...s,decisions:s.decisions.filter(d=>d.id!==id||d.choice!=="like")};}
   function resetPasses(s){return {...s,decisions:s.decisions.filter(d=>d.choice==="like")};}
