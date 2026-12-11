@@ -197,3 +197,31 @@ test("a quota failure stops the remaining shortlist requests", async()=>{
   assert.equal(ui.result(road,addresses),null);
   ui.show([road],addresses);assert.equal(calls,1);
 });
+
+
+test("nearest rail is appended to existing address matrices and works without configured addresses",()=>{
+ const {D}=setup(),p={...pin,nearestRailStation:{id:"9100BRKWOOD",name:"Brookwood",source:"naptan"}};
+ const payload=D.extraPayload(p,["GU21 1AA","GU22 1AA","KT22 7TW"]);
+ assert.equal(payload.stationId,"9100BRKWOOD");
+ assert.equal(payload.destinations.length,3);
+ assert.equal(D.describeExtras({routes:[route,route,route,route]},payload).length,4);
+ assert.equal(D.describeExtras({routes:[route,route,route]},payload),null);
+ assert.equal(D.railLabel(p),"Brookwood station");
+ const stationOnly=D.extraPayload(p,[]);
+ assert.equal(stationOnly.destinations.length,0);
+ assert.equal(D.describeExtras({routes:[route]},stationOnly)[0].miles,"7.6");
+ assert.equal(D.extraPayload({...p,nearestRailStation:{id:"bad",name:"Wrong"}},[]),null);
+ assert.equal(D.railLabel(pin),"Nearest station");
+});
+test("next card retains its own dynamic station on promotion",async()=>{
+ const {D,run}=setup(),calls=[];
+ const a={...pin,nearestRailStation:{id:"9100WOKING",name:"Woking"}},b={...road,nearestRailStation:{id:"9100BRKWOOD",name:"Brookwood"}};
+ const ui=D.createDeck((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),()=>{});
+ const destinations=["GU21 1AA"];
+ ui.show([a,b],destinations);run();
+ assert.equal(calls[0].body.stationId,"9100WOKING");assert.equal(calls[1].body.stationId,"9100BRKWOOD");
+ calls[1].done({routes:[route,{...route,distanceMeters:1609}]});await tick();
+ ui.show([b],destinations);assert.equal(calls.length,2);
+ assert.equal(ui.result(b,destinations)[1].miles,"1.0");
+ assert.equal(ui.result(a,destinations),undefined);
+});

@@ -1,5 +1,5 @@
 "use strict";
-window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold"},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold"},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold"}];
+window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold","nearestRailStation":{"id":"9100WOKING","name":"Woking","source":"naptan"}},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  const view = document.getElementById("view");
@@ -61,21 +61,25 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      default: return "car";
    }
  }
- function extraText(routes, detailed=false) {
+ function extraText(property,routes, detailed=false) {
    const destinations=extraDestinations();
    const hasRoutes=!isDemo()&&Array.isArray(routes)&&routes.some(Boolean);
    const credit=hasRoutes?'<span class="station-source route-credit" translate="no">Google Maps</span>':"";
-   return credit+destinations.map((d,i)=>{
+   const station=window.StationDrive.railStation(property);
+   const route=routes?.[destinations.length];
+   const railValue=!station?"Unavailable":isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
+   const railRow='<span class="station-name" title="Nearest National Rail station by direct distance">'+icon("train")+'<span>'+esc(window.StationDrive.railLabel(property))+'</span></span><strong class="station-value">'+esc(railValue)+'</strong>';
+   return credit+railRow+destinations.map((d,i)=>{
      const route=Array.isArray(routes)?routes[i]:null;
      const value=isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
      return '<span class="station-name">'+icon(destinationIcon(d.label))+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
-   }).join("")+(detailed&&destinations.length?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
+   }).join("")+(detailed?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
  }
  const driveAddresses=()=>extraDestinations().map(d=>d.address);
  function paintExtras(property,routes) {
    if(!property)return;
    // Match the DOM property, not whichever house is currently at the front.
-   const html=extraText(routes);
+   const html=extraText(property,routes);
    for(const card of view.querySelectorAll(".deck .card[data-id]")){
      if(card.dataset.id!==property.id)continue;
      const el=card.querySelector(".extra-drives");
@@ -83,7 +87,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    if(dialog.open&&detailOrigin?.id===property.id){
      const el=dialog.querySelector(".extra-drives");
-     const detailHTML=extraText(routes,true);
+     const detailHTML=extraText(property,routes,true);
      if(el&&el.innerHTML!==detailHTML)el.innerHTML=detailHTML;
    }
  }
@@ -124,7 +128,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
      (interactive?propertyType+floorArea:floorArea+propertyType)+'</div>'+
 
-     (extraDestinations().length?'<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(extraDrive.result(p,driveAddresses()),!interactive)+'</div>':"")+
+     '<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(p,extraDrive.result(p,driveAddresses()),!interactive)+'</div>'+
      (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
@@ -339,7 +343,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<p class="muted">Add up to three UK destinations for driving miles and time on every property card. Addresses are saved on this device and sent to Google only when calculating a route. Use a full address or postcode for accuracy.</p>'+
      rows.map((d,i)=>'<div class="card-destination-fields"><label for="card-label-'+i+'">Display name</label><input type="text" id="card-label-'+i+'" data-card-destination="'+i+'" data-card-field="label" maxlength="28" value="'+esc(d.label)+'" autocomplete="off">'+
      '<label for="card-address-'+i+'">Address or postcode</label><textarea id="card-address-'+i+'" data-card-destination="'+i+'" data-card-field="address" maxlength="240" rows="2" placeholder="Full UK address or postcode">'+esc(d.address)+'</textarea></div>').join("")+
-     '<p class="muted">Leave an address blank to hide its row. Each configured destination uses one Google Routes calculation for the visible home and the next rendered card.</p>'+
+     '<p class="muted">Leave an address blank to hide its row. The nearest National Rail station is automatic. Each displayed driving route uses one Google Routes calculation for the visible home and the next rendered card.</p>'+
      button("save-card-destinations","Save card destinations");
  }
  function saveCardDestinations() {
@@ -376,7 +380,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The daily feed updates on refresh. A one-off search stays on this device until you return to the daily feed or choose another search.</p>'+
      '<div class="setup-links"><a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy and terms '+icon("external")+'</a><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
-     '<p class="muted">The card shows drives to your configured destinations from the listing pin, postcode or street. Pins can be approximate. Times exclude live traffic. Search radius and straight-line estimates still use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
+     '<p class="muted">The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Station locations use DfT NaPTAN (Open Government Licence). Pins can be approximate. Times exclude live traffic. Search radius and straight-line estimates still use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
  }
  function render() {
    swipe?.destroy();

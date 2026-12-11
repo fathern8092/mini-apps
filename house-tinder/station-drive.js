@@ -28,13 +28,22 @@ window.StationDrive = (function () {
       return {label:text(row?.label,28)||d.label,address:typeof row?.address==="string"?text(row.address,240):d.address};
     });
   }
+  function railStation(p) {
+    const s=p?.nearestRailStation;
+    return s&&typeof s.name==="string"&&s.name.trim()&&s.name.length<=120&&typeof s.id==="string"&&/^910[A-Z0-9]{4,12}$/.test(s.id)?s:null;
+  }
+  function railLabel(p) {
+    const s=railStation(p);
+    return s?s.name.replace(/\s+(?:(?:railway|rail|train)\s+)?station$/i,"")+" station":"Nearest station";
+  }
   function extraPayload(p, addresses) {
     const location=p&&origin(p);
-    if(!location||!Array.isArray(addresses)||!addresses.length||addresses.length>3)return null;
-    return {origin:location,destinations:addresses.slice()};
+    const station=railStation(p);
+    if(!location||!Array.isArray(addresses)||(!addresses.length&&!station)||addresses.length>3)return null;
+    return {origin:location,destinations:addresses.slice(),...(station?{stationId:station.id}:{})};
   }
   function describeExtras(body,payload) {
-    if(!Array.isArray(body?.routes)||body.routes.length!==payload.destinations.length)return null;
+    if(!Array.isArray(body?.routes)||body.routes.length!==payload.destinations.length+(payload.stationId?1:0))return null;
     return body.routes.map(describe);
   }
   function create(request, update, delay = 180, options = {}) {
@@ -173,5 +182,5 @@ window.StationDrive = (function () {
     }
     return {show,result,reset};
   }
-  return {create,createExtras,createDeck,createShortlist,origin,describe,cardDestinations,extraPayload,describeExtras};
+  return {create,createExtras,createDeck,createShortlist,origin,describe,cardDestinations,extraPayload,describeExtras,railStation,railLabel};
 })();

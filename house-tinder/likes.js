@@ -1,6 +1,7 @@
 "use strict";
 window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, destinationIcon, paintExtras, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
+  const Rail=window.StationDrive;
   const sheet = document.querySelector("#likes-menu");
   const notice = document.querySelector("#likes-removal");
   const size = new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
@@ -24,7 +25,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     addresses = destinations.map(d=>d.address);
     sorts = {...D.sorts};
     for (const {key,label} of destinations) sorts[key] = {label,direction:1};
-    metricRows = [...propertyMetrics,...destinations.map(d=>[d.key,d.label]),["tenure","Tenure"],["listed","Listed"]];
+    metricRows = [...propertyMetrics,["rail","Nearest station"],...destinations.map(d=>[d.key,d.label]),["tenure","Tenure"],["listed","Listed"]];
     if (!sorts[sort]) {sort="recent"; direction=-1;}
   }
   const connected = () => mode() === "live" && window.MiniAppsConnection?.available() && navigator.onLine;
@@ -47,15 +48,21 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     return route ? esc(route.miles)+" mi · "+esc(route.minutes)+" min" : missing;
   }
   const credit = '<span class="likes-route-credit" translate="no">Google Maps</span>';
+  function railValue(row,withName=false) {
+    const station=Rail.railStation(row.p);
+    if(!station)return missing;
+    const value=driveValue(row,destinations.length);
+    return withName?'<span>'+esc(Rail.railLabel(row.p))+'</span><br>'+value:value;
+  }
   function cardDrives(r) {
-    return destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d.label))+
+    return '<div class="likes-drive"><span>'+icon("train")+esc(Rail.railLabel(r.p))+'</span><b>'+railValue(r)+'</b></div>'+destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d.label))+
       esc(d.label)+'</span><b>'+driveValue(r,i)+'</b></div>').join("")+(r.routes?.some(Boolean) ? credit : "");
   }
   function syncRoutes(property = detail) {
     detail = property;
     if (!select(".likes-screen")) return;
     let targets = [];
-    if (connected() && addresses.length && !document.hidden) {
+    if (connected() && (addresses.length||rows.some(r=>Rail.railStation(r.p))||Rail.railStation(detail)) && !document.hidden) {
       if (detail) targets=[detail];
       else if (layout==="compare" || driveSort()) targets=rows.map(r=>r.p);
       else targets=rows.filter(r=>visibleIds.has(r.id)).map(r=>r.p);
@@ -88,6 +95,10 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
           cell.classList.toggle("winner",!!best[d.key]?.has(row.id));
         }
       }
+      for(const cell of table.querySelectorAll(".metric-rail td[data-house]")){
+        const row=entry(cell.dataset.house);
+        if(row)cell.innerHTML=railValue(row,true);
+      }
       const attribution=table.querySelector(".likes-route-credit");
       if (attribution) attribution.hidden=!rows.some(r=>r.routes?.some(Boolean));
     } else {
@@ -117,7 +128,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
       '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
       (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
-      (destinations.length ? '<div class="likes-drives">'+cardDrives(r)+'</div>' : "")+
+      '<div class="likes-drives">'+cardDrives(r)+'</div>'+
       '<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button></div></article>';
   }
   function controls() {
@@ -139,6 +150,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     const i = destinations.findIndex(d=>d.key===key);
     if (i>=0) return driveValue(r,i);
     switch(key) {
+      case "rail": return railValue(r,true);
       case "price": return num(r.price,money);
       case "value": return num(r.value,money);
       case "size": return num(r.size,n=>size.format(n)+" sq ft");
@@ -182,7 +194,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     const group = document.createElement("colgroup");
     widths.forEach(w=>{ const col=document.createElement("col"); col.style.width=w+"px"; group.append(col); });
     const cue = n > 2 ? '<span class="matrix-cue">Swipe →</span>' : "";
-    const attribution = destinations.length ? '<span class="likes-route-credit" translate="no"'+(rows.some(r=>r.routes?.some(Boolean)) ? "" : " hidden")+'>Google Maps</span>' : "";
+    const attribution = (destinations.length||rows.some(r=>Rail.railStation(r.p))) ? '<span class="likes-route-credit" translate="no"'+(rows.some(r=>r.routes?.some(Boolean)) ? "" : " hidden")+'>Google Maps</span>' : "";
     table.innerHTML = '<thead><tr><th class="matrix-corner" scope="col"><span class="sr-only">Metric</span>'+attribution+cue+'</th>'+
       cells(visible.map(headerCell).join("")+(ghost ? '<th scope="col" class="matrix-ghost"><span>Like another house to compare side-by-side</span></th>' : ""))+'</tr></thead>'+
       '<tbody>'+metricRows.map(([k,label])=>'<tr class="metric-'+k+'"><th scope="row">'+esc(label)+'</th>'+cells(visible.map(r=>{
