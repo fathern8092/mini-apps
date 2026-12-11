@@ -47,7 +47,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function facts(p){return [Number.isFinite(p.bedrooms)?p.bedrooms+" bed"+(p.bedrooms===1?"":"s"):null,Number.isFinite(p.bathrooms)?p.bathrooms+" bath"+(p.bathrooms===1?"":"s"):null,Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB").format(p.sizeSqFt)+" sq ft":null].filter(Boolean).map(x=>"<span>"+esc(x)+"</span>").join("")||"<span>Room and size details not supplied</span>";}
  function icon(name) {
-   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#'+name+'"></use></svg>';
+   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=6#'+name+'"></use></svg>';
  }
  const stationName = "Woking Railway Station, Woking, Surrey, UK";
  const extraDrive=window.StationDrive.createExtras(
@@ -55,6 +55,15 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  );
  const extraDestinations=()=>data.cardDestinations.filter(d=>d.address);
  const mapDestinations=()=>destinationList([...data.destinations,...extraDestinations().map(d=>d.address)]);
+ function destinationIcon(label) {
+   const name=String(label??"").trim().toLowerCase().replace(/\s+/g," ");
+   switch(name){
+     case "nonna & poppa": case "nonna and poppa": return "heart";
+     case "toadhall": case "toad hall": return "graduation-cap";
+     case "datapharm": return "briefcase";
+     default: return "car";
+   }
+ }
  function extraText(routes, detailed=false) {
    const destinations=extraDestinations();
    const hasRoutes=!isDemo()&&Array.isArray(routes)&&routes.some(Boolean);
@@ -62,7 +71,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return credit+destinations.map((d,i)=>{
      const route=Array.isArray(routes)?routes[i]:null;
      const value=isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
-     return '<span class="station-name">'+icon("car")+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
+     return '<span class="station-name">'+icon(destinationIcon(d.label))+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
    }).join("")+(detailed&&destinations.length?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
  }
  function paintExtras(routes) {
