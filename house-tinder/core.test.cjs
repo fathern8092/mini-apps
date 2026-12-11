@@ -142,3 +142,30 @@ test("a Super Like is one starred saved decision through refresh, remove and und
  const ordinary=C.decide(undone,a,"like");
  assert.ok(!ordinary.decisions[0].starred);
 });
+
+test("Super Likes share a rolling allowance with starring in Likes",()=>{
+ const start=Date.UTC(2026,11,11,23,55), day=24*60*60*1000;
+ const saved=C.decide(C.empty(),b,"like",start-500);
+ const awarded=C.decide(saved,a,"super-like",start);
+ assert.equal(awarded.nextSuperLikeAt,start+day);
+ for (const time of [start,start+10*60*1000,start+day-1]){
+   assert.equal(C.starSaved(awarded,b.id,time),awarded);
+   const undone=C.undo(awarded);
+   assert.equal(C.decide(undone,a,"super-like",time),undone);
+   const removed=C.remove(awarded,a.id);
+   assert.equal(C.decide(removed,a,"super-like",time),removed);
+ }
+ assert.equal(C.decide(awarded,a,"super-like",start+day),awarded);
+ const renewed=C.starSaved(awarded,b.id,start+day);
+ assert.equal(renewed.decisions[0].starred,true);
+ assert.equal(renewed.decisions[0].at,saved.decisions[0].at);
+ assert.equal(renewed.nextSuperLikeAt,start+2*day);
+ assert.equal(C.starSaved(renewed,b.id,start+2*day),renewed);
+ const blocked=C.undo(awarded);
+ assert.equal(C.decide(blocked,a,"like",start+1).decisions.length,2);
+ assert.equal(C.decide(blocked,a,"pass",start+1).decisions.length,2);
+ const stale=C.keepNewerAwards(saved,awarded);
+ assert.equal(stale.nextSuperLikeAt,start+day);
+ assert.deepEqual(Array.from(stale.decisions,d=>d.id),[b.id,a.id]);
+ assert.equal(stale.decisions.at(-1).starred,true);
+});

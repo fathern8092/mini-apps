@@ -7,12 +7,35 @@ window.HouseTinderCore = (function coreFactory(){
   }
   const unseen=s=>{const seen=new Set(s.decisions.map(x=>x.id));return s.listings.filter(x=>!seen.has(x.id));};
   const likes=s=>s.decisions.filter(x=>x.choice==="like").slice().reverse().map(x=>x.property);
-  function decide(s,p,choice){
+  const superLikeInterval = 24 * 60 * 60 * 1000;
+  function withSuperLike(s,decisions,now){
+    if (now < s.nextSuperLikeAt) return s;
+    return {...s,decisions,nextSuperLikeAt:now+superLikeInterval};
+  }
+  function starSaved(s,id,now=Date.now()){
+    const liked=s.decisions.find(d=>d.id===id && d.choice==="like");
+    if (!liked || liked.starred) return s;
+    return withSuperLike(s,s.decisions.map(d=>d===liked ? {...d,starred:true,starredAt:now} : d),now);
+  }
+  function decide(s,p,choice,now=Date.now()){
     if (!p || !["pass","like","super-like"].includes(choice) || s.decisions.some(d=>d.id===p.id)) return s;
-    const decision = {id:p.id, choice:choice==="pass" ? "pass" : "like", at:new Date().toISOString()};
+    const decision = {id:p.id, choice:choice==="pass" ? "pass" : "like", at:new Date(now).toISOString()};
     if (decision.choice==="like") decision.property=p;
-    if (choice==="super-like") decision.starred=true;
+    if (choice==="super-like") return withSuperLike(s,[...s.decisions,{...decision,starred:true,starredAt:now}],now);
     return {...s,decisions:[...s.decisions,decision]};
+  }
+  // A background tab may still be saving an older feed or filter snapshot.
+  // Retain awards made since that tab last saw the allowance.
+  function keepNewerAwards(local,stored){
+    const known=local.nextSuperLikeAt || 0;
+    if (!stored || !(stored.nextSuperLikeAt > known)) return local;
+    const awards=new Map(stored.decisions.filter(d=>Number.isFinite(d.starredAt) && d.starredAt+superLikeInterval > known).map(d=>[d.id,d]));
+    const decisions=local.decisions.map(d=>{
+      const newer=awards.get(d.id);
+      awards.delete(d.id);
+      return newer || d;
+    });
+    return {...local,nextSuperLikeAt:stored.nextSuperLikeAt,decisions:[...decisions,...awards.values()]};
   }
   function undo(s){return s.decisions.length?{...s,decisions:s.decisions.slice(0,-1)}:s;}
   function remove(s,id){return {...s,decisions:s.decisions.filter(d=>d.id!==id||d.choice!=="like")};}
@@ -132,5 +155,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();

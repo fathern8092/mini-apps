@@ -1,5 +1,5 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, destinationIcon, paintExtras, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, getDestinations, requestDrives, destinationIcon, paintExtras, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const Rail=window.StationDrive;
   const sheet = document.querySelector("#likes-menu");
@@ -300,7 +300,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
   function focusButton(action, value) {
     [...view.querySelectorAll('[data-likes="'+action+'"]')].find(b=>b.dataset.value===value)?.focus({preventScroll:true});
   }
-  document.addEventListener("click",event=>{
+  document.addEventListener("click",async event=>{
     const el = event.target.closest("[data-likes]");
     if (!el) return;
     const id = el.dataset.value;
@@ -322,8 +322,14 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
       case "dismiss": sheet.close(); break;
       case "star": {
         const state=getState();
-        setState({...state,decisions:state.decisions.map(d=>d.id===menuId && d.choice==="like" ? {...d,starred:!d.starred} : d)});
-        sheet.close(); mount(); focusButton("menu",menuId); break;
+        const saved=state.decisions.find(d=>d.id===menuId && d.choice==="like");
+        if (!saved) break;
+        if (saved.starred) {
+          setState({...state,decisions:state.decisions.map(d=>d===saved ? {...d,starred:false} : d)});
+        } else if (!await awardSuperLike(saved.property,true)) break;
+        if (sheet.open && menuId===saved.id) sheet.close();
+        if (select(".likes-screen")) {mount();focusButton("menu",saved.id);}
+        break;
       }
       case "remove": if (entry(id)) remove(entry(id)); break;
       case "undo":

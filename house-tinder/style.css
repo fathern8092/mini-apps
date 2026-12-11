@@ -209,6 +209,16 @@ nav button[aria-current] { color: var(--ink); font-weight: 650; }
   font-size: .625rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .toast { position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); pointer-events: none; width: max-content; max-width: calc(100% - 32px); border-radius: 6px; background: #303843; color: var(--ink); font-size: .875rem; padding: 7px 12px; }
+.super-like-warning {
+  margin: 0; padding: 10px 14px; border: 1px solid #376a88; border-radius: 10px;
+  background: #112637; color: #e4f5ff; font-size: .9375rem; font-weight: 550; line-height: 1.4;
+}
+.decisions > .super-like-warning {
+  position: absolute; z-index: 4; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); pointer-events: none;
+}
+#details > .super-like-warning { flex: none; margin: 0 12px 6px; }
+#likes-menu > .super-like-warning { margin-top: 8px; }
 .empty, .settings-section { border-top: 1px solid var(--line); padding: 18px 0; }
 .empty { display: grid; gap: 10px; justify-items: start; }
 .empty .choices { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
@@ -318,7 +328,15 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   top: 48%;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-8deg);
-  white-space: nowrap;
+  width: 4em;
+  max-width: 82%;
+  font-size: clamp(52px, 17vw, 86px);
+  line-height: .94;
+  text-align: center;
+  letter-spacing: -.045em;
+  padding: .15em .2em;
+  border-width: 5px;
+  border-radius: 14px;
   color: #48c5ff;
   background: rgb(4 19 38 / 84%);
 }

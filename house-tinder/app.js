@@ -40,9 +40,94 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
    }catch{storageOK=false;}
  }
+ const allowanceKey="super-like-allowance";
  function persist(){
    if(!db){storageOK=false;return;}
-   const copy=JSON.parse(JSON.stringify(data));saveChain=saveChain.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{const tx=db.transaction("state","readwrite");tx.objectStore("state").put(copy,"app");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); })).catch(()=>{storageOK=false;render();notify("Could not save on this device.");});
+   const copy=structuredClone(data);
+   saveChain=saveChain.then(()=>new Promise((resolve,reject)=>{
+     const tx=db.transaction("state","readwrite"), store=tx.objectStore("state");
+     const limits=store.get(allowanceKey);
+     limits.onsuccess=()=>{
+       const sources=["live","demo"].filter(source=>limits.result?.[source] > (copy[source].nextSuperLikeAt || 0));
+       if (!sources.length) {store.put(copy,"app");return;}
+       const read=store.get("app");
+       read.onsuccess=()=>{
+         for (const source of sources) copy[source]=C.keepNewerAwards(copy[source],read.result?.[source]);
+         store.put(copy,"app");
+       };
+     };
+     tx.oncomplete=resolve;
+     tx.onabort=()=>reject(tx.error);
+   })).catch(()=>{storageOK=false;render();notify("Could not save on this device.");});
+ }
+ let starPending=false, warningTimer;
+ function clearStarWarning() {
+   clearTimeout(warningTimer);
+   document.querySelector(".super-like-warning")?.remove();
+ }
+ function warnSuperLike(text) {
+   clearStarWarning();
+   const warning=document.createElement("p");
+   warning.className="super-like-warning";
+   warning.setAttribute("role","alert");
+   warning.textContent=text;
+   const sheet=document.getElementById("likes-menu");
+   if (dialog.open) dialog.insertBefore(warning,dialog.querySelector(".detail-decisions"));
+   else if (sheet.open) sheet.append(warning);
+   else actions.before(warning);
+   warningTimer=setTimeout(()=>warning.remove(),6500);
+ }
+ function warnCooldown(until) {
+   const minutes=Math.max(1,Math.ceil((until-Date.now())/60000));
+   const hours=Math.floor(minutes/60), rest=minutes%60;
+   const wait=[hours && hours+"h",rest && rest+"m"].filter(Boolean).join(" ");
+   warnSuperLike("One Super Like every 24 hours. Try again in "+wait+".");
+ }
+ async function awardSuperLike(property, fromLikes=false) {
+   if (!property || starPending) return false;
+   const source=mode(), origin=screen, inDetails=dialog.open;
+   const here=()=>mode()===source && screen===origin && dialog.open===inDetails &&
+     (fromLikes ? document.getElementById("likes-menu").open : current()?.id===property.id);
+   // Keep the allowance independent of the app snapshot. A stale tab, Undo or a history reset
+   // cannot rewind it. Save the star and the allowance together, or neither on a write failure.
+   starPending=true;
+   try {
+     const write=saveChain.then(()=>new Promise((resolve,reject)=>{
+       if (!here()) {resolve(false);return;}
+       if (!db) {reject(Error("Storage unavailable"));return;}
+       const tx=db.transaction("state","readwrite"), store=tx.objectStore("state");
+       const limits=store.get(allowanceKey);
+       let next=null, blockedUntil=0;
+       limits.onsuccess=()=>{
+         if (!here()) return;
+         const until=limits.result?.[source] || 0;
+         if (Date.now()<until) {blockedUntil=until;return;}
+         const snapshot=store.get("app");
+         snapshot.onsuccess=()=>{
+           if (!here()) return;
+           const app=snapshot.result || data, state=app[source] || data[source];
+           const now=Date.now();
+           if (now<state.nextSuperLikeAt) {blockedUntil=state.nextSuperLikeAt;return;}
+           const result=fromLikes ? C.starSaved(state,property.id,now) : C.decide(state,property,"super-like",now);
+           if (result===state) return;
+           next=result;
+           store.put({...app,[source]:next},"app");
+           store.put({...limits.result,[source]:next.nextSuperLikeAt},allowanceKey);
+         };
+       };
+       tx.oncomplete=()=>{
+         if (next) data[source]={...data[source],decisions:next.decisions,nextSuperLikeAt:next.nextSuperLikeAt};
+         if (blockedUntil && here()) warnCooldown(blockedUntil);
+         resolve(!!next);
+       };
+       tx.onabort=()=>reject(tx.error);
+     }));
+     saveChain=write.catch(()=>{});
+     return await write;
+   } catch {
+     if (here()) warnSuperLike("Couldn’t save your Super Like. Check browser storage and try again.");
+     return false;
+   } finally {starPending=false;}
  }
  function icon(name) {
    return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#'+name+'"></use></svg>';
@@ -226,7 +311,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
- const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getDestinations:()=>data.cardDestinations,
+ const likesPage = window.createHouseTinderLikes({view, getState:S, setState, awardSuperLike, getDestinations:()=>data.cardDestinations,
    requestDrives, destinationIcon, paintExtras,
    localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
@@ -533,16 +618,23 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  dialog.addEventListener("cancel", event => { event.preventDefault(); closeDetails(); });
  window.addEventListener("popstate", syncDetailHistory);
- function commitDecision(property, choice) {
-   setState(C.decide(S(),property,choice));
+ async function commitDecision(property, choice) {
+   if (choice==="super-like") {
+     if (!await awardSuperLike(property)) return false;
+   } else {
+     if (starPending) return false;
+     setState(C.decide(S(),property,choice));
+   }
+   clearStarWarning();
    photo = 0;
    renderContext();
    decisionStatus.textContent = {"like":"Saved to Likes", "pass":"Passed", "super-like":"Super Liked and saved to Likes"}[choice];
+   return true;
  }
- function decideFromDetails(choice) {
+ async function decideFromDetails(choice) {
    const property = current();
    if (closingDetails || detailOrigin?.screen !== "discover" || !property || detailOrigin.id !== property.id) return;
-   commitDecision(property,choice);
+   if (!await commitDecision(property,choice) || !dialog.open || detailOrigin?.id!==property.id) return;
    render();
    closeDetails();
  }
@@ -552,7 +644,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const under=main.querySelector(".under-card");
    swipe=window.HouseSwipe(card,under,{
      commit(choice){
-       commitDecision(current(),choice);
+       return commitDecision(current(),choice);
      },
      advance(){
        const listings=pending();
@@ -688,6 +780,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    data.live.job=null;message="";draft=null;persist();render();
  }
  function navigateTo(next) {
+   clearStarWarning();
    draft=null;
    destinationDraft=null;
    screen = next;

@@ -86,12 +86,18 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     step(start);
   }
 
-  function choose(choice, vx = 0, vy = 0) {
+  async function choose(choice, vx = 0, vy = 0) {
     if (exiting || pointer) return;
     stopFrame();
     exiting = true;
     paint();
-    commit(choice);
+    const accepted = await commit(choice);
+    if (lifetime.signal.aborted) return;
+    if (!accepted) {
+      exiting = false;
+      snapBack();
+      return;
+    }
     if (motion.matches) { advance(); return; }
 
     const app = card.closest(".app");
