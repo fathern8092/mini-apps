@@ -22,6 +22,8 @@ The public recipe-app link continues to allow the intended shared cookbook acces
 | Canonical AI backend | `services/ai/` | The existing Cloudflare Worker named `sleevenote`. |
 | Provider credentials | Cloudflare runtime secrets | Worker environment only. |
 | Kin's Cookbook recipes and photos | Its existing Sites API; recovery documentation in `recipes/` | D1 and R2, with independent weekly GitHub backups. |
+| House Tinder catalogue | Scheduled handler in `services/ai/` and the [Apify monitor input](../house-tinder/apify-monitor-input.json) | Dedicated Cloudflare D1 database `house-tinder-catalogue`, bound as `HOUSE_DB`. Apify keeps a named comparison snapshot. |
+| House Tinder Likes, passes, filters and destinations | `house-tinder/` | The browser that saved them. |
 | Record/game histories and queues | Their existing app-specific storage | The browser/device that created them. |
 
 The shared service does not become a common database for recipe or scan data. Future speech capabilities can be added as separate task modules when needed; they are not implemented by this refactor.
@@ -54,7 +56,8 @@ The backend preserves the existing HTTP paths so installed apps and older cached
 | `GET /health` | Public, fixed runtime marker; makes no provider request. | No authentication; no account or user data. |
 | `GET /connection` | Check authentication and service metadata. | None required beyond the access code. |
 | `GET /v1/capabilities` | Read the current service capabilities. | None required beyond the access code. |
-| `GET /house-tinder/listings`, `POST /house-tinder/search` and `POST /house-tinder/search/status` | Read the daily feed or manage an explicitly confirmed search. | Mini Apps access code and Apify. |
+| `GET /house-tinder/catalogue` | Read the complete catalogue. Pass the last verified `updatedAt` as `since` to check for changes. | Mini Apps access code and `HOUSE_DB`. |
+| `GET /house-tinder/listings`, `POST /house-tinder/search` and `POST /house-tinder/search/status` | Legacy feed during initial cutover and older clients’ confirmed searches. | Mini Apps access code and Apify. |
 | `POST /house-tinder/station-drive` | Calculate driving miles and time for the visible home to Woking station. | Mini Apps access code and the Worker secret `GOOGLE_ROUTES_API_KEY`. No AI model. |
 | `POST /scan` | Identify a record sleeve. | `sleevenote.scan` |
 | `POST /album-match` | Plan/compare catalogue searches and research album context or taste fit. | `sleevenote.album-match` |
@@ -121,4 +124,6 @@ Keep source, non-secret configuration and recovery instructions in Git. Runtime 
 
 House Tinder also supports `POST /house-tinder/extra-drives` for one property and up to three locally configured UK destinations and an optional public National Rail station ID. This uses the existing Mini Apps access code and `GOOGLE_ROUTES_API_KEY`; no new secret or AI task is needed. Destination addresses remain in the user's browser, except for the routing request to the Worker and Google. Each configured route may use Google quota.
 
-House Tinder's search boundary is five miles from Woking, £850k–£1.3m. Daily and on-demand collections cap at 500 total properties. A confirmed one-off run is limited to $0.35. The scheduled task has a separate $0.50 maximum. Its input matches house-tinder/apify-daily-input.json. The service checks the successful run INPUT before accepting it.
+House Tinder’s monitor covers homes for sale within five miles of Woking from £850,000 to £1,300,000, including under-offer stock. The target Apify schedule is one run at 07:00 Europe/London, returning changes Monday–Saturday and the full inventory on Sunday. The fixed search uses `maxResults: 0` and an initial $0.50 maximum charge per run. See the [collection plan and spending limits](../house-tinder/README.md#budget-and-completeness) before changing the budget.
+
+The same `sleevenote` Worker checks Apify every ten minutes using the scoped `APIFY_API_TOKEN`. Grant Read and List runs access to the additional task and its default run storages. Keep its task ID privately in D1. The Worker merges verified updates into the catalogue. The browser only reads results and filters locally. The previous 500-row feed is a temporary fallback before the first complete catalogue, so retain the old task and `HOUSE_TINDER_TASK_ID` during cutover. See [D1 and Worker configuration](../services/ai/README.md#house-tinder-catalogue) and [backup and rollback](../house-tinder/README.md#backup-and-rollback).

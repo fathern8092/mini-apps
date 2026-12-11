@@ -103,8 +103,7 @@ test("search hard limits and local narrowing",()=>{
  assert.deepEqual({...full},{radiusMiles:Number(task.radiusMiles),minPrice:task.minPrice,maxPrice:task.maxPrice});
  for(const price of [850000,1300000])assert.equal(C.matches({price},full,full),true);
  for(const r of [1,2,3,4,5])assert.ok(C.validSearch({...full,radiusMiles:r}));
- for(const [selected,native] of [[2,3],[4,5]])assert.equal(C.sourceSearch({...full,radiusMiles:selected}).radiusMiles,native);
- for(const invalid of [{...full,radiusMiles:6},{...full,minPrice:849999},{...full,maxPrice:1300001}]){assert.equal(C.validSearch(invalid),false);assert.throws(()=>C.sourceSearch(invalid));}
+ for(const invalid of [{...full,radiusMiles:6},{...full,minPrice:849999},{...full,maxPrice:1300001}])assert.equal(C.validSearch(invalid),false);
  const narrow={radiusMiles:3,minPrice:950000,maxPrice:1200000};
  assert.ok(C.covers(full,narrow));assert.equal(C.covers(narrow,full),false);
  assert.equal(C.matches({price:950000,wokingStationMiles:2},narrow,full),true);
@@ -195,7 +194,7 @@ test("a completed daily search retires closed and missing IDs but preserves the 
  s=C.feed(s,[pending,next],atDay(2),true,{unavailable});
  assert.deepEqual(Array.from(C.unseen(s),p=>p.id),["next"]);
  assert.equal(C.marketLabel(a,s),"Sold STC");
- assert.equal(C.marketLabel(b,s),"Not in latest results");
+ assert.equal(C.marketLabel(b,s),"Availability unconfirmed");
  assert.equal(C.marketLabel(pending,s),"Withdrawn");
  assert.equal(C.marketLabel(next,s),"");
  assert.deepEqual(s.decisions,previous);
@@ -203,8 +202,8 @@ test("a completed daily search retires closed and missing IDs but preserves the 
  assert.equal(C.unseen(C.resetPasses(C.undo(C.undo(s)))).length,1);
  assert.equal(C.unseen(C.remove(s,"a")).length,1);
  const omitted=C.feed(s,[],atDay(3),false);
- assert.equal(C.marketLabel(a,omitted),"Sold STC");
- assert.equal(C.marketLabel(b,omitted),"Not in latest results");
+ assert.equal(C.marketLabel(a,omitted),"Availability unconfirmed");
+ assert.equal(C.marketLabel(b,omitted),"Availability unconfirmed");
  assert.equal(C.feed(omitted,[a,b,pending],atDay(1)),omitted);
  const fresh=C.feed(omitted,[{...a,price:910000},b,pending],atDay(4));
  for(const p of [a,b,pending])assert.equal(C.marketLabel(p,fresh),"");
@@ -230,38 +229,94 @@ test("new manual marks survive refresh, removing a like, pass reset and clearing
  assert.equal(C.unseen(C.clearMark(C.remove(s,a.id),a.id)).length,0);
  assert.equal(C.unseen(original).length,2);
 });
-test("different price bands, wider capped searches and local filters do not imply a sale or absence",()=>{
- const far={id:"far",price:950000,latitude:51.55,longitude:-0.55};
- let s=C.decide(C.feed(C.empty(),[a,b],atDay(1)),a,"like");
- s=C.feed({...s,radiusMiles:2,minPrice:1000000,maxPrice:1250000},[a,b],atDay(2),true);
- assert.equal(C.marketLabel(a,s),"");
- const expensive={...C.DAILY,minPrice:925000};
- const custom=C.feed(s,[b],atDay(3),true,{source:expensive});
- assert.equal(C.marketLabel(a,custom),"");
- s={...C.feed(s,[far,b],atDay(4),true,{source:wideSearch}),custom:wideSearch};
- assert.equal(C.marketLabel(a,s),"");
- s=C.decide(s,far,"like");
- const refreshed=C.feed(s,[b],atDay(5),true,{keepDeck:true});
- assert.equal(C.marketLabel(a,refreshed),"Not in latest results");
- assert.equal(C.marketLabel(far,refreshed),"");
- assert.equal(refreshed.custom,wideSearch);
- assert.equal(refreshed.updatedAt,atDay(4));
- assert.equal(refreshed.listings.length,2);
- const sold=C.feed(refreshed,[],atDay(6),true,{keepDeck:true,unavailable:[{id:b.id,status:"under_offer"}]});
- assert.equal(C.marketLabel(b,sold),"Under offer");
- assert.equal(C.unseen(sold).length,0);
- const daily=C.feed(sold,[a,b],atDay(5),true);
- assert.equal(C.marketLabel(b,daily),"Under offer");
- assert.equal(C.unseen(daily).length,0);
+function snapshot(patch={}){
+ const listings=[{...a,address:"One"},{...b,address:"Two"}];
+ return {listings,unavailable:[],source:"monitor",complete:true,capped:false,limit:null,rawCount:listings.length,
+   baselineAt:atDay(1),updatedAt:atDay(2),lastRunChanges:1,search:C.DAILY,...patch};
+}
+const now=Date.parse(atDay(2));
+test("one complete catalogue replaces a custom search, preserving decisions, filters, manual marks and cooldown",()=>{
+ const far={id:"far",address:"Outside Woking",price:950000};
+ let old=C.decide(C.decide(C.feed(C.empty(),[far,a],atDay(1)),far,"super-like",now),a,"pass",now);
+ const settings={radiusMiles:2,minPrice:950000,maxPrice:1100000};
+ old=C.markOffMarket({...old,...settings,custom:wideSearch,job:{ticket:"old"},dailyIds:[a.id],dailyAt:atDay(1)},b);
+ const next=C.readCatalogue(old,snapshot(),false,now);
+ for(const key of ["custom","job","dailyIds","dailyAt"])assert.equal(key in next,false);
+ assert.deepEqual({...C.filters(next)},settings);
+ assert.equal(C.marketLabel(far,next),"Availability unconfirmed");
+ assert.equal(C.marketLabel(b,next),"Off market");
+ assert.equal(C.likes(next)[0],far);
+ assert.equal(C.unseen(next).length,0);
+ assert.equal(next.nextSuperLikeAt,old.nextSuperLikeAt);
+ assert.equal(next.decisions[0].starred,true);
+ const returned=C.readCatalogue(next,snapshot({updatedAt:atDay(3),listings:[{...far,price:900000,previousPrice:950000}]}),false,Date.parse(atDay(3)));
+ assert.equal(C.marketLabel(far,returned),"");
+ assert.equal(C.priceMovement(C.likes(returned)[0]).change,-50000);
+ assert.equal(returned.decisions[0].starred,true);
 });
-test("old saved homes, empty successful feeds, and bounded validated availability rows",()=>{
- const legacy={...C.empty(),decisions:[{choice:"like",id:a.id,property:a}]};
- const next=C.feed(legacy,[],atDay(2));
- assert.equal(C.marketLabel(a,next),"Not in latest results");
- assert.ok(C.validUnavailable(undefined));
- assert.ok(C.validUnavailable([{id:"a",status:"off_market"}]));
- for(const bad of [null,{},[null],[{status:"sold"}],[{id:"x",status:"missing"}],[{id:"x",status:"<script>"}],Array(501).fill({id:"x",status:"sold"})])
+test("thousands of active listings and historical closures are never clipped to an old page size",()=>{
+ const listings=Array.from({length:1250},(_,id)=>({id:String(id),address:"Woking",price:900000}));
+ const unavailable=Array.from({length:750},(_,id)=>({id:"closed"+id,status:id?"sold_stc":"missing"}));
+ const next=C.readCatalogue(C.empty(),snapshot({listings,unavailable,rawCount:listings.length}),false,now);
+ assert.equal(C.unseen(next).length,listings.length);
+ assert.equal(C.marketLabel(unavailable[0],next),"Availability unconfirmed");
+ assert.equal(C.marketLabel(unavailable.at(-1),next),"Sold STC");
+});
+test("failed, stale, incomplete, conflicting or empty data cannot replace a verified catalogue",()=>{
+ const body=snapshot(), saved=C.decide(C.readCatalogue(C.empty(),body,false,now),a,"like");
+ const [p]=body.listings;
+ for(const patch of [{warning:"Latest scan incomplete"},{source:"other"},{complete:false},{capped:true},{limit:500},{rawCount:1},
+     {rawCount:0,listings:[]},{listings:[]},{search:{...C.DAILY,radiusMiles:4}},{updatedAt:atDay(1)},{updatedAt:atDay(3)},
+     {baselineAt:atDay(3)},{lastRunChanges:-1},{listings:[p,p]},{listings:[{...p,price:849999}]},{listings:[{...p,address:""}]},
+     {unavailable:[{id:p.id,status:"sold"}]},{unavailable:undefined},{unavailable:[{id:"other",status:"invalid"}]}])
+   assert.throws(()=>C.readCatalogue(saved,snapshot(patch),false,now));
+ assert.equal(C.likes(saved).length,1);
+ assert.equal(C.marketLabel(a,saved),"");
+ assert.ok(C.recent(atDay(2),now+36*3600000-1));
+ assert.throws(()=>C.readCatalogue(saved,body,false,now+36*3600000));
+ for(const bad of [undefined,null,{},[null],[{status:"sold"}],[{id:"x",status:"<script>"}],Array(2).fill({id:"x",status:"sold"})])
    assert.equal(C.validUnavailable(bad),false);
+});
+test("a conditional read reuses only the exact in-memory catalogue and cannot extend its age",()=>{
+ const body=snapshot(), state=C.decide(C.readCatalogue(C.empty(),body,false,now),a,"like");
+ const since=C.catalogueSince(state,now), ack={unchanged:true,updatedAt:since,source:"monitor"};
+ assert.equal(since,body.updatedAt);
+ assert.equal(C.readCatalogue(state,ack,false,now,since),state);
+ assert.equal(C.readCatalogue(state,ack,false,now+C.catalogueAgeLimit-1,since),state);
+ assert.equal(C.catalogueSince(state,now+C.catalogueAgeLimit),null);
+ assert.throws(()=>C.readCatalogue(state,ack,false,now+C.catalogueAgeLimit,since));
+ assert.throws(()=>C.readCatalogue(state,ack,false,now));
+ assert.throws(()=>C.readCatalogue(state,ack,true,now,since));
+ for(const other of [{...state,listings:[]},{...state,source:"legacy"},{...state,capped:true}]){
+   assert.equal(C.catalogueSince(other,now),null);
+   assert.throws(()=>C.readCatalogue(other,ack,false,now,since));
+ }
+ for(const patch of [{source:"legacy"},{updatedAt:atDay(1)},{updatedAt:atDay(3)},{complete:false},{listings:[]},{warning:"Failed"}])
+   assert.throws(()=>C.readCatalogue(state,{...ack,...patch},false,now,since));
+ const refreshed=C.readCatalogue(state,snapshot({updatedAt:atDay(3),listings:[{...a,address:"One",price:880000}]}),false,Date.parse(atDay(3)),since);
+ assert.equal(C.likes(refreshed)[0].price,880000);
+ assert.equal(C.likes(state)[0].price,a.price);
+ assert.throws(()=>C.readCatalogue(refreshed,ack,false,Date.parse(atDay(3)),since));
+});
+test("a deployment may read the previous feed only before the first monitor snapshot",()=>{
+ const legacy={...snapshot(),source:undefined,complete:undefined,baselineAt:undefined,lastRunChanges:undefined,limit:500,capped:true};
+ const first=C.readCatalogue(C.empty(),legacy,true,now);
+ assert.equal(first.source,"legacy");
+ const saved=C.readCatalogue(first,snapshot(),false,now);
+ for(const e of [{status:404},{status:503,code:"monitor_pending"}]){
+   assert.ok(C.canUseLegacy(first,e));
+   assert.equal(C.canUseLegacy(saved,e),false);
+ }
+ for(const e of [{status:403},{status:503},{code:"monitor_failed"},new Error("offline")])assert.equal(C.canUseLegacy(first,e),false);
+ assert.throws(()=>C.readCatalogue(saved,legacy,true,now));
+ assert.throws(()=>C.readCatalogue(C.empty(),legacy,false,now));
+});
+test("price changes are measured from a previous known price, never from a new listing",()=>{
+ const p={...a,previousPrice:1000000,priceChangedAt:atDay(2)};
+ assert.deepEqual({...C.priceMovement(p)},{previous:1000000,change:-100000,at:atDay(2)});
+ assert.equal(C.priceMovement({...p,price:1100000,priceChange:100000}).change,100000);
+ for(const invalid of [a,{...p,previousPrice:a.price},{...p,previousPrice:null},{...p,previousPrice:0},{...p,priceChange:10}])
+   assert.equal(C.priceMovement(invalid),null);
 });
 test("foreground checks wait for the daily UK run, including British Summer Time",()=>{
  const times=[

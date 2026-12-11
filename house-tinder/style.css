@@ -113,7 +113,7 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
   position: absolute; z-index: 1; inset-inline: 12px; bottom: calc(var(--summary-overlap) + 12px);
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none;
 }
-.freshness-badge, .tenure-badge {
+.freshness-badge, .tenure-badge, .photo-badges .price-change {
   max-width: 100%; padding: 4px 9px; border-radius: 999px; font-size: .8125rem; font-weight: 650;
   line-height: 1.3; overflow-wrap: anywhere;
 }
@@ -123,6 +123,11 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
 }
 .freshness-badge.fresh { color: #111827; background: white; }
 .tenure-badge { color: #422b05; background: #f8ce68; }
+.price-change { display: block; color: #69ebba; font-size: .9375rem; font-weight: 650; line-height: 1.3; }
+.price-change.increase { color: #ffcf8a; }
+.photo-badges .price-change { color: #043c30; background: #91f5cc; }
+.photo-badges .price-change.increase { color: #492505; background: #ffd18c; }
+.likes-copy .price-change, .metric-price .price-change { font-size: .75rem; }
 .card-copy {
   position: relative; z-index: 1; flex: none; display: grid; gap: 10px;
   margin-top: calc(-1 * var(--summary-overlap)); padding: 0 16px 20px; line-height: 1.3;

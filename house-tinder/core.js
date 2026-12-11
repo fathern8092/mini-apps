@@ -3,11 +3,16 @@ window.HouseTinderCore = (function coreFactory(){
   const empty=()=>({listings:[],decisions:[],updatedAt:null,capped:false});
   const marketNames = Object.freeze({
     sold:"Sold", sold_stc:"Sold STC", under_offer:"Under offer", withdrawn:"Withdrawn",
-    reserved:"Reserved", let_agreed:"Let agreed", off_market:"Off market", missing:"Not in latest results"
+    reserved:"Reserved", let_agreed:"Let agreed", off_market:"Off market", removed:"Off market", missing:"Availability unconfirmed"
   });
-  const validUnavailable = rows => rows === undefined || (Array.isArray(rows) && rows.length<=500 &&
-    rows.every(x=>typeof x?.id==="string" && x.id && typeof x.status==="string" &&
-      x.status!=="missing" && Object.hasOwn(marketNames,x.status)));
+  const validId=id=>typeof id==="string"&&id.trim().length>0;
+  function validUnavailable(rows,seen=new Set()){
+    return Array.isArray(rows)&&rows.every(row=>{
+      if(!validId(row?.id)||seen.has(row.id)||typeof row.status!=="string"||!Object.hasOwn(marketNames,row.status))return false;
+      seen.add(row.id);
+      return true;
+    });
+  }
   const marked = (s,id) => !!s.offMarket?.some(p=>p.id===id);
   function markOffMarket(s,p){
     if(!p || marked(s,p.id))return s;
@@ -21,53 +26,77 @@ window.HouseTinderCore = (function coreFactory(){
     if(status && status!=="missing")return marketNames[status]||"";
     return marked(s,p.id) ? marketNames.off_market : marketNames[status]||"";
   }
-  // A completed search can give positive evidence, or only tell us that a
-  // saved ID is missing. Compare with the original search, never local filters.
-  function feed(s, listings, updatedAt, capped=false, {unavailable=[],source=DAILY,keepDeck=false}={}){
+  // The Worker merges the change log. The browser only accepts complete
+  // catalogues, never an individual day's new or changed listings.
+  const catalogueAgeLimit=36*3600000;
+  function recent(updatedAt,now=Date.now()){
+    const age=now-Date.parse(updatedAt);
+    return typeof updatedAt==="string"&&age>=-5*60000&&age<catalogueAgeLimit;
+  }
+  function canUseLegacy(s,error){
+    return s.source!=="monitor" && (error?.status===404 || error?.code==="monitor_pending");
+  }
+  function catalogueSince(s,now=Date.now()){
+    return s.source==="monitor" && s.capped===false && s.listings.length && recent(s.updatedAt,now) ? s.updatedAt : null;
+  }
+  function readCatalogue(s,body,legacy=false,now=Date.now(),since=null){
+    if(body?.warning)throw Error(typeof body.warning==="string"?body.warning.slice(0,220):"The latest property check failed.");
+    if(body?.unchanged===true){
+      // The same session must still hold the exact verified snapshot requested.
+      // A confirmation never extends its freshness or replaces any decisions.
+      if(legacy||!since||since!==catalogueSince(s,now)||body.updatedAt!==since||body.source!=="monitor"||
+          Object.keys(body).some(key=>!["unchanged","updatedAt","source"].includes(key)))
+        throw Error("Could not verify the saved catalogue. Refresh to check again.");
+      return s;
+    }
+    if(!validSearch(body?.search)||!sameSearch(body.search,DAILY))throw Error("Waiting for the complete Woking search.");
+    const {updatedAt,baselineAt,rawCount,lastRunChanges,listings,unavailable,capped}=body;
+    if(legacy){
+      if(s.source==="monitor"||body.limit!==500||rawCount>body.limit||typeof capped!=="boolean")
+        throw Error("The previous feed cannot replace the catalogue.");
+    }else if(body.source!=="monitor"||body.complete!==true||capped!==false||body.limit!==null||
+       typeof baselineAt!=="string"||!Number.isFinite(Date.parse(baselineAt))||Date.parse(baselineAt)>Date.parse(updatedAt)||
+       !Number.isSafeInteger(lastRunChanges)||lastRunChanges<0){
+      throw Error("The property check is incomplete. Please try again later.");
+    }
+    if(!recent(updatedAt,now))throw Error("The feed is out of date. Check again after the next update.");
+    const lastSeen=s.dailyAt||(s.custom?null:s.updatedAt);
+    if(Date.parse(updatedAt)<Date.parse(lastSeen))throw Error("The feed is older than the last successful check.");
+    const seen=new Set();
+    if(!Number.isSafeInteger(rawCount)||rawCount<=0||!Array.isArray(listings)||rawCount<listings.length||
+       !listings.every(p=>{
+         if(!validId(p?.id)||seen.has(p.id)||typeof p.address!=="string"||!p.address.trim()||
+           !Number.isFinite(p.price)||p.price<DAILY.minPrice||p.price>DAILY.maxPrice)return false;
+         seen.add(p.id);
+         return true;
+       })||!validUnavailable(unavailable,seen)||!seen.size)
+      throw Error("The property feed is empty or invalid. Your saved homes are unchanged.");
+    const {custom,job,dailyAt,dailyIds,...previous}=s;
+    const state=feed({...previous,updatedAt:lastSeen},listings,updatedAt,capped,{unavailable});
+    return {...state,source:legacy?"legacy":"monitor",rawCount,baselineAt,lastRunChanges};
+  }
+  // The daily catalogue covers every local price and radius filter, including
+  // homes originally saved from a narrower one-off search. Absence alone can
+  // mean a price moved outside our range. Never infer a sale from that.
+  function feed(s,listings,updatedAt,capped=false,{unavailable=[]}={}){
     const time=Date.parse(updatedAt)||0;
-    const previousSource=s.custom||DAILY;
-    const previousTime=Date.parse(s.updatedAt)||0;
-    const sameSource=sameSearch(source,previousSource);
-    if(time && time<previousTime && (sameSource||keepDeck))return s;
-    const market=new Map(Object.entries(s.market||{}));
-    const fresh=new Map(listings.map(x=>[x.id,x]));
-    const saved=new Map(s.decisions.filter(d=>d.choice==="like").map(d=>[d.id,d]));
-    const previous=new Set(s.listings.map(p=>p.id));
-    const fromDaily=new Set(s.dailyIds||[]);
-    const lastSeen=id=>Math.max(saved.get(id)?.seenAt||0,previous.has(id)?previousTime:0);
-    for(const [id,record] of market){
-      // Only a newer active result can reverse a confirmed closure.
-      if(time>record.time && (fresh.has(id) || (record.status==="missing" && !saved.has(id) && !previous.has(id))))market.delete(id);
-    }
-    for(const {id,status} of unavailable){
-      if(time>=lastSeen(id) && time>=(market.get(id)?.time||0))market.set(id,{status,time});
-    }
-    for(const id of market.keys())fresh.delete(id);
-    function noteAbsence(p,seenSearch){
-      if(!updatedAt || fresh.has(p.id) || market.has(p.id) || time<lastSeen(p.id))return;
-      // A wider search can actually include fewer of the original homes
-      // when capped. Only compare like-for-like searches or known daily IDs.
-      const comparable=seenSearch ? sameSearch(source,seenSearch) :
-        source===DAILY && (distanceMiles(p)??previousSource.radiusMiles)<=DAILY.radiusMiles;
-      if((comparable || (source===DAILY && fromDaily.has(p.id))) &&
-         p.price>=source.minPrice && p.price<=source.maxPrice)
-        market.set(p.id,{status:"missing",time});
-    }
-    // Cover recently removed Likes (Undo), passes and pending cards too.
-    for(const p of s.listings)if(!saved.has(p.id))noteAbsence(p,previousSource);
+    if(time && time<Date.parse(s.updatedAt))return s;
+    const market=new Map(unavailable.map(({id,status})=>[id,{status,time}]));
+    const fresh=new Map(listings.filter(p=>!market.has(p.id)).map(p=>[p.id,p]));
     const decisions=s.decisions.map(d=>{
-      if(d.choice!=="like" || !d.property || time<lastSeen(d.id))return d;
-      if(fresh.has(d.id))return {...d,property:fresh.get(d.id),seenAt:time,seenSearch:source};
-      noteAbsence(d.property,d.seenSearch || (previous.has(d.id) ? previousSource : null));
+      if(d.choice!=="like"||!d.property)return d;
+      if(fresh.has(d.id))return {...d,property:fresh.get(d.id),seenAt:time,seenSearch:DAILY};
+      if(updatedAt&&!market.has(d.id))market.set(d.id,{status:"missing",time});
       return d;
     });
-    // Keep a one-off search separate. The daily run can still retire reported
-    // closures and refresh matching likes without launching another Actor.
-    let deck=keepDeck?s.listings:listings;
-    if(market.size)deck=deck.filter(p=>!market.has(p.id));
-    const snapshot=keepDeck?{}:{updatedAt,capped};
-    const daily=source===DAILY && updatedAt ? {dailyIds:[...fresh.keys()]} : {};
-    return {...s,...snapshot,...daily,listings:deck,decisions,market:Object.fromEntries(market)};
+    return {...s,updatedAt,capped,listings:fresh.size===listings.length?listings:[...fresh.values()],decisions,market:Object.fromEntries(market)};
+  }
+  function priceMovement(p){
+    const previous=p?.previousPrice;
+    if(!Number.isFinite(previous)||previous<=0||!Number.isFinite(p.price)||p.price<=0)return null;
+    const change=p.price-previous;
+    if(change===0 || (p.priceChange!=null&&p.priceChange!==change))return null;
+    return {previous,change,at:Number.isFinite(Date.parse(p.priceChangedAt))?p.priceChangedAt:null};
   }
   const unseen=s=>{
     const seen=new Set(s.decisions.map(x=>x.id));
@@ -90,7 +119,7 @@ window.HouseTinderCore = (function coreFactory(){
     const decision = {id:p.id, choice:choice==="pass" ? "pass" : "like", at:new Date(now).toISOString()};
     if (decision.choice==="like") {
       decision.property=p;
-      decision.seenSearch=s.custom||DAILY;
+      decision.seenSearch=DAILY;
       decision.seenAt=Date.parse(s.updatedAt)||0;
     }
     if (choice==="super-like") return withSuperLike(s,[...s.decisions,{...decision,starred:true,starredAt:now}],now);
@@ -197,7 +226,6 @@ window.HouseTinderCore = (function coreFactory(){
   }
   const DAILY=Object.freeze({radiusMiles:5,minPrice:850000,maxPrice:1300000});
   const RADII=Object.freeze([1,2,3,4,5]);
-  const sourceRadii=[1,3,5];
   const radiusMiles=value=>RADII.includes(value)?value:DAILY.radiusMiles;
   function validSearch(s){
     return RADII.includes(s?.radiusMiles)&&Number.isInteger(s.minPrice)&&Number.isInteger(s.maxPrice)
@@ -221,10 +249,6 @@ window.HouseTinderCore = (function coreFactory(){
   const covers=(source,requested)=>requested.radiusMiles<=source.radiusMiles
     &&requested.minPrice>=source.minPrice&&requested.maxPrice<=source.maxPrice;
   const sameSearch=(a,b)=>covers(a,b)&&covers(b,a);
-  function sourceSearch(requested){
-    if(!validSearch(requested))throw Error("Invalid search.");
-    return {...requested,radiusMiles:sourceRadii.find(r=>r>=requested.radiusMiles)};
-  }
   function inRadius(p,radius,index,sourceRadius=DAILY.radiusMiles){
     const limit=radiusMiles(radius);
     // Keep the source's full result set even when some distances are missing.
@@ -237,5 +261,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,canUseLegacy,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

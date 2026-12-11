@@ -1,5 +1,5 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, getDestinations, requestDrives, destinationIcon, paintExtras, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const Rail=window.StationDrive;
   const sheet = document.querySelector("#likes-menu");
@@ -13,7 +13,6 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   let layout = "list", sort = "recent", direction = -1;
   const viewKey="house-tinder.likes.view.v2";
   try {
-    sessionStorage.removeItem("house-tinder.likes.view");
     if (sessionStorage.getItem(viewKey) === "compare") layout = "compare";
   } catch {}
   let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
@@ -132,6 +131,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+propertyLabel(r)+'"></button>'+
       '<div class="likes-thumb">'+thumb(r)+'</div><div class="likes-copy">'+
       '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
+      priceChange(r.p)+
       '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
       (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
@@ -158,7 +158,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if (i>=0) return driveValue(r,i);
     switch(key) {
       case "rail": return railValue(r,true);
-      case "price": return num(r.price,money);
+      case "price": return num(r.price,money)+priceChange(r.p);
       case "value": return num(r.value,money);
       case "size": return num(r.size,n=>size.format(n)+" sq ft");
       case "beds": return (r.beds === null ? missing : r.beds+"b")+" · "+(r.baths === null ? missing : r.baths+"ba");
@@ -235,7 +235,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     configureDestinations();
     const state = getState();
     rows = D.entries(state,localities);
-    for (const row of rows) row.market = window.HouseTinderCore.marketLabel(row.p,state);
+    for (const row of rows) row.market = marketLabel(row.p);
     readRoutes();
     rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
     best = layout === "compare" ? highlight() : {};
