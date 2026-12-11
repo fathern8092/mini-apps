@@ -307,11 +307,17 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
  }
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
+ function detailSection(title, content, count) {
+   const total = count == null ? "" : '<span class="detail-count">'+count+'</span>';
+   return '<details class="detail-section"><summary>'+title+total+icon("next")+'</summary>'+
+     '<div class="detail-section-body">'+content+'</div></details>';
+ }
  function gallery(title, label, urls) {
    if (!urls.length) return "";
-   return '<section><h2>'+title+' ('+urls.length+')</h2><div class="detail-images">'+urls.map((src,i)=>
-     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),i>0)+'</a>'
-   ).join("")+'</div></section>';
+   const images = urls.map((src,i)=>
+     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),true)+'</a>'
+   ).join("");
+   return detailSection(title, '<div class="detail-images">'+images+'</div>', urls.length);
  }
  function showDetails(p) {
    // A background refresh must not replace the card the Back control returns to.
@@ -319,16 +325,18 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const url = safeURL(p.url), features = Array.isArray(p.features) ? p.features : [];
    const age = C.listingAge(p.firstListedDate);
    const value = C.pricePerSqFt(p);
-   dialog.innerHTML = '<header class="detail-header"><button class="back" data-action="close-detail" autofocus>'+icon("back")+'Back</button><h1 id="detail-title">Property details</h1></header>'+
-     '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
-     '<div class="facts">'+esc(p.type||"Property")+(p.tenure?" · "+esc(p.tenure):"")+'</div><div class="facts">'+facts(p)+'</div>'+
+   const floorplans = pics(p,"floorplans");
+   const details = '<div class="facts">'+esc(p.type||"Property")+(p.tenure?" · "+esc(p.tenure):"")+'</div><div class="facts">'+facts(p)+'</div>'+
      '<p class="muted">'+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+
      (value === null ? '' : ' · '+esc(money(value))+'/sq ft')+'</p><p class="muted">'+esc(commute(p).full)+'</p>'+
-     (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
-     gallery("Photos","photo",pics(p))+gallery("Floorplans","floorplan",pics(p,"floorplans"))+
      (features.length?'<section><h2>Key features</h2><ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></section>':"")+
      (p.description?'<section><h2>Description</h2><p class="description">'+esc(p.description)+'</p></section>':"")+
-     (p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"")+'</div>'+
+     (p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"");
+   dialog.innerHTML = '<header class="detail-header"><button class="back" data-action="close-detail" autofocus>'+icon("back")+'Back</button><h1 id="detail-title">Property details</h1></header>'+
+     '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
+     (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
+     '<div class="detail-sections">'+gallery("Photos","photo",pics(p))+
+     gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+detailSection("Details",details)+'</div></div>'+
      (url?'<footer class="detail-footer"><a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing '+icon("external")+'</a></footer>':"");
    if (!dialog.open) dialog.showModal();
  }
