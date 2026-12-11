@@ -1,5 +1,6 @@
 import { startHouseSearch, pollHouseSearch } from "./tasks/house-search.mjs";
 import { houseTinderListings } from "./tasks/house-tinder.mjs";
+import { monitorCatalogue, syncMonitor } from "./tasks/house-monitor.mjs";
 import { stationDrive, extraDrives } from "./tasks/station-drive.mjs";
 import { ApiError, logMetadata } from "./shared/http.mjs";
 import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
@@ -28,6 +29,9 @@ const routes = Object.freeze({
 });
 
 export default {
+  async scheduled(event, env) {
+    await syncMonitor(env);
+  },
   async fetch(request, env) {
     const headers = { "Content-Type": "application/json", "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -44,14 +48,19 @@ export default {
       return reply({ service: "mini-apps", apiVersion: 1, status: "ok" });
     }
     // House Tinder uses the shared access code without needing an AI key.
+    const catalogue = path === "/house-tinder/catalogue";
     const daily = path === "/house-tinder/listings";
     const drive = path === "/house-tinder/station-drive";
     const extraDrive = path === "/house-tinder/extra-drives";
-    if (daily || drive || extraDrive || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
+    if (catalogue || daily || drive || extraDrive || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
       if (typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) return reply({ error: "Mini Apps private access code is not configured." }, 503);
       if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check your Mini Apps connection." }, 401);
-      if (request.method !== (daily ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
+      if (request.method !== (catalogue || daily ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
       try {
+        if (catalogue) {
+          const data = await monitorCatalogue(env, new URL(request.url).searchParams.get("since"));
+          return data ? reply(data) : reply({ code:"monitor_pending", error:"Waiting for the first complete catalogue." }, 503);
+        }
         if (daily) return reply(await houseTinderListings(env));
         if (drive) return reply(await stationDrive(request, env));
         if (extraDrive) return reply(await extraDrives(request, env));

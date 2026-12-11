@@ -3,5 +3,12 @@
   "name": "sleevenote",
   "main": "worker.mjs",
   "compatibility_date": "2025-06-01",
-  "workers_dev": true
+  "workers_dev": true,
+  "d1_databases": [{
+    "binding": "HOUSE_DB",
+    "database_name": "house-tinder-catalogue",
+    "database_id": "ec898673-9e70-4991-9c87-ceb156e370b7"
+  }],
+  // This polls for completed runs. It cannot start an Actor.
+  "triggers": { "crons": ["*/10 * * * *"] }
 }

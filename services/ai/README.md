@@ -16,7 +16,7 @@ node --test *.test.mjs
 npx wrangler deploy
 ```
 
-The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; `DISCOGS_TOKEN` remains optional. Keep their values out of Git, browser code and logs. A new deployment of the existing Worker must retain its secrets. Local development can use an ignored `.dev.vars` file copied from the empty example. OpenAI project settings and budget limits are managed separately.
+The AI and record lookup secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; `DISCOGS_TOKEN` remains optional. Keep their values out of Git, browser code and logs. A new deployment of the existing Worker must retain its secrets. Local development can use an ignored `.dev.vars` file copied from the empty example. OpenAI project settings and budget limits are managed separately.
 
 ## Tasks and compatibility
 
@@ -26,9 +26,10 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `GET /connection` | Router | Authenticated readiness and supported capabilities. Retains `ready: true` and `shoppingList: true` for older clients. |
 | `GET /v1/capabilities` | Router | The same explicit capability contract. |
 | `POST /house-tinder/station-drive` | `tasks/station-drive.mjs` | One drive from a listing pin or UK address to Woking station. Returns distance in metres, seconds and the origin type. |
-| `GET /house-tinder/listings` | `tasks/house-tinder.mjs` | Read the latest successful run of the saved Woking task. |
-| `POST /house-tinder/search` | `tasks/house-search.mjs` | Start one fixed Rightmove Actor with the requested radius and price range after cost confirmation. Returns an encrypted receipt. |
-| `POST /house-tinder/search/status` | `tasks/house-search.mjs` | Check a receipt and return pending or validated results. No Actor starts. |
+| `GET /house-tinder/catalogue` | `tasks/house-monitor.mjs` and `tasks/house-catalogue.mjs` | Read the verified D1 catalogue or check for changes using an optional `since` timestamp. |
+| `GET /house-tinder/listings` | `tasks/house-tinder.mjs` | Legacy capped feed for older clients and initial cutover. |
+| `POST /house-tinder/search` | `tasks/house-search.mjs` | Legacy clients only. Start one fixed Rightmove Actor with the requested radius and price range after cost confirmation. Returns an encrypted receipt. |
+| `POST /house-tinder/search/status` | `tasks/house-search.mjs` | Legacy clients only. Check a receipt and return pending or validated results. No Actor starts. |
 | `POST /scan` | `tasks/sleevenote.mjs` | Record image identification, catalogue hints and optional Discogs matching. |
 | `POST /album-match` | `tasks/sleevenote.mjs` | Separate `plan`, `choose`, `taste` and `about` stages, with the existing schemas and cited research. |
 | `POST /game-scan` and `/game-scan/terra` | `tasks/kart-klub.mjs` | Terra game identification with optional console constraint. Both paths use the same task. |
@@ -36,10 +37,6 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `POST /recipes/photo` | `tasks/recipe-photo.mjs` | Generate a draft recipe photo using the Images API. |
 | `POST /recipes/edit` | `tasks/recipe-edit.mjs` | Suggest field replacements from the cook’s prompt for review before saving. |
 | `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
-
-House Tinder uses the same private access code without an OpenAI key. Keep `APIFY_API_TOKEN` and the saved `HOUSE_TINDER_TASK_ID` on the Worker. The saved task and on-demand Actor runs are independent. Search starts require `confirmCharge: true`, an allowed numeric radius and whole-pound `minPrice` and `maxPrice`. Only the fixed Woking sale search can run, with a $0.35 on-demand cap ($0.50 on the daily saved task) and a 500-item limit within five miles and £850,000–£1,300,000. All connected clients can start searches if the token has Run permission. Never automatically retry a start. The status route accepts only a server-issued receipt valid for 24 hours. Rotating the Apify token invalidates pending receipts. [House Tinder setup and usage](../../house-tinder/README.md)
-
-Completed House Tinder daily and one-off responses include an active `listings` array and an `unavailable` array of `{id,status}` pairs. A listing-level flag or explicit current status can retire a listing with just a stable ID and URL. Possible codes are `sold`, `sold_stc`, `under_offer`, `withdrawn`, `reserved`, `let_agreed` and `off_market`. Only the browser compares results with local history or applies manual marks. Neither workflow submits the shortlist to Apify.
 
 All task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
 
@@ -77,7 +74,7 @@ Validation limits are 240 characters for the title or ingredient-group heading, 
 
 `shared/openai.mjs` applies server-owned model settings, storage-disabled Responses requests, fixed request deadlines, bounded responses and safe errors. It makes no automatic paid retries. `shared/http.mjs` enforces streamed byte limits, while `shared/photo.mjs` validates JPEG uploads. App prompts, output validation, research rules and shopping arithmetic policy stay in their task modules.
 
-Worker logs contain only task/model identifiers, HTTP status, durations and numeric token counts when supplied by OpenAI. They omit API keys, access codes, prompts, images, ingredient text, listener preferences, response prose and upstream exception messages. No application database or shared user-content store is introduced.
+Worker logs contain only task/model identifiers, HTTP status, durations and numeric token counts when supplied by OpenAI. They omit API keys, access codes, prompts, images, ingredient text, listener preferences, response prose and upstream exception messages. The House Tinder catalogue has a dedicated D1 database. The AI tasks do not store user content there.
 
 An optional Cloudflare Rate Limiting binding named `AI_RATE_LIMITER` can apply one shared authenticated allowance. If the binding is absent, request-size, timeout and output limits still apply; no distributed request-rate limit is claimed. A suggested configuration is 60 requests per 60 seconds, after selecting an unused numeric namespace for this Cloudflare account:
 
@@ -95,10 +92,48 @@ Speech-to-text and text-to-speech can be added later as separate task modules wi
 
 The focused Node suites cover authentication and legacy routes, public runtime health, per-task model settings, input/output bounds, schema rejection, safe errors, Discogs matching and fallback, cited album research, shopping grouping, recipe-draft parsing and the optional rate-limit contract. Provider responses are mocked; these tests do not perform paid OpenAI calls or establish live model/billing access. Deployment and live service verification are separate release steps.
 
+## House Tinder catalogue
+
+The existing `sleevenote` Worker serves the catalogue using the Mini Apps bearer code. No OpenAI key is required for House Tinder. The Cloudflare scheduled handler runs every ten minutes (`*/10 * * * *`) to check Apify for completed runs. This is a read-only operation on Apify. The separate [Apify schedules](../../house-tinder/README.md#target-schedule) control collection and costs. Neither serving the catalogue nor polling starts an Actor.
+
+### Configure the existing Worker
+
+1. Create or select the dedicated Cloudflare D1 database `house-tinder-catalogue` and verify the binding `HOUSE_DB` in the production Worker configuration. Keep the existing Worker name, secrets and unrelated bindings. Use a separate database from Kin’s Cookbook.
+2. In that database’s **D1 Console**, replace the placeholder with the Apify saved monitor task ID and execute the following SQL. Use the saved task ID only, without any credentials. Keep it out of Git. The Worker initialises its separate catalogue, run and price tables.
+
+```sql
+CREATE TABLE IF NOT EXISTS house_monitor (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+  task TEXT NOT NULL
+);
+INSERT INTO house_monitor (singleton, task)
+VALUES (1, '<monitor task ID>')
+ON CONFLICT(singleton) DO UPDATE SET task = excluded.task;
+```
+
+3. Grant the existing scoped `APIFY_API_TOKEN` **Read** and **List runs** access on this additional saved task and access to its runs’ default datasets and key-value stores for input and output checks. Keep the token in Worker secrets. The monitor does not need Run permission. Retain `HOUSE_TINDER_TASK_ID` and its read permissions for the previous feed.
+4. Follow [House Tinder setup](../../house-tinder/README.md#set-up-the-monitor) to initialise the full search before relying on changes-only runs. Verify deployment of the existing Worker, its D1 binding and its cron trigger separately from GitHub Pages. Check the authenticated endpoint and compare the baseline time and total with Apify. A green `/health` response or successful connection check does not validate the catalogue.
+
+### Update and read contracts
+
+- The monitor tracks the fixed Woking sale search at five miles, £850,000–£1,300,000, including under-offer homes. A complete first run establishes the baseline. Daily runs merge changes by Rightmove ID, including explicit status updates and verified removals. Missing from a changes-only dataset means unchanged. A full run reconciles the inventory and removes absent homes from active results. An unexplained absence alone cannot prove a sale.
+- `tasks/house-monitor-map.mjs` validates the dataset and maps the detailed listings to stable app IDs. `tasks/house-catalogue.mjs` batches changes to `house_runs`, `house_listings` and `house_prices` in D1. It records observed price changes and keeps previous prices across full refreshes. Duplicate, malformed or incomplete updates must leave the last accepted catalogue intact. Repair a missing update by collecting a complete baseline before applying further changes.
+- `GET /house-tinder/catalogue` returns `source: "monitor"`, `complete: true`, `capped: false`, `limit: null`, the fixed `search`, ISO timestamps `updatedAt` and `baselineAt`, `rawCount`, `lastRunChanges`, active `listings` and explicit `unavailable` pairs of `{id,status}`. The count covers the search including unavailable stock. A listing can include `previousPrice`, a signed GBP `priceChange` and `priceChangedAt`. Unconfirmed missing records remain internal, so Likes can show availability as unconfirmed.
+- With a complete, fresh catalogue in memory, pass the URL-encoded `updatedAt` in `GET /house-tinder/catalogue?since=…`. An unchanged response contains `source: "monitor"`, `unchanged: true` and the same `updatedAt`. It cannot renew the age of the underlying data. A changed response supplies the complete catalogue. The browser never has to reconstruct a deck from a changes-only run.
+- The database stores shared listing data, status and price history, update metadata and the private task reference. Likes, passes, local marks, filters and routing destinations stay outside D1. The app sends no shortlist to Apify.
+
+### Diagnose a feed problem
+
+An authenticated `503` with `code: "monitor_pending"` means no verified baseline is available yet. In the D1 Console, inspect `SELECT stage, checked_at FROM house_sync WHERE singleton = 1;` after the next scheduled check. An empty table calls for checking the private task reference and cron configuration. A stage ending in `_access` points to an inaccessible task or storage. Confirm the saved task ID and scoped token permissions before spending credits on another run.
+
+For `history`, check for a failed or missing run since the last successful import. For `input`, compare the saved task with the [monitor input](../../house-tinder/apify-monitor-input.json). For `coverage` or `dataset`, compare the run’s `OUTPUT` report with the dataset. The reported result count must match listings scanned and every emitted row must arrive, including removals. A report showing partial searches, truncation or unverified removal counts cannot advance the catalogue. If checks fail after the first baseline, the endpoint returns an error and the app pauses Discover instead of reverting to the previous feed. Verify the latest accepted update in D1 with `SELECT updated_at, baseline_at, raw_count, active_count, changes_count FROM house_runs ORDER BY updated_at DESC LIMIT 1;`.
+
+### Legacy compatibility
+
+The new app can read `/house-tinder/listings` only before its first verified catalogue when the endpoint is absent or the monitor is pending. The legacy feed checks the old saved task’s input and uses a 500-row cap including Sold STC. Its separate one-off search routes exist for older clients. Starting an old search requires Run permission, `confirmCharge: true`, an allowed radius and whole-pound prices. The old limits are $0.35 and 500 rows per on-demand search. Never automatically retry starts. Receipts expire after 24 hours and rotating the Apify token invalidates them. Current filters run locally. See [backup and rollback](../../house-tinder/README.md#backup-and-rollback) before reverting.
+
 ### Woking station drives
 
 Set the production secret `GOOGLE_ROUTES_API_KEY` on the existing Worker and restrict it to the Google Routes API. Configure a suitable quota in Google Cloud. The station endpoint requires the same Mini Apps access code as the listing feed. It accepts one JSON location (`latitude` and `longitude`, or `address`, `postcode` and `outcode` as available). It fixes the destination, driving mode, response fields and traffic settings server-side. Each routable request uses a Compute Routes lookup and can incur charges. It returns only `distanceMeters`, `durationSeconds` and `source` (pin, postcode or street). Route results use no-store. A missing location or route returns 422. A missing or rejected key returns 503. No new Apify run or AI call is involved.
 
 The authenticated `POST /house-tinder/extra-drives` route accepts `{origin, destinations, stationId?}` with one validated property origin, up to three UK destination address strings and an optional public NaPTAN railway station ID. At least one address or station is required. The station route is appended to the response array; older clients retain their original row count. It uses the same Google secret to make one traffic-unaware Compute Route Matrix call for valid destinations only. Returns `{routes:[...]}` in original input order; an invalid or unroutable destination has a null slot. No route data or address is logged or persisted by the Worker. Google bills per origin–destination element. The existing station endpoint is unchanged.
-
-The daily endpoint verifies the completed run INPUT via its default key-value store before reading results; old broad runs are rejected. Daily and one-off feeds include `search`, `limit:500`, and `rawCount` in addition to availability and listing arrays. The daily task needs read access to its completed run's INPUT. Sold STC records count toward the cap but are excluded from active stock.

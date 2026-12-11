@@ -9,7 +9,7 @@ const statusFields = [
  "isWithdrawn","isRemoved","isArchived","isUnavailable","isAvailable","isOffMarket","isLetAgreed"
 ];
 const flag = value => value === true || value === 1 || /^true$/i.test(String(value).trim());
-function listingStatus(row){
+export function listingStatus(row){
  const labels=[row.status,row.displayStatus,row.listingStatus,row.marketStatus,row.availability,row.availabilityStatus,row.commercialStatus]
    .filter(x=>typeof x==="string").map(x=>x.toLowerCase().replace(/[^a-z]/g,""));
  const matches = pattern => labels.some(label=>pattern.test(label));
@@ -32,7 +32,7 @@ const normalize = (function normalizeFactory(){
  const ukDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"});
  function dayKey(d){const parts=Object.fromEntries(ukDay.formatToParts(d).map(x=>[x.type,x.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
  function validDay(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const n=Date.parse(s+"T00:00:00Z");return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===s?s:null;}
- function firstListed(r){
+ function firstListed(r,today){
   const visible=strings(r.firstVisibleDate,64), candidates=[];
   const day=validDay(visible.slice(0,10));
   if(day&&visible.length===10)candidates.push(day);
@@ -40,7 +40,7 @@ const normalize = (function normalizeFactory(){
   const added=/^Added on\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/i.exec(strings(r.addedOrReduced,100));
   if(added){const d=validDay(added[3]+"-"+added[2].padStart(2,"0")+"-"+added[1].padStart(2,"0"));if(d)candidates.push(d);}
   // Rightmove's explicit Added date can precede firstVisibleDate.
-  return candidates.filter(d=>d>= "1900-01-01"&&d<=dayKey(new Date())).sort()[0]??null;
+  return candidates.filter(d=>d>= "1900-01-01"&&d<=today).sort()[0]??null;
  }
  function coordinates(r){
   const lat=num(r.latitude),lon=num(r.longitude);
@@ -59,11 +59,16 @@ const normalize = (function normalizeFactory(){
   const m=[r.sizeSqM,r.floorAreaSqM,r.squareMeters].map(num).find(n=>n!==null&&n>0);
   return m===undefined?null:m*10.7639104167;
  }
- function safeURL(v){if(typeof v!=="string"||v.length>1500)return "";try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
+ function safeURL(v){
+  if(typeof v!=="string"||v.length>1500)return "";
+  // A full scan has thousands of plain image paths on this exact CDN.
+  if(/^https:\/\/media\.rightmove\.co\.uk\/[\w./%-]+$/.test(v))return v;
+  try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
+ }
  function links(v,max){return [...new Set((Array.isArray(v)?v:[]).map(x=>safeURL(typeof x==="string"?x:x?.url??x?.src??x?.originalUrl)).filter(Boolean))].slice(0,max);}
- function normalize(rows,{minPrice=DAILY.minPrice,maxPrice=DAILY.maxPrice}={},unavailable=new Map()){
+ function normalize(rows,{minPrice=DAILY.minPrice,maxPrice=DAILY.maxPrice,allMedia=false}={},unavailable=new Map()){
   if(!Array.isArray(rows))throw Error("Invalid listing dataset");
-  const seen=new Set(),result=[];let valid=0;
+  const seen=new Set(),result=[],today=dayKey(new Date());let valid=0;
   for(const r of rows){
     if(!r||typeof r!=="object")continue;
     const url=safeURL(r.url??r.propertyUrl??r.listingUrl);
@@ -84,10 +89,10 @@ const normalize = (function normalizeFactory(){
     valid++;
     if(price<minPrice||price>maxPrice||r.currency&&String(r.currency).toUpperCase()!=="GBP"||["rent","student","lettings"].includes(String(r.listingType??r.channel??"").toLowerCase()))continue;
     if(seen.has(key)||unavailable.has(key))continue;seen.add(key);
-    let photos=links(r.images??r.photos??r.imageUrls,36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
+    let photos=links(r.images??r.photos??r.imageUrls,allMedia?Infinity:36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
     const features=Array.isArray(r.keyFeatures)?r.keyFeatures:Array.isArray(r.features)?r.features:[];
     const size=floorArea(r);
-    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),nearestRailStation:nearestRailStation(r.nearestStations,coordinates(r)),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
+    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r,today),...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),nearestRailStation:nearestRailStation(r.nearestStations,coordinates(r)),images:photos,floorplans:links(r.floorplans??r.floorPlans,allMedia?Infinity:8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
   }
   if(rows.length&&!valid)throw Error("The listing source returned no recognisable property records.");
   return result.filter(p=>!unavailable.has(p.id));

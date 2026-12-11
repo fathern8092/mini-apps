@@ -1,0 +1,15 @@
+{
+  "locations": ["Woking"],
+  "channel": "sale",
+  "radius": "5",
+  "minPrice": 850000,
+  "maxPrice": 1300000,
+  "includeUnderOffer": true,
+  "includeDetails": true,
+  "trackChanges": true,
+  "onlyChanges": true,
+  "maxResults": 0,
+  "failOnSearchErrors": true,
+  "snapshotStoreName": "house-tinder-woking-monitor-v1",
+  "maxConcurrency": 5
+}

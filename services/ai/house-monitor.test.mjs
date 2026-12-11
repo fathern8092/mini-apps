@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import worker from "./worker.mjs";
+import { syncMonitor } from "./tasks/house-monitor.mjs";
+import { readCatalogue } from "./tasks/house-catalogue.mjs";
+
+const monitorInput = JSON.parse(readFileSync(new URL("../../house-tinder/apify-monitor-input.json", import.meta.url)));
+const day = 86400000;
+const key = id => "www.rightmove.co.uk:" + id;
+const home = (id, patch={}) => ({
+  id:String(id), url:"https://www.rightmove.co.uk/properties/"+id,
+  address:id+" Example Street, Woking", channel:"sale", price:1000000, status:"available", changeType:"new",
+  images:["https://media.rightmove.co.uk/front.jpg"], ...patch
+});
+
+// Run production SQL against SQLite, including the rollback behaviour of D1 batches.
+function storage(t) {
+  const sql = new DatabaseSync(":memory:");
+  t.after(()=>sql.close());
+  sql.exec("CREATE TABLE house_monitor (singleton INTEGER PRIMARY KEY CHECK (singleton=1), task TEXT NOT NULL)");
+  sql.exec("INSERT INTO house_monitor VALUES (1,'exampletask')");
+  const db = {
+    prepare(query) {
+      return {
+        query, args:[],
+        bind(...args) { return {...this,args}; },
+        async first(col) {
+          const row=sql.prepare(query).get(...this.args);
+          return (col ? row?.[col] : row) ?? null;
+        },
+        async run() { return {success:true,meta:sql.prepare(query).run(...this.args)}; },
+        async all() { return {success:true,results:sql.prepare(query).all(...this.args)}; }
+      };
+    },
+    async batch(statements) {
+      sql.exec("BEGIN");
+      try {
+        const result=statements.map(s=>({success:true,results:sql.prepare(s.query).all(...s.args)}));
+        sql.exec("COMMIT");
+        return result;
+      } catch(error) {
+        sql.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+  return {sql,db};
+}
+
+function fixture(t) {
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-11T07:10:00Z")});
+  const {sql,db}=storage(t);
+  const env={HOUSE_DB:db,SCAN_TOKEN:"fixture-private-house-access-code",APIFY_API_TOKEN:"fixture-private-apify-token"};
+  const runs=[], pages=[], unexpected=[];
+  // No integration test can touch a live provider, including the catalogue read itself.
+  t.mock.method(globalThis,"fetch",async()=>{unexpected.push("global fetch");return new Response(null,{status:503});});
+  t.after(()=>assert.deepEqual(unexpected,[]));
+
+  function add(rows,{full=false,unchanged=0,status="SUCCEEDED",days=1}={}) {
+    if(runs.length)t.mock.timers.tick(days*day);
+    const number=runs.length+1;
+    const finishedAt=new Date(Date.now()-60000).toISOString();
+    const run={id:"run"+number,actId:"n4naRluZssknRCX3u",status,finishedAt,
+      defaultKeyValueStoreId:"store"+number,defaultDatasetId:"dataset"+number};
+    const changeCounts={new:0,removed:0,price_reduced:0,price_increased:0,status_changed:0,unchanged};
+    for(const row of rows)changeCounts[row.changeType]++;
+    const listingsScanned=rows.length-changeCounts.removed+unchanged;
+    const rowsEmitted=rows.length;
+    const search={input:"Woking",channel:"sale",location:"Woking, Surrey",locationIdentifier:"REGION^1474",
+      status:"ok",reason:null,detail:null,resultCount:listingsScanned,listingsScanned,rowsEmitted,
+      pages:Math.ceil(listingsScanned/24),bands:1,complete:true,truncated:null,baseline:full&&!runs.length,
+      changeCounts,removalsVerified:rows.filter(r=>r.removalVerified).length};
+    const output={scrapedAt:finishedAt,searchesRequested:1,searchesCompleted:1,searchesPartial:0,
+      searchesFailed:0,searchesSkipped:[],listingsScanned,rowsEmitted,changeCounts,searches:[search]};
+    const item={run,input:{...monitorInput,onlyChanges:!full},output,search,rows};
+    runs.unshift(item);
+    return item;
+  }
+
+  // Permit authenticated reads of this single task and its own stores only.
+  async function fetcher(raw,options={}) {
+    const url=new URL(raw), p=url.pathname, query=url.searchParams;
+    if(url.origin!=="https://api.apify.com"||options.method!=="GET"||query.has("token")||url.href.includes("fixture-private")||
+       new Headers(options.headers).get("Authorization")!=="Bearer "+env.APIFY_API_TOKEN)
+      unexpected.push("incorrect request scope or credentials");
+    if(p==="/v2/actor-tasks/exampletask/runs") {
+      if(query.has("status")||query.get("desc")!=="1"||!(Number(query.get("limit"))>0))
+        unexpected.push("must check most recent run including failures");
+      return Response.json({data:{items:runs.slice(0,Number(query.get("limit"))).map(r=>r.run)}});
+    }
+    for(const item of runs) {
+      const {run,input,output,rows}=item;
+      const store="/v2/key-value-stores/"+run.defaultKeyValueStoreId+"/records/";
+      if(p===store+"INPUT")return Response.json(input);
+      if(p===store+"OUTPUT")return item.denied ? new Response("fixture-private-diagnostic",{status:403}) : Response.json(output);
+      if(p==="/v2/datasets/"+run.defaultDatasetId+"/items") {
+        const offset=Number(query.get("offset")),limit=Number(query.get("limit"));
+        if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1)
+          unexpected.push("unbounded or invalid dataset page");
+        const fields=query.get("fields")?.split(",");
+        const page=rows.slice(offset,offset+limit);
+        pages.push({id:run.id,offset,limit,count:page.length});
+        return Response.json(fields ? page.map(r=>Object.fromEntries(fields.filter(k=>k in r).map(k=>[k,r[k]]))) : page);
+      }
+    }
+    unexpected.push(p);
+    return new Response(null,{status:404});
+  }
+
+  async function read(since="",{method="GET",token=env.SCAN_TOKEN,origin="https://fathern8092.github.io"}={}) {
+    const url=new URL("https://worker.example/house-tinder/catalogue");
+    if(since)url.searchParams.set("since",since);
+    const response=await worker.fetch(new Request(url,{method,headers:{Origin:origin,Authorization:"Bearer "+token}}),env);
+    assert.equal(response.headers.get("cache-control"),"no-store");
+    const body=await response.json();
+    assert.doesNotMatch(JSON.stringify(body),/fixture-private|exampletask/);
+    return {status:response.status,body};
+  }
+  return {add,pages,read,sql,sync:()=>syncMonitor(env,fetcher),snapshot:()=>readCatalogue(db)};
+}
+
+async function blocked(f, since) {
+  const {body,status}=await f.read(since);
+  assert.notEqual(body.unchanged,true);
+  assert.notEqual(body.code,"monitor_pending");
+  assert.ok(status===503 || (status===200 && body.warning),JSON.stringify({status,warning:body.warning}));
+}
+
+test("catalogue GET uses the private Mini Apps connection, with no provider calls before a baseline",async t=>{
+  const f=fixture(t);
+  assert.equal((await f.read("",{token:"wrong"})).status,401);
+  assert.equal((await f.read("",{origin:"https://example.org"})).status,403);
+  assert.equal((await f.read("",{method:"POST"})).status,405);
+  const pending=await f.read();
+  assert.equal(pending.status,503);
+  assert.equal(pending.body.code,"monitor_pending");
+});
+
+test("multi-page full search, replay and unchanged day preserve every home without duplicate price events",async t=>{
+  const f=fixture(t), size=1206;
+  const rows=Array.from({length:size},(_,i)=>home(i+1));
+  rows[0].images=Array.from({length:49},(_,i)=>"https://media.rightmove.co.uk/view-"+i+".jpg");
+  const first=f.add(rows,{full:true});
+  assert.equal(await f.sync(),true);
+  const {status,body}=await f.read();
+  assert.equal(status,200);
+  assert.equal(body.listings.length,size);
+  assert.equal(new Set(body.listings.map(row=>row.id)).size,size);
+  assert.equal(body.rawCount,size);
+  assert.equal(body.complete,true);
+  assert.equal(body.capped,false);
+  assert.equal(body.limit,null);
+  assert.equal(body.source,"monitor");
+  assert.equal(body.baselineAt,first.run.finishedAt);
+  assert.deepEqual(body.search,{radiusMiles:5,minPrice:850000,maxPrice:1300000});
+  assert.deepEqual(body.listings.find(h=>h.id===key(1)).images,rows[0].images);
+  assert.ok(f.pages.some(p=>p.offset>0 && p.count>0));
+  assert.ok(f.pages.some(p=>p.count+1===p.limit && p.offset+p.count===size));
+  assert.deepEqual((await f.read(body.updatedAt)).body,{source:"monitor",updatedAt:body.updatedAt,unchanged:true});
+  const previousPages=f.pages.length;
+  assert.equal(await f.sync(),true);
+  assert.equal(f.pages.length,previousPages);
+  const daily=f.add([],{unchanged:size});
+  assert.equal(await f.sync(),true);
+  const next=(await f.read(body.updatedAt)).body;
+  assert.ok(f.pages.some(p=>p.id===daily.run.id && p.count===0 && p.limit===1));
+  assert.equal(next.updatedAt,daily.run.finishedAt);
+  assert.equal(next.baselineAt,first.run.finishedAt);
+  assert.equal(next.lastRunChanges,0);
+  assert.deepEqual(next.listings,body.listings);
+  assert.equal(f.sql.prepare("SELECT count(*) AS n FROM house_prices").get().n,size);
+  t.mock.timers.tick(36*3600000);
+  assert.notEqual((await f.read(next.updatedAt)).body.unchanged,true);
+});
+
+test("a change-only dataset merges price cuts, sales, verified removals and new homes by stable ID",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2),home(3),home(4)],{full:true});
+  assert.equal(await f.sync(),true);
+  const change=f.add([home(1,{changeType:"price_reduced",previousPrice:1000000,price:955000}),
+    home(2,{changeType:"status_changed",status:"sold_stc"}),
+    {id:"3",changeType:"removed",removalVerified:true},home(5)],{unchanged:1});
+  assert.equal(await f.sync(),true);
+  const {body}=await f.read();
+  assert.equal(body.rawCount,4);
+  assert.deepEqual(body.listings.map(h=>h.id).sort(),[key(1),key(4),key(5)]);
+  assert.deepEqual(Object.fromEntries(body.unavailable.map(r=>[r.id,r.status])),{[key(2)]:"sold_stc",[key(3)]:"off_market"});
+  const reduced=body.listings.find(h=>h.id===key(1));
+  assert.equal(reduced.price,955000);
+  assert.equal(reduced.previousPrice,1000000);
+  assert.equal(reduced.priceChange,-45000);
+  assert.equal(reduced.priceChangedAt,change.run.finishedAt);
+  assert.equal(body.listings.find(h=>h.id===key(5)).previousPrice,undefined);
+});
+
+test("a failed latest task blocks conditional reads until a weekly full reconciliation repairs coverage",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2)],{full:true});
+  assert.equal(await f.sync(),true);
+  const previous=await f.snapshot();
+  f.add([],{status:"FAILED"});
+  assert.equal(await f.sync(),false);
+  assert.deepEqual(await f.snapshot(),previous);
+  await blocked(f,previous.updatedAt);
+  // A later success cannot bridge the gap left by the failed task.
+  f.add([],{unchanged:2});
+  assert.equal(await f.sync(),false);
+  assert.deepEqual(await f.snapshot(),previous);
+  await blocked(f,previous.updatedAt);
+  const full=f.add([home(2,{changeType:"unchanged"}),home(3)],{full:true,days:5});
+  assert.equal(await f.sync(),true);
+  const {body}=await f.read(previous.updatedAt);
+  assert.equal(body.baselineAt,full.run.finishedAt);
+  assert.ok(!body.warning);
+  assert.deepEqual(body.listings.map(h=>h.id).sort(),[key(2),key(3)]);
+  assert.ok(!body.unavailable.some(h=>h.id===key(1)&&h.status==="sold"));
+});
+
+test("incomplete, mismatched or inaccessible task output cannot replace a verified catalogue",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2)],{full:true});
+  assert.equal(await f.sync(),true);
+  const previous=await f.snapshot();
+  for(const [reason,corrupt] of [
+    ["partial search",x=>{x.output.searchesPartial=1;x.search.complete=false;}],
+    ["truncation",x=>{x.search.truncated="maxResults";}],
+    ["different search",x=>{x.input.minPrice=900000;}],
+    ["hidden bedroom filter",x=>{x.input.minBedrooms=4;}],
+    ["capped search",x=>{x.input.maxResults=500;}],
+    ["different store",x=>{x.input.snapshotStoreName="other";}],
+    ["different actor",x=>{x.run.actId="other";}],
+    ["different region",x=>{x.search.locationIdentifier="REGION^1";}],
+    ["short dataset",x=>x.rows.pop()],
+    ["unexpected extra row",x=>x.rows.push(home(3))],
+    ["conflicting IDs",x=>{x.rows[1]=x.rows[0];}],
+    ["denied read permission",x=>{x.denied=true;}]
+  ]){
+    const fresh=f.add([home(1),home(2)],{full:true});
+    corrupt(fresh);
+    assert.equal(await f.sync(),false,reason);
+    assert.deepEqual(await f.snapshot(),previous,reason);
+    await blocked(f,previous.updatedAt);
+  }
+  const report=f.sql.prepare("SELECT stage FROM house_sync WHERE singleton=1").get();
+  assert.equal(report.stage,"coverage_access");
+});
+
+test("a failed database write leaves the cursor, gallery and price history recoverable",async t=>{
+  const f=fixture(t);
+  f.add([home(1)],{full:true});
+  assert.equal(await f.sync(),true);
+  const previous=await f.snapshot();
+  f.sql.exec("CREATE TRIGGER fail_save BEFORE INSERT ON house_prices BEGIN SELECT RAISE(ABORT,'fixture-private-write'); END");
+  f.add([home(1,{price:1050000,changeType:"price_increased"})]);
+  assert.equal(await f.sync(),false);
+  assert.deepEqual(await f.snapshot(),previous);
+  await blocked(f,previous.updatedAt);
+  f.sql.exec("DROP TRIGGER fail_save");
+  assert.equal(await f.sync(),true);
+  assert.equal((await f.read()).body.listings[0].priceChange,50000);
+});
+
+test("a first delta needs a baseline, and a missing or unverified removal cannot silently advance it",async t=>{
+  const f=fixture(t);
+  f.add([home(1)],{unchanged:1});
+  assert.equal(await f.sync(),false);
+  assert.equal(await f.snapshot(),null);
+  f.add([home(1),home(2)],{full:true});
+  assert.equal(await f.sync(),true);
+  const previous=await f.snapshot();
+  const missing=f.add([],{unchanged:1});
+  assert.equal(await f.sync(),false);
+  assert.deepEqual(await f.snapshot(),previous);
+  // Fix the same incomplete run, still without proof of removal.
+  missing.rows.push({id:"1",changeType:"removed",removalVerified:false});
+  missing.output.changeCounts.removed=1;
+  missing.output.rowsEmitted=missing.search.rowsEmitted=1;
+  missing.search.removalsVerified=1;
+  assert.equal(await f.sync(),false);
+  assert.deepEqual(await f.snapshot(),previous);
+  await blocked(f,previous.updatedAt);
+});
+
+test("replay after a missed sync stops at the damaged page and resumes at the last committed run",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2)],{full:true});
+  assert.equal(await f.sync(),true);
+  const good=f.add([home(1,{price:950000,changeType:"price_reduced"})],{unchanged:1});
+  const failed=f.add([home(3)],{unchanged:2});
+  const row=failed.rows.pop();
+  assert.equal(await f.sync(),false);
+  const partial=await f.snapshot();
+  assert.equal(partial.updatedAt,good.run.finishedAt);
+  assert.equal(partial.listings.length,2);
+  await blocked(f,partial.updatedAt);
+  failed.rows.push(row);
+  assert.equal(await f.sync(),true);
+  const {body}=await f.read(partial.updatedAt);
+  assert.equal(body.updatedAt,failed.run.finishedAt);
+  assert.equal(body.listings.length,3);
+  assert.equal(body.listings.find(h=>h.id===key(1)).priceChange,-50000);
+  assert.equal(f.pages.filter(p=>p.id===good.run.id).length,1);
+  assert.equal(f.pages.filter(p=>p.id===failed.run.id).length,2);
+  assert.equal(f.sql.prepare("SELECT count(*) AS n FROM house_prices").get().n,4);
+});

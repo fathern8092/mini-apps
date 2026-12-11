@@ -1,0 +1,229 @@
+// Dedicated House Tinder database. No credentials, swipes, Likes or routes.
+// Payloads are stored individually so a price change never rewrites the deck.
+import { ApiError } from "../shared/http.mjs";
+
+const active = "available";
+const closed = new Set(["sold", "sold_stc", "under_offer", "withdrawn", "reserved",
+  "let_agreed", "off_market", "removed", "missing"]);
+const inSearch = new Set([active, "sold_stc", "under_offer", "reserved", "let_agreed"]);
+const validId = id => typeof id === "string" && !!id.trim() && id.length <= 512 && !/[\x00-\x1f]/.test(id);
+const amount = n => Number.isSafeInteger(n) && n > 0;
+const timestamp = value => typeof value === "string" && Number.isFinite(Date.parse(value))
+  ? new Date(value).toISOString() : null;
+const invalid = () => new ApiError(502, "The property update is incomplete. The previous catalogue has been kept.");
+const damaged = () => new ApiError(503, "Could not verify the stored property catalogue.");
+
+export async function ensureCatalogue(db) {
+  // D1 executes a batch as a transaction, including the initial schema.
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS house_runs (
+      run_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, updated_at TEXT NOT NULL UNIQUE,
+      baseline_at TEXT NOT NULL, full INTEGER NOT NULL, raw_count INTEGER NOT NULL,
+      active_count INTEGER NOT NULL, records INTEGER NOT NULL, changes_count INTEGER NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS house_listings (
+      id TEXT PRIMARY KEY, status TEXT NOT NULL, payload TEXT,
+      price INTEGER, previous_price INTEGER, changed_at TEXT, sort_day TEXT NOT NULL,
+      in_search INTEGER NOT NULL,
+      CHECK ((status = 'available') = (payload IS NOT NULL))
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS house_prices (
+      id TEXT NOT NULL, observed_at TEXT NOT NULL, price INTEGER NOT NULL, previous_price INTEGER,
+      PRIMARY KEY(id, observed_at)
+    )`)
+  ]);
+}
+
+const latest = `SELECT run_id AS runId, updated_at AS updatedAt, baseline_at AS baselineAt, full,
+  raw_count AS rawCount, active_count AS activeCount, records, changes_count AS lastRunChanges
+  FROM house_runs ORDER BY updated_at DESC LIMIT 1`;
+
+function cursor(row) {
+  if (!row) return null;
+  if (!validId(row.runId) || !timestamp(row.updatedAt) || !timestamp(row.baselineAt) ||
+      row.updatedAt < row.baselineAt || !amount(row.rawCount) || row.rawCount < row.activeCount ||
+      !amount(row.records) || row.records < row.rawCount) throw damaged();
+  return { ...row, full: !!row.full };
+}
+
+export async function catalogueCursor(db) {
+  return cursor(await db.prepare(latest).first());
+}
+
+// Read the cursor and the corresponding rows together. A sync in between
+// two separate reads could otherwise label yesterday's homes as current.
+export async function readCatalogue(db) {
+  const [head, homes] = await db.batch([
+    db.prepare(latest),
+    db.prepare("SELECT id, status, payload, in_search FROM house_listings ORDER BY sort_day DESC, id DESC")
+  ]);
+  const meta = cursor(head.results[0]);
+  if (!meta && !homes.results.length) return null;
+  if (!meta || homes.results.length !== meta.records) throw damaged();
+  const listings = [], unavailable = [];
+  let included = 0;
+  for (const row of homes.results) {
+    included += row.in_search;
+    if (row.status === active) {
+      let home;
+      try { home = JSON.parse(row.payload); } catch { throw damaged(); }
+      if (!row.in_search || !home || home.id !== row.id || !amount(home.price) || !home.address) throw damaged();
+      listings.push(home);
+    } else {
+      if (!closed.has(row.status)) throw damaged();
+      // Saved Likes can still need an explicit status months after the
+      // listing left the search. Absence alone is unconfirmed by the client.
+      if (row.status !== "missing") unavailable.push({ id: row.id, status: row.status });
+    }
+  }
+  if (listings.length !== meta.activeCount || included !== meta.rawCount) throw damaged();
+  const { updatedAt, baselineAt, rawCount, lastRunChanges } = meta;
+  return { listings, unavailable, updatedAt, baselineAt, rawCount, lastRunChanges };
+}
+
+function priceDetails(home, old, at) {
+  const { previousPrice, priceChange, priceChangedAt, ...listing } = home;
+  const provided = amount(previousPrice) && previousPrice !== home.price &&
+    (priceChange == null || priceChange === home.price - previousPrice);
+  // The last locally observed amount survives a weekly "unchanged" row
+  // (which can carry the same price twice) and status-only updates.
+  const same = old?.price === home.price;
+  const previous = same ? old.previous_price : old?.price ?? (provided ? previousPrice : null);
+  if (previous) {
+    listing.previousPrice = previous;
+    listing.priceChange = home.price - previous;
+    const observed = timestamp(priceChangedAt);
+    listing.priceChangedAt = same ? old.changed_at :
+      (observed && observed <= at && (!old?.changed_at || observed > old.changed_at) ? observed : at);
+  }
+  return listing;
+}
+
+// Bind each large JSON payload directly. A separate, small JSON array
+// carries the scalar fields, avoiding a second encoding of photos and text.
+// This fits 95 listings + 1 metadata binding under D1's 100-parameter limit.
+// Only positional indexes (never provider values) enter the SQL string.
+function appendWrites(statements, db, writes, prices) {
+  for (let i = 0; i < writes.length; i += 95) {
+    const group = writes.slice(i, i + 95);
+    const slots = group.map((_, index) => "(" + index + ",?)").join(",");
+    const fields = group.map(([id, status, , ...rest]) => [id, status, ...rest]);
+    statements.push(db.prepare(`WITH bodies(idx, payload) AS (VALUES ${slots})
+      INSERT INTO house_listings
+        (id,status,payload,price,previous_price,changed_at,sort_day,in_search)
+      SELECT json_extract(m.value,'$[0]'), json_extract(m.value,'$[1]'), bodies.payload,
+        json_extract(m.value,'$[2]'), json_extract(m.value,'$[3]'), json_extract(m.value,'$[4]'),
+        json_extract(m.value,'$[5]'), json_extract(m.value,'$[6]')
+      FROM json_each(?) AS m JOIN bodies ON bodies.idx = m.key WHERE 1
+      ON CONFLICT(id) DO UPDATE SET status=excluded.status,payload=excluded.payload,price=excluded.price,
+        previous_price=excluded.previous_price,changed_at=excluded.changed_at,sort_day=excluded.sort_day,
+        in_search=excluded.in_search
+        WHERE house_listings.status IS NOT excluded.status OR house_listings.payload IS NOT excluded.payload
+        OR house_listings.in_search IS NOT excluded.in_search`)
+      .bind(...group.map(row => row[2]), JSON.stringify(fields)));
+  }
+  for (let i = 0; i < prices.length; i += 256) {
+    statements.push(db.prepare(`INSERT INTO house_prices (id,observed_at,price,previous_price)
+      SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'),
+        json_extract(value,'$[2]'), json_extract(value,'$[3]') FROM json_each(?)`)
+      .bind(JSON.stringify(prices.slice(i, i + 256))));
+  }
+}
+
+export async function applyCatalogue(db, snapshot) {
+  const { runId, full, listings, unavailable, rawCount, total } = snapshot;
+  const updatedAt = timestamp(snapshot.updatedAt);
+  if (!validId(runId) || !updatedAt || typeof full !== "boolean" ||
+      !Array.isArray(listings) || !Array.isArray(unavailable) ||
+      rawCount !== listings.length + unavailable.length || (full && !rawCount) ||
+      (total != null && (!amount(total) || (full && rawCount < total))) ||
+      snapshot.complete === false || snapshot.capped || snapshot.truncated) throw invalid();
+
+  // Load only the small comparison fields. Full descriptions and photos
+  // are never read back into the sync Worker to process a daily delta.
+  const [head, rows] = await db.batch([
+    db.prepare(latest),
+    db.prepare("SELECT id, status, price, previous_price, changed_at, sort_day, in_search FROM house_listings")
+  ]);
+  const prior = cursor(head.results[0]);
+  if (prior && (prior.runId === runId || prior.updatedAt >= updatedAt)) return prior;
+  if (!prior && !full) throw new ApiError(503, "A complete first search is required before applying property changes.");
+  if (!full && snapshot.previousRunId !== undefined && snapshot.previousRunId !== prior.runId) throw invalid();
+  const old = new Map();
+  let includedBefore = 0, activeBefore = 0;
+  for (const row of rows.results) {
+    old.set(row.id,row);
+    includedBefore += row.in_search;
+    if (row.status === active) activeBefore++;
+  }
+  if (old.size !== (prior?.records ?? 0) || includedBefore !== (prior?.rawCount ?? 0) ||
+      activeBefore !== (prior?.activeCount ?? 0)) throw damaged();
+
+  const seen = new Set(), writes = [], prices = [];
+  let records = old.size, activeCount = prior?.activeCount ?? 0, changes = 0;
+  let sourceCount = full ? 0 : includedBefore;
+  function merge(id, status, home, included = inSearch.has(status)) {
+    if (!validId(id) || seen.has(id) || (home ? status !== active : !closed.has(status))) throw invalid();
+    seen.add(id);
+    const before = old.get(id);
+    if (!before) records++;
+    if (!full && before?.in_search) sourceCount--;
+    if (included) sourceCount++;
+    if (before?.status === active) activeCount--;
+    if (status === active) activeCount++;
+    const repriced = home && before?.price !== home.price;
+    if (before?.status !== status || repriced) changes++;
+    if (!home && before?.status === status && before.in_search === Number(included)) return;
+
+    if (home) {
+      if (!amount(home.price) || typeof home.address !== "string" || !home.address.trim()) throw invalid();
+      const listing = priceDetails(home, before, updatedAt);
+      const payload = JSON.stringify(listing);
+      if (payload.length > 400000) throw invalid();
+      const day = listing.firstListedDate || before?.sort_day || "";
+      writes.push([id, status, payload, listing.price, listing.previousPrice ?? null,
+        listing.priceChangedAt ?? null, day, Number(included)]);
+      if (repriced) prices.push([id, updatedAt, listing.price, listing.previousPrice ?? null]);
+    } else {
+      writes.push([id, status, null, before?.price ?? null, before?.previous_price ?? null,
+        before?.changed_at ?? null, before?.sort_day ?? "", Number(included)]);
+    }
+  }
+  for (const home of listings) merge(home?.id, active, home);
+  for (const row of unavailable) merge(row?.id, row?.status, null);
+
+  // A complete snapshot is authoritative for Discover. Only a confirmed
+  // closure should be labelled sold or withdrawn in a saved shortlist.
+  if (full) {
+    for (const row of old.values()) {
+      if (!seen.has(row.id) && row.in_search) {
+        merge(row.id, row.status === active ? "missing" : row.status, null, false);
+      }
+    }
+  }
+  // Compare the independently merged membership to the Actor's whole-search
+  // count. Removals can be emitted as extra rows and are outside that total.
+  // An omitted new listing or unreported disappearance must stop the cursor.
+  if (!amount(sourceCount) || sourceCount < activeCount || sourceCount > records ||
+      (total != null && sourceCount !== total)) throw invalid();
+  const count = sourceCount;
+  const baselineAt = full ? updatedAt : prior.baselineAt;
+  const parent = prior?.runId ?? "";
+
+  // Optimistic compare-and-swap. If a concurrent sync advanced the cursor,
+  // the NOT NULL constraint rejects the whole transaction before any writes.
+  const statements = [db.prepare(`INSERT INTO house_runs
+    (run_id, parent_id, updated_at, baseline_at, full, raw_count, active_count, records, changes_count)
+    VALUES (?, CASE WHEN COALESCE((SELECT run_id FROM house_runs ORDER BY updated_at DESC LIMIT 1), '') = ?
+      THEN ? ELSE NULL END, ?, ?, ?, ?, ?, ?, ?)`).bind(
+    runId, parent, parent, updatedAt, baselineAt, Number(full), count, activeCount, records, changes)];
+  appendWrites(statements, db, writes, prices);
+  try {
+    await db.batch(statements);
+  } catch (e) {
+    const current = await catalogueCursor(db);
+    if (current && (current.runId === runId || current.updatedAt >= updatedAt)) return current;
+    throw e;
+  }
+  return {runId, updatedAt, baselineAt, full, rawCount:count, activeCount, records, lastRunChanges:changes};
+}
