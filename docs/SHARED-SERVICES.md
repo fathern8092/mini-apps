@@ -120,3 +120,5 @@ To recover a future code change, revert the relevant change inside the current s
 Keep source, non-secret configuration and recovery instructions in Git. Runtime credentials are restored or rotated through their provider; never put a secret backup into the public repository. Recipe recovery remains separate and follows the cookbook's existing backup documentation.
 
 House Tinder also supports `POST /house-tinder/extra-drives` for one property and up to three locally configured UK destinations and an optional public National Rail station ID. This uses the existing Mini Apps access code and `GOOGLE_ROUTES_API_KEY`; no new secret or AI task is needed. Destination addresses remain in the user's browser, except for the routing request to the Worker and Google. Each configured route may use Google quota.
+
+House Tinder's search boundary is five miles from Woking, £900k–£1.25m. Daily and on-demand collections cap at 500 total properties. A confirmed one-off run is limited to $0.35. The scheduled saved task must be configured independently using house-tinder/apify-daily-input.json; the service checks the successful run INPUT before accepting it.
