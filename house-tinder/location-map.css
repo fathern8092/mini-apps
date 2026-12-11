@@ -1,0 +1,5 @@
+html, body, #map { height: 100%; margin: 0; background: #181c20; }
+#map-status { position: absolute; inset: 50% 8px auto; z-index: 1000; margin: 0; transform: translateY(-50%); color: #e2e7ec; text-align: center; font: .875rem system-ui, sans-serif; }
+.home-pin { background: #ff336f; border: 2px solid #fff; border-radius: 50% 50% 50% 0; box-shadow: 0 2px 8px #0009; transform: rotate(-45deg); box-sizing: border-box; width: 22px; height: 22px; }
+#map .leaflet-control-attribution { background: #15191ef0; color: #bec7d2; }
+#map .leaflet-control-attribution a { color: #d1dce8; }

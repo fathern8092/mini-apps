@@ -55,7 +55,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const miles = (source === "straight-line" ? "" : "≈ ")+value+" mi";
    return {short:miles+" · Woking", full:miles+" to Woking station ("+source+")"};
  }
- function cardSummary(p) {
+ function cardSummary(p, interactive = true) {
    const value = C.pricePerSqFt(p);
    const station = commute(p);
    const [area, street] = String(p.address ?? "").split(" · ");
@@ -65,14 +65,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const count = n => Number.isFinite(n) && n >= 0 ? n : null;
    const spec = (symbol,label,text) => '<span class="spec" title="'+esc(label)+'">'+icon(symbol)+
      '<span class="sr-only">'+esc(label)+': </span>'+(text == null ? '<span aria-hidden="true">—</span><span class="sr-only">Unavailable</span>' : esc(text))+'</span>';
+   const propertyType = spec("home","Property type",type || null);
+   const floorArea = spec("ruler","Floor area",size || null);
    return '<div class="card-copy"><div class="price-row"><strong class="price">'+esc(money(p.price))+'</strong>'+
      (value === null ? "" : '<span class="price-value">'+esc(money(value))+'/sq ft</span>')+'</div>'+
      '<div class="card-location"><span><strong>'+esc(location.area)+'</strong>'+
-     (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+icon("next")+'</div>'+
+     (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+(interactive?icon("next"):"")+'</div>'+
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
-     spec("home","Property type",type || null)+spec("ruler","Floor area",size || null)+'</div>'+
+     (interactive?propertyType+floorArea:floorArea+propertyType)+'</div>'+
      '<div class="station-distance" title="'+esc(station.full)+'">'+icon("train")+'<span>'+esc(station.short)+'</span></div>'+
-     '<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button></div>';
+     (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
  function dateLabel(d){if(!d)return "No live feed yet";try{return "Updated "+new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/London"}).format(new Date(d))+" UK";}catch{return "Last update unknown";}}
@@ -308,48 +310,60 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
  function detailSection(title, content, count) {
-   const total = count == null ? "" : '<span class="detail-count">'+count+'</span>';
-   return '<details class="detail-section"><summary>'+title+total+icon("next")+'</summary>'+
-     '<div class="detail-section-body">'+content+'</div></details>';
+   const total = count > 1 ? '<span class="detail-count">'+count+'</span>' : "";
+   return '<section class="detail-section"><h2>'+title+total+'</h2>'+content+'</section>';
  }
  function gallery(title, label, urls) {
    if (!urls.length) return "";
    const images = urls.map((src,i)=>
-     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),true)+'</a>'
+     '<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' '+(i+1)+'">'+imageTag(src,label+" "+(i+1),i>0)+'</a>'
    ).join("");
-   return detailSection(title, '<div class="detail-images">'+images+'</div>', urls.length);
+   const strip = label === "photo" ? " photo-strip" : "";
+   return detailSection(title, '<div class="detail-images'+strip+'">'+images+'</div>', urls.length);
  }
  function locationSection(p) {
    const location = C.mapLocation(p);
    if (!location) return "";
    const query = encodeURIComponent(location.query);
-   const embed = "https://www.google.com/maps?output=embed&q="+query;
+   const map = "location-map.html#"+(location.approximate?"address=":"pin=")+query;
    const link = "https://www.google.com/maps/search/?api=1&query="+query;
    const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
    return detailSection("Location",
-     '<template class="map-template"><iframe class="location-map" title="Listing location on Google Maps" src="'+esc(embed)+'" referrerpolicy="no-referrer"></iframe></template>'+
+     (p.address?'<p class="map-address">'+esc(p.address)+'</p>':"")+
+     '<iframe class="location-map" title="Map of the listing location" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" src="'+esc(map)+'" referrerpolicy="no-referrer"></iframe>'+
      (caption?'<p class="muted">'+caption+'</p>':"")+
      '<a class="secondary map-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open in Google Maps '+icon("external")+'</a>');
+ }
+ function descriptionSection(text) {
+   if (!text) return "";
+   if (text.length <= 300) return detailSection("Description", '<p class="description">'+esc(text)+'</p>');
+   const preview = text.slice(0,240).replace(/\s+\S*$/, "");
+   return detailSection("Description", '<p class="description">'+esc(preview)+'<span class="ellipsis">…</span>'+
+     '<span id="description-rest" hidden>'+esc(text.slice(preview.length))+'</span></p>'+
+     '<button class="read-more" data-action="description" aria-controls="description-rest" aria-expanded="false">Read more</button>');
  }
  function showDetails(p) {
    // A background refresh must not replace the card the Back control returns to.
    feedRequest?.abort("details-open");
    const url = safeURL(p.url), features = Array.isArray(p.features) ? p.features : [];
    const age = C.listingAge(p.firstListedDate);
-   const value = C.pricePerSqFt(p);
+   const metadata = [p.tenure, age && "Listed "+age.date+" ("+age.relative+")", isDemo() && "Fictional demo listing"].filter(Boolean);
    const floorplans = pics(p,"floorplans");
-   const details = '<div class="facts">'+esc(p.type||"Property")+(p.tenure?" · "+esc(p.tenure):"")+'</div><div class="facts">'+facts(p)+'</div>'+
-     '<p class="muted">'+(age?'Listed '+esc(age.date)+' ('+esc(age.relative)+')':'Listing date unavailable')+
-     (value === null ? '' : ' · '+esc(money(value))+'/sq ft')+'</p><p class="muted">'+esc(commute(p).full)+'</p>'+
-     (features.length?'<section><h2>Key features</h2><ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></section>':"")+
-     (p.description?'<section><h2>Description</h2><p class="description">'+esc(p.description)+'</p></section>':"")+
-     (p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"");
-   dialog.innerHTML = '<header class="detail-header"><button class="back" data-action="close-detail" autofocus>'+icon("back")+'Back</button><h1 id="detail-title">Property details</h1></header>'+
-     '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
-     (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
-     '<div class="detail-sections">'+gallery("Photos","photo",pics(p))+
-     gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+detailSection("Details",details)+locationSection(p)+'</div></div>'+
-     (url?'<footer class="detail-footer"><a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing '+icon("external")+'</a></footer>':"");
+   dialog.innerHTML = '<header class="detail-header"><button class="icon-button" data-action="close-detail" aria-label="Back" title="Back" autofocus>'+icon("back")+'</button>'+
+     '<h1 id="detail-title">Property details</h1>'+
+     (url?'<a class="icon-button" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Open original listing">'+icon("external")+'</a>':"")+'</header>'+
+     '<div class="detail-content"><div class="detail-overview">'+cardSummary(p,false)+
+     (metadata.length?'<p class="detail-metadata">'+metadata.map(esc).join(" · ")+'</p>':"")+'</div>'+
+     gallery("Photos","photo",pics(p))+gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+locationSection(p)+
+     (features.length?detailSection("Key features",'<ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'):"")+
+     descriptionSection(p.description)+(p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"")+'</div>';
+   if (detailOrigin.screen === "discover") {
+     const footer = document.createElement("footer");
+     footer.className = "detail-decisions";
+     footer.setAttribute("aria-label","Property decisions");
+     for (const button of actions.querySelectorAll(".pass, .like, .super-like")) footer.append(button.cloneNode(true));
+     dialog.append(footer);
+   }
    if (!dialog.open) dialog.showModal();
  }
  // Keep only the return location in session history. Listing data stays in the app store.
@@ -376,7 +390,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    let trigger;
    if (screen === "shortlist") trigger = Array.from(view.querySelectorAll(".saved-open")).find(el=>el.dataset.value===origin.id);
-   else trigger = (origin.trigger === "photo-open" && view.querySelector("#swipe-card .photo-open")) || view.querySelector("#swipe-card .summary-open");
+   else trigger = (origin.trigger === "photo-open" && view.querySelector("#swipe-card .photo-open")) || view.querySelector("#swipe-card .summary-open") || view.querySelector(".empty button");
    scroller.scrollTop = origin.top;
    trigger?.focus({preventScroll:true});
    return true;
@@ -385,8 +399,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if (!ready) return;
    const next = history.state?.houseTinderDetail;
    closingDetails = false;
-   if (dialog.open) dialog.close();
-   if (next && restoreOrigin(next)) {
+   if (dialog.open) {
+     dialog.close();
+     dialog.replaceChildren();
+   }
+   if (next && restoreOrigin(next) && (next.screen !== "discover" || current()?.id === next.id)) {
      detailOrigin = next;
      showDetails(lookup(next.id));
    } else {
@@ -395,23 +412,28 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!isDemo()&&data.live.job&&!loading&&!pollTimer) scheduleCheck();
    }
  }
- dialog.addEventListener("toggle", event => {
-   if (!event.target.matches("details[open]")) return;
-   const map = event.target.querySelector("template.map-template");
-   if (map) map.replaceWith(map.content);
- }, true);
  dialog.addEventListener("cancel", event => { event.preventDefault(); closeDetails(); });
  window.addEventListener("popstate", syncDetailHistory);
+ function commitDecision(property, choice) {
+   setState(C.decide(S(),property,choice));
+   photo = 0;
+   renderContext();
+   decisionStatus.textContent = choice === "like" ? "Saved to Likes" : "Passed";
+ }
+ function decideFromDetails(choice) {
+   const property = current();
+   if (closingDetails || detailOrigin?.screen !== "discover" || !property || detailOrigin.id !== property.id) return;
+   commitDecision(property,choice);
+   render();
+   closeDetails();
+ }
  function attachSwipe(){
    const card=main.querySelector("#swipe-card");
    if(!card)return;
    const under=main.querySelector(".under-card");
    swipe=window.HouseSwipe(card,under,{
      commit(choice){
-       setState(C.decide(S(),current(),choice));
-       photo=0;
-       renderContext();
-       decisionStatus.textContent = choice === "like" ? "Saved to Likes" : "Passed";
+       commitDecision(current(),choice);
      },
      advance(){
        const listings=pending();
@@ -587,10 +609,21 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "refresh": refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
+     case "description": {
+       const rest = dialog.querySelector("#description-rest");
+       rest.hidden = !rest.hidden;
+       dialog.querySelector(".ellipsis").hidden = !rest.hidden;
+       el.setAttribute("aria-expanded",String(!rest.hidden));
+       el.textContent = rest.hidden ? "Read more" : "Read less";
+       break;
+     }
      case "prev-photo": changePhoto(-1, el); break;
      case "next-photo": changePhoto(1, el); break;
      case "like":
-     case "pass": swipe?.choose(action); break;
+     case "pass":
+       if (dialog.open) decideFromDetails(action);
+       else swipe?.choose(action);
+       break;
      case "undo":
        if (S().decisions.length) {
          setState(C.undo(S()));
