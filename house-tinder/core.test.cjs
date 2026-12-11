@@ -47,12 +47,12 @@ test("distance falls back to postcode, disambiguated street or published Woking 
 test("street range stays approximate and does not guess across unrelated districts",()=>{const d={postcodes:{},roads:{"chobham road":[[0.559,"Woking","GU21"],[2.659,"Woking","GU21"],[7.52,"Frimley","GU16"]]}};const r=C.stationDistance({address:"Chobham Road, Woking"},d);assert.equal(r.source,"street range");assert.equal(r.minMiles,0.559);assert.equal(r.maxMiles,2.659);assert.equal(C.stationDistance({address:"Chobham Road, Surrey",outcode:"GU99"},d),null);assert.equal(C.stationDistance({address:"Chobham Road, Woking",wokingStationMiles:1.2},d).miles,1.2);});
 
 test("radius defaults to the full Woking feed for legacy or invalid preferences",()=>{
- assert.equal(C.DAILY.radiusMiles,10);
- for(let miles=1;miles<=10;miles++)assert.equal(C.radiusMiles(miles),miles);
- for(const value of [undefined,null,"5",true,NaN,Infinity,-1,0,2.5,11])assert.equal(C.radiusMiles(value),10);
+ assert.equal(C.DAILY.radiusMiles,5);
+ for(let miles=1;miles<=5;miles++)assert.equal(C.radiusMiles(miles),miles);
+ for(const value of [undefined,null,"5",true,NaN,Infinity,-1,0,2.5,6,11])assert.equal(C.radiusMiles(value),5);
  assert.equal(C.inRadius(a,undefined),true);
- assert.equal(C.inRadius(a,10),true);
- assert.equal(C.inRadius(a,9),false);
+ assert.equal(C.inRadius(a,5),true);
+ assert.equal(C.inRadius(a,4),false);
 });
 
 test("narrowed radius uses straight-line distances, inclusive estimates and whole street ranges",()=>{
@@ -60,8 +60,8 @@ test("narrowed radius uses straight-line distances, inclusive estimates and whol
  const p={latitude:51.338469,longitude:-0.556960,wokingStationMiles:0.3};
  assert.equal(C.inRadius(p,1,index),false);
  assert.equal(C.inRadius(p,2,index),true);
- assert.equal(C.inRadius({wokingStationMiles:5},5),true);
- assert.equal(C.inRadius({wokingStationMiles:5.01},5),false);
+ assert.equal(C.inRadius({wokingStationMiles:4},4),true);
+ assert.equal(C.inRadius({wokingStationMiles:4.01},4),false);
  const postcode={address:"The Cottage, GU21 5AA"};
  assert.equal(C.inRadius(postcode,2),false);
  assert.equal(C.inRadius(postcode,2,index),true);
@@ -79,39 +79,41 @@ test("narrowing and widening keep the full snapshot, likes and passes",()=>{
  s=C.decide(s,a,"pass");
  assert.deepEqual(visible(2),["near"]);
  assert.equal(C.likes(s)[0],far);
- assert.deepEqual(visible(10),["near","b"]);
+ assert.deepEqual(visible(5),["near","b"]);
  assert.equal(s.listings,rows);
  s=C.undo(s);
- assert.deepEqual(visible(10),["near","a","b"]);
+ assert.deepEqual(visible(5),["near","a","b"]);
 });
 
 test("editable whole-pound prices and legacy local filters",()=>{
  for(const raw of ["850000","£850,000"," £ 850000 "])assert.equal(C.priceInput(raw),850000);
  for(const raw of ["","-10","1.4m","750,00","2e6","1.2","100000001","invalid",null])assert.equal(C.priceInput(raw),null);
  const legacy=C.filters({radiusMiles:4});
- assert.equal(legacy.radiusMiles,4);assert.equal(legacy.minPrice,850000);assert.equal(legacy.maxPrice,1300000);
+ assert.equal(legacy.radiusMiles,4);assert.equal(legacy.minPrice,900000);assert.equal(legacy.maxPrice,1250000);
  assert.equal(C.validSearch({...legacy,minPrice:2000000}),false);
  assert.equal(C.validSearch({...legacy,minPrice:0,maxPrice:0}),false);
- assert.equal(C.validSearch({...legacy,minPrice:0}),true);
+ assert.equal(C.validSearch({...legacy,minPrice:0}),false);
  assert.equal(C.validSearch({...legacy,minPrice:1000000,maxPrice:1000000}),true);
 });
 
-test("local narrowing and expanded searches use independent ranges",()=>{
- const wide={radiusMiles:30,minPrice:650000,maxPrice:1600000};
- for(const n of [15,20,30,40])assert.equal(C.sourceSearch({...wide,radiusMiles:n}).radiusMiles,n);
- for(const [selected,native] of [[2,3],[4,5],[6,10],[9,10]])assert.equal(C.sourceSearch({...wide,radiusMiles:selected}).radiusMiles,native);
- assert.throws(()=>C.sourceSearch({...wide,radiusMiles:50}));
- assert.ok(C.covers(wide,C.DAILY));
- for(const key of Object.keys(wide))assert.equal(C.covers(C.DAILY,{...C.DAILY,[key]:wide[key]}),false);
- assert.equal(C.matches({price:650000},wide,wide),true);
- assert.equal(C.matches({price:1600000},wide,wide),true);
- assert.equal(C.matches({price:1600001},wide,wide),false);
- assert.equal(C.matches({price:900000},C.DAILY,wide),false);
- assert.equal(C.matches({price:900000,wokingStationMiles:17},{...wide,radiusMiles:20},wide),true);
- assert.equal(C.matches({price:900000,wokingStationMiles:17},{...wide,radiusMiles:15},wide),false);
- assert.ok(C.stationDistance({latitude:51.758469,longitude:-0.55696}).miles>30);
+test("search hard limits and local narrowing",()=>{
+ const full=C.DAILY;
+ assert.ok(C.validSearch(full));
+ for(const r of [1,2,3,4,5])assert.ok(C.validSearch({...full,radiusMiles:r}));
+ for(const [selected,native] of [[2,3],[4,5]])assert.equal(C.sourceSearch({...full,radiusMiles:selected}).radiusMiles,native);
+ for(const invalid of [{...full,radiusMiles:6},{...full,minPrice:899999},{...full,maxPrice:1250001}]){assert.equal(C.validSearch(invalid),false);assert.throws(()=>C.sourceSearch(invalid));}
+ const narrow={radiusMiles:3,minPrice:950000,maxPrice:1200000};
+ assert.ok(C.covers(full,narrow));assert.equal(C.covers(narrow,full),false);
+ assert.equal(C.matches({price:950000,wokingStationMiles:2},narrow,full),true);
+ assert.equal(C.matches({price:949999,wokingStationMiles:2},narrow,full),false);
+ assert.equal(C.matches({price:950000,wokingStationMiles:4},narrow,full),false);
 });
-
+test("fresh release clears only House Tinder listing, decision and search history",()=>{
+ const previous={live:{...C.decide(C.feed(C.empty(),[a,b],"today"),a,"super-like"),offMarket:[b],custom:{radiusMiles:40}},demo:C.decide(C.empty(),b,"like"),mode:"demo",destinations:["fixture"],cardDestinations:[{label:"Fixture",address:"private"}],driveTo:"fixture",swipeHintSeen:true};
+ const next=C.resetSearchData(previous,{live:C.empty(),demo:C.feed(C.empty(),[b],null),mode:"live",destinations:[]});
+ assert.equal(next.live.listings.length,0);assert.equal(next.live.decisions.length,0);assert.equal(next.live.nextSuperLikeAt,undefined);assert.equal(next.live.offMarket,undefined);assert.equal(next.live.custom,undefined);
+ assert.equal(next.demo.decisions.length,0);assert.equal(next.mode,"live");assert.equal(next.cardDestinations[0].address,"private");assert.equal(next.driveTo,"fixture");assert.equal(previous.live.decisions.length,1);
+});
 test("card location leads with the village and preserves uncertain addresses",()=>{
   const places = new Set(["west horsley","leatherhead","woking"]);
   function check(address, area, street) {
@@ -246,7 +248,7 @@ test("old saved homes, empty successful feeds, and bounded validated availabilit
  assert.equal(C.marketLabel(a,next),"Not in latest results");
  assert.ok(C.validUnavailable(undefined));
  assert.ok(C.validUnavailable([{id:"a",status:"off_market"}]));
- for(const bad of [null,{},[null],[{status:"sold"}],[{id:"x",status:"missing"}],[{id:"x",status:"<script>"}],Array(251).fill({id:"x",status:"sold"})])
+ for(const bad of [null,{},[null],[{status:"sold"}],[{id:"x",status:"missing"}],[{id:"x",status:"<script>"}],Array(501).fill({id:"x",status:"sold"})])
    assert.equal(C.validUnavailable(bad),false);
 });
 test("foreground checks wait for the daily UK run, including British Summer Time",()=>{

@@ -1,5 +1,5 @@
 "use strict";
-window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold","nearestRailStation":{"id":"9100WOKING","name":"Woking","source":"naptan"}},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}},{"id":"demo-3","price":875000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}}];
+window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Example property","type":"Detached","bedrooms":4,"bathrooms":2,"sizeSqFt":1850,"images":["demo-1.svg","demo-2.svg"],"floorplans":[],"description":"Fictional example of a four-bedroom family home. The artwork and details are illustrative, not a real listing.","features":["Illustrative garden","Illustrative open-plan living"],"latitude":51.333,"longitude":-0.572,"firstListedDate":"2026-12-04","tenure":"Freehold","nearestRailStation":{"id":"9100WOKING","name":"Woking","source":"naptan"}},{"id":"demo-2","price":1150000,"address":"Pyrford · Example property","type":"Detached","bedrooms":5,"bathrooms":3,"sizeSqFt":2450,"images":["demo-2.svg"],"floorplans":[],"description":"Fictional example for testing Likes. No real property is represented.","features":["Illustrative driveway"],"latitude":51.303,"longitude":-0.501,"firstListedDate":"2026-11-27","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}},{"id":"demo-3","price":925000,"address":"West Byfleet · Example property","type":"Semi-detached","bedrooms":3,"bathrooms":2,"sizeSqFt":1400,"images":["demo-3.svg"],"floorplans":[],"description":"Fictional example. Connect an authorised listing feed to see actual houses.","features":[],"latitude":51.337,"longitude":-0.505,"firstListedDate":"2026-12-09","tenure":"Freehold","nearestRailStation":{"id":"9100WBYFLET","name":"West Byfleet","source":"naptan"}}];
 (function appBootstrap(){
  const C=window.HouseTinderCore,main=document.getElementById("main"),ctx=document.getElementById("context"),dialog=document.getElementById("details"),toast=document.getElementById("toast");
  const view = document.getElementById("view");
@@ -27,10 +27,27 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const pics=(p,field="images")=>Array.isArray(p?.[field])?p[field].map(x=>safeURL(x,isDemo())).filter(Boolean):[];
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s){data[mode()]=s;persist();}
+ // New keys isolate the one-time reset from still-open older app versions.
+ const appKey="app-5mi-500-v1",allowanceKey="super-like-allowance-5mi-500-v1";
  async function initDB(){
    try{
     db=await new Promise((resolve,reject)=>{const req=indexedDB.open("house-tinder-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("state");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Storage blocked"));});
-    const stored=await new Promise((resolve,reject)=>{const tx=db.transaction("state","readonly"),r=tx.objectStore("state").get("app");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    const stored=await new Promise((resolve,reject)=>{
+      const tx=db.transaction("state","readwrite"),store=tx.objectStore("state");
+      let snapshot;
+      const current=store.get(appKey);
+      current.onsuccess=()=>{
+        if(current.result){snapshot=current.result;return;}
+        const legacy=store.get("app");
+        legacy.onsuccess=()=>{
+          snapshot=C.resetSearchData(legacy.result,data);
+          store.put(snapshot,appKey);
+          store.delete("app");store.delete("super-like-allowance");
+        };
+      };
+      tx.oncomplete=()=>resolve(snapshot);
+      tx.onabort=()=>reject(tx.error);
+    });
     if(stored?.live&&Array.isArray(stored.live.listings)&&Array.isArray(stored.live.decisions))data.live=stored.live;
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
@@ -40,7 +57,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
    }catch{storageOK=false;}
  }
- const allowanceKey="super-like-allowance";
+ 
  function persist(){
    if(!db){storageOK=false;return;}
    const copy=structuredClone(data);
@@ -49,11 +66,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      const limits=store.get(allowanceKey);
      limits.onsuccess=()=>{
        const sources=["live","demo"].filter(source=>limits.result?.[source] > (copy[source].nextSuperLikeAt || 0));
-       if (!sources.length) {store.put(copy,"app");return;}
-       const read=store.get("app");
+       if (!sources.length) {store.put(copy,appKey);return;}
+       const read=store.get(appKey);
        read.onsuccess=()=>{
          for (const source of sources) copy[source]=C.keepNewerAwards(copy[source],read.result?.[source]);
-         store.put(copy,"app");
+         store.put(copy,appKey);
        };
      };
      tx.oncomplete=resolve;
@@ -102,7 +119,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
          if (!here()) return;
          const until=limits.result?.[source] || 0;
          if (Date.now()<until) {blockedUntil=until;return;}
-         const snapshot=store.get("app");
+         const snapshot=store.get(appKey);
          snapshot.onsuccess=()=>{
            if (!here()) return;
            const app=snapshot.result || data, state=app[source] || data[source];
@@ -111,7 +128,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
            const result=fromLikes ? C.starSaved(state,property.id,now) : C.decide(state,property,"super-like",now);
            if (result===state) return;
            next=result;
-           store.put({...app,[source]:next},"app");
+           store.put({...app,[source]:next},appKey);
            store.put({...limits.result,[source]:next.nextSuperLikeAt},allowanceKey);
          };
        };
@@ -226,7 +243,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      else if (state.updatedAt) notes.push(dateLabel(state.updatedAt));
      if (message === noConnection && state.updatedAt) notes.push(noConnection);
      if (Date.now() - Date.parse(state.updatedAt) > 36 * 3600000) notes.push("Feed older than 36 hours.");
-     if (state.capped) notes.push("Feed reached the result limit.");
+     if (Number.isInteger(state.rawCount)) notes.push(state.rawCount+" of 500 collected · "+state.listings.length+" available in feed");
+      if (state.capped) notes.push("500-property cap reached; some matching homes may be missing.");
    }
    return notes.join(" ");
  }
@@ -331,7 +349,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const values=formValues();
    const f={radiusMiles:values.radiusMiles,minPrice:C.priceInput(values.minPrice),maxPrice:C.priceInput(values.maxPrice)};
    if(!C.validSearch(f))return {error:f.minPrice!==null&&f.maxPrice!==null&&f.minPrice>f.maxPrice?
-     "Minimum price must be no higher than maximum price.":"Enter both prices in whole pounds, up to £100,000,000. The maximum must be above £0."};
+     "Minimum price must be no higher than maximum price.":"Enter both prices between £900,000 and £1,250,000 in whole pounds."};
    if(isDemo()||C.covers(activeSource(),f))return {f,kind:"local"};
    return {f,kind:C.covers(C.DAILY,f)?"daily":"run"};
  }
@@ -341,7 +359,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(p.kind==="run"){
      const native=C.sourceSearch(p.f);
      const shorter=native.radiusMiles!==p.f.radiusMiles?" We’ll search "+miles(native.radiusMiles)+" and filter to "+miles(p.f.radiusMiles)+" from Woking station.":"";
-     return ["One-off Rightmove search · up to $0.15 of Apify credit and 250 homes. Your daily search stays the same."+shorter,"Search Rightmove"];
+     return ["One-off Rightmove search · up to $0.35 of Apify credit and 500 homes. Your daily search stays the same."+shorter,"Search Rightmove"];
    }
    if(p.kind==="daily")return ["These filters fit the daily search. No extra Apify cost.","Use daily results"];
    return [p.f.radiusMiles<activeSource().radiusMiles?"Filters by straight-line distance from Woking station. Homes without a reliable distance are hidden.":"Filters these results on this device. No extra Apify cost.","Apply filters"];
@@ -364,7 +382,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<button class="primary" data-action="apply-search" id="apply-search"'+(disabled||p.error?' disabled':'')+'>'+action+'</button>'+
      (isDemo()?"":'<div class="search-actions">'+
        '<button class="secondary" data-action="daily" id="daily-search"'+disabled+(reset?' hidden':'')+'>Back to daily search</button>'+
-       (S().custom||S().capped?'<button class="secondary" data-action="new-run" id="new-run"'+(disabled||p.error?' disabled':'')+(p.kind==="run"?' hidden':'')+'>New search · up to $0.15</button>':"")+
+       (S().custom||S().capped?'<button class="secondary" data-action="new-run" id="new-run"'+(disabled||p.error?' disabled':'')+(p.kind==="run"?' hidden':'')+'>New search · up to $0.35</button>':"")+
        '</div><p class="muted">Daily · '+fullCriteria(C.DAILY)+' · 7am UK</p>');
  }
  function editCriteria(e){
@@ -398,7 +416,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!fresh&&p.kind==="daily")return readDaily(p.f);
    if(!window.MiniAppsConnection?.read()){notify("Connect Mini Apps to search Rightmove.");return;}
    const source=C.sourceSearch(p.f);
-   if(!confirm("Search for homes within "+miles(source.radiusMiles)+" of Woking, "+money(source.minPrice)+" to "+money(source.maxPrice)+"?\n\nThis one-off search uses up to $0.15 of Apify credit for up to 250 listings. Your daily search stays unchanged."))return;
+   if(!confirm("Search for homes within "+miles(source.radiusMiles)+" of Woking, "+money(source.minPrice)+" to "+money(source.maxPrice)+"?\n\nThis one-off search uses up to $0.35 of Apify credit for up to 500 listings. Your daily search stays unchanged."))return;
    return checkSearch(p.f);
  }
  function backToDaily(){
@@ -474,7 +492,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      markedHomes()+
      '<section class="settings-section"><h2>History</h2><p class="muted">Likes and passes are saved on this device. Live and demo histories are separate.</p>'+
      button("reset-passes","Review passed homes")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>'+
-     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">Apify runs daily at 7am UK time. Refresh reads the latest successful run. A missing home may have fallen outside the newest 250 results. One-off searches only get new listings when you run them again.</p>'+
+     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">Apify runs daily at 7am UK time. Refresh reads the latest successful run. A missing home may have fallen outside the newest 500 results. Sold STC listings count towards the 500 but are excluded from Discover. One-off searches only get new listings when you run them again.</p>'+
      '<div class="setup-links"><a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy and terms '+icon("external")+'</a><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
      '<p class="muted">The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Station locations use DfT NaPTAN (Open Government Licence). Pins can be approximate. Times exclude live traffic. Search radius and straight-line estimates still use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
@@ -700,10 +718,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
    });
  }
- async function readJSON(response){const maximum=8*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
+ async function readJSON(response){const maximum=32*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
  let pollTimer=null,checks=0;
  function validFeed(body){
-   return Array.isArray(body?.listings)&&body.listings.length<=250&&C.validUnavailable(body.unavailable)&&Number.isFinite(Date.parse(body.updatedAt))&&
+   return Array.isArray(body?.listings)&&body.listings.length<=500&&body.limit===500&&Number.isInteger(body.rawCount)&&body.rawCount>=body.listings.length&&body.rawCount<=500&&C.validUnavailable(body.unavailable)&&Number.isFinite(Date.parse(body.updatedAt))&&
      body.listings.every(p=>p&&typeof p.id==="string"&&typeof p.address==="string"&&Number.isFinite(p.price));
  }
  async function service(path,payload,controller=new AbortController()){
@@ -744,13 +762,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    loading=true;message="Checking the daily search…";lastFetch=Date.now();render();
    try{
      const body=await service("listings");
-     if(!validFeed(body))throw Error("Invalid listing feed. Your previous data is unchanged.");
+     if(!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.DAILY))throw Error("Waiting for the new 5-mile, £900k–£1.25m, 500-property daily search. Previous data is unchanged.");
      if(swipe?.busy){message="Refresh again after swiping to see the latest homes.";lastFetch=0;return;}
      const previousId=current()?.id;
      if(Date.parse(body.updatedAt)<Date.parse(lastDaily()))
        throw Error("The daily feed is older than the saved results. Previous results kept.");
      const checked=C.feed(data.live,body.listings,body.updatedAt,body.capped===true,{unavailable:body.unavailable,keepDeck});
-     data.live={...checked,...filters,dailyAt:body.updatedAt,custom:keepDeck?data.live.custom:null};
+     data.live={...checked,...filters,rawCount:keepDeck?data.live.rawCount:body.rawCount,dailyAt:body.updatedAt,custom:keepDeck?data.live.custom:null};
      if(!isDemo()){
        if(filters||previousId!==pending()[0]?.id)photo=0;
        if(filters&&screen==="settings"){draft=null;screen="discover";scroller.scrollTop=0;}
@@ -797,7 +815,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(body?.status!=="ready"||!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.sourceSearch(filters)))
        throw Error("Unexpected results. Your previous search is unchanged.");
      const rows=body.listings.filter(p=>p.price>=filters.minPrice&&p.price<=filters.maxPrice);
-     data.live={...C.feed(data.live,rows,body.updatedAt,body.capped===true,{unavailable:body.unavailable,source:body.search}),...filters,custom:body.search,job:null};
+     data.live={...C.feed(data.live,rows,body.updatedAt,body.capped===true,{unavailable:body.unavailable,source:body.search}),...filters,rawCount:body.rawCount,custom:body.search,job:null};
      if(!isDemo()){
        draft=null;photo=0;
        if(screen==="settings")screen="discover";

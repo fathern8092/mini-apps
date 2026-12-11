@@ -5,7 +5,7 @@ window.HouseTinderCore = (function coreFactory(){
     sold:"Sold", sold_stc:"Sold STC", under_offer:"Under offer", withdrawn:"Withdrawn",
     reserved:"Reserved", let_agreed:"Let agreed", off_market:"Off market", missing:"Not in latest results"
   });
-  const validUnavailable = rows => rows === undefined || (Array.isArray(rows) && rows.length<=250 &&
+  const validUnavailable = rows => rows === undefined || (Array.isArray(rows) && rows.length<=500 &&
     rows.every(x=>typeof x?.id==="string" && x.id && typeof x.status==="string" &&
       x.status!=="missing" && Object.hasOwn(marketNames,x.status)));
   const marked = (s,id) => !!s.offMarket?.some(p=>p.id===id);
@@ -195,13 +195,13 @@ window.HouseTinderCore = (function coreFactory(){
     }
     return null;
   }
-  const DAILY=Object.freeze({radiusMiles:10,minPrice:850000,maxPrice:1300000});
-  const RADII=Object.freeze([1,2,3,4,5,6,7,8,9,10,15,20,30,40]);
-  const sourceRadii=[1,3,5,10,15,20,30,40];
+  const DAILY=Object.freeze({radiusMiles:5,minPrice:900000,maxPrice:1250000});
+  const RADII=Object.freeze([1,2,3,4,5]);
+  const sourceRadii=[1,3,5];
   const radiusMiles=value=>RADII.includes(value)?value:DAILY.radiusMiles;
   function validSearch(s){
     return RADII.includes(s?.radiusMiles)&&Number.isInteger(s.minPrice)&&Number.isInteger(s.maxPrice)
-      &&s.minPrice>=0&&s.maxPrice>0&&s.minPrice<=s.maxPrice&&s.maxPrice<=100000000;
+      &&s.minPrice>=DAILY.minPrice&&s.minPrice<=s.maxPrice&&s.maxPrice<=DAILY.maxPrice;
   }
   function priceInput(value){
     const text=String(value??"").trim().replace(/^£\s*/,"");
@@ -213,6 +213,12 @@ window.HouseTinderCore = (function coreFactory(){
     if(validSearch(s))return {radiusMiles:s.radiusMiles,minPrice:s.minPrice,maxPrice:s.maxPrice};
     // Older snapshots stored only the local radius.
     return {...DAILY,radiusMiles:Math.min(DAILY.radiusMiles,radiusMiles(s?.radiusMiles))};
+  }
+  // The cutover discards both old search histories, retaining only preferences.
+  function resetSearchData(previous,defaults){
+    const next={...defaults,live:empty(),demo:feed(empty(),defaults.demo.listings,null),mode:"live"};
+    for(const k of ["destinations","cardDestinations","driveTo"])if(previous?.[k]!==undefined)next[k]=previous[k];
+    return next;
   }
   const covers=(source,requested)=>requested.radiusMiles<=source.radiusMiles
     &&requested.minPrice>=source.minPrice&&requested.maxPrice<=source.maxPrice;
@@ -233,5 +239,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,resetSearchData,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();
