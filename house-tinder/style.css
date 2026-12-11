@@ -233,7 +233,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .photo-strip > * { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
 .photo-strip > :only-child { flex-basis: 100%; }
 .photo-strip img { aspect-ratio: 3 / 2; object-fit: cover; }
-.location-map { width: 100%; height: clamp(210px, 34dvh, 320px); border: 0; border-radius: 8px; background: var(--surface); }
+.location-map { width: 100%; height: clamp(210px, 34dvh, 320px); border: 0; border-radius: 8px; color-scheme: light; background: #f2f3f4; }
 .map-address { color: var(--muted); overflow-wrap: anywhere; }
 .map-link { width: 100%; }
 .detail-content ul { padding-left: 20px; margin: 0; }
