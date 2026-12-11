@@ -48,7 +48,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#'+name+'"></use></svg>';
  }
  const stationName = "Woking Railway Station, Woking, Surrey, UK";
- const extraDrive=window.StationDrive.createExtras(
+ const extraDrive=window.StationDrive.createDeck(
    (payload,controller)=>service("extra-drives",payload,controller),paintExtras
  );
  const extraDestinations=()=>data.cardDestinations.filter(d=>d.address);
@@ -72,21 +72,34 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      return '<span class="station-name">'+icon(destinationIcon(d.label))+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
    }).join("")+(detailed&&destinations.length?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
  }
- function paintExtras(routes) {
-   const target=dialog.open?lookup(detailOrigin?.id):current();
-   if(!target)return;
+ const driveAddresses=()=>extraDestinations().map(d=>d.address);
+ function paintExtras(property,routes) {
+   if(!property)return;
+   // Match the DOM property, not whichever house is currently at the front.
    const html=extraText(routes);
-   if(dialog.open){const el=dialog.querySelector(".extra-drives");if(el)el.innerHTML=extraText(routes,true);}
-   const front=view.querySelector("#swipe-card .extra-drives");
-   if(front&&target.id===current()?.id)front.innerHTML=html;
+   for(const card of view.querySelectorAll(".deck .card[data-id]")){
+     if(card.dataset.id!==property.id)continue;
+     const el=card.querySelector(".extra-drives");
+     if(el&&el.innerHTML!==html)el.innerHTML=html;
+   }
+   if(dialog.open&&detailOrigin?.id===property.id){
+     const el=dialog.querySelector(".extra-drives");
+     const detailHTML=extraText(routes,true);
+     if(el&&el.innerHTML!==detailHTML)el.innerHTML=detailHTML;
+   }
+ }
+ function driveTargets() {
+   const cards=Array.from(view.querySelectorAll(".deck .card[data-id]"),el=>lookup(el.dataset.id)).filter(Boolean);
+   const detail=dialog.open?lookup(detailOrigin?.id):null;
+   return detail?[detail,...cards.filter(p=>p.id!==detail.id)].slice(0,2):cards.slice(0,2);
  }
  function syncDrive() {
-   const target = dialog.open ? lookup(detailOrigin?.id) : current();
-   if (!target || isDemo() || !window.MiniAppsConnection?.available()) {
+   const targets=driveTargets();
+   if (!targets.length || isDemo() || !window.MiniAppsConnection?.available() || document.hidden) {
      extraDrive.reset();
-     if (target) paintExtras(null);
-   } else if (!document.hidden) {
-     extraDrive.show(target,extraDestinations().map(d=>d.address));
+     for(const p of targets)paintExtras(p,null);
+   } else {
+     extraDrive.show(targets,driveAddresses());
    }
  }
  function cardSummary(p, interactive = true) {
@@ -107,7 +120,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
      (interactive?propertyType+floorArea:floorArea+propertyType)+'</div>'+
 
-     (extraDestinations().length?'<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(undefined,!interactive)+'</div>':"")+
+     (extraDestinations().length?'<div class="extra-drives" aria-live="polite" aria-atomic="true">'+extraText(extraDrive.result(p,driveAddresses()),!interactive)+'</div>':"")+
      (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
@@ -321,7 +334,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<p class="muted">Add up to three UK destinations for driving miles and time on every property card. Addresses are saved on this device and sent to Google only when calculating a route. Use a full address or postcode for accuracy.</p>'+
      rows.map((d,i)=>'<div class="card-destination-fields"><label for="card-label-'+i+'">Display name</label><input type="text" id="card-label-'+i+'" data-card-destination="'+i+'" data-card-field="label" maxlength="28" value="'+esc(d.label)+'" autocomplete="off">'+
      '<label for="card-address-'+i+'">Address or postcode</label><textarea id="card-address-'+i+'" data-card-destination="'+i+'" data-card-field="address" maxlength="240" rows="2" placeholder="Full UK address or postcode">'+esc(d.address)+'</textarea></div>').join("")+
-     '<p class="muted">Leave an address blank to hide its row. Each configured destination uses one Google Routes calculation per viewed home.</p>'+
+     '<p class="muted">Leave an address blank to hide its row. Each configured destination uses one Google Routes calculation for the visible home and the next rendered card.</p>'+
      button("save-card-destinations","Save card destinations");
  }
  function saveCardDestinations() {
@@ -708,7 +721,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "dismiss-job": dismissJob(); break;
      case "screen": navigateTo(value); break;
      case "refresh":
-       if (extraDrive.failed()) {extraDrive.reset();syncDrive();}
+       if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
        refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
@@ -785,8 +798,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      link.replaceWith(fallback);
    } else img.hidden = true;
  }, true);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden && ready){syncDrive();refresh();}});
- window.addEventListener("online",()=>{if(ready&&extraDrive.failed()){extraDrive.reset();syncDrive();}});
+ document.addEventListener("visibilitychange",()=>{if(ready){syncDrive();if(!document.hidden)refresh();}});
+ window.addEventListener("online",()=>{if(ready&&extraDrive.failed()){extraDrive.retryFailed();syncDrive();}});
  window.MiniAppsConnection?.onChange(()=>{
    extraDrive.reset();
    if(ready && !isDemo()){syncDrive();refresh(true);}

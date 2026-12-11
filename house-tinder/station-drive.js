@@ -1,6 +1,6 @@
 "use strict";
-// Only the location of the single visible home goes to the private Worker.
-// Route results are part of the current view, never a listing or saved history.
+// The two rendered Discover cards and the open detail view use live routes.
+// Route results are view state, never a listing, persistent cache or saved history.
 window.StationDrive = (function () {
   function origin(p) {
     const miles = window.HouseTinderCore.distanceMiles(p);
@@ -70,5 +70,63 @@ window.StationDrive = (function () {
   function createExtras(request,update,delay=180) {
     return create(request,update,delay,{payload:extraPayload,decode:describeExtras,failed:r=>r===null||(Array.isArray(r)&&r.some(x=>x===null))});
   }
-  return {create,createExtras,origin,describe,cardDestinations,extraPayload,describeExtras};
+  // Keep each request with its rendered card. Promotion must not restart
+  // a route. Discard state when a card leaves the live deck.
+  function createDeck(request,update,behindDelay=150) {
+    const entries=new Map();
+    const keyFor=(p,addresses)=>{
+      const payload=p&&extraPayload(p,addresses);
+      return payload?{key:JSON.stringify([p.id,payload]),payload}:null;
+    };
+    function discard(key,entry) {
+      clearTimeout(entry.timer);
+      entries.delete(key);
+      entry.controller.abort();
+    }
+    function reset() {
+      for(const [key,entry] of entries)discard(key,entry);
+    }
+    function result(p,addresses) {
+      const info=keyFor(p,addresses);
+      return info?entries.get(info.key)?.result:null;
+    }
+    function start(entry) {
+      if(entry.started||entries.get(entry.key)!==entry)return;
+      clearTimeout(entry.timer);
+      entry.started=true;
+      (async()=>{
+        let value=null;
+        try{value=describeExtras(await request(entry.payload,entry.controller),entry.payload);}
+        catch{/* Route errors must not block swiping. */}
+        if(entries.get(entry.key)!==entry)return;
+        entry.result=value;
+        update(entry.property,value);
+      })();
+    }
+    function show(properties,addresses) {
+      const wanted=[];
+      for(const p of (Array.isArray(properties)?properties:[]).filter(Boolean).slice(0,2)){
+        const info=keyFor(p,addresses);
+        if(!info){update(p,null);continue;}
+        if(!wanted.some(x=>x.key===info.key))wanted.push({...info,property:p});
+      }
+      for(const [key,entry] of entries)if(!wanted.some(x=>x.key===key))discard(key,entry);
+      for(const item of wanted){
+        if(!entries.has(item.key))entries.set(item.key,{...item,controller:new AbortController(),started:false,result:undefined});
+      }
+      for(const [i,item] of wanted.entries()){
+        const entry=entries.get(item.key);
+        update(item.property,entry.result);
+        if(entry.started)continue;
+        if(i===0)start(entry);
+        else if(entry.timer===undefined)entry.timer=setTimeout(()=>start(entry),behindDelay);
+      }
+    }
+    const unsuccessful=entry=>entry.result===null||(Array.isArray(entry.result)&&entry.result.some(x=>x===null));
+    function retryFailed() {
+      for(const [key,entry] of entries)if(unsuccessful(entry))discard(key,entry);
+    }
+    return {show,result,reset,retryFailed,failed:()=>[...entries.values()].some(unsuccessful)};
+  }
+  return {create,createExtras,createDeck,origin,describe,cardDestinations,extraPayload,describeExtras};
 })();

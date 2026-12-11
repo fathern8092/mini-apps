@@ -114,3 +114,48 @@ test("existing two private destinations migrate unchanged, Datapharm is third",(
  migrated[2].address="";
  assert.equal(D.cardDestinations(migrated)[2].address,"");
 });
+
+
+test("rendered deck prioritises front, loads the under-card, and preserves its route on promotion",async()=>{
+ const {D,run}=setup(),calls=[],shown=[];
+ const ui=D.createDeck((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),(p,r)=>shown.push({id:p.id,r}));
+ const third={...pin,id:"third",latitude:51.34},fourth={...pin,id:"fourth",latitude:51.35};
+ const addresses=["GU21 1AA","GU22 1AA"],answer={routes:[route,route]};
+ ui.show([pin,road,third,fourth],addresses);
+ assert.equal(calls.length,1);assert.equal(calls[0].body.origin.latitude,pin.latitude);
+ ui.show([pin,road],addresses);assert.equal(calls.length,1);
+ run();assert.equal(calls.length,2);assert.equal(calls[1].body.origin.address,road.address);
+ calls[1].done(answer);await tick();assert.equal(ui.result(road,addresses)[0].miles,"7.6");
+ ui.show([road,third],addresses);assert.equal(calls.length,2);
+ assert.equal(ui.result(pin,addresses),undefined);assert.ok(calls[0].ctl.signal.aborted);
+ assert.equal(ui.result(road,addresses)[0].miles,"7.6");
+ calls[0].done(answer);await tick();assert.equal(shown.at(-1).id,"third");
+ run();assert.equal(calls.length,3);assert.equal(calls[2].body.origin.latitude,third.latitude);
+ ui.show([road,third],addresses);run();assert.equal(calls.length,3);
+ ui.reset();assert.ok(calls[2].ctl.signal.aborted);assert.equal(ui.result(road,addresses),undefined);
+});
+
+test("fast promotion starts the scheduled next card immediately and keeps its in-flight request",async()=>{
+ const {D,run}=setup(),calls=[];
+ const ui=D.createDeck((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),()=>{});
+ const addresses=["GU21 1AA"],third={...pin,id:"third",latitude:51.34};
+ ui.show([pin,road],addresses);assert.equal(calls.length,1);
+ ui.show([road,third],addresses);
+ assert.equal(calls.length,2);assert.equal(calls[1].body.origin.address,road.address);
+ assert.ok(calls[0].ctl.signal.aborted);run();assert.equal(calls.length,3);
+ calls[1].done({routes:[route]});await tick();assert.equal(ui.result(road,addresses)[0].minutes,23);
+});
+
+test("route deck clears on changed destinations and retries failed views without re-requesting good views",async()=>{
+ const {D,run}=setup(),calls=[];
+ const ui=D.createDeck((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),()=>{});
+ const addresses=["GU21 1AA"];
+ ui.show([pin,road],addresses);run();
+ calls[0].done({routes:[route]});calls[1].done({routes:[null]});await tick();
+ assert.ok(ui.failed());ui.retryFailed();ui.show([pin,road],addresses);run();
+ assert.equal(calls.length,3);assert.equal(calls[2].body.origin.address,road.address);
+ ui.show([pin,road],["GU22 1AA"]);assert.ok(calls[2].ctl.signal.aborted);
+ assert.equal(ui.result(pin,addresses),undefined);assert.equal(calls.length,4);
+ assert.equal(calls[3].body.destinations[0],"GU22 1AA");
+ ui.show([],addresses);run();assert.equal(calls.length,4);assert.ok(calls[3].ctl.signal.aborted);
+});
