@@ -2,7 +2,11 @@
 window.HouseAccounts=(()=>{
   const {origin,read,save,api,transaction}=HouseAccountStorage;
   let session,config,lastState,listener,report,revision=0,running,channel,loginScript;
-  let seen=new Set(),writes=Promise.resolve();
+  let seen=new Set(),writes=Promise.resolve(),syncMessage="";
+  function status(message){
+    if(syncMessage===message)return;
+    syncMessage=message;window.dispatchEvent(new Event("house-account-status"));
+  }
   async function init(){
     session=await read("session");
     if(session){
@@ -37,13 +41,15 @@ window.HouseAccounts=(()=>{
       }
       const start=revision;
       const result=await api("state",session);
-      if(start!==revision || (await queue()).length || start!==revision)return;
-      lastState=result;
+      if((await queue()).length || start!==revision)return;
       for(const id of result.seen)seen.add(id);
       await save("snapshot:"+session.owner,result);
-      listener?.(result);
+      if(start!==revision)return;
+      lastState=result;
+      status("");listener?.(result);
     }catch(e){
       if(e.status===401){await changeSession(null);return;}
+      status("Household sync paused. Changes saved on this phone will retry when connected.");
       throw e;
     }
   }
@@ -63,7 +69,8 @@ window.HouseAccounts=(()=>{
     writes=writes.catch(()=>{}).then(()=>transaction("queue","readwrite",s=>{
       for(const item of items)s.add({owner,command:{...item,id:crypto.randomUUID()}});
     }));
-    writes.then(background,()=>report?.("Could not save this decision for sync."));
+    writes.then(background,()=>status("Device storage is unavailable. Your latest decision could not be saved."));
+    return writes;
   }
   function changed(before,after){
     if(before===after)return;
@@ -75,7 +82,7 @@ window.HouseAccounts=(()=>{
       else if(prev.starred&&!d.starred)items.push({listing:d.id,action:"unstar"});
     }
     for(const listing of old.keys())items.push({listing,action:"remove"});
-    record(items);
+    return record(items);
   }
   function viewListing(id){
     if(!session||seen.has(id)||document.hidden)return;
@@ -109,7 +116,13 @@ window.HouseAccounts=(()=>{
       }});
       target.replaceChildren();
       google.accounts.id.renderButton(target,{theme:"filled_black",size:"large",text:"signin_with"});
-    }catch(e){target.textContent=e.message;report?.(e.message);}
+    }catch(e){
+      if(!target.isConnected)return;
+      const retry=document.createElement("button");
+      retry.className="secondary";retry.textContent="Retry Google sign-in";
+      retry.onclick=()=>signIn(target);
+      target.replaceChildren(document.createTextNode(e.message+" "),retry);
+    }
   }
   async function logout(){
     await sync(); // flush offline decisions before revoking this device
@@ -138,5 +151,5 @@ window.HouseAccounts=(()=>{
     background();
   }
   return {init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
-    get session(){return session;},get snapshot(){return lastState;}};
+    get status(){return syncMessage;},get session(){return session;},get snapshot(){return lastState;}};
 })();

@@ -37,8 +37,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const pics=(p,field="images")=>Array.isArray(p?.[field])?p[field].map(x=>safeURL(x,isDemo())).filter(Boolean):[];
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s){
-   if(!isDemo() && accounts.session)accounts.changed(S().decisions,s.decisions);
-   data[mode()]=s;persist();
+   const before=S(), key=mode();
+   const saved=!isDemo() && accounts.session ? accounts.changed(before.decisions,s.decisions) : null;
+   data[key]=s;persist();
+   return saved?saved.then(()=>true,()=>{
+     if(data[key]===s){data[key]=before;persist();render();}
+     notify("Could not save this decision on your phone.");return false;
+   }):true;
  }
  // The first open of database version 2 deliberately starts fresh. The upgrade
  // is exclusive, so older open tabs cannot put their decisions back afterwards.
@@ -300,7 +305,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const discoverScreen = screen === "discover";
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
-   ctx.innerHTML = storage;
+   ctx.innerHTML = storage+(accounts.status&&!isDemo()?'<p class="status warn">'+esc(accounts.status)+'</p>':"");
    ctx.hidden = !ctx.childElementCount;
    const remaining = document.getElementById("remaining");
    remaining.hidden = !discoverScreen || !verified() || !S().listings.length;
@@ -320,6 +325,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    count.hidden = saved === 0;
    count.closest("button").setAttribute("aria-label",saved ? "Likes, "+saved+" saved" : "Likes");
  }
+ window.addEventListener("house-account-status",()=>{if(ready)renderContext();});
  function empty(title, copy, buttons = "") {
    return '<section class="empty"><h1>'+esc(title)+'</h1><p class="muted">'+esc(copy)+'</p>'+
      (buttons ? '<div class="choices">'+buttons+'</div>' : "")+'</section>';
@@ -796,7 +802,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if (!await awardSuperLike(property)) return false;
    } else {
      if (starPending) return false;
-     setState(C.decide(S(),property,choice));
+     if(!await setState(C.decide(S(),property,choice)))return false;
    }
    clearStarWarning();
    photo = 0;
@@ -1024,7 +1030,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        }
        break;
      case "clear":
-       if (confirm("Clear all "+(isDemo()?"demo":"live")+" likes and passes on this device?")) {
+       if (confirm("Clear all "+(isDemo()?"demo decisions on this device":"likes and passes for your account")+"?")) {
          setState({...S(), decisions:[]});
          photo = 0;
          render();
@@ -1112,7 +1118,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const first=!householdReady;
    householdReady=true;
    const signature=JSON.stringify([snapshot.decisions.map(d=>[d.id,d.choice,d.at,d.starId]),snapshot.shared.map(r=>[r.kind,r.starId,r.property.id]),snapshot.nextSuperLikeAt]);
-   const changed=signature!==lastHouseholdSignature;
+   const decisionsKey=rows=>JSON.stringify(rows.map(d=>[d.id,d.choice,!!d.starred,d.starId]));
+   const changed=signature!==lastHouseholdSignature || decisionsKey(data.live.decisions)!==decisionsKey(snapshot.decisions);
    lastHouseholdSignature=signature;
    if(changed||first){
      const listings=new Map(data.live.listings.map(p=>[p.id,p]));
