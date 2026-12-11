@@ -25,9 +25,22 @@ window.HouseTinderCore = (function coreFactory(){
     if(days<0)return null;
     return {date:displayDate.format(new Date(listed)),days,relative:days===0?"Today":days===1?"1 day ago":days+" days ago"};
   }
+  function hasCoordinates({latitude,longitude}){
+    return Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180&&(latitude!==0||longitude!==0);
+  }
+  function mapLocation(p){
+    if(hasCoordinates(p))return {query:p.latitude+","+p.longitude,approximate:false};
+    const address=String(p.address??"").trim();
+    const postal=String(p.postcode||p.outcode||"").trim();
+    const compact=s=>s.toUpperCase().replace(/\s/g,"");
+    const parts=[address];
+    if(postal&&!compact(address).includes(compact(postal)))parts.push(postal);
+    const location=parts.filter(Boolean).join(", ");
+    return location?{query:location+", UK",approximate:true}:null;
+  }
   function distanceMiles(p){
+    if(!hasCoordinates(p))return null;
     const {latitude:lat,longitude:lon}=p;
-    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(lat===0&&lon===0))return null;
     const rad=x=>x*Math.PI/180;
     const a=Math.sin(rad(lat-STATION.lat)/2)**2+Math.cos(rad(STATION.lat))*Math.cos(rad(lat))*Math.sin(rad(lon-STATION.lon)/2)**2;
     return 3958.7613*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
@@ -112,5 +125,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,unseen,likes,decide,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();

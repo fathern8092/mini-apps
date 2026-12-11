@@ -18,6 +18,21 @@ test("card metrics: UK listing age, station distance and price per square foot",
  assert.equal(C.pricePerSqFt({price:1000000}),null);
 });
 
+test("map pin uses the supplied coordinates and falls back to a UK address or postcode",()=>{
+ const p={latitude:51.32,longitude:-0.56,address:"High Street, Woking",postcode:"GU21 5AA"};
+ assert.equal(C.mapLocation(p).query,"51.32,-0.56");
+ assert.equal(C.mapLocation(p).approximate,false);
+ for(const coordinates of [{latitude:null},{longitude:181},{latitude:0,longitude:0}]){
+  const location=C.mapLocation({...p,...coordinates});
+  assert.equal(location.query,"High Street, Woking, GU21 5AA, UK");
+  assert.equal(location.approximate,true);
+ }
+ assert.equal(C.mapLocation({address:"Woking GU215AA",postcode:"gu21 5aa"}).query,"Woking GU215AA, UK");
+ assert.equal(C.mapLocation({postcode:"GU21 5AA"}).query,"GU21 5AA, UK");
+ assert.equal(C.mapLocation({outcode:"GU21"}).query,"GU21, UK");
+ assert.equal(C.mapLocation({address:" "}),null);
+});
+
 test("distance falls back to postcode, disambiguated street or published Woking distance",()=>{
  const index={postcodes:{"GU215AA":1.2},roads:{"high street":[[1.1,"Woking","GU21"],[4.8,"Ripley","GU23"]],"oak road":[[2.4,"Horsell","GU21"],[2.6,"Horsell","GU21"]]}};
  const p={address:"High Street, Ripley, Surrey"};

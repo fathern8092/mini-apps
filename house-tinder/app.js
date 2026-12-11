@@ -319,6 +319,18 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    ).join("");
    return detailSection(title, '<div class="detail-images">'+images+'</div>', urls.length);
  }
+ function locationSection(p) {
+   const location = C.mapLocation(p);
+   if (!location) return "";
+   const query = encodeURIComponent(location.query);
+   const embed = "https://www.google.com/maps?output=embed&q="+query;
+   const link = "https://www.google.com/maps/search/?api=1&query="+query;
+   const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
+   return detailSection("Location",
+     '<template class="map-template"><iframe class="location-map" title="Listing location on Google Maps" src="'+esc(embed)+'" referrerpolicy="no-referrer"></iframe></template>'+
+     (caption?'<p class="muted">'+caption+'</p>':"")+
+     '<a class="secondary map-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open in Google Maps '+icon("external")+'</a>');
+ }
  function showDetails(p) {
    // A background refresh must not replace the card the Back control returns to.
    feedRequest?.abort("details-open");
@@ -336,7 +348,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="detail-content"><section><div class="price">'+esc(money(p.price))+'</div><div class="address">'+esc(p.address)+'</div>'+
      (isDemo()?'<p class="muted">Fictional demo listing</p>':"")+'</section>'+
      '<div class="detail-sections">'+gallery("Photos","photo",pics(p))+
-     gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+detailSection("Details",details)+'</div></div>'+
+     gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+detailSection("Details",details)+locationSection(p)+'</div></div>'+
      (url?'<footer class="detail-footer"><a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing '+icon("external")+'</a></footer>':"");
    if (!dialog.open) dialog.showModal();
  }
@@ -383,6 +395,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!isDemo()&&data.live.job&&!loading&&!pollTimer) scheduleCheck();
    }
  }
+ dialog.addEventListener("toggle", event => {
+   if (!event.target.matches("details[open]")) return;
+   const map = event.target.querySelector("template.map-template");
+   if (map) map.replaceWith(map.content);
+ }, true);
  dialog.addEventListener("cancel", event => { event.preventDefault(); closeDetails(); });
  window.addEventListener("popstate", syncDetailHistory);
  function attachSwipe(){
