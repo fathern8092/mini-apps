@@ -25,7 +25,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const money=n=>Number.isFinite(n)?format.format(n):"Price unavailable";
  function safeURL(x,allowDemo=false){if(typeof x!=="string")return "";if(allowDemo&&/^demo-[123]\.svg$/.test(x))return x;try{const u=new URL(x);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
  const pics=(p,field="images")=>Array.isArray(p?.[field])?p[field].map(x=>safeURL(x,isDemo())).filter(Boolean):[];
- const active=p=>S().listings.some(x=>x.id===p.id);
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s){data[mode()]=s;persist();}
  async function initDB(){
@@ -45,9 +44,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!db){storageOK=false;return;}
    const copy=JSON.parse(JSON.stringify(data));saveChain=saveChain.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{const tx=db.transaction("state","readwrite");tx.objectStore("state").put(copy,"app");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error); })).catch(()=>{storageOK=false;render();notify("Could not save on this device.");});
  }
- function facts(p){return [Number.isFinite(p.bedrooms)?p.bedrooms+" bed"+(p.bedrooms===1?"":"s"):null,Number.isFinite(p.bathrooms)?p.bathrooms+" bath"+(p.bathrooms===1?"":"s"):null,Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB").format(p.sizeSqFt)+" sq ft":null].filter(Boolean).map(x=>"<span>"+esc(x)+"</span>").join("")||"<span>Room and size details not supplied</span>";}
  function icon(name) {
-   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=6#'+name+'"></use></svg>';
+   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#'+name+'"></use></svg>';
  }
  const stationName = "Woking Railway Station, Woking, Surrey, UK";
  const extraDrive=window.StationDrive.createExtras(
@@ -207,19 +205,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
- function shortlist() {
-   const list = C.likes(S());
-   if (!list.length) return empty("No likes yet", "Homes you like in Discover appear here.", button("screen","Discover houses","primary","discover"));
-   return '<div class="section-head"><h1>Likes</h1><span class="muted">'+list.length+' saved</span></div>'+
-     list.map(p => {
-       const id = esc(p.id);
-       return '<article class="saved"><button class="saved-open" data-action="detail" data-value="'+id+'">'+
-         '<span class="saved-thumb">'+icon("photo")+imageTag(pics(p)[0],"",true)+'</span>'+
-         '<span class="saved-copy"><span class="price">'+esc(money(p.price))+'</span><span class="address">'+esc(p.address)+'</span>'+
-         '<span class="facts">'+facts(p)+'</span>'+(!active(p) && !isDemo() ? '<span class="muted">Outside current results</span>' : "")+'</span>'+
-         icon("next")+'</button><button class="remove" data-action="remove" data-value="'+id+'" aria-label="Remove '+esc(p.address)+' from Likes">Remove</button></article>';
-     }).join("");
- }
+ const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getGeo:()=>geodata,
+   localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
  const compactPrice=n=>n>=1000000&&n%10000===0?"£"+n/1000000+"m":n>=1000&&n%1000===0?"£"+n/1000+"k":money(n);
  const priceBand=f=>compactPrice(f.minPrice)+" – "+compactPrice(f.maxPrice);
@@ -377,7 +364,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    swipe?.destroy();
    swipe = null;
    renderContext();
-   view.innerHTML = screen === "discover" ? discover() : screen === "shortlist" ? shortlist() : settings();
+   if (screen === "shortlist") likesPage.mount();
+   else {
+     if (view.querySelector(".likes-screen")) likesPage.leave();
+     view.innerHTML = screen === "discover" ? discover() : settings();
+   }
    syncDrive();
    actions.hidden = screen !== "discover" || !current();
    undoButton.disabled = !S().decisions.length;
@@ -752,11 +743,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
          decisionStatus.textContent = "Last swipe undone";
        }
        break;
-     case "remove":
-       setState(C.remove(S(), value));
-       render();
-       decisionStatus.textContent = "Removed from Likes";
-       break;
      case "reset-passes":
        if (confirm("Show passed properties again? Your likes will be kept.")) {
          setState(C.resetPasses(S()));
@@ -818,6 +804,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
   }catch{ /* Listings with their own distances still work without the index. */ }
   finally{
     locating=false;
+    if (ready && screen==="shortlist" && !dialog.open) likesPage.mount();
     if(ready&&screen==="discover"&&!isDemo()&&!dialog.open&&!swipe?.busy){
       if(current()?.id!==pending()[0]?.id)photo=0;
       render();

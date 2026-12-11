@@ -1,0 +1,265 @@
+"use strict";
+window.createHouseTinderLikes = function({view, getState, setState, getGeo, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+  const D = window.HouseTinderLikesData;
+  const sheet = document.querySelector("#likes-menu");
+  const notice = document.querySelector("#likes-removal");
+  const size = new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
+  const metricRows = [["price","Price"],["value","£/sq ft"],["size","Size"],["beds","Beds / Baths"],["type","Type"],["station","Woking"],["tenure","Tenure"],["listed","Listed"]];
+  const columnWidth = 142, labelWidth = 86;
+  let layout = "list", sort = "recent", direction = -1;
+  try { if (sessionStorage.getItem("house-tinder.likes.view") === "compare") layout = "compare"; } catch {}
+  let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
+  const missing = '<span class="likes-missing" aria-label="Unavailable">—</span>';
+  const position = () => positions[mode()] ||= {list:0,compare:0,x:0,strip:0};
+  const select = selector => view.querySelector(selector);
+  const entry = id => rows.find(r => r.id === id);
+  const attr = id => ' data-value="'+esc(id)+'"';
+  const name = r => r.address.area || "Property";
+  const num = (n, format = String) => n === null ? missing : esc(format(n));
+  function station(r) {
+    if (!r.distance) return missing;
+    if (r.station === null) return '≈ '+r.distance.minMiles.toFixed(1)+'–'+r.distance.maxMiles.toFixed(1)+' mi';
+    return (r.distance.source === "listing coordinates" ? "" : "≈ ")+r.station.toFixed(1)+" mi";
+  }
+  function thumb(r) {
+    return icon("photo")+imageTag(pics(r.p)[0],"",true)+(r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "");
+  }
+  function card(r) {
+    const id = attr(r.id);
+    const spec = (symbol,label,value) => '<span title="'+label+'">'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+value+'</span>';
+    return '<article class="likes-item" data-house="'+esc(r.id)+'">'+
+      '<button class="likes-reveal" data-likes="remove"'+id+' inert>Remove</button>'+
+      '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+esc(r.p.address)+'"></button>'+
+      '<div class="likes-thumb">'+thumb(r)+'</div><div class="likes-copy">'+
+      '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
+      '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
+      '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
+      '<p class="likes-commute">'+icon("train")+' '+station(r)+' · Woking'+(r.p.type ? ' · '+esc(r.p.type) : "")+'</p></div>'+
+      '<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button></div></article>';
+  }
+  function controls() {
+    const segment = (key,label,symbol) => '<button data-likes="layout"'+attr(key)+' aria-pressed="'+(layout === key)+'">'+icon(symbol)+label+'</button>';
+    return '<header class="likes-heading"><h1>Likes <span>'+rows.length+'</span></h1>'+
+      (rows.length ? '<div class="likes-toggle" role="group" aria-label="Shortlist view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>' : "")+'</header>'+
+      (rows.length ? '<div class="likes-sorts" role="group" aria-label="Sort saved houses">'+Object.entries(D.sorts).map(([key,option])=>{
+        const active = sort === key;
+        return '<button data-likes="sort"'+attr(key)+' aria-pressed="'+active+'" aria-label="'+option.label+(active ? (direction === 1 ? ", ascending" : ", descending") : "")+'">'+option.label+(active ? ' <span aria-hidden="true">'+(direction === 1 ? "↑" : "↓")+'</span>' : "")+'</button>';
+      }).join("")+'</div>' : "");
+  }
+  function headerCell(r) {
+    return '<th class="matrix-house" scope="col" data-house="'+esc(r.id)+'"><button class="matrix-open saved-open" data-action="detail"'+attr(r.id)+' aria-label="Property details for '+esc(r.p.address)+'">'+
+      '<span class="matrix-thumb">'+thumb(r)+'</span><strong>'+esc(name(r))+'</strong><span class="matrix-street">'+esc(r.address.street)+'</span></button>'+
+      '<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button></th>';
+  }
+  function metric(r,key) {
+    switch(key) {
+      case "price": return num(r.price,money);
+      case "value": return num(r.value,money);
+      case "size": return num(r.size,n=>size.format(n)+" sq ft");
+      case "beds": return (r.beds === null ? missing : r.beds+"b")+" · "+(r.baths === null ? missing : r.baths+"ba");
+      case "type": return esc((r.p.type || "").replace(/^semi[- ]detached(?: house)?$/i,"Semi")) || missing;
+      case "station": return station(r);
+      case "tenure": return esc((r.p.tenure || "").toLowerCase().replace(/^./,c=>c.toUpperCase())) || missing;
+      case "listed": return r.age ? (r.age.days ? r.age.days+"d ago" : "Today") : missing;
+    }
+  }
+  function matrix() {
+    const scroll = select(".compare-scroll");
+    if (!scroll) return;
+    const x = scroll.scrollLeft, width = scroll.clientWidth, available = width - labelWidth;
+    const n = rows.length;
+    const start = n < 20 ? 0 : Math.max(0, Math.floor(x / columnWidth)-2);
+    const end = n < 20 ? n : Math.min(n,start+Math.ceil(available / columnWidth)+5);
+    const ghost = n === 1;
+    const tail = n*columnWidth > available && available >= columnWidth ? available % columnWidth : 0;
+    const columns = Math.max(2,n), total = labelWidth+columns*columnWidth+tail;
+    const maxX = Math.max(0,total-width);
+    const box = scroll.parentElement;
+    box.classList.toggle("matrix-shifted",x > 1);
+    const progress = box.querySelector(".matrix-progress");
+    if (progress) {
+      const fraction = Math.min(1, available / (total-labelWidth));
+      const bar = progress.firstElementChild;
+      bar.style.width = fraction*100+"%";
+      bar.style.left = (maxX ? x/maxX*(1-fraction)*100 : 0)+"%";
+    }
+    position().x = x;
+    const key = [start,end,width].join("/");
+    if (range === key) return;
+    range = key;
+    const visible = rows.slice(start,end);
+    const before = start*columnWidth, after = (n-end)*columnWidth;
+    const spacer = '<td aria-hidden="true" class="matrix-spacer"></td>';
+    const cells = html => (before ? spacer : "")+html+(after ? spacer : "")+(tail ? spacer : "");
+    const table = scroll.querySelector("table");
+    table.style.width = total+"px";
+    const widths = [labelWidth,...(before?[before]:[]),...visible.map(()=>columnWidth),...(after?[after]:[]),...(ghost?[columnWidth]:[]),...(tail?[tail]:[])];
+    const group = document.createElement("colgroup");
+    widths.forEach(w=>{ const col=document.createElement("col"); col.style.width=w+"px"; group.append(col); });
+    const cue = n > 2 ? '<span class="matrix-cue">Swipe →</span>' : "";
+    table.innerHTML = '<thead><tr><th class="matrix-corner" scope="col"><span class="sr-only">Metric</span>'+cue+'</th>'+
+      cells(visible.map(headerCell).join("")+(ghost ? '<th scope="col" class="matrix-ghost"><span>Like another house to compare side-by-side</span></th>' : ""))+'</tr></thead>'+
+      '<tbody>'+metricRows.map(([k,label])=>'<tr class="metric-'+k+'"><th scope="row">'+label+'</th>'+cells(visible.map(r=>{
+        const cls = best[k]?.has(r.id) ? "winner" : k === "tenure" && /^leasehold$/i.test(r.p.tenure) ? "leasehold" :
+          k === "listed" && r.age && r.age.days <= 7 ? "fresh" : "";
+        return '<td data-house="'+esc(r.id)+'" class="'+cls+'">'+metric(r,k)+'</td>';
+      }).join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr>').join("")+
+      '<tr class="matrix-footer"><th scope="row"><span class="sr-only">Property details</span></th>'+cells(visible.map(r=>
+        '<td data-house="'+esc(r.id)+'"><button class="matrix-details" data-action="detail"'+attr(r.id)+' aria-label="Details for '+esc(r.p.address)+'">Details '+icon("next")+'</button></td>').join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr></tbody>';
+    table.prepend(group);
+  }
+  function remember() {
+    const list = select(".likes-list"), compare = select(".compare-scroll"), strip = select(".likes-sorts");
+    const pos = position();
+    if (list) pos.list = list.scrollTop;
+    if (compare) {pos.compare = compare.scrollTop; pos.x = compare.scrollLeft;}
+    if (strip) pos.strip = strip.scrollLeft;
+    observer?.disconnect();
+    cancelAnimationFrame(frame);
+  }
+  function mount({resetX=false, fade=false, resetTop=false}={}) {
+    select(".likes-outgoing")?.remove();
+    remember();
+    let oldBody;
+    if (fade && !matchMedia("(prefers-reduced-motion: reduce)").matches) oldBody = select(".likes-body");
+    const pos = position();
+    if (resetX) pos.x = 0;
+    if (resetTop) pos[layout] = 0;
+    rows = D.ordered(D.entries(getState(),getGeo(),localities),sort,direction);
+    best = layout === "compare" ? D.winners(rows) : {};
+    const body = !rows.length ? '<div class="likes-empty"><h2>No likes yet</h2><p>Swipe right on properties in Discover to build your shortlist.</p><button class="primary" data-action="screen" data-value="discover">Go to Discover</button></div>' :
+      layout === "list" ? '<div class="likes-list">'+rows.map(card).join("")+'</div>' :
+      '<div class="compare-scroll" tabindex="0" role="region" aria-label="Compare saved houses"><div class="matrix-inner"><table aria-label="Property comparison"></table><div class="matrix-snaps" aria-hidden="true"></div></div></div>'+
+        (rows.length > 2 ? '<div class="matrix-progress" aria-hidden="true"><i></i></div>' : "");
+    view.innerHTML = '<section class="likes-screen">'+controls()+'<div class="likes-stage"><div class="likes-body">'+body+'</div></div></section>';
+    if (oldBody) {
+      oldBody.classList.add("likes-outgoing");
+      oldBody.inert = true;
+      select(".likes-stage").append(oldBody);
+      oldBody.animate([{opacity:1},{opacity:0}],{duration:150}).finished.then(()=>oldBody.remove());
+      select(".likes-body").animate([{opacity:0},{opacity:1}],{duration:150});
+    }
+    const freshBody = select(".likes-body");
+    const compare = freshBody.querySelector(".compare-scroll"), list = freshBody.querySelector(".likes-list");
+    if (list) list.scrollTop = pos.list;
+    if (compare) {
+      range = "";
+      const snaps = compare.querySelector(".matrix-snaps");
+      for (let i=0; i<rows.length; i++) snaps.append(document.createElement("i"));
+      const x = pos.x;
+      matrix();
+      compare.scrollLeft = x;
+      compare.scrollTop = pos.compare;
+      matrix();
+      compare.addEventListener("scroll",()=>{ cancelAnimationFrame(frame); frame=requestAnimationFrame(matrix); },{passive:true});
+      observer = new ResizeObserver(matrix);
+      observer.observe(compare);
+    }
+    const strip = select(".likes-sorts");
+    if (strip) strip.scrollLeft = pos.strip;
+  }
+  function menu(r) {
+    const url = safeURL(r.p.url);
+    menuId = r.id;
+    sheet.innerHTML = '<h2>'+esc(name(r))+'</h2><button data-likes="star">'+icon("star")+(r.starred ? "Unstar property" : "Star property")+'</button>'+
+      (url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+icon("external")+'Open original listing</a>' : '<button disabled>'+icon("external")+'Open original listing</button>')+
+      '<button class="menu-remove" data-likes="remove"'+attr(r.id)+'>'+icon("pass")+'Remove from Likes</button><button data-likes="dismiss">Cancel</button>';
+    sheet.showModal();
+  }
+  function dismissUndo() { clearTimeout(expiry); pendingUndo=null; notice.hidden=true; }
+  function remove(r) {
+    if (sheet.open) sheet.close();
+    const state = getState(), index = state.decisions.findIndex(d=>d.id === r.id && d.choice === "like");
+    if (index < 0) return;
+    pendingUndo = {mode:mode(), decision:state.decisions[index], index};
+    setState(window.HouseTinderCore.remove(state,r.id));
+    updateBadge();
+    clearTimeout(expiry);
+    notice.querySelector("span").textContent = "Removed "+name(r);
+    notice.hidden=false;
+    expiry=setTimeout(dismissUndo,4000);
+    const els = [...view.querySelectorAll("[data-house]")].filter(el=>el.dataset.house===r.id);
+    const remaining = els.map(el=>el.animate([{opacity:1},{opacity:0}],{duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120,fill:"forwards"}).finished);
+    Promise.allSettled(remaining).then(()=>{if (select(".likes-screen")) mount();});
+  }
+  function focusButton(action, value) {
+    [...view.querySelectorAll('[data-likes="'+action+'"]')].find(b=>b.dataset.value===value)?.focus({preventScroll:true});
+  }
+  document.addEventListener("click",event=>{
+    const el = event.target.closest("[data-likes]");
+    if (!el) return;
+    const id = el.dataset.value;
+    switch (el.dataset.likes) {
+      case "layout":
+        if (layout === id) return;
+        layout=id;
+        try {sessionStorage.setItem("house-tinder.likes.view",id);} catch {}
+        mount({resetX:true,fade:true});
+        focusButton("layout",id);
+        break;
+      case "sort":
+        direction = sort === id ? -direction : D.sorts[id].direction;
+        sort=id;
+        mount({resetX:true,resetTop:true});
+        focusButton("sort",id);
+        break;
+      case "menu": if (entry(id)) menu(entry(id)); break;
+      case "dismiss": sheet.close(); break;
+      case "star": {
+        const state=getState();
+        setState({...state,decisions:state.decisions.map(d=>d.id===menuId && d.choice==="like" ? {...d,starred:!d.starred} : d)});
+        sheet.close(); mount(); focusButton("menu",menuId); break;
+      }
+      case "remove": if (entry(id)) remove(entry(id)); break;
+      case "undo":
+        if (pendingUndo && pendingUndo.mode===mode()) {
+          setState(D.restoreDecision(getState(),pendingUndo.decision,pendingUndo.index));
+          updateBadge(); if (select(".likes-screen")) mount();
+        }
+        dismissUndo(); break;
+    }
+  });
+  sheet.addEventListener("click",e=>{if (e.target===sheet || e.target.closest("a")) sheet.close();});
+  function reveal(item,open) {
+    item.classList.toggle("revealed",open);
+    item.querySelector(".likes-reveal").inert = !open;
+    item.querySelector(".likes-face").style.transform="";
+  }
+  view.addEventListener("pointerdown",e=>{
+    suppressClick=false;
+    const item=e.target.closest(".likes-item");
+    view.querySelectorAll(".likes-item.revealed").forEach(other=>{if (other!==item) reveal(other,false);});
+    if (!e.isPrimary || e.button !== 0 || !item || e.target.closest(".likes-more,.likes-reveal")) return;
+    gesture={item, x:e.clientX, y:e.clientY, id:e.pointerId, wasOpen:item.classList.contains("revealed"), dragging:false};
+  });
+  view.addEventListener("pointermove",e=>{
+    if (!gesture || gesture.id!==e.pointerId) return;
+    const dx=e.clientX-gesture.x, dy=e.clientY-gesture.y;
+    if (!gesture.dragging) {
+      if (Math.abs(dy)>8 && Math.abs(dy)>Math.abs(dx)) {gesture=null; return;}
+      if (Math.abs(dx)<8 || Math.abs(dx)<=Math.abs(dy)) return;
+      gesture.dragging=true;
+      gesture.item.setPointerCapture(e.pointerId);
+      gesture.item.classList.add("dragging");
+    }
+    const offset=Math.max(-76,Math.min(0,dx-(gesture.wasOpen?76:0)));
+    gesture.item.querySelector(".likes-face").style.transform="translateX("+offset+"px)";
+  });
+  function end(e) {
+    if (!gesture || gesture.id!==e.pointerId) return;
+    const {item,x,dragging,wasOpen}=gesture;
+    gesture=null;
+    if (!dragging) return;
+    item.classList.remove("dragging");
+    const dx=e.clientX-x;
+    reveal(item,e.type==="pointercancel" ? wasOpen : wasOpen ? dx<30 : dx < -30);
+    suppressClick=true;
+  }
+  view.addEventListener("pointerup",end);
+  view.addEventListener("pointercancel",end);
+  view.addEventListener("click",e=>{
+    if (suppressClick) {e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
+    else if (e.target.closest(".revealed .likes-open")) {e.stopImmediatePropagation();reveal(e.target.closest(".likes-item"),false);}
+  },true);
+  return {mount, leave(){remember();dismissUndo();}};
+};

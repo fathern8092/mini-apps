@@ -46,14 +46,15 @@ window.HouseTinderCore = (function coreFactory(){
     return 3958.7613*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
   }
   const norm=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-  function cardLocation(address, localities) {
+  function cardLocation(address, localities, compactFallback = false) {
     const full = String(address ?? "").trim();
     const county = /^(?:Surrey|Hampshire|Berkshire|Kent|(?:West |East )?Sussex|Greater London|Buckinghamshire|Oxfordshire|Hertfordshire|Middlesex|England|UK|United Kingdom)$/i;
     const parts = full.split(/[,;]/).map(part=>part.replace(/\b[A-Z]{1,2}\d[A-Z\d]?(?:\s*\d[A-Z]{2})?\s*$/i,"").trim()).filter(part=>part && !county.test(part));
-    if (parts.length < 2) return {area:full, street:""};
+    const fallback = compactFallback ? parts.join(", ") : full;
+    if (parts.length < 2) return {area:fallback, street:""};
     const known = parts.findIndex(part=>localities.has(part.toLowerCase()));
     const i = known < 0 ? parts.length - 1 : known;
-    if (known < 0 && /\d|\b(?:road|street|lane|avenue|close|drive|way|terrace|crescent)$/i.test(parts[i])) return {area:full,street:""};
+    if (known < 0 && /\d|\b(?:road|street|lane|avenue|close|drive|way|terrace|crescent)$/i.test(parts[i])) return {area:fallback,street:""};
     const street = i === 0 ? parts.slice(1).filter(part=>!localities.has(part.toLowerCase())) : parts.slice(0,i);
     return {area:parts[i], street:street.join(", ")};
   }
