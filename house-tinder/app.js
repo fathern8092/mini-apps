@@ -9,9 +9,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const undoButton = actions.querySelector(".undo");
  const localities = new Set();
  const noConnection = "Mini Apps is disconnected.";
- let geodata=null, locating=true, feedRequest=null, draft=null;
+ let geodata=null, locating=true, feedRequest=null, draft=null, destinationDraft=null;
  const demoRows=window.HouseTinderDemo;const format=new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0});
- let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live"},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,saveChain=Promise.resolve();
+ let data={live:C.empty(),demo:C.feed(C.empty(),demoRows,null),mode:"live",destinations:["Middle Bourne Lane, Farnham"],driveTo:""},screen="discover",photo=0,loading=false,message="",lastFetch=0,db=null,storageOK=true,ready=false,toastTimer,swipe=null,saveChain=Promise.resolve();
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo";
  const radius=()=>C.filters(S()).radiusMiles;
  const miles=n=>n+(n===1?" mile":" miles");
@@ -35,6 +35,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     if(stored?.live&&Array.isArray(stored.live.listings)&&Array.isArray(stored.live.decisions))data.live=stored.live;
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
+    if(Array.isArray(stored?.destinations)) data.destinations=destinationList(stored.destinations);
+    if(data.destinations.includes(stored?.driveTo)) data.driveTo=stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
    }catch{storageOK=false;}
  }
@@ -273,6 +275,21 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    showLocal(C.DAILY);
    if(!data.live.updatedAt)refresh(true);
  }
+ function destinationList(lines) {
+   return [...new Set(lines.filter(line=>typeof line==="string").map(line=>line.trim()).filter(Boolean))];
+ }
+ view.addEventListener("input", event => {
+   if (event.target.id === "drive-addresses") destinationDraft = event.target.value;
+ });
+ function saveDestinations() {
+   const field = view.querySelector("#drive-addresses");
+   data.destinations = destinationList(field.value.split("\n"));
+   if (!data.destinations.includes(data.driveTo)) data.driveTo = "";
+   destinationDraft = null;
+   field.value = data.destinations.join("\n");
+   persist();
+   notify(storageOK ? "Driving destinations saved" : "Driving destinations updated for this session");
+ }
  function settings() {
    const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : S().custom ? "One-off results" : "Daily feed";
    const connect = '<a class="'+(connected || isDemo() ? "secondary" : "primary")+'" href="../launcher/settings.html">Mini Apps connection settings</a>';
@@ -285,12 +302,15 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<p class="muted">Woking + '+esc(fullCriteria(C.filters(S())))+'</p>'+
      (status?'<p class="muted">'+esc(status)+'</p>':"")+feedControls+'</section>'+
      '<section class="settings-section"><h2>Search criteria</h2>'+searchControls()+'<dl>'+criteria.map(([label,value])=>'<div class="setting-row"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>'+
+     '<section class="settings-section"><h2>Driving destinations</h2><label for="drive-addresses">One address or postcode per line</label>'+
+     '<textarea id="drive-addresses" rows="3">'+esc(destinationDraft ?? data.destinations.join("\n"))+'</textarea>'+
+     button("save-destinations","Save destinations")+'</section>'+
      '<section class="settings-section"><h2>History</h2><p class="muted">Likes and passes are saved on this device. Live and demo histories are separate.</p>'+
      button("reset-passes","Review passed homes")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>'+
      '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The daily feed updates on refresh. A one-off search stays on this device until you return to the daily feed or choose another search.</p>'+
      '<div class="setup-links"><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
-     '<p class="muted">Distances are straight-line estimates. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
+     '<p class="muted">Woking station distances are straight-line estimates. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
  }
  function render() {
    swipe?.destroy();
@@ -326,19 +346,36 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const toggle = urls.length > 1 ? '<button class="gallery-toggle" data-action="photo-grid" aria-controls="detail-photos" aria-expanded="false"><span>See all</span>'+icon("next")+'</button>' : "";
    return detailSection(title, '<div id="detail-photos" class="detail-images photo-strip">'+images+'</div>', urls.length, toggle);
  }
+ function locationMap(location, destination) {
+   const query = encodeURIComponent(location.query);
+   const base = "https://www.google.com/maps";
+   const end = encodeURIComponent(destination);
+   const map = destination ? base+"?output=embed&dirflg=d&hl=en-GB&units=imperial&saddr="+query+"&daddr="+end : base+"?output=embed&q="+query;
+   const link = destination ? base+"/dir/?api=1&travelmode=driving&origin="+query+"&destination="+end : base+"/search/?api=1&query="+query;
+   const title = destination ? "Driving distance and time to "+destination : "Listing location on Google Maps";
+   return '<iframe class="location-map'+(destination?' driving-map':'')+'" title="'+esc(title)+'" loading="lazy" src="'+esc(map)+'" referrerpolicy="no-referrer"></iframe>'+
+     '<a class="secondary map-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">'+(destination?"Open driving directions":"Open in Google Maps")+' '+icon("external")+'</a>';
+ }
  function locationSection(p) {
    const location = C.mapLocation(p);
    if (!location) return "";
-   const query = encodeURIComponent(location.query);
-   const map = "https://www.google.com/maps?output=embed&q="+query;
-   const link = "https://www.google.com/maps/search/?api=1&query="+query;
    const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
+   const selector = data.destinations.length ? '<div class="drive-picker"><label for="drive-to">Driving distance</label><select id="drive-to">'+
+     '<option value="">Show property pin</option><optgroup label="Drive to">'+data.destinations.map(address=>
+       '<option value="'+esc(address)+'"'+(address===data.driveTo?' selected':'')+'>'+esc(address)+'</option>').join("")+
+     '</optgroup></select></div>' : "";
    return detailSection("Location",
      (p.address?'<p class="map-address">'+esc(p.address)+'</p>':"")+
-     '<iframe class="location-map" title="Listing location on Google Maps" loading="lazy" src="'+esc(map)+'" referrerpolicy="no-referrer"></iframe>'+
      (caption?'<p class="muted">'+caption+'</p>':"")+
-     '<a class="secondary map-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open in Google Maps '+icon("external")+'</a>');
+     selector+'<div class="location-view">'+locationMap(location,data.driveTo)+'</div>');
  }
+ dialog.addEventListener("change", event => {
+   if (event.target.id !== "drive-to") return;
+   const location = C.mapLocation(lookup(detailOrigin.id));
+   data.driveTo = event.target.value;
+   persist();
+   dialog.querySelector(".location-view").innerHTML = locationMap(location,data.driveTo);
+ });
  function descriptionSection(text) {
    if (!text) return "";
    if (text.length <= 300) return detailSection("Description", '<p class="description">'+esc(text)+'</p>');
@@ -574,6 +611,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function navigateTo(next) {
    draft=null;
+   destinationDraft=null;
    screen = next;
    photo = 0;
    render();
@@ -607,6 +645,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    switch (action) {
      case "full-radius": showLocal(activeSource()); break;
      case "apply-search": applyFilters(); break;
+     case "save-destinations": saveDestinations(); break;
      case "new-run": applyFilters(true); break;
      case "daily": backToDaily(); break;
      case "dismiss-job": dismissJob(); break;
