@@ -206,12 +206,12 @@ test("nearest rail is appended to existing address matrices and works without co
  assert.equal(payload.destinations.length,3);
  assert.equal(D.describeExtras({routes:[route,route,route,route]},payload).length,4);
  assert.equal(D.describeExtras({routes:[route,route,route]},payload),null);
- assert.equal(D.railLabel(p),"Brookwood station");
+ assert.equal(D.railLabel(p),"Brookwood Station");
  const stationOnly=D.extraPayload(p,[]);
  assert.equal(stationOnly.destinations.length,0);
  assert.equal(D.describeExtras({routes:[route]},stationOnly)[0].miles,"7.6");
  assert.equal(D.extraPayload({...p,nearestRailStation:{id:"bad",name:"Wrong"}},[]),null);
- assert.equal(D.railLabel(pin),"Nearest station");
+ assert.equal(D.railLabel(pin),"Nearest Station");
 });
 test("next card retains its own dynamic station on promotion",async()=>{
  const {D,run}=setup(),calls=[];
@@ -230,7 +230,7 @@ test("next card retains its own dynamic station on promotion",async()=>{
 test("older saved live listings and one-off results identify their rail station locally",()=>{
  const {D}=setup(true);
  const old={...pin,latitude:51.3038,longitude:-0.6357};
- assert.equal(D.railLabel(old),"Brookwood station");
+ assert.equal(D.railLabel(old),"Brookwood Station");
  const payload=D.extraPayload(old,["GU21 1AA","GU22 1AA","KT22 7TW"]);
  assert.equal(payload.stationId,"9100BRKWOOD");
  assert.equal(payload.destinations.length,3);
@@ -240,7 +240,7 @@ test("older saved live listings and one-off results identify their rail station 
  assert.equal(D.railStation(another).id,"9100WBYFLET");
  // Coordinates are part of identity; do not retain the old station after a change.
  old.latitude=51.211905;old.longitude=-.792427;
- assert.equal(D.railLabel(old),"Farnham station");
+ assert.equal(D.railLabel(old),"Farnham Station");
  assert.equal(D.railStation({address:"Example Road, Woking"}),null);
  assert.equal(D.railStation({latitude:0,longitude:0}),null);
  assert.equal(D.railStation({latitude:53.8,longitude:-1.5}),null);
@@ -249,7 +249,7 @@ test("fresh verified station metadata takes precedence over the offline lookup",
  const {D}=setup(true);
  const p={...pin,nearestRailStation:{id:"9100BRKWOOD",name:"Brookwood",source:"listing"}};
  assert.equal(D.railStation(p).id,"9100BRKWOOD");
- assert.equal(D.railLabel({...p,nearestRailStation:{id:"invalid",name:"Not a station"}}),"Woking station");
+ assert.equal(D.railLabel({...p,nearestRailStation:{id:"invalid",name:"Not a station"}}),"Woking Station");
 });
 test("two old cached homes retain their respective station routes when the next card is promoted",async()=>{
  const {D,run}=setup(true),calls=[];

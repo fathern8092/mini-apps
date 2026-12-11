@@ -59,7 +59,7 @@ window.StationDrive = (function () {
   }
   function railLabel(p) {
     const s=railStation(p);
-    return s?s.name.replace(/\s+(?:(?:railway|rail|train)\s+)?station$/i,"")+" station":"Nearest station";
+    return s?s.name.replace(/\s+(?:(?:railway|rail|train)\s+)?station$/i,"")+" Station":"Nearest Station";
   }
   function extraPayload(p, addresses) {
     const location=p&&origin(p);
