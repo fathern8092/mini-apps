@@ -78,10 +78,10 @@ test("route failure is isolated and retryable, missing origin never results in a
  
 test("extra card destinations are bounded, private and safely decoded",()=>{
  const {D}=setup(),json=v=>JSON.parse(JSON.stringify(v));
- assert.deepEqual(json(D.cardDestinations()),[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""}]);
- assert.deepEqual(json(D.cardDestinations([{label:" Family ",address:" GU21 1AA "}])),[{label:"Family",address:"GU21 1AA"},{label:"Toadhall",address:""}]);
+ assert.deepEqual(json(D.cardDestinations()),[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}]);
+ assert.deepEqual(json(D.cardDestinations([{label:" Family ",address:" GU21 1AA "}])),[{label:"Family",address:"GU21 1AA"},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}]);
  assert.equal(D.extraPayload(pin,[]),null);
- assert.equal(D.extraPayload(pin,["a","b","c"]),null);
+ assert.equal(D.extraPayload(pin,["a","b","c","d"]),null);
  const payload=D.extraPayload(pin,["GU21 1AA","GU22 1AA"]);
  assert.deepEqual(json(payload),{origin:{latitude:51.33,longitude:-.56},destinations:["GU21 1AA","GU22 1AA"]});
  assert.equal(D.describeExtras({routes:[route]},payload),null);
@@ -98,4 +98,19 @@ test("extra routes keep individual failures and discard stale card replies",asyn
  calls[0].done({routes:[route,route]});await tick();assert.equal(history.at(-1)[0],null);
  ui.show(road,["GU21 1AA","GU22 1AA"]);run();assert.equal(calls.length,2);
  ui.show(road,["GU21 1AA"]);run();assert.equal(calls.length,3);
+});
+
+ 
+test("existing two private destinations migrate unchanged, Datapharm is third",()=>{
+ const {D}=setup(),json=v=>JSON.parse(JSON.stringify(v));
+ const previous=[{label:"Family",address:"Example Road, Farnham"},{label:"Nursery",address:"GU21 1AA"}];
+ const migrated=json(D.cardDestinations(previous));
+ assert.deepEqual(migrated.slice(0,2),previous);
+ assert.equal(migrated[2].label,"Datapharm");
+ assert.match(migrated[2].address,/KT22 7TW/);
+ const payload=D.extraPayload(pin,migrated.map(x=>x.address));
+ assert.equal(payload.destinations.length,3);
+ assert.equal(D.describeExtras({routes:[route,null,route]},payload)[2].miles,"7.6");
+ migrated[2].address="";
+ assert.equal(D.cardDestinations(migrated)[2].address,"");
 });

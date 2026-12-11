@@ -19,17 +19,18 @@ window.StationDrive = (function () {
     const location = source === "pin" ? "Listing pin" : source === "postcode" ? "Postcode estimate" : "Street estimate";
     return {miles,minutes,location};
   }
-  // Addresses are saved only by the app, not in the public source.
+  // Preserve the two existing private destinations. The third default is a public business address.
+  const DEFAULT_DESTINATIONS=[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""},{label:"Datapharm",address:"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"}];
   function cardDestinations(saved) {
-    return ["Nonna & Poppa","Toadhall"].map((label,i) => {
+    return DEFAULT_DESTINATIONS.map((d,i) => {
       const row=Array.isArray(saved)?saved[i]:null;
       const text=(s,max)=>typeof s==="string"?s.trim().slice(0,max):"";
-      return {label:text(row?.label,28)||label,address:text(row?.address,240)};
+      return {label:text(row?.label,28)||d.label,address:typeof row?.address==="string"?text(row.address,240):d.address};
     });
   }
   function extraPayload(p, addresses) {
     const location=p&&origin(p);
-    if(!location||!Array.isArray(addresses)||!addresses.length||addresses.length>2)return null;
+    if(!location||!Array.isArray(addresses)||!addresses.length||addresses.length>3)return null;
     return {origin:location,destinations:addresses.slice()};
   }
   function describeExtras(body,payload) {

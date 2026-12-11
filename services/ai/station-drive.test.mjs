@@ -136,7 +136,7 @@ test("extra drives require auth, bound destination count, keep private addresses
  const mock=t.mock.method(globalThis,"fetch",async()=>Response.json([]));
  const payload={origin:pin,destinations:["Example Lane, Farnham","GU21 1AA"]};
  await read(extras(payload,{Authorization:"Bearer wrong"}),401);
- await read(extras({...payload,destinations:["a","b","c"]}),400);
+ await read(extras({...payload,destinations:["a","b","c","d"]}),400);
  await read(extras({...payload,travelMode:"WALK"}),400);
  await read(extras(payload,{}, {SCAN_TOKEN:env.SCAN_TOKEN}),503);
  assert.equal(mock.mock.callCount(),0);
@@ -160,4 +160,17 @@ test("matrix routes are indexed and individual missing destinations do not break
  assert.deepEqual(await read(extras({...body,destinations:["Town"]})),{routes:[null]});
  rows=[ok(0,3218,"600s"),ok(0,1234,"60s")];
  await read(extras(body),502);
+});
+
+ 
+test("three card routes use one matrix, preserve destination order and accept full public business address",async t=>{
+ const success=(i,n)=>({originIndex:0,destinationIndex:i,status:{},condition:"ROUTE_EXISTS",distanceMeters:n,duration:"123s"});
+ const mock=t.mock.method(globalThis,"fetch",async()=>Response.json([success(2,12000),success(0,2000),success(1,5000)]));
+ const destinations=["Example Road, Farnham","GU21 1AA","Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, United Kingdom"];
+ const got=await read(extras({origin:pin,destinations}));
+ assert.deepEqual(got.routes.map(r=>r.distanceMeters),[2000,5000,12000]);
+ assert.equal(mock.mock.callCount(),1);
+ const request=JSON.parse(mock.mock.calls[0].arguments[1].body);
+ assert.equal(request.destinations.length,3);
+ assert.equal(request.destinations[2].waypoint.address,"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, UK");
 });

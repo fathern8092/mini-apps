@@ -106,7 +106,7 @@ function extraAddress(value) {
 export async function extraDrives(request,env,fetcher=fetch) {
   if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")throw new ApiError(415,"Send the destinations as JSON.");
   const input=await readBoundedJson(request.body,4096,new ApiError(413,"Destinations too large."),new ApiError(400,"Invalid destinations."));
-  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["origin","destinations"].includes(k))||!Array.isArray(input.destinations)||input.destinations.length<1||input.destinations.length>2)throw new ApiError(400,"Send one origin and one or two destinations.");
+  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["origin","destinations"].includes(k))||!Array.isArray(input.destinations)||input.destinations.length<1||input.destinations.length>3)throw new ApiError(400,"Send one origin and up to three destinations.");
   const {origin,source}=originFor(input.origin);
   // Keep invalid individual destinations out of the provider call. Their
   // slots remain null; valid destinations retain their original indices.
