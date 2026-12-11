@@ -1,0 +1,142 @@
+"use strict";
+window.HouseAccounts=(()=>{
+  const {origin,read,save,api,transaction}=HouseAccountStorage;
+  let session,config,lastState,listener,report,revision=0,running,channel,loginScript;
+  let seen=new Set(),writes=Promise.resolve();
+  async function init(){
+    session=await read("session");
+    if(session){
+      lastState=await read("snapshot:"+session.owner);
+      seen=new Set(lastState?.seen);
+    }
+    if("BroadcastChannel" in window){
+      channel=new BroadcastChannel("house-tinder-auth");
+      channel.onmessage=()=>location.reload();
+    }
+  }
+  async function changeSession(value){
+    await save("session",value);
+    channel?.postMessage("changed");
+    location.reload();
+  }
+  const connection=()=>session?{url:origin,token:session.token}:window.MiniAppsConnection?.read();
+  const queue=()=>transaction("queue","readonly",s=>s.index("owner").getAll(session.owner));
+  async function syncOnce(){
+    if(!session)return;
+    try{
+      await writes;
+      for(const row of await queue()){
+        try{
+          const answer=await api("decision",session,row.command);
+          if(answer.matched)report?.("It’s a match! You both liked this home.");
+        }catch(e){
+          if(e.status!==409)throw e;
+          report?.(e.message);
+        }
+        await transaction("queue","readwrite",s=>s.delete(row.seq));
+      }
+      const start=revision;
+      const result=await api("state",session);
+      if(start!==revision || (await queue()).length || start!==revision)return;
+      lastState=result;
+      for(const id of result.seen)seen.add(id);
+      await save("snapshot:"+session.owner,result);
+      listener?.(result);
+    }catch(e){
+      if(e.status===401){await changeSession(null);return;}
+      throw e;
+    }
+  }
+  function sync(){
+    if(!session)return Promise.resolve();
+    if(!running)running=(async()=>{
+      let start;
+      do {start=revision;await syncOnce();}while(start!==revision);
+    })().finally(()=>{running=null;});
+    return running;
+  }
+  function background(){sync().catch(()=>{});}
+  function record(items){
+    if(!items.length)return;
+    const owner=session.owner;
+    revision++;
+    writes=writes.catch(()=>{}).then(()=>transaction("queue","readwrite",s=>{
+      for(const item of items)s.add({owner,command:{...item,id:crypto.randomUUID()}});
+    }));
+    writes.then(background,()=>report?.("Could not save this decision for sync."));
+  }
+  function changed(before,after){
+    if(before===after)return;
+    const old=new Map(before.map(d=>[d.id,d])),items=[];
+    for(const d of after){
+      const prev=old.get(d.id);
+      old.delete(d.id);
+      if(prev?.choice!==d.choice)items.push({listing:d.id,action:d.starred&&d.starId?"restore-star":d.choice,starId:d.starId});
+      else if(prev.starred&&!d.starred)items.push({listing:d.id,action:"unstar"});
+    }
+    for(const listing of old.keys())items.push({listing,action:"remove"});
+    record(items);
+  }
+  function viewListing(id){
+    if(!session||seen.has(id)||document.hidden)return;
+    seen.add(id);
+    record([{listing:id,action:"seen"}]);
+  }
+  async function immediate(action,listing,starId){
+    await sync();
+    const id=crypto.randomUUID();
+    const result=await api("decision",session,{id,action,listing,starId});
+    if(result.matched)report?.("It’s a match! You both liked this home.");
+    await sync();
+    return result;
+  }
+  async function signIn(target){
+    try{
+      config=await api("config");
+      if(!window.google?.accounts?.id){
+        if(!loginScript)loginScript=new Promise((resolve,reject)=>{
+          const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";
+          script.onload=resolve;script.onerror=()=>{loginScript=null;reject(Error("Google sign-in could not load."));};
+          document.head.append(script);
+        });
+        await loginScript;
+      }
+      const {nonce}=await api("challenge",null,{});
+      if(!target.isConnected)return;
+      google.accounts.id.initialize({client_id:config.clientId,nonce,auto_select:false,callback:async({credential})=>{
+        try{await changeSession(await api("login",null,{credential,nonce}));}
+        catch(e){report?.(e.message);if(target.isConnected)signIn(target);}
+      }});
+      target.replaceChildren();
+      google.accounts.id.renderButton(target,{theme:"filled_black",size:"large",text:"signin_with"});
+    }catch(e){target.textContent=e.message;report?.(e.message);}
+  }
+  async function logout(){
+    await sync(); // flush offline decisions before revoking this device
+    await api("logout",session,{});
+    await changeSession(null);
+  }
+  async function notifications(test){
+    if(test){await api("test-push",session,{});return "Test notification requested.";}
+    if(!("Notification" in window)||!("PushManager" in window))throw Error("This browser does not support phone notifications.");
+    if(await Notification.requestPermission()!=="granted")throw Error("Notifications are off. You can change this in Android site settings.");
+    config=await api("config");
+    if(!config.pushKey)throw Error("The household notification key needs configuring.");
+    await navigator.serviceWorker.register("./sw.js");
+    const reg=await navigator.serviceWorker.ready;
+    const key=Uint8Array.from(atob(config.pushKey.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    await api("subscribe",session,{endpoint:sub.endpoint});
+    return "Phone notifications enabled.";
+  }
+  function listen(fn,message){
+    listener=fn;report=message;
+    if(!session)return;
+    window.addEventListener("online",background);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)background();});
+    setInterval(()=>{if(!document.hidden)background();},30000);
+    background();
+  }
+  return {init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
+    get session(){return session;},get snapshot(){return lastState;}};
+})();

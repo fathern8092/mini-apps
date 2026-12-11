@@ -33,7 +33,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     metricRows = [...propertyMetrics,["rail","Nearest station"],...destinations.map(d=>[d.key,d.label]),["tenure","Tenure"],["listed","Listed"]];
     if (!sorts[sort]) {sort="recent"; direction=-1;}
   }
-  const connected = () => mode() === "live" && window.MiniAppsConnection?.available() && navigator.onLine;
+  const connected = () => mode() === "live" && window.HouseAccounts.connection() && navigator.onLine;
   const getRoutes = (p, live = connected()) => live ? drives.result(p,addresses) : null;
   const driveSort = () => destinations.some(d=>d.key===sort);
   function readRoutes() {
