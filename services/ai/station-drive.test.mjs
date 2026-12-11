@@ -127,3 +127,37 @@ test("the Google deadline covers a stalled response body without retries", async
   await read(request(), 504);
   assert.equal(mock.mock.callCount(), 1);
 });
+
+ 
+function extras(body,options={},settings=env){
+ return worker.fetch(new Request("https://worker.example/house-tinder/extra-drives",{method:"POST",headers:{Authorization:"Bearer "+env.SCAN_TOKEN,Origin:origin,"Content-Type":"application/json",...options},body:JSON.stringify(body)}),settings);
+}
+test("extra drives require auth, bound destination count, keep private addresses out of responses",async t=>{
+ const mock=t.mock.method(globalThis,"fetch",async()=>Response.json([]));
+ const payload={origin:pin,destinations:["Example Lane, Farnham","GU21 1AA"]};
+ await read(extras(payload,{Authorization:"Bearer wrong"}),401);
+ await read(extras({...payload,destinations:["a","b","c"]}),400);
+ await read(extras({...payload,travelMode:"WALK"}),400);
+ await read(extras(payload,{}, {SCAN_TOKEN:env.SCAN_TOKEN}),503);
+ assert.equal(mock.mock.callCount(),0);
+});
+test("matrix routes are indexed and individual missing destinations do not break valid ones",async t=>{
+ const ok=(destinationIndex,distanceMeters,duration)=>({originIndex:0,destinationIndex,status:{},condition:"ROUTE_EXISTS",distanceMeters,duration});
+ let rows=[ok(1,3218,"600s"),ok(0,8047,"901s")];
+ const mock=t.mock.method(globalThis,"fetch",async()=>Response.json(rows));
+ const body={origin:pin,destinations:["Example Lane, Farnham","GU21 1AA"]};
+ const got=await read(extras(body));
+ assert.deepEqual(got,{routes:[{distanceMeters:8047,durationSeconds:901,source:"pin"},{distanceMeters:3218,durationSeconds:600,source:"pin"}]});
+ const [url,opts]=mock.mock.calls[0].arguments;
+ assert.equal(url,"https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix");
+ assert.equal(opts.headers["X-Goog-Api-Key"],env.GOOGLE_ROUTES_API_KEY);
+ assert.deepEqual(JSON.parse(opts.body),{origins:[{waypoint:{location:{latLng:pin}}}],destinations:[{waypoint:{address:"Example Lane, Farnham, UK"}},{waypoint:{address:"GU21 1AA, UK"}}],travelMode:"DRIVE",routingPreference:"TRAFFIC_UNAWARE"});
+ rows=[{originIndex:0,destinationIndex:0,status:{code:5},condition:"ROUTE_NOT_FOUND"},ok(1,3218,"600s")];
+ assert.deepEqual(await read(extras(body)),{routes:[null,{distanceMeters:3218,durationSeconds:600,source:"pin"}]});
+ rows=[ok(0,3218,"600s")];
+ assert.deepEqual(await read(extras({...body,destinations:["https://bad.example","GU21 1AA"]})),{routes:[null,{distanceMeters:3218,durationSeconds:600,source:"pin"}]});
+ assert.equal(JSON.parse(mock.mock.calls.at(-1).arguments[1].body).destinations.length,1);
+ assert.deepEqual(await read(extras({...body,destinations:["Town"]})),{routes:[null]});
+ rows=[ok(0,3218,"600s"),ok(0,1234,"60s")];
+ await read(extras(body),502);
+});

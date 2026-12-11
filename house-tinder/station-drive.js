@@ -19,7 +19,26 @@ window.StationDrive = (function () {
     const location = source === "pin" ? "Listing pin" : source === "postcode" ? "Postcode estimate" : "Street estimate";
     return {miles,minutes,location};
   }
-  function create(request, update, delay = 180) {
+  // Addresses are saved only by the app, not in the public source.
+  function cardDestinations(saved) {
+    return ["Nonna & Poppa","Toadhall"].map((label,i) => {
+      const row=Array.isArray(saved)?saved[i]:null;
+      const text=(s,max)=>typeof s==="string"?s.trim().slice(0,max):"";
+      return {label:text(row?.label,28)||label,address:text(row?.address,240)};
+    });
+  }
+  function extraPayload(p, addresses) {
+    const location=p&&origin(p);
+    if(!location||!Array.isArray(addresses)||!addresses.length||addresses.length>2)return null;
+    return {origin:location,destinations:addresses.slice()};
+  }
+  function describeExtras(body,payload) {
+    if(!Array.isArray(body?.routes)||body.routes.length!==payload.destinations.length)return null;
+    return body.routes.map(describe);
+  }
+  function create(request, update, delay = 180, options = {}) {
+    const makePayload=options.payload||origin,decode=options.decode||describe;
+    const isFailed=options.failed|| (r=>r===null);
     let active;
     function reset() {
       if (!active) return;
@@ -27,8 +46,8 @@ window.StationDrive = (function () {
       active.controller.abort();
       active = null;
     }
-    function show(p) {
-      const payload = p && origin(p);
+    function show(p, addresses) {
+      const payload = p && makePayload(p,addresses);
       const id = payload && JSON.stringify([p.id,payload]);
       if (!id) { reset(); update(null); return; }
       if (active?.id === id) { update(active.result); return; }
@@ -38,14 +57,17 @@ window.StationDrive = (function () {
       // Skip passing cards and repeated repaints while the feed settles.
       entry.timer = setTimeout(async () => {
         let result = null;
-        try { result = describe(await request(payload, entry.controller)); }
+        try { result = decode(await request(payload, entry.controller),payload); }
         catch { /* Keep swipes usable even when the route is unavailable. */ }
         if (active !== entry) return;
         entry.result = result;
         update(result);
       }, delay);
     }
-    return {show,reset,failed:()=>active?.result===null};
+    return {show,reset,failed:()=>!!active&&isFailed(active.result)};
   }
-  return {create,origin,describe};
+  function createExtras(request,update,delay=180) {
+    return create(request,update,delay,{payload:extraPayload,decode:describeExtras,failed:r=>r===null||(Array.isArray(r)&&r.some(x=>x===null))});
+  }
+  return {create,createExtras,origin,describe,cardDestinations,extraPayload,describeExtras};
 })();

@@ -92,3 +92,64 @@ export async function stationDrive(request, env, fetcher = fetch) {
     request.signal?.removeEventListener("abort", abort);
   }
 }
+
+ 
+const MATRIX="https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
+function extraAddress(value) {
+  if(typeof value!=="string"||!value.trim()||value.length>240||/[\x00-\x1f@<>:]/.test(value))throw new ApiError(400,"Enter a valid UK destination.");
+  const address=value.trim().replace(/,\s*(?:UK|United Kingdom|England)\s*$/i,"");
+  // Reuse the regional postcode/street guard. Preserve full house and venue
+  // names instead of reconstructing the destination from parts.
+  originFor({address});
+  return {waypoint:{address:address+", UK"}};
+}
+export async function extraDrives(request,env,fetcher=fetch) {
+  if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")throw new ApiError(415,"Send the destinations as JSON.");
+  const input=await readBoundedJson(request.body,4096,new ApiError(413,"Destinations too large."),new ApiError(400,"Invalid destinations."));
+  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["origin","destinations"].includes(k))||!Array.isArray(input.destinations)||input.destinations.length<1||input.destinations.length>2)throw new ApiError(400,"Send one origin and one or two destinations.");
+  const {origin,source}=originFor(input.origin);
+  // Keep invalid individual destinations out of the provider call. Their
+  // slots remain null; valid destinations retain their original indices.
+  const slots=[],destinations=[];
+  for(let i=0;i<input.destinations.length;i++){
+    try{destinations.push(extraAddress(input.destinations[i]));slots.push(i);}
+    catch(e){if(!(e instanceof ApiError))throw e;}
+  }
+  const routes=Array(input.destinations.length).fill(null);
+  if(!destinations.length)return {routes};
+  const key=typeof env.GOOGLE_ROUTES_API_KEY==="string"&&env.GOOGLE_ROUTES_API_KEY.trim();
+  if(!key||!/^[\x21-\x7E]+$/.test(key))throw new ApiError(503,"Driving routes are not configured.");
+  if(request.signal?.aborted)throw new ApiError(408,"Route cancelled.");
+  const controller=new AbortController();
+  const abort=()=>controller.abort();
+  const timer=setTimeout(abort,8000);
+  request.signal?.addEventListener("abort",abort,{once:true});
+  try{
+    const response=await fetcher(MATRIX,{method:"POST",redirect:"manual",signal:controller.signal,
+      headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"originIndex,destinationIndex,status,condition,distanceMeters,duration"},
+      body:JSON.stringify({origins:[{waypoint:origin}],destinations,travelMode:"DRIVE",routingPreference:"TRAFFIC_UNAWARE"})});
+    if(response.status===429)throw new ApiError(429,"The driving route request limit was reached.");
+    if(response.status===401||response.status===403)throw new ApiError(503,"Google Routes access was denied.");
+    if(!response.ok)throw unavailable();
+    const result=await readBoundedJson(response.body,8192,unavailable());
+    if(!Array.isArray(result)||result.length>destinations.length)throw unavailable();
+    const seen=new Set();
+    for(const element of result){
+      const i=element?.destinationIndex;
+      if(!element||element.originIndex!==0||!Number.isSafeInteger(i)||i<0||i>=slots.length||seen.has(i))throw unavailable();
+      seen.add(i);
+      if(!element.status||typeof element.status!=="object"||(element.status.code!=null&&element.status.code!==0)||element.condition!=="ROUTE_EXISTS")continue;
+      const {distanceMeters,duration}=element;
+      if(typeof duration!=="string"||!/^\d{1,5}(?:\.\d{1,9})?s$/.test(duration))continue;
+      const durationSeconds=Math.round(Number(duration.slice(0,-1)));
+      if(!Number.isSafeInteger(distanceMeters)||distanceMeters<0||distanceMeters>180000||durationSeconds>14400)continue;
+      routes[slots[i]]={distanceMeters,durationSeconds,source};
+    }
+    return {routes};
+  }catch(e){
+    if(request.signal?.aborted)throw new ApiError(408,"Route cancelled.");
+    if(controller.signal.aborted)throw new ApiError(504,"The driving route timed out.");
+    if(e instanceof ApiError)throw e;
+    throw unavailable();
+  }finally{clearTimeout(timer);request.signal?.removeEventListener("abort",abort);}
+}

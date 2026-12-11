@@ -74,3 +74,28 @@ test("route failure is isolated and retryable, missing origin never results in a
   assert.equal(history.at(-1).minutes,23);
   assert.ok(!ui.failed());
 });
+
+ 
+test("extra card destinations are bounded, private and safely decoded",()=>{
+ const {D}=setup(),json=v=>JSON.parse(JSON.stringify(v));
+ assert.deepEqual(json(D.cardDestinations()),[{label:"Nonna & Poppa",address:""},{label:"Toadhall",address:""}]);
+ assert.deepEqual(json(D.cardDestinations([{label:" Family ",address:" GU21 1AA "}])),[{label:"Family",address:"GU21 1AA"},{label:"Toadhall",address:""}]);
+ assert.equal(D.extraPayload(pin,[]),null);
+ assert.equal(D.extraPayload(pin,["a","b","c"]),null);
+ const payload=D.extraPayload(pin,["GU21 1AA","GU22 1AA"]);
+ assert.deepEqual(json(payload),{origin:{latitude:51.33,longitude:-.56},destinations:["GU21 1AA","GU22 1AA"]});
+ assert.equal(D.describeExtras({routes:[route]},payload),null);
+ assert.equal(D.describeExtras({routes:[route,null]},payload)[0].miles,"7.6");
+ assert.equal(D.describeExtras({routes:[route,null]},payload)[1],null);
+});
+test("extra routes keep individual failures and discard stale card replies",async()=>{
+ const {D,run}=setup(),calls=[],history=[];
+ const ui=D.createExtras((body,ctl)=>new Promise(done=>calls.push({body,ctl,done})),r=>history.push(r));
+ ui.show(pin,[]);run();assert.equal(calls.length,0);
+ ui.show(pin,["GU21 1AA","GU22 1AA"]);run();
+ ui.show(road,["GU21 1AA","GU22 1AA"]);run();assert.equal(calls.length,2);assert.ok(calls[0].ctl.signal.aborted);
+ calls[1].done({routes:[null,route]});await tick();assert.equal(history.at(-1)[1].minutes,23);assert.ok(ui.failed());
+ calls[0].done({routes:[route,route]});await tick();assert.equal(history.at(-1)[0],null);
+ ui.show(road,["GU21 1AA","GU22 1AA"]);run();assert.equal(calls.length,2);
+ ui.show(road,["GU21 1AA"]);run();assert.equal(calls.length,3);
+});

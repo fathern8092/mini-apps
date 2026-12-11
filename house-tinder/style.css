@@ -360,3 +360,9 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .policy { max-width: 40rem; padding: 24px 20px 48px; margin: auto; line-height: 1.6; }
 .policy h1, .policy h2 { margin-top: 24px; }
 .policy p { margin-top: 12px; color: #e1e5eb; }
+
+/* Additional card destinations: compact aligned rows, with one attribution. */
+.extra-drives {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;font-size:1rem;font-variant-numeric:tabular-nums;margin-top:-4px}
+.extra-drives .station-name{min-width:0;overflow-wrap:anywhere}.extra-drives .station-name .icon{width:20px;height:20px;flex:none}.extra-drives .station-value{white-space:nowrap}.extra-drives .station-note{min-width:0;overflow-wrap:anywhere}
+.card-destination-fields{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;min-width:0}.card-destination-fields label{font-size:.8125rem;color:var(--muted);font-weight:600}.card-destination-fields input,.card-destination-fields textarea{box-sizing:border-box;min-width:0;width:100%;border:1px solid var(--line);background:#1b2129;border-radius:8px;color:var(--ink);padding:10px 12px;font:inherit;resize:vertical}.card-destination-fields input:focus,.card-destination-fields textarea:focus{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:385px){.extra-drives{font-size:.875rem;column-gap:5px}.extra-drives .station-name .icon{width:16px;height:16px}}
