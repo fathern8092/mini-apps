@@ -8,7 +8,13 @@ Swipe right to like, left to pass or up to Super Like. The blue star also gives 
 
 In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pound prices within the range above. Both endpoints are inclusive. **Apply filters** narrows the results on this device. **Reset filters** shows the full search. At five miles, homes without a reliable map pin remain eligible. Smaller radii use straight-line distances from Woking station and hide homes with unknown distances or estimates straddling the boundary. Rightmove’s search centre can differ slightly.
 
-Likes, passes, manual marks, destinations and filters are local to this browser. Switching to the daily catalogue preserves these choices. Clearing site data loses them. The app caches the latest results locally and does not sync decisions between devices.
+Likes, passes, manual marks, destinations and filters are local to each browser. Each launch checks the daily catalogue. The app keeps saved property details on this device and does not sync decisions across devices.
+
+### Fresh start on 11 December 2026
+
+On first opening this update, each browser clears the old House Tinder data once. This resets Likes, Super Likes, passes, the 24-hour allowance, manual marks, saved destinations, filters, demo history and cached property data. The app opens in live mode and requests the complete current catalogue. The shared Mini Apps connection and the monitor’s price and availability history stay intact. Future launches keep new decisions.
+
+The reset runs inside the version 2 upgrade of the dedicated IndexedDB database `house-tinder-v1`. Old tabs may hold it open. Close those tabs if prompted and the update will continue. The previous decisions cannot be recovered from Git. Keep the database version and the new state keys when rolling back unrelated code.
 
 ## What happens when a listing changes
 
@@ -27,7 +33,7 @@ Use a source you have permission to retrieve and display. Check the listing prov
 2. For the **first run**, override `onlyChanges` to `false` to collect a complete baseline. Reuse a successful matching full run if available. Check the run’s input, totals, errors, dataset, unavailable statuses and a sample of galleries before enabling recurring runs. A changes-only dataset cannot initialise the catalogue.
 3. Extend the existing scoped token’s **Read** and **List runs** permissions to the new saved task, including read access to its runs’ default datasets and key-value stores. Keep `APIFY_API_TOKEN` in Cloudflare as a Worker secret. The monitor only reads Apify and needs no permission to start runs.
 4. Follow the [Worker setup](../services/ai/README.md#house-tinder-catalogue) to bind the dedicated D1 database and enter the saved task ID privately. Keep the old `HOUSE_TINDER_TASK_ID` during cutover. GitHub Pages and the existing `sleevenote` Worker deploy separately.
-5. After the next ten-minute Worker check, connect via **Settings → Mini Apps connection settings**, select **Use live feed** if in demo mode and refresh. Confirm **Daily catalogue** and compare the full search time and total with Apify. **Previous feed** means the older capped feed is still in use. A successful Mini Apps connection check alone cannot verify Apify permissions. See [feed diagnostics](../services/ai/README.md#diagnose-a-feed-problem) if the app stays on the previous feed.
+5. After the next ten-minute Worker check, connect via **Settings → Mini Apps connection settings**, select **Use live feed** if in demo mode and refresh. Confirm **Daily catalogue** and compare the full search time and total with Apify. A successful Mini Apps connection check alone cannot verify Apify permissions. See [feed diagnostics](../services/ai/README.md#diagnose-a-feed-problem) if Discover is paused.
 6. Once the first full catalogue is verified, pause the old schedule and use the two schedules below. Check their next run times and confirm that only one fires each day. Keep the same task, search and named snapshot store across both schedules.
 
 ### Target schedule
@@ -53,7 +59,7 @@ No scraper can guarantee every property. A search can fail, hit a spending limit
 
 The [pre-monitor code backup](https://github.com/fathern8092/mini-apps/tree/backup/house-tinder-before-monitor-20261211) preserves the prior application and Worker code. The [legacy input](apify-daily-input.json) belongs to the old 500-result task. Git does not back up private Apify settings, Worker secrets, database contents or browser decisions.
 
-Before the first verified catalogue, the app can temporarily read the old feed if the new endpoint is pending or absent. Once a browser has used the catalogue, a later failure cannot silently replace it with capped results. For deliberate rollback, pause the new schedules, verify a fresh run of the old task and restore its daily schedule. Restore only House Tinder and the relevant Worker changes from the backup, preserving other apps’ changes. Deploy both services, verify the previous feed, and retain D1 and the named Apify store for recovery.
+The current app accepts only the monitor catalogue. An unavailable catalogue pauses Discover. For deliberate rollback, pause the new schedules, verify a fresh run of the old task and restore its daily schedule. Restore only the necessary feed and Worker changes from the backup, keeping the version 2 database handling and preserving other apps’ changes. Deploy both services, verify the previous feed, and retain D1 and the named Apify store for recovery.
 
 ## Checks
 

@@ -33,28 +33,22 @@ window.HouseTinderCore = (function coreFactory(){
     const age=now-Date.parse(updatedAt);
     return typeof updatedAt==="string"&&age>=-5*60000&&age<catalogueAgeLimit;
   }
-  function canUseLegacy(s,error){
-    return s.source!=="monitor" && (error?.status===404 || error?.code==="monitor_pending");
-  }
   function catalogueSince(s,now=Date.now()){
     return s.source==="monitor" && s.capped===false && s.listings.length && recent(s.updatedAt,now) ? s.updatedAt : null;
   }
-  function readCatalogue(s,body,legacy=false,now=Date.now(),since=null){
+  function readCatalogue(s,body,now=Date.now(),since=null){
     if(body?.warning)throw Error(typeof body.warning==="string"?body.warning.slice(0,220):"The latest property check failed.");
     if(body?.unchanged===true){
       // The same session must still hold the exact verified snapshot requested.
       // A confirmation never extends its freshness or replaces any decisions.
-      if(legacy||!since||since!==catalogueSince(s,now)||body.updatedAt!==since||body.source!=="monitor"||
+      if(!since||since!==catalogueSince(s,now)||body.updatedAt!==since||body.source!=="monitor"||
           Object.keys(body).some(key=>!["unchanged","updatedAt","source"].includes(key)))
         throw Error("Could not verify the saved catalogue. Refresh to check again.");
       return s;
     }
     if(!validSearch(body?.search)||!sameSearch(body.search,DAILY))throw Error("Waiting for the complete Woking search.");
     const {updatedAt,baselineAt,rawCount,lastRunChanges,listings,unavailable,capped}=body;
-    if(legacy){
-      if(s.source==="monitor"||body.limit!==500||rawCount>body.limit||typeof capped!=="boolean")
-        throw Error("The previous feed cannot replace the catalogue.");
-    }else if(body.source!=="monitor"||body.complete!==true||capped!==false||body.limit!==null||
+    if(body.source!=="monitor"||body.complete!==true||capped!==false||body.limit!==null||
        typeof baselineAt!=="string"||!Number.isFinite(Date.parse(baselineAt))||Date.parse(baselineAt)>Date.parse(updatedAt)||
        !Number.isSafeInteger(lastRunChanges)||lastRunChanges<0){
       throw Error("The property check is incomplete. Please try again later.");
@@ -73,7 +67,7 @@ window.HouseTinderCore = (function coreFactory(){
       throw Error("The property feed is empty or invalid. Your saved homes are unchanged.");
     const {custom,job,dailyAt,dailyIds,...previous}=s;
     const state=feed({...previous,updatedAt:lastSeen},listings,updatedAt,capped,{unavailable});
-    return {...state,source:legacy?"legacy":"monitor",rawCount,baselineAt,lastRunChanges};
+    return {...state,source:"monitor",rawCount,baselineAt,lastRunChanges};
   }
   // The daily catalogue covers every local price and radius filter, including
   // homes originally saved from a narrower one-off search. Absence alone can
@@ -261,5 +255,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,canUseLegacy,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

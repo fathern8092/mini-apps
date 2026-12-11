@@ -240,7 +240,7 @@ test("one complete catalogue replaces a custom search, preserving decisions, fil
  let old=C.decide(C.decide(C.feed(C.empty(),[far,a],atDay(1)),far,"super-like",now),a,"pass",now);
  const settings={radiusMiles:2,minPrice:950000,maxPrice:1100000};
  old=C.markOffMarket({...old,...settings,custom:wideSearch,job:{ticket:"old"},dailyIds:[a.id],dailyAt:atDay(1)},b);
- const next=C.readCatalogue(old,snapshot(),false,now);
+ const next=C.readCatalogue(old,snapshot(),now);
  for(const key of ["custom","job","dailyIds","dailyAt"])assert.equal(key in next,false);
  assert.deepEqual({...C.filters(next)},settings);
  assert.equal(C.marketLabel(far,next),"Availability unconfirmed");
@@ -249,7 +249,7 @@ test("one complete catalogue replaces a custom search, preserving decisions, fil
  assert.equal(C.unseen(next).length,0);
  assert.equal(next.nextSuperLikeAt,old.nextSuperLikeAt);
  assert.equal(next.decisions[0].starred,true);
- const returned=C.readCatalogue(next,snapshot({updatedAt:atDay(3),listings:[{...far,price:900000,previousPrice:950000}]}),false,Date.parse(atDay(3)));
+ const returned=C.readCatalogue(next,snapshot({updatedAt:atDay(3),listings:[{...far,price:900000,previousPrice:950000}]}),Date.parse(atDay(3)));
  assert.equal(C.marketLabel(far,returned),"");
  assert.equal(C.priceMovement(C.likes(returned)[0]).change,-50000);
  assert.equal(returned.decisions[0].starred,true);
@@ -257,59 +257,53 @@ test("one complete catalogue replaces a custom search, preserving decisions, fil
 test("thousands of active listings and historical closures are never clipped to an old page size",()=>{
  const listings=Array.from({length:1250},(_,id)=>({id:String(id),address:"Woking",price:900000}));
  const unavailable=Array.from({length:750},(_,id)=>({id:"closed"+id,status:id?"sold_stc":"missing"}));
- const next=C.readCatalogue(C.empty(),snapshot({listings,unavailable,rawCount:listings.length}),false,now);
+ const next=C.readCatalogue(C.empty(),snapshot({listings,unavailable,rawCount:listings.length}),now);
  assert.equal(C.unseen(next).length,listings.length);
  assert.equal(C.marketLabel(unavailable[0],next),"Availability unconfirmed");
  assert.equal(C.marketLabel(unavailable.at(-1),next),"Sold STC");
 });
 test("failed, stale, incomplete, conflicting or empty data cannot replace a verified catalogue",()=>{
- const body=snapshot(), saved=C.decide(C.readCatalogue(C.empty(),body,false,now),a,"like");
+ const body=snapshot(), saved=C.decide(C.readCatalogue(C.empty(),body,now),a,"like");
  const [p]=body.listings;
  for(const patch of [{warning:"Latest scan incomplete"},{source:"other"},{complete:false},{capped:true},{limit:500},{rawCount:1},
      {rawCount:0,listings:[]},{listings:[]},{search:{...C.DAILY,radiusMiles:4}},{updatedAt:atDay(1)},{updatedAt:atDay(3)},
      {baselineAt:atDay(3)},{lastRunChanges:-1},{listings:[p,p]},{listings:[{...p,price:849999}]},{listings:[{...p,address:""}]},
      {unavailable:[{id:p.id,status:"sold"}]},{unavailable:undefined},{unavailable:[{id:"other",status:"invalid"}]}])
-   assert.throws(()=>C.readCatalogue(saved,snapshot(patch),false,now));
+   assert.throws(()=>C.readCatalogue(saved,snapshot(patch),now));
  assert.equal(C.likes(saved).length,1);
  assert.equal(C.marketLabel(a,saved),"");
  assert.ok(C.recent(atDay(2),now+36*3600000-1));
- assert.throws(()=>C.readCatalogue(saved,body,false,now+36*3600000));
+ assert.throws(()=>C.readCatalogue(saved,body,now+36*3600000));
  for(const bad of [undefined,null,{},[null],[{status:"sold"}],[{id:"x",status:"<script>"}],Array(2).fill({id:"x",status:"sold"})])
    assert.equal(C.validUnavailable(bad),false);
 });
 test("a conditional read reuses only the exact in-memory catalogue and cannot extend its age",()=>{
- const body=snapshot(), state=C.decide(C.readCatalogue(C.empty(),body,false,now),a,"like");
+ const body=snapshot(), state=C.decide(C.readCatalogue(C.empty(),body,now),a,"like");
  const since=C.catalogueSince(state,now), ack={unchanged:true,updatedAt:since,source:"monitor"};
  assert.equal(since,body.updatedAt);
- assert.equal(C.readCatalogue(state,ack,false,now,since),state);
- assert.equal(C.readCatalogue(state,ack,false,now+C.catalogueAgeLimit-1,since),state);
+ assert.equal(C.readCatalogue(state,ack,now,since),state);
+ assert.equal(C.readCatalogue(state,ack,now+C.catalogueAgeLimit-1,since),state);
  assert.equal(C.catalogueSince(state,now+C.catalogueAgeLimit),null);
- assert.throws(()=>C.readCatalogue(state,ack,false,now+C.catalogueAgeLimit,since));
- assert.throws(()=>C.readCatalogue(state,ack,false,now));
- assert.throws(()=>C.readCatalogue(state,ack,true,now,since));
+ assert.throws(()=>C.readCatalogue(state,ack,now+C.catalogueAgeLimit,since));
+ assert.throws(()=>C.readCatalogue(state,ack,now));
  for(const other of [{...state,listings:[]},{...state,source:"legacy"},{...state,capped:true}]){
    assert.equal(C.catalogueSince(other,now),null);
-   assert.throws(()=>C.readCatalogue(other,ack,false,now,since));
+   assert.throws(()=>C.readCatalogue(other,ack,now,since));
  }
  for(const patch of [{source:"legacy"},{updatedAt:atDay(1)},{updatedAt:atDay(3)},{complete:false},{listings:[]},{warning:"Failed"}])
-   assert.throws(()=>C.readCatalogue(state,{...ack,...patch},false,now,since));
- const refreshed=C.readCatalogue(state,snapshot({updatedAt:atDay(3),listings:[{...a,address:"One",price:880000}]}),false,Date.parse(atDay(3)),since);
+   assert.throws(()=>C.readCatalogue(state,{...ack,...patch},now,since));
+ const refreshed=C.readCatalogue(state,snapshot({updatedAt:atDay(3),listings:[{...a,address:"One",price:880000}]}),Date.parse(atDay(3)),since);
  assert.equal(C.likes(refreshed)[0].price,880000);
  assert.equal(C.likes(state)[0].price,a.price);
- assert.throws(()=>C.readCatalogue(refreshed,ack,false,Date.parse(atDay(3)),since));
+ assert.throws(()=>C.readCatalogue(refreshed,ack,Date.parse(atDay(3)),since));
 });
-test("a deployment may read the previous feed only before the first monitor snapshot",()=>{
+test("a fresh start never accepts the old capped feed, even on the first launch",()=>{
  const legacy={...snapshot(),source:undefined,complete:undefined,baselineAt:undefined,lastRunChanges:undefined,limit:500,capped:true};
- const first=C.readCatalogue(C.empty(),legacy,true,now);
- assert.equal(first.source,"legacy");
- const saved=C.readCatalogue(first,snapshot(),false,now);
- for(const e of [{status:404},{status:503,code:"monitor_pending"}]){
-   assert.ok(C.canUseLegacy(first,e));
-   assert.equal(C.canUseLegacy(saved,e),false);
+ const fresh=C.freshState([],[]).live;
+ for(const state of [fresh,C.readCatalogue(fresh,snapshot(),now)]){
+   assert.throws(()=>C.readCatalogue(state,legacy,now));
+   assert.throws(()=>C.readCatalogue(state,{...legacy,capped:false},now));
  }
- for(const e of [{status:403},{status:503},{code:"monitor_failed"},new Error("offline")])assert.equal(C.canUseLegacy(first,e),false);
- assert.throws(()=>C.readCatalogue(saved,legacy,true,now));
- assert.throws(()=>C.readCatalogue(C.empty(),legacy,false,now));
 });
 test("price changes are measured from a previous known price, never from a new listing",()=>{
  const p={...a,previousPrice:1000000,priceChangedAt:atDay(2)};

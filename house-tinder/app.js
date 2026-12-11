@@ -34,11 +34,33 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const pics=(p,field="images")=>Array.isArray(p?.[field])?p[field].map(x=>safeURL(x,isDemo())).filter(Boolean):[];
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s){data[mode()]=s;persist();}
- // Preserve existing decisions, filters, destinations and Super Like allowance.
- const appKey="app-v2",allowanceKey="super-like-allowance-v2";
+ // The first open of database version 2 deliberately starts fresh. The upgrade
+ // is exclusive, so older open tabs cannot put their decisions back afterwards.
+ const appKey="app-v3",allowanceKey="super-like-allowance-v3";
  async function initDB(){
-   try{
-    db=await new Promise((resolve,reject)=>{const req=indexedDB.open("house-tinder-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("state");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Storage blocked"));});
+    db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open("house-tinder-v1",2);
+      req.onupgradeneeded=event=>{
+        const store=req.result.objectStoreNames.contains("state")
+          ? req.transaction.objectStore("state") : req.result.createObjectStore("state");
+        // This store belongs solely to House Tinder. Never repeat this reset
+        // when adding future database versions, or if a snapshot is missing.
+        if(event.oldVersion<2){
+          store.clear();
+          store.put(data,appKey);
+        }
+      };
+      req.onblocked=()=>{
+        view.innerHTML=empty("Close other House Tinder tabs",
+          "This update will continue automatically once you close the other open copies of House Tinder.");
+      };
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const connection=req.result;
+        connection.onversionchange=()=>{connection.close();location.reload();};
+        resolve(connection);
+      };
+    });
     const stored=await new Promise((resolve,reject)=>{
       const tx=db.transaction("state","readwrite"),store=tx.objectStore("state");
       let snapshot;
@@ -57,7 +79,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.cardDestinations=window.StationDrive.cardDestinations(stored?.cardDestinations);
     if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
-   }catch{storageOK=false;}
  }
  
  function persist(){
@@ -254,21 +275,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(loading)return "Checking the latest listings…";
    if(!verified())return message || "Waiting for a complete property check.";
    const state=S(), notes=[dateLabel(state.updatedAt),pounds(state.listings.length)+" available"];
-   if(state.source==="legacy")notes.push("Some homes may be missing while the full catalogue is being prepared.");
-   else {
-     notes.push(pounds(state.rawCount)+" in the search");
-     notes.push(pounds(state.lastRunChanges)+(state.lastRunChanges===1?" change":" changes")+" in the last check");
-     notes.push(dateLabel(state.baselineAt,"Full search on "));
-   }
+   notes.push(pounds(state.rawCount)+" in the search");
+   notes.push(pounds(state.lastRunChanges)+(state.lastRunChanges===1?" change":" changes")+" in the last check");
+   notes.push(dateLabel(state.baselineAt,"Full search on "));
    return notes.join(" · ");
  }
  function renderContext() {
    const discoverScreen = screen === "discover";
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
-   const legacy=discoverScreen && !isDemo() && verified() && S().source==="legacy";
-   const update=legacy?'<p class="status warn">Previous feed · some homes may be missing.</p>':"";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
-   ctx.innerHTML = update + storage;
+   ctx.innerHTML = storage;
    ctx.hidden = !ctx.childElementCount;
    const remaining = document.getElementById("remaining");
    remaining.hidden = !discoverScreen || !verified() || !S().listings.length;
@@ -461,7 +477,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        button("restore-market","Clear mark","secondary",p.id)+'</div>').join("")+'</section>';
  }
  function settings() {
-   const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : S().source==="legacy" ? "Previous feed" : "Daily catalogue";
+   const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : "Daily catalogue";
    const connect = '<a class="'+(connected || isDemo() ? "secondary" : "primary")+'" href="../launcher/settings.html">Mini Apps connection settings</a>';
    const switchFeed = isDemo() ? button("live","Use live feed",connected ? "primary" : "secondary") : button("demo","Try fictional demo");
    const feedControls = isDemo() && connected ? switchFeed+connect : connect+switchFeed;
@@ -717,12 +733,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    });
  }
  async function readJSON(response){const maximum=64*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
- let refreshPending=false,monitorSeen=false;
+ let refreshPending=false;
  async function service(path,payload,controller=new AbortController()){
    const conn=window.MiniAppsConnection?.read();
    if(!conn)throw Error("Connect Mini Apps in Settings to enable the live feed.");
    const timer=setTimeout(()=>controller.abort(),(path==="station-drive"||path==="extra-drives")?12000:30000);
-   if(path==="catalogue"||path.startsWith("catalogue?")||path==="listings")feedRequest=controller;
+   if(path==="catalogue"||path.startsWith("catalogue?"))feedRequest=controller;
    try{
      const headers={Authorization:"Bearer "+conn.token};
      if(payload)headers["Content-Type"]="application/json";
@@ -757,20 +773,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(since)renderContext();
    else render();
    try{
-     let body,legacy=false;
-     try{body=await service(since?"catalogue?since="+encodeURIComponent(since):"catalogue");}
-     catch(error){
-       // Only bridge deployment before the first catalogue is available.
-       // A failing monitor must never silently restore the old capped feed.
-       if(monitorSeen||!C.canUseLegacy(data.live,error))throw error;
-       body=await service("listings");
-       legacy=true;
-     }
-     if(!legacy&&body?.source==="monitor")monitorSeen=true;
+     const body=await service(since?"catalogue?since="+encodeURIComponent(since):"catalogue");
      while(!refreshPending&&(swipe?.busy||starPending))await new Promise(resolve=>setTimeout(resolve,40));
      if(refreshPending||dialog.open)throw Error("details-open");
      const previousId=current()?.id;
-     const next=C.readCatalogue(data.live,body,legacy,Date.now(),catalogueReady?since:null);
+     const next=C.readCatalogue(data.live,body,Date.now(),catalogueReady?since:null);
      unchanged=next===data.live;
      if(unchanged)return;
      data.live=next;
@@ -972,6 +979,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     }
   }
  }
- initDB().then(()=>{ready=true;render();syncDetailHistory();if(!isDemo())refresh(true);});
+ initDB().then(()=>{
+   ready=true;render();syncDetailHistory();if(!isDemo())refresh(true);
+ },()=>{
+   db?.close();
+   view.innerHTML=empty("Couldn’t open House Tinder storage",
+     "Check that this browser allows site storage, then try again.",
+     button("retry-storage","Try again","primary"));
+   view.querySelector('[data-action="retry-storage"]').onclick=()=>location.reload();
+ });
  loadGeodata();
 })();

@@ -11,8 +11,10 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   const drives = window.StationDrive.createShortlist(requestDrives, routesChanged);
   const columnWidth = 142, labelWidth = 86;
   let layout = "list", sort = "recent", direction = -1;
-  const viewKey="house-tinder.likes.view.v2";
+  const viewKey="house-tinder.likes.view.v3";
   try {
+    sessionStorage.removeItem("house-tinder.likes.view");
+    sessionStorage.removeItem("house-tinder.likes.view.v2");
     if (sessionStorage.getItem(viewKey) === "compare") layout = "compare";
   } catch {}
   let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
