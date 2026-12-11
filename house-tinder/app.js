@@ -234,7 +234,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const discoverScreen = screen === "discover";
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
    const feedError = discoverScreen && !isDemo() && !loading && message && (message !== noConnection || S().updatedAt);
-   const update = feedError ? '<p class="status warn">'+esc(message)+'</p>' : "";
+   const stale = discoverScreen && !isDemo() && !loading && Date.now()-Date.parse(S().updatedAt)>36*3600000;
+   const warning = feedError ? message : stale ? (S().custom ? "One-off search" : "Daily feed")+" is over 36 hours old. Availability may have changed." : "";
+   const update = warning ? '<p class="status warn">'+esc(warning)+'</p>' : "";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
    ctx.innerHTML = update + storage;
    ctx.hidden = !ctx.childElementCount;
@@ -446,6 +448,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    render();
    notify(storageOK?"Card destinations saved":"Card destinations updated for this session");
  }
+ function markedHomes(){
+   if(!S().offMarket?.length)return "";
+   return '<section class="settings-section"><h2>Marked off market</h2>'+
+     '<p class="muted">These homes stay out of Discover on this device. Clear a mark to follow the listing feed again.</p>'+
+     S().offMarket.map(p=>'<div class="setting-row market-row"><span>'+esc(p.address)+'<br><small>'+money(p.price)+'</small></span>'+
+       button("restore-market","Clear mark","secondary",p.id)+'</div>').join("")+'</section>';
+ }
  function settings() {
    const connected = !!window.MiniAppsConnection?.available(), modeName = isDemo() ? "Fictional demo" : S().custom ? "One-off results" : "Daily feed";
    const connect = '<a class="'+(connected || isDemo() ? "secondary" : "primary")+'" href="../launcher/settings.html">Mini Apps connection settings</a>';
@@ -462,9 +471,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<section class="settings-section"><h2>Other map destinations</h2><label for="drive-addresses">One address or postcode per line</label>'+
      '<textarea id="drive-addresses" rows="3">'+esc(destinationDraft ?? data.destinations.join("\n"))+'</textarea>'+
      button("save-destinations","Save destinations")+'</section>'+
+     markedHomes()+
      '<section class="settings-section"><h2>History</h2><p class="muted">Likes and passes are saved on this device. Live and demo histories are separate.</p>'+
      button("reset-passes","Review passed homes")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>'+
-     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The daily feed updates on refresh. A one-off search stays on this device until you return to the daily feed or choose another search.</p>'+
+     '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">Apify runs daily at 7am UK time. Refresh reads the latest successful run. A missing home may have fallen outside the newest 250 results. One-off searches only get new listings when you run them again.</p>'+
      '<div class="setup-links"><a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy and terms '+icon("external")+'</a><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
      '<p class="muted">The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Station locations use DfT NaPTAN (Open Government Licence). Pins can be approximate. Times exclude live traffic. Search radius and straight-line estimates still use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
@@ -490,7 +500,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
    }
  }
- function lookup(id){return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);}
+ function lookup(id){
+   if(!id)return;
+   if(screen==="shortlist")return C.likes(S()).find(p=>p.id===id);
+   return S().listings.find(p=>p.id===id)||C.likes(S()).find(p=>p.id===id);
+ }
  function detailSection(title, content, count, action = "") {
    const total = count > 1 ? '<span class="detail-count">'+count+'</span>' : "";
    const heading = '<h2>'+title+total+'</h2>';
@@ -546,6 +560,26 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<span id="description-rest" hidden>'+esc(text.slice(preview.length))+'</span></p>'+
      '<button class="read-more" data-action="description" aria-controls="description-rest" aria-expanded="false">Read more</button>');
  }
+ function marketDetails(p){
+   const label=C.marketLabel(p,S()), marked=C.marked(S(),p.id);
+   const note=marked ? "You marked this home off market on this device." :
+     label==="Not in latest results" ? "The price may have changed or the search may have reached its limit. Check the original listing for availability." : "";
+   return (label?'<p class="market-status">'+esc(label)+'</p>':"")+
+     (note?'<p class="muted">'+note+'</p>':"");
+ }
+ function changeMarketMark(id,hide){
+   if(starPending || closingDetails)return;
+   if(hide){
+     const p=lookup(id);
+     if(!p || !dialog.open || detailOrigin?.id!==id ||
+        !confirm("Mark "+p.address+" off market? It will stay out of Discover until you clear the mark in Settings. Any like will be kept."))return;
+     setState(C.markOffMarket(S(),p));
+   }else setState(C.clearMark(S(),id));
+   photo=0;
+   render();
+   if(dialog.open)closeDetails();
+   notify(hide?"Marked off market":"Mark cleared");
+ }
  function showDetails(p) {
    // A background refresh must not replace the card the Back control returns to.
    feedRequest?.abort("details-open");
@@ -556,11 +590,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    dialog.innerHTML = '<header class="detail-header"><button class="icon-button" data-action="close-detail" aria-label="Back" title="Back" autofocus>'+icon("back")+'</button>'+
      '<h1 id="detail-title">Property details</h1>'+
      (url?'<a class="icon-button" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Open original listing">'+icon("external")+'</a>':"")+'</header>'+
-     '<div class="detail-content"><div class="detail-overview">'+cardSummary(p,false)+
+     '<div class="detail-content"><div class="detail-overview">'+marketDetails(p)+cardSummary(p,false)+
      (metadata.length?'<p class="detail-metadata">'+metadata.map(esc).join(" · ")+'</p>':"")+'</div>'+
      gallery("Photos","photo",pics(p))+gallery(floorplans.length===1?"Floorplan":"Floorplans","floorplan",floorplans)+locationSection(p)+
      (features.length?detailSection("Key features",'<ul>'+features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'):"")+
-     descriptionSection(p.description)+(p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"")+'</div>';
+     descriptionSection(p.description)+(p.agent?'<p class="muted">Listed by '+esc(p.agent)+'</p>':"")+
+     '<div class="market-controls">'+(C.marked(S(),p.id)?button("restore-market","Clear mark","secondary",p.id):
+       button("mark-off-market","Mark off market","secondary",p.id))+'</div></div>';
    if (detailOrigin.screen === "discover") {
      const footer = document.createElement("footer");
      footer.className = "detail-decisions";
@@ -667,7 +703,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  async function readJSON(response){const maximum=8*1024*1024;if(Number(response.headers.get("Content-Length"))>maximum)throw Error("Listing feed too large.");const reader=response.body?.getReader();if(!reader)return response.json();const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximum){await reader.cancel();throw Error("Listing feed too large.");}chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.byteLength;}return JSON.parse(new TextDecoder().decode(out));}
  let pollTimer=null,checks=0;
  function validFeed(body){
-   return Array.isArray(body?.listings)&&body.listings.length<=250&&Number.isFinite(Date.parse(body.updatedAt))&&
+   return Array.isArray(body?.listings)&&body.listings.length<=250&&C.validUnavailable(body.unavailable)&&Number.isFinite(Date.parse(body.updatedAt))&&
      body.listings.every(p=>p&&typeof p.id==="string"&&typeof p.address==="string"&&Number.isFinite(p.price));
  }
  async function service(path,payload,controller=new AbortController()){
@@ -699,13 +735,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(force||(!pollTimer&&checks<60))return checkSearch();
      return;
    }
-   if(data.live.custom){
-     if(manual){navigateTo("settings");notify("Choose New search to update one-off results.");}
-     return;
-   }
-   if(force||Date.now()-lastFetch>=900000)return readDaily();
+   if(data.live.custom && manual){navigateTo("settings");notify("Choose New search to update one-off results.");return;}
+   if(force||Date.now()-lastFetch>=900000)return readDaily(undefined,!!data.live.custom);
  }
- async function readDaily(filters){
+ async function readDaily(filters,keepDeck=false){
    if(loading||isDemo()||data.live.job)return;
    if(!window.MiniAppsConnection?.read()){message=noConnection;render();return;}
    loading=true;message="Checking the daily search…";lastFetch=Date.now();render();
@@ -714,7 +747,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!validFeed(body))throw Error("Invalid listing feed. Your previous data is unchanged.");
      if(swipe?.busy){message="Refresh again after swiping to see the latest homes.";lastFetch=0;return;}
      const previousId=current()?.id;
-     data.live={...C.feed(data.live,body.listings,body.updatedAt,body.capped===true),...filters,custom:null};
+     if(Date.parse(body.updatedAt)<Date.parse(lastDaily()))
+       throw Error("The daily feed is older than the saved results. Previous results kept.");
+     const checked=C.feed(data.live,body.listings,body.updatedAt,body.capped===true,{unavailable:body.unavailable,keepDeck});
+     data.live={...checked,...filters,dailyAt:body.updatedAt,custom:keepDeck?data.live.custom:null};
      if(!isDemo()){
        if(filters||previousId!==pending()[0]?.id)photo=0;
        if(filters&&screen==="settings"){draft=null;screen="discover";scroller.scrollTop=0;}
@@ -761,7 +797,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(body?.status!=="ready"||!validFeed(body)||!C.validSearch(body.search)||!C.sameSearch(body.search,C.sourceSearch(filters)))
        throw Error("Unexpected results. Your previous search is unchanged.");
      const rows=body.listings.filter(p=>p.price>=filters.minPrice&&p.price<=filters.maxPrice);
-     data.live={...C.feed(data.live,rows,body.updatedAt,body.capped===true),...filters,custom:body.search,job:null};
+     data.live={...C.feed(data.live,rows,body.updatedAt,body.capped===true,{unavailable:body.unavailable,source:body.search}),...filters,custom:body.search,job:null};
      if(!isDemo()){
        draft=null;photo=0;
        if(screen==="settings")screen="discover";
@@ -828,6 +864,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
        refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
+     case "mark-off-market": changeMarketMark(value,true); break;
+     case "restore-market": changeMarketMark(value,false); break;
      case "close-detail": closeDetails(); break;
      case "photo-grid": {
        const photos = dialog.querySelector("#detail-photos");
@@ -903,12 +941,22 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      link.replaceWith(fallback);
    } else img.hidden = true;
  }, true);
+ // A foreground session can span the UK morning run. Wait for it to finish
+ // and check again if the latest *successful* dataset is still yesterday's.
+ const lastDaily=()=>data.live.dailyAt || (data.live.custom ? null : data.live.updatedAt);
+ function checkMorningRun(){
+   if(!ready || document.hidden || isDemo() || loading || dialog.open || swipe?.busy || starPending ||
+      screen==="settings" || data.live.job || !window.MiniAppsConnection?.available())return;
+   if(C.dailyDue(lastDaily()))refresh();
+ }
+ setInterval(checkMorningRun,5*60000);
  document.addEventListener("visibilitychange",()=>{if(ready){syncDrive();if(!document.hidden)refresh();}});
  window.addEventListener("offline",()=>{
    if (ready && screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
  });
  window.addEventListener("online",()=>{
    if (!ready) return;
+   checkMorningRun();
    if (screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
    else if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
  });

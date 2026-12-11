@@ -1,11 +1,79 @@
 "use strict";
 window.HouseTinderCore = (function coreFactory(){
   const empty=()=>({listings:[],decisions:[],updatedAt:null,capped:false});
-  function feed(s, listings, updatedAt, capped=false){
-    const fresh=new Map(listings.map(x=>[x.id,x]));
-    return {...s,listings,updatedAt,capped,decisions:s.decisions.map(d=>d.choice==="like"&&fresh.has(d.id)?{...d,property:fresh.get(d.id)}:d)};
+  const marketNames = Object.freeze({
+    sold:"Sold", sold_stc:"Sold STC", under_offer:"Under offer", withdrawn:"Withdrawn",
+    reserved:"Reserved", let_agreed:"Let agreed", off_market:"Off market", missing:"Not in latest results"
+  });
+  const validUnavailable = rows => rows === undefined || (Array.isArray(rows) && rows.length<=250 &&
+    rows.every(x=>typeof x?.id==="string" && x.id && typeof x.status==="string" &&
+      x.status!=="missing" && Object.hasOwn(marketNames,x.status)));
+  const marked = (s,id) => !!s.offMarket?.some(p=>p.id===id);
+  function markOffMarket(s,p){
+    if(!p || marked(s,p.id))return s;
+    return {...s,offMarket:[...(s.offMarket||[]),{id:p.id,address:p.address,price:p.price}]};
   }
-  const unseen=s=>{const seen=new Set(s.decisions.map(x=>x.id));return s.listings.filter(x=>!seen.has(x.id));};
+  function clearMark(s,id){
+    return {...s,offMarket:(s.offMarket||[]).filter(p=>p.id!==id)};
+  }
+  function marketLabel(p,s){
+    const status=s.market?.[p.id]?.status;
+    if(status && status!=="missing")return marketNames[status]||"";
+    return marked(s,p.id) ? marketNames.off_market : marketNames[status]||"";
+  }
+  // A completed search can give positive evidence, or only tell us that a
+  // saved ID is missing. Compare with the original search, never local filters.
+  function feed(s, listings, updatedAt, capped=false, {unavailable=[],source=DAILY,keepDeck=false}={}){
+    const time=Date.parse(updatedAt)||0;
+    const previousSource=s.custom||DAILY;
+    const previousTime=Date.parse(s.updatedAt)||0;
+    const sameSource=sameSearch(source,previousSource);
+    if(time && time<previousTime && (sameSource||keepDeck))return s;
+    const market=new Map(Object.entries(s.market||{}));
+    const fresh=new Map(listings.map(x=>[x.id,x]));
+    const saved=new Map(s.decisions.filter(d=>d.choice==="like").map(d=>[d.id,d]));
+    const previous=new Set(s.listings.map(p=>p.id));
+    const fromDaily=new Set(s.dailyIds||[]);
+    const lastSeen=id=>Math.max(saved.get(id)?.seenAt||0,previous.has(id)?previousTime:0);
+    for(const [id,record] of market){
+      // Only a newer active result can reverse a confirmed closure.
+      if(time>record.time && (fresh.has(id) || (record.status==="missing" && !saved.has(id) && !previous.has(id))))market.delete(id);
+    }
+    for(const {id,status} of unavailable){
+      if(time>=lastSeen(id) && time>=(market.get(id)?.time||0))market.set(id,{status,time});
+    }
+    for(const id of market.keys())fresh.delete(id);
+    function noteAbsence(p,seenSearch){
+      if(!updatedAt || fresh.has(p.id) || market.has(p.id) || time<lastSeen(p.id))return;
+      // A wider search can actually include fewer of the original homes
+      // when capped. Only compare like-for-like searches or known daily IDs.
+      const comparable=seenSearch ? sameSearch(source,seenSearch) :
+        source===DAILY && (distanceMiles(p)??previousSource.radiusMiles)<=DAILY.radiusMiles;
+      if((comparable || (source===DAILY && fromDaily.has(p.id))) &&
+         p.price>=source.minPrice && p.price<=source.maxPrice)
+        market.set(p.id,{status:"missing",time});
+    }
+    // Cover recently removed Likes (Undo), passes and pending cards too.
+    for(const p of s.listings)if(!saved.has(p.id))noteAbsence(p,previousSource);
+    const decisions=s.decisions.map(d=>{
+      if(d.choice!=="like" || !d.property || time<lastSeen(d.id))return d;
+      if(fresh.has(d.id))return {...d,property:fresh.get(d.id),seenAt:time,seenSearch:source};
+      noteAbsence(d.property,d.seenSearch || (previous.has(d.id) ? previousSource : null));
+      return d;
+    });
+    // Keep a one-off search separate. The daily run can still retire reported
+    // closures and refresh matching likes without launching another Actor.
+    let deck=keepDeck?s.listings:listings;
+    if(market.size)deck=deck.filter(p=>!market.has(p.id));
+    const snapshot=keepDeck?{}:{updatedAt,capped};
+    const daily=source===DAILY && updatedAt ? {dailyIds:[...fresh.keys()]} : {};
+    return {...s,...snapshot,...daily,listings:deck,decisions,market:Object.fromEntries(market)};
+  }
+  const unseen=s=>{
+    const seen=new Set(s.decisions.map(x=>x.id));
+    for(const home of s.offMarket||[])seen.add(home.id);
+    return s.listings.filter(x=>!seen.has(x.id)&&!s.market?.[x.id]);
+  };
   const likes=s=>s.decisions.filter(x=>x.choice==="like").slice().reverse().map(x=>x.property);
   const superLikeInterval = 24 * 60 * 60 * 1000;
   function withSuperLike(s,decisions,now){
@@ -20,7 +88,11 @@ window.HouseTinderCore = (function coreFactory(){
   function decide(s,p,choice,now=Date.now()){
     if (!p || !["pass","like","super-like"].includes(choice) || s.decisions.some(d=>d.id===p.id)) return s;
     const decision = {id:p.id, choice:choice==="pass" ? "pass" : "like", at:new Date(now).toISOString()};
-    if (decision.choice==="like") decision.property=p;
+    if (decision.choice==="like") {
+      decision.property=p;
+      decision.seenSearch=s.custom||DAILY;
+      decision.seenAt=Date.parse(s.updatedAt)||0;
+    }
     if (choice==="super-like") return withSuperLike(s,[...s.decisions,{...decision,starred:true,starredAt:now}],now);
     return {...s,decisions:[...s.decisions,decision]};
   }
@@ -43,6 +115,12 @@ window.HouseTinderCore = (function coreFactory(){
   // Woking railway station (NaPTAN/UK Passenger Transport WOK), WGS84.
   const STATION={lat:51.318469,lon:-0.556960};
   const dayFormatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"});
+  const ukClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
+  function dailyDue(latest,now=Date.now()){
+    if(ukClock.format(now)<"07:05")return false;
+    const completed=Date.parse(latest);
+    return !Number.isFinite(completed) || dayFormatter.format(now)!==dayFormatter.format(completed) || ukClock.format(completed)<"07:00";
+  }
   const displayDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
   function listingAge(value,now=new Date()){
     if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
@@ -155,5 +233,5 @@ window.HouseTinderCore = (function coreFactory(){
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
+  return {cardLocation,mapLocation,empty,feed,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,sourceSearch,matches};
 })();

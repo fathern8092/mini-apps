@@ -82,3 +82,35 @@ test("nearest station excludes Underground-only entries, picks nearest typed rai
  assert.equal(noPin.nearestRailStation.id,"9100GUILDFD");
  assert.equal(normalize([fixture])[0].nearestRailStation,null);
 });
+
+test("unavailable listings are separated from active homes with only a stable ID and status",async()=>{
+ const cases=[
+  [{status:"SOLD"},"sold"],[{status:"Sold (subject to contract)"},"sold_stc"],
+  [{displayStatus:"SSTC"},"sold_stc"],[{isSoldSTC:true},"sold_stc"],[{soldSTC:true},"sold_stc"],
+  [{isSold:true,isSoldStc:true},"sold_stc"],[{displayStatus:"under_offer",status:""},"under_offer"],
+  [{underOffer:true},"under_offer"],[{status:"Withdrawn"},"withdrawn"],[{isAvailable:false},"off_market"],
+  [{isRemoved:true},"off_market"],[{status:"Off-market"},"off_market"],[{status:"No longer on the market"},"off_market"],
+  [{status:"Let agreed"},"let_agreed"],[{availability:"Reserved"},"reserved"]
+ ];
+ const active={...fixture,id:"active",status:null,isSoldStc:false,isUnderOffer:false,sold:"false",saleHistory:[{status:"sold"}],description:"Sold STC in the past"};
+ const items=cases.map(([signals],i)=>({...fixture,id:i+1,...signals}));
+ const rows=[...items,active,{...fixture,id:"gone",status:"Removed",price:null,displayAddress:null}];
+ const run={status:"SUCCEEDED",defaultDatasetId:"dailyStatus",finishedAt:"2026-12-11T07:01:00Z"};
+ const read=async list=>houseTinderListings(env,async url=>{
+   if(url.includes("/runs?"))return Response.json({data:{items:[run]}});
+   const fields=new URL(url).searchParams.get("fields").split(",");
+   for(const [flags] of cases)for(const field of Object.keys(flags))assert.ok(fields.includes(field),field);
+   return Response.json(list);
+ });
+ const snapshot=await read(rows);
+ assert.deepEqual(snapshot.listings.map(p=>p.id),["example.com:active"]);
+ assert.deepEqual(snapshot.unavailable,[...cases.map(([,status],i)=>({id:"example.com:"+(i+1),status})),{id:"example.com:gone",status:"off_market"}]);
+ const allClosed=await read([rows.at(-1)]);
+ assert.deepEqual(allClosed.listings,[]);
+ assert.equal(allClosed.unavailable.length,1);
+});
+test("a conflicting duplicate cannot leak back into discovery regardless of row order",()=>{
+ const gone={...fixture,status:"Under Offer",price:120000};
+ for(const pair of [[gone,fixture],[fixture,gone]]) assert.deepEqual(normalize(pair),[]);
+ assert.deepEqual(normalize([{...fixture,status:"For sale",isSold:"false",available:true}]).map(p=>p.id),["example.com:123"]);
+});

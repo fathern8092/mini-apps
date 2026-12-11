@@ -36,6 +36,7 @@
 .likes-star, .matrix-remove { position:absolute; top:6px; display:grid; place-items:center; border-radius:50%; background:rgba(10,10,12,.78); }
 .likes-star { left:6px; color:#3b82f6; width:22px; height:22px; }
 .likes-star .icon { width:12px; height:12px; fill:currentColor; }
+.likes-market { position:absolute; bottom:0; left:0; right:0; padding:4px; color:#ffe1ab; background:rgba(42,29,12,.95); font-size:12px; font-weight:700; line-height:1.2; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }
 .likes-copy { flex:1; min-width:0; display:grid; gap:4px; }
 .likes-price { display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; padding-right:17px; }
 .likes-price strong { font-size:18px; letter-spacing:-.035em; }

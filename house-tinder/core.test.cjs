@@ -169,3 +169,91 @@ test("Super Likes share a rolling allowance with starring in Likes",()=>{
  assert.deepEqual(Array.from(stale.decisions,d=>d.id),[b.id,a.id]);
  assert.equal(stale.decisions.at(-1).starred,true);
 });
+
+const atDay=n=>new Date(Date.UTC(2026,11,n,7,3)).toISOString();
+const wideSearch={...C.DAILY,radiusMiles:20};
+test("a completed daily search retires closed and missing IDs but preserves the original Like and Super Like",()=>{
+ const pending={...a,id:"pending"}, next={...b,id:"next"};
+ let s=C.feed(C.empty(),[a,b,pending],atDay(1));
+ s=C.decide(C.decide(s,a,"like"),b,"super-like");
+ const previous=s.decisions;
+ const unavailable=[{id:a.id,status:"sold_stc"},{id:pending.id,status:"withdrawn"}];
+ s=C.feed(s,[pending,next],atDay(2),true,{unavailable});
+ assert.deepEqual(Array.from(C.unseen(s),p=>p.id),["next"]);
+ assert.equal(C.marketLabel(a,s),"Sold STC");
+ assert.equal(C.marketLabel(b,s),"Not in latest results");
+ assert.equal(C.marketLabel(pending,s),"Withdrawn");
+ assert.equal(C.marketLabel(next,s),"");
+ assert.deepEqual(s.decisions,previous);
+ assert.equal(C.likes(s)[0],b);
+ assert.equal(C.unseen(C.resetPasses(C.undo(C.undo(s)))).length,1);
+ assert.equal(C.unseen(C.remove(s,"a")).length,1);
+ const omitted=C.feed(s,[],atDay(3),false);
+ assert.equal(C.marketLabel(a,omitted),"Sold STC");
+ assert.equal(C.marketLabel(b,omitted),"Not in latest results");
+ assert.equal(C.feed(omitted,[a,b,pending],atDay(1)),omitted);
+ const fresh=C.feed(omitted,[{...a,price:910000},b,pending],atDay(4));
+ for(const p of [a,b,pending])assert.equal(C.marketLabel(p,fresh),"");
+ assert.equal(C.likes(fresh)[1].price,910000);
+ assert.equal(fresh.decisions[1].starred,true);
+ assert.equal(fresh.nextSuperLikeAt,s.nextSuperLikeAt);
+ assert.deepEqual(Array.from(C.unseen(fresh),p=>p.id),["pending"]);
+});
+test("new manual marks survive refresh, removing a like, pass reset and clearing decisions until individually cleared",()=>{
+ const original=C.feed(C.empty(),[a,b],atDay(1));
+ let s=C.markOffMarket(C.decide(original,a,"super-like"),a);
+ s=C.markOffMarket(s,b);
+ assert.equal(C.markOffMarket(s,b),s);
+ s=C.feed(structuredClone(s),[a,b],atDay(2));
+ assert.equal(C.marketLabel(a,s),"Off market");
+ assert.equal(s.decisions[0].starred,true);
+ assert.equal(C.unseen(s).length,0);
+ assert.equal(C.unseen(C.resetPasses(C.remove(s,a.id))).length,0);
+ assert.equal(C.unseen({...s,decisions:[]}).length,0);
+ assert.equal(C.unseen(C.clearMark(s,b.id))[0].id,b.id);
+ s=C.feed(s,[],atDay(3),false,{unavailable:[{id:a.id,status:"sold"}]});
+ assert.equal(C.marketLabel(a,C.clearMark(s,a.id)),"Sold");
+ assert.equal(C.unseen(C.clearMark(C.remove(s,a.id),a.id)).length,0);
+ assert.equal(C.unseen(original).length,2);
+});
+test("different price bands, wider capped searches and local filters do not imply a sale or absence",()=>{
+ const far={id:"far",price:950000,latitude:51.55,longitude:-0.55};
+ let s=C.decide(C.feed(C.empty(),[a,b],atDay(1)),a,"like");
+ s=C.feed({...s,radiusMiles:2,minPrice:1000000,maxPrice:1250000},[a,b],atDay(2),true);
+ assert.equal(C.marketLabel(a,s),"");
+ const expensive={...C.DAILY,minPrice:925000};
+ const custom=C.feed(s,[b],atDay(3),true,{source:expensive});
+ assert.equal(C.marketLabel(a,custom),"");
+ s={...C.feed(s,[far,b],atDay(4),true,{source:wideSearch}),custom:wideSearch};
+ assert.equal(C.marketLabel(a,s),"");
+ s=C.decide(s,far,"like");
+ const refreshed=C.feed(s,[b],atDay(5),true,{keepDeck:true});
+ assert.equal(C.marketLabel(a,refreshed),"Not in latest results");
+ assert.equal(C.marketLabel(far,refreshed),"");
+ assert.equal(refreshed.custom,wideSearch);
+ assert.equal(refreshed.updatedAt,atDay(4));
+ assert.equal(refreshed.listings.length,2);
+ const sold=C.feed(refreshed,[],atDay(6),true,{keepDeck:true,unavailable:[{id:b.id,status:"under_offer"}]});
+ assert.equal(C.marketLabel(b,sold),"Under offer");
+ assert.equal(C.unseen(sold).length,0);
+ const daily=C.feed(sold,[a,b],atDay(5),true);
+ assert.equal(C.marketLabel(b,daily),"Under offer");
+ assert.equal(C.unseen(daily).length,0);
+});
+test("old saved homes, empty successful feeds, and bounded validated availability rows",()=>{
+ const legacy={...C.empty(),decisions:[{choice:"like",id:a.id,property:a}]};
+ const next=C.feed(legacy,[],atDay(2));
+ assert.equal(C.marketLabel(a,next),"Not in latest results");
+ assert.ok(C.validUnavailable(undefined));
+ assert.ok(C.validUnavailable([{id:"a",status:"off_market"}]));
+ for(const bad of [null,{},[null],[{status:"sold"}],[{id:"x",status:"missing"}],[{id:"x",status:"<script>"}],Array(251).fill({id:"x",status:"sold"})])
+   assert.equal(C.validUnavailable(bad),false);
+});
+test("foreground checks wait for the daily UK run, including British Summer Time",()=>{
+ const times=[
+   ["2026-12-11T07:04Z",atDay(10),false],["2026-12-11T07:05Z",atDay(10),true],
+   ["2026-12-11T07:10Z",atDay(11),false],["2026-12-11T07:10Z","2026-12-11T06:30Z",true],
+   ["2026-07-01T06:06Z","2026-06-30T06:05Z",true],["2026-07-01T06:06Z","2026-07-01T06:03Z",false]
+ ];
+ for(const [now,latest,due] of times)assert.equal(C.dailyDue(latest,Date.parse(now)),due);
+});

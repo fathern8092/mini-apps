@@ -246,6 +246,12 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .detail-header .icon-button { color: var(--ink); }
 .detail-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 32px; scroll-padding-block: 16px; background: #000; }
 .detail-overview { padding-block: 18px 22px; }
+.market-status { display: inline-block; margin-bottom: 8px; padding: 4px 9px; border-radius: 6px; background: #342610; color: #ffe1ab; font-size: .875rem; font-weight: 700; }
+.market-status + .muted { margin-bottom: 12px; }
+.market-controls { margin-top: 16px; }
+.market-row { align-items: center; overflow-wrap: anywhere; }
+.market-row button { flex: none; }
+.market-row small { color: var(--muted); font-size: .8125rem; }
 .detail-overview .card-copy { padding: 0; margin: 0; }
 .detail-metadata { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .detail-section { display: grid; gap: 12px; padding-block: 18px; border-top: 1px solid var(--line); }

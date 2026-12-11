@@ -114,15 +114,18 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     drives.reset();
     if (select(".likes-screen")) routesChanged();
   }
+  const propertyLabel = r => esc(r.p.address)+(r.market ? ", "+esc(r.market) : "");
   function thumb(r) {
-    return icon("photo")+imageTag(pics(r.p)[0],"",true)+(r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "");
+    return icon("photo")+imageTag(pics(r.p)[0],"",true)+
+      (r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "")+
+      (r.market ? '<span class="likes-market" aria-hidden="true">'+esc(r.market)+'</span>' : "");
   }
   function card(r) {
     const id = attr(r.id);
     const spec = (symbol,label,value) => '<span title="'+label+'">'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+value+'</span>';
     return '<article class="likes-item" data-house="'+esc(r.id)+'">'+
       '<button class="likes-reveal" data-likes="remove"'+id+' inert>Remove</button>'+
-      '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+esc(r.p.address)+'"></button>'+
+      '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+propertyLabel(r)+'"></button>'+
       '<div class="likes-thumb">'+thumb(r)+'</div><div class="likes-copy">'+
       '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
       '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
@@ -142,7 +145,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       }).join("")+'</div>' : "");
   }
   function headerCell(r) {
-    return '<th class="matrix-house" scope="col" data-house="'+esc(r.id)+'"><button class="matrix-open saved-open" data-action="detail"'+attr(r.id)+' aria-label="Property details for '+esc(r.p.address)+'">'+
+    return '<th class="matrix-house" scope="col" data-house="'+esc(r.id)+'"><button class="matrix-open saved-open" data-action="detail"'+attr(r.id)+' aria-label="Property details for '+propertyLabel(r)+'">'+
       '<span class="matrix-thumb">'+thumb(r)+'</span><strong>'+esc(name(r))+'</strong><span class="matrix-street">'+esc(r.address.street)+'</span></button>'+
       '<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button></th>';
   }
@@ -203,7 +206,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
         return '<td data-house="'+esc(r.id)+'" class="'+cls+'">'+metric(r,k)+'</td>';
       }).join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr>').join("")+
       '<tr class="matrix-footer"><th scope="row"><span class="sr-only">Property details</span></th>'+cells(visible.map(r=>
-        '<td data-house="'+esc(r.id)+'"><button class="matrix-details" data-action="detail"'+attr(r.id)+' aria-label="Details for '+esc(r.p.address)+'">Details '+icon("next")+'</button></td>').join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr></tbody>';
+        '<td data-house="'+esc(r.id)+'"><button class="matrix-details" data-action="detail"'+attr(r.id)+' aria-label="Details for '+propertyLabel(r)+'">Details '+icon("next")+'</button></td>').join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr></tbody>';
     table.prepend(group);
   }
   function remember() {
@@ -226,7 +229,9 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if (resetX) pos.x = 0;
     if (resetTop) pos[layout] = 0;
     configureDestinations();
-    rows = D.entries(getState(),localities);
+    const state = getState();
+    rows = D.entries(state,localities);
+    for (const row of rows) row.market = window.HouseTinderCore.marketLabel(row.p,state);
     readRoutes();
     rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
     best = layout === "compare" ? highlight() : {};

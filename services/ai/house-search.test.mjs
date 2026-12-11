@@ -79,6 +79,7 @@ test("one capped Actor start, read-only status checks and isolated daily results
   assert.deepEqual(ready.search, search);
   assert.equal(ready.status, "ready");
   assert.equal(ready.capped, false);
+  assert.deepEqual(ready.unavailable,[{id:"example.test:1499000",status:"under_offer"}]);
   assert.equal(ready.updatedAt, "2026-12-11T06:00:00.000Z");
   assert.deepEqual(ready.listings.map(p => p.price), [725000, 950000, 1550000]);
   assert.equal(ready.listings.at(-1).wokingStationMiles, 18.8);
