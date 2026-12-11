@@ -36,7 +36,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
     if(Array.isArray(stored?.destinations)) data.destinations=destinationList(stored.destinations);
-    if(data.destinations.includes(stored?.driveTo)) data.driveTo=stored.driveTo;
+    if(stored?.driveTo===stationName || data.destinations.includes(stored?.driveTo)) data.driveTo=stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
    }catch{storageOK=false;}
  }
@@ -46,20 +46,51 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function facts(p){return [Number.isFinite(p.bedrooms)?p.bedrooms+" bed"+(p.bedrooms===1?"":"s"):null,Number.isFinite(p.bathrooms)?p.bathrooms+" bath"+(p.bathrooms===1?"":"s"):null,Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?new Intl.NumberFormat("en-GB").format(p.sizeSqFt)+" sq ft":null].filter(Boolean).map(x=>"<span>"+esc(x)+"</span>").join("")||"<span>Room and size details not supplied</span>";}
  function icon(name) {
-   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#'+name+'"></use></svg>';
+   return '<svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#'+name+'"></use></svg>';
  }
- function commute(p) {
-   const distance = C.stationDistance(p,geodata);
-   if (!distance) return {short:"Distance unavailable · Woking", full:"Distance to Woking station unavailable"};
-   const range = distance.source === "street range";
-   const value = range ? distance.minMiles.toFixed(1)+"–"+distance.maxMiles.toFixed(1) : distance.miles.toFixed(1);
-   const source = distance.source === "listing coordinates" ? "straight-line" : distance.source;
-   const miles = (source === "straight-line" ? "" : "≈ ")+value+" mi";
-   return {short:miles+" · Woking", full:miles+" to Woking station ("+source+")"};
+ const stationName = "Woking Railway Station, Woking, Surrey, UK";
+ const stationDrive = window.StationDrive.create(
+   (payload, controller) => service("station-drive", payload, controller), paintDrive
+ );
+ function stationLine(value, note, google = false, symbol = "car") {
+   return '<span class="station-name">'+icon(symbol)+'Woking station</span>'+
+     '<strong class="station-value">'+esc(value)+'</strong>'+
+     '<span class="station-note">'+esc(note)+'</span>'+
+     (google ? '<span class="station-source" translate="no">Google Maps</span>' : "");
+ }
+ function driveText(p, route) {
+   if (isDemo()) {
+     const example = {"demo-1":"1.7 mi · 7 min","demo-2":"4.6 mi · 15 min","demo-3":"3.2 mi · 12 min"};
+     return stationLine(example[p.id] || "Demo", "By car · Illustrative");
+   }
+   if (route === undefined) return stationLine("Calculating…","By car");
+   if (route) return stationLine(route.miles+" mi · "+route.minutes+" min","By car · "+route.location,true);
+   const dist = C.stationDistance(p,geodata);
+   if (!dist) return stationLine("Unavailable","No driving route available",false,"pin");
+   const value = dist.source === "street range" ? dist.minMiles.toFixed(1)+"–"+dist.maxMiles.toFixed(1) : dist.miles.toFixed(1);
+   const label = dist.source === "listing station distance" ? "Listing estimate" : "Straight-line estimate";
+   return stationLine("≈ "+value+" mi",label+" · Drive unavailable",false,"pin");
+ }
+ function paintDrive(route) {
+   const target = dialog.open ? lookup(detailOrigin?.id) : current();
+   if (!target) return;
+   const html = driveText(target,route);
+   if (dialog.open) {
+     const detail = dialog.querySelector(".station-distance");
+     if (detail) detail.innerHTML = html;
+   }
+   const front = view.querySelector("#swipe-card .station-distance");
+   if (front && target.id === current()?.id) front.innerHTML = html;
+ }
+ function syncDrive() {
+   const target = dialog.open ? lookup(detailOrigin?.id) : current();
+   if (!target || isDemo() || !window.MiniAppsConnection?.available()) {
+     stationDrive.reset();
+     if (target) paintDrive(null);
+   } else if (!document.hidden) stationDrive.show(target);
  }
  function cardSummary(p, interactive = true) {
    const value = C.pricePerSqFt(p);
-   const station = commute(p);
    const [area, street] = String(p.address ?? "").split(" · ");
    const location = isDemo() ? {area,street} : C.cardLocation(p.address,localities);
    const type = (p.type || "").replace(/^semi[- ]detached(?: house)?$/i,"Semi").replace(/^detached house$/i,"Detached");
@@ -75,7 +106,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      (location.street?' <span class="street">· '+esc(location.street)+'</span>':"")+'</span>'+(interactive?icon("next"):"")+'</div>'+
      '<div class="spec-strip">'+spec("bed","Bedrooms",count(p.bedrooms))+spec("bath","Bathrooms",count(p.bathrooms))+
      (interactive?propertyType+floorArea:floorArea+propertyType)+'</div>'+
-     '<div class="station-distance" title="'+esc(station.full)+'">'+icon("train")+'<span>'+esc(station.short)+'</span></div>'+
+     '<div class="station-distance" aria-live="polite" aria-atomic="true">'+driveText(p,undefined)+'</div>'+
      (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
@@ -212,7 +243,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      return ["One-off Rightmove search · up to $0.15 of Apify credit and 250 homes. Your daily search stays the same."+shorter,"Search Rightmove"];
    }
    if(p.kind==="daily")return ["These filters fit the daily search. No extra Apify cost.","Use daily results"];
-   return [p.f.radiusMiles<activeSource().radiusMiles?"Filters these results by distance from Woking station. Homes without a reliable distance are hidden.":"Filters these results on this device. No extra Apify cost.","Apply filters"];
+   return [p.f.radiusMiles<activeSource().radiusMiles?"Filters by straight-line distance from Woking station. Homes without a reliable distance are hidden.":"Filters these results on this device. No extra Apify cost.","Apply filters"];
  }
  function searchControls(){
    const job=!isDemo()&&data.live.job;
@@ -284,7 +315,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function saveDestinations() {
    const field = view.querySelector("#drive-addresses");
    data.destinations = destinationList(field.value.split("\n"));
-   if (!data.destinations.includes(data.driveTo)) data.driveTo = "";
+   if (data.driveTo !== stationName && !data.destinations.includes(data.driveTo)) data.driveTo = "";
    destinationDraft = null;
    field.value = data.destinations.join("\n");
    persist();
@@ -308,15 +339,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<section class="settings-section"><h2>History</h2><p class="muted">Likes and passes are saved on this device. Live and demo histories are separate.</p>'+
      button("reset-passes","Review passed homes")+button("clear","Clear all "+(isDemo()?"demo":"live")+" decisions","danger")+'</section>'+
      '<section class="settings-section"><h2>Setup and data sources</h2><p class="muted">The daily feed updates on refresh. A one-off search stays on this device until you return to the daily feed or choose another search.</p>'+
-     '<div class="setup-links"><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
+     '<div class="setup-links"><a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy and terms '+icon("external")+'</a><a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer">Apify Console '+icon("external")+'</a>'+
      '<a href="https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md" target="_blank" rel="noopener noreferrer">Feed setup instructions '+icon("external")+'</a></div>'+
-     '<p class="muted">Woking station distances are straight-line estimates. Street and postcode estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
+     '<p class="muted">The card shows a drive to Woking station from the listing pin, postcode or street. Pins can be approximate. Times exclude live traffic. Search radius and straight-line estimates still use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p></section>';
  }
  function render() {
    swipe?.destroy();
    swipe = null;
    renderContext();
    view.innerHTML = screen === "discover" ? discover() : screen === "shortlist" ? shortlist() : settings();
+   syncDrive();
    actions.hidden = screen !== "discover" || !current();
    undoButton.disabled = !S().decisions.length;
    if (!actions.hidden) {
@@ -360,10 +392,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const location = C.mapLocation(p);
    if (!location) return "";
    const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
-   const selector = data.destinations.length ? '<div class="drive-picker"><label for="drive-to">Driving distance</label><select id="drive-to">'+
-     '<option value="">Show property pin</option><optgroup label="Drive to">'+data.destinations.map(address=>
-       '<option value="'+esc(address)+'"'+(address===data.driveTo?' selected':'')+'>'+esc(address)+'</option>').join("")+
-     '</optgroup></select></div>' : "";
+   const selector = '<div class="drive-picker"><label for="drive-to">Driving distance</label><select id="drive-to">'+
+     '<option value="">Show property pin</option><optgroup label="Drive to">'+[stationName,...data.destinations.filter(x=>x!==stationName)].map(address=>
+       '<option value="'+esc(address)+'"'+(address===data.driveTo?' selected':'')+'>'+esc(address===stationName?"Woking station":address)+'</option>').join("")+
+     '</optgroup></select></div>';
    return detailSection("Location",
      (p.address?'<p class="map-address">'+esc(p.address)+'</p>':"")+
      (caption?'<p class="muted">'+caption+'</p>':"")+
@@ -407,6 +439,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      dialog.append(footer);
    }
    if (!dialog.open) dialog.showModal();
+   syncDrive();
  }
  // Keep only the return location in session history. Listing data stays in the app store.
  let detailOrigin = null, closingDetails = false;
@@ -451,6 +484,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    } else {
      if (detailOrigin) restoreOrigin(detailOrigin);
      detailOrigin = null;
+     syncDrive();
      if(!isDemo()&&data.live.job&&!loading&&!pollTimer) scheduleCheck();
    }
  }
@@ -487,6 +521,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        under.inert=false;
        under.id="swipe-card";
        if(listings[1])under.insertAdjacentHTML("afterend",propertyCard(listings[1],0,true));
+       syncDrive();
        undoButton.disabled=false;
        attachSwipe();
      }
@@ -498,11 +533,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return Array.isArray(body?.listings)&&body.listings.length<=250&&Number.isFinite(Date.parse(body.updatedAt))&&
      body.listings.every(p=>p&&typeof p.id==="string"&&typeof p.address==="string"&&Number.isFinite(p.price));
  }
- async function service(path,payload){
+ async function service(path,payload,controller=new AbortController()){
    const conn=window.MiniAppsConnection?.read();
    if(!conn)throw Error("Connect Mini Apps in Settings to enable the live feed.");
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-   if(path!=="search")feedRequest=controller;
+   const timer=setTimeout(()=>controller.abort(),path==="station-drive"?12000:30000);
+   if(path==="listings"||path==="search/status")feedRequest=controller;
    try{
      const headers={Authorization:"Bearer "+conn.token};
      if(payload)headers["Content-Type"]="application/json";
@@ -650,7 +685,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "daily": backToDaily(); break;
      case "dismiss-job": dismissJob(); break;
      case "screen": navigateTo(value); break;
-     case "refresh": refresh(true,true); break;
+     case "refresh":
+       if (stationDrive.failed()) { stationDrive.reset(); syncDrive(); }
+       refresh(true,true); break;
      case "detail": openDetails(value ? lookup(value) : current(), el); break;
      case "close-detail": closeDetails(); break;
      case "photo-grid": {
@@ -731,8 +768,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      link.replaceWith(fallback);
    } else img.hidden = true;
  }, true);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
- window.MiniAppsConnection?.onChange(()=>{if(!isDemo())refresh(true);});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden && ready){syncDrive();refresh();}});
+ window.addEventListener("online",()=>{if(ready && stationDrive.failed()){stationDrive.reset();syncDrive();}});
+ window.MiniAppsConnection?.onChange(()=>{
+   stationDrive.reset();
+   if(ready && !isDemo()){syncDrive();refresh(true);}
+ });
  async function loadGeodata(){
   try{
     const r=await fetch("woking-geodata.json",{cache:"no-cache",credentials:"omit",signal:globalThis.AbortSignal?.timeout?.(15000)});

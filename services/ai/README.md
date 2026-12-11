@@ -25,6 +25,7 @@ The runtime secrets are `OPENAI_API_KEY` and the existing private `SCAN_TOKEN`; 
 | `GET /health` | Router | Public fixed runtime marker: `service`, `apiVersion` and `status`. No credential, provider or billing check. |
 | `GET /connection` | Router | Authenticated readiness and supported capabilities. Retains `ready: true` and `shoppingList: true` for older clients. |
 | `GET /v1/capabilities` | Router | The same explicit capability contract. |
+| `POST /house-tinder/station-drive` | `tasks/station-drive.mjs` | One drive from a listing pin or UK address to Woking station. Returns distance in metres, seconds and the origin type. |
 | `GET /house-tinder/listings` | `tasks/house-tinder.mjs` | Read the latest successful run of the saved Woking task. |
 | `POST /house-tinder/search` | `tasks/house-search.mjs` | Start one fixed Rightmove Actor with the requested radius and price range after cost confirmation. Returns an encrypted receipt. |
 | `POST /house-tinder/search/status` | `tasks/house-search.mjs` | Check a receipt and return pending or validated results. No Actor starts. |
@@ -91,3 +92,7 @@ Speech-to-text and text-to-speech can be added later as separate task modules wi
 ## Migration validation
 
 The focused Node suites cover authentication and legacy routes, public runtime health, per-task model settings, input/output bounds, schema rejection, safe errors, Discogs matching and fallback, cited album research, shopping grouping, recipe-draft parsing and the optional rate-limit contract. Provider responses are mocked; these tests do not perform paid OpenAI calls or establish live model/billing access. Deployment and live service verification are separate release steps.
+
+### Woking station drives
+
+Set the production secret `GOOGLE_ROUTES_API_KEY` on the existing Worker and restrict it to the Google Routes API. Configure a suitable quota in Google Cloud. The station endpoint requires the same Mini Apps access code as the listing feed. It accepts one JSON location (`latitude` and `longitude`, or `address`, `postcode` and `outcode` as available). It fixes the destination, driving mode, response fields and traffic settings server-side. Each routable request uses a Compute Routes lookup and can incur charges. It returns only `distanceMeters`, `durationSeconds` and `source` (pin, postcode or street). Route results use no-store. A missing location or route returns 422. A missing or rejected key returns 503. No new Apify run or AI call is involved.

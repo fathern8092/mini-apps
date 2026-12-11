@@ -18,7 +18,7 @@ The public recipe-app link continues to allow the intended shared cookbook acces
 | --- | --- | --- |
 | Launcher and connection settings | `launcher/` | GitHub Pages / the browser. |
 | Common browser connection helper | `shared/connection.js` | Each app's own page. |
-| App interfaces and local workflows | `recipes/`, `cartnote/`, `sleevenote/` | GitHub Pages / the browser. |
+| App interfaces and local workflows | `recipes/`, `cartnote/`, `sleevenote/`, `house-tinder/` | GitHub Pages / the browser. |
 | Canonical AI backend | `services/ai/` | The existing Cloudflare Worker named `sleevenote`. |
 | Provider credentials | Cloudflare runtime secrets | Worker environment only. |
 | Kin's Cookbook recipes and photos | Its existing Sites API; recovery documentation in `recipes/` | D1 and R2, with independent weekly GitHub backups. |
@@ -54,6 +54,8 @@ The backend preserves the existing HTTP paths so installed apps and older cached
 | `GET /health` | Public, fixed runtime marker; makes no provider request. | No authentication; no account or user data. |
 | `GET /connection` | Check authentication and service metadata. | None required beyond the access code. |
 | `GET /v1/capabilities` | Read the current service capabilities. | None required beyond the access code. |
+| `GET /house-tinder/listings`, `POST /house-tinder/search` and `POST /house-tinder/search/status` | Read the daily feed or manage an explicitly confirmed search. | Mini Apps access code and Apify. |
+| `POST /house-tinder/station-drive` | Calculate driving miles and time for the visible home to Woking station. | Mini Apps access code and the Worker secret `GOOGLE_ROUTES_API_KEY`. No AI model. |
 | `POST /scan` | Identify a record sleeve. | `sleevenote.scan` |
 | `POST /album-match` | Plan/compare catalogue searches and research album context or taste fit. | `sleevenote.album-match` |
 | `POST /game-scan` and `/game-scan/terra` | Identify a game using Terra and the selected console constraint. | `kart-klub.scan` |

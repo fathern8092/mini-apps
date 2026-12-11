@@ -26,7 +26,7 @@ The current local postcode and street data covers roughly 12 miles from Woking s
 5. In Cloudflare Workers & Pages → existing `sleevenote` Worker → Settings → Variables and Secrets add **APIFY_API_TOKEN** as a secret and **HOUSE_TINDER_TASK_ID** as a variable or secret. Do not modify OPENAI_API_KEY, SCAN_TOKEN, or other bindings. Save/deploy the existing Worker. The source route is in services/ai/tasks/house-tinder.mjs. GitHub Pages deployment is separate from the Worker deployment.
 6. Open House Tinder, ensure your existing Mini Apps connection is set, select Settings → Use live feed and refresh. If there is no completed run, the UI explains the blocker. If the feed fails, the last successful data remains intact.
 
-Apify's free allowance is limited; check real run cost before enabling a schedule. At 250 results/run the initial cap may omit older listings; the UI flags the cap. Increase the cap and budget deliberately if needed. There are no paid calls from browsing or refreshing. Only an explicitly confirmed one-off search asks the Worker to start an Actor.
+Apify's free allowance is limited; check real run cost before enabling a schedule. At 250 results/run the initial cap may omit older listings; the UI flags the cap. Increase the cap and budget deliberately if needed. Browsing and refreshing do not start Apify runs. Viewing a live home can use Google Routes quota. Only an explicitly confirmed one-off search asks the Worker to start an Actor.
 
 ## Dataset contract
 
@@ -34,12 +34,20 @@ Each row needs a stable `id` (or propertyId/listingId), HTTPS `url`, `displayAdd
 
 ## Checks
 
-Run `node --test house-tinder/core.test.cjs` and `cd services/ai && npm test`. For phone testing: try the demo; swipe both directions, undo, open detail, switch photos, remove a like, reload, and confirm separate demo/live state. Verify the manifest ID `/mini-apps/house-tinder/`, start URL/scope `./`, both PNGs, and launcher discovery. Check Worker deployment independently; an unauthenticated GET to /house-tinder/listings must return 401 once deployed. A successful live call requires a configured task/token and authorised source. Never publish a dataset of live listings to GitHub.
+Run `node --test house-tinder/*.test.cjs` and `cd services/ai && npm test`. For phone testing: try the demo; swipe both directions, undo, open detail, switch photos, remove a like, reload, and confirm separate demo/live state. Verify the manifest ID `/mini-apps/house-tinder/`, start URL/scope `./`, both PNGs, and launcher discovery. Check Worker deployment independently; an unauthenticated GET to /house-tinder/listings must return 401 once deployed. A successful live call requires a configured task/token and authorised source. Never publish a dataset of live listings to GitHub.
 
 
 ## Discover card metrics
 
-The card shows the first listed date (earliest valid original “Added on” date and firstVisibleDate, never a “Reduced on” date), its age in UK calendar days, and the published floor area in square feet (explicit square metre fields are converted if present). Price per square foot is calculated from current asking price and the unrounded area. Distance is the great-circle straight-line distance from the listing coordinates to Woking railway station (51.318469, -0.556960; [station data](https://www.botric.co.uk/locations/ukpt%3Alocation%3Arail%3A9100WOKING)). Listing coordinates may be approximate. Cards and property details omit the price per square foot when it cannot be calculated. Other missing fields display as unavailable. Existing swipes remain intact and liked listings update on successful feed refresh. No new actor run or mapping service is needed. Demo records are fictional.
+The card shows the first listed date (earliest valid original “Added on” date and firstVisibleDate, never a “Reduced on” date), its age in UK calendar days, and the published floor area in square feet (explicit square metre fields are converted if present). Price per square foot is calculated from current asking price and the unrounded area. The local radius filter uses great-circle straight-line distance from the listing coordinates to Woking railway station (51.318469, -0.556960; [station data](https://www.botric.co.uk/locations/ukpt%3Alocation%3Arail%3A9100WOKING)). Listing coordinates may be approximate. Cards and property details omit the price per square foot when it cannot be calculated. Other missing fields display as unavailable. Existing swipes remain intact and liked listings update on successful feed refresh. Demo records and demo drive times are illustrative.
+
+### Drive to Woking station
+
+Discover and property details show estimated driving miles and minutes to Woking railway station. Google Routes uses a listing pin where available, then a full postcode or a street with a locality or district. Pins can be approximate. A street or postcode can represent multiple homes. Durations exclude live traffic. The map picker includes Woking station alongside your own destinations.
+
+Enable Routes API on a billing-enabled Google Cloud project, restrict the key to Routes API and set an appropriate quota. In the production Worker, create an encrypted runtime secret named exactly `GOOGLE_ROUTES_API_KEY`. Put the Google key in the value field only. A new live card requests one standard Google route through the private Worker after a short delay. The app keeps just the active result for the visible summary and its detail view. It never saves routing data to IndexedDB. Revisiting a house can make another request. No routes are prefetched for the stack, list of likes or the demo. See [privacy and terms](privacy.html).
+
+If routing fails or a location is too vague, the card labels the local estimate separately or shows that the drive is unavailable. Check both cards and details on a phone, including late replies after a swipe, undo, loss of connectivity, and changing a saved connection.
 
 ### Local distance fallback
 

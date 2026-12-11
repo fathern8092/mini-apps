@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=23">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=7"></script><script defer src="swipe.js?v=4"></script><script defer src="app.js?v=23"></script>
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=24">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=7"></script><script defer src="swipe.js?v=4"></script><script defer src="station-drive.js?v=1"></script><script defer src="app.js?v=24"></script>
 </head>
 <body>
 <svg class="icon-palette" width="0" height="0" aria-hidden="true" focusable="false">
@@ -41,7 +41,7 @@
           <span id="demo-mode" class="mode-label" hidden>Fictional demo</span>
         </div>
         <span id="remaining" class="remaining" hidden></span>
-        <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#refresh"></use></svg></button>
+        <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#refresh"></use></svg></button>
       </header>
       <div id="view"><div class="empty"><h1>Opening House Tinder…</h1></div></div>
       <div id="context" class="context" hidden></div>
@@ -50,17 +50,17 @@
       <span id="decision-status" class="sr-only" role="status"></span>
       <div id="toast" role="status" class="toast" hidden></div>
       <div class="actions" role="group" aria-label="Property decisions" hidden>
-        <button class="action undo" disabled data-action="undo" aria-label="Undo last decision" title="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#undo"></use></svg></button>
-        <button class="action pass" data-action="pass" aria-label="Pass" title="Pass"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#pass"></use></svg></button>
-        <button class="action like" data-action="like" aria-label="Like" title="Like"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#heart"></use></svg></button>
-        <button class="action super-like" disabled aria-label="Super Like, unavailable" title="Super Like, unavailable"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#star"></use></svg></button>
+        <button class="action undo" disabled data-action="undo" aria-label="Undo last decision" title="Undo last decision"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#undo"></use></svg></button>
+        <button class="action pass" data-action="pass" aria-label="Pass" title="Pass"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#pass"></use></svg></button>
+        <button class="action like" data-action="like" aria-label="Like" title="Like"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#heart"></use></svg></button>
+        <button class="action super-like" disabled aria-label="Super Like, unavailable" title="Super Like, unavailable"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#star"></use></svg></button>
       </div>
     </div>
   </main>
   <nav aria-label="Main navigation">
-    <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#home"></use></svg><span>Discover</span></button>
-    <button data-action="screen" data-value="shortlist"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#heart"></use></svg><span id="count" class="count" aria-hidden="true" hidden></span></span><span>Likes</span></button>
-    <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=4#settings"></use></svg><span>Settings</span></button>
+    <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#home"></use></svg><span>Discover</span></button>
+    <button data-action="screen" data-value="shortlist"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#heart"></use></svg><span id="count" class="count" aria-hidden="true" hidden></span></span><span>Likes</span></button>
+    <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=5#settings"></use></svg><span>Settings</span></button>
   </nav>
 </div>
 <dialog id="details" aria-labelledby="detail-title"></dialog>

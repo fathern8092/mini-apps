@@ -1,5 +1,6 @@
 import { startHouseSearch, pollHouseSearch } from "./tasks/house-search.mjs";
 import { houseTinderListings } from "./tasks/house-tinder.mjs";
+import { stationDrive } from "./tasks/station-drive.mjs";
 import { ApiError, logMetadata } from "./shared/http.mjs";
 import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
 import { scanGame } from "./tasks/kart-klub.mjs";
@@ -44,12 +45,14 @@ export default {
     }
     // House Tinder uses the shared access code without needing an AI key.
     const daily = path === "/house-tinder/listings";
-    if (daily || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
+    const drive = path === "/house-tinder/station-drive";
+    if (daily || drive || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
       if (typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) return reply({ error: "Mini Apps private access code is not configured." }, 503);
       if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check your Mini Apps connection." }, 401);
       if (request.method !== (daily ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
       try {
         if (daily) return reply(await houseTinderListings(env));
+        if (drive) return reply(await stationDrive(request, env));
         if (path === "/house-tinder/search/status") return reply(await pollHouseSearch(request, env));
         return reply(await startHouseSearch(request, env));
       } catch (error) {
