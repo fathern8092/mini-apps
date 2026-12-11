@@ -1,4 +1,5 @@
 import { ApiError } from "../shared/http.mjs";
+import { nearestRailStation } from "./rail-stations.mjs";
 
 const normalize = (function normalizeFactory(){
  const strings=(v,max=250)=>typeof v==="string"?v.trim().slice(0,max):"";
@@ -52,7 +53,7 @@ const normalize = (function normalizeFactory(){
     let photos=links(r.images??r.photos??r.imageUrls,36);if(!photos.length){const first=safeURL(r.imageUrl??r.image??r.mainImage);if(first)photos=[first];}
     const features=Array.isArray(r.keyFeatures)?r.keyFeatures:Array.isArray(r.features)?r.features:[];
     const size=floorArea(r);
-    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
+    result.push({id:key,url,address,price,type:strings(r.propertySubType??r.propertyType??r.type,70),bedrooms:num(r.bedrooms??r.beds),bathrooms:num(r.bathrooms??r.baths),sizeSqFt:size,firstListedDate:firstListed(r),...coordinates(r),postcode:strings(r.postcode,12),outcode:strings(r.outcode,5),wokingStationMiles:wokingStation(r.nearestStations),nearestRailStation:nearestRailStation(r.nearestStations,coordinates(r)),images:photos,floorplans:links(r.floorplans??r.floorPlans,8),description:strings(r.description??r.summary,8000),features:features.map(x=>strings(x,300)).filter(Boolean).slice(0,24),tenure:strings(typeof r.tenure==="object"?r.tenure?.tenureType:r.tenure,80),agent:strings(r.agentName??r.branch?.displayName??r.branch?.brandName,150)});
   }
   if(rows.length&&!valid)throw Error("The listing source returned no recognisable property records.");
   return result;

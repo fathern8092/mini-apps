@@ -174,3 +174,21 @@ test("three card routes use one matrix, preserve destination order and accept fu
  assert.equal(request.destinations.length,3);
  assert.equal(request.destinations[2].waypoint.address,"Cassini Court, Randalls Way, Leatherhead, Surrey, KT22 7TW, UK");
 });
+
+
+test("optional rail ID appends a fourth route without changing the address indices",async t=>{
+ const ok=(i,n)=>({originIndex:0,destinationIndex:i,status:{},condition:"ROUTE_EXISTS",distanceMeters:n,duration:"120s"});
+ let rows=[ok(3,1000),ok(1,2000),ok(0,3000),ok(2,4000)];
+ const mock=t.mock.method(globalThis,"fetch",async()=>Response.json(rows));
+ const destinations=["Example Lane, Farnham","GU21 1AA","KT22 7TW"];
+ const body={origin:pin,destinations,stationId:"9100BRKWOOD"};
+ assert.deepEqual((await read(extras(body))).routes.map(r=>r.distanceMeters),[3000,2000,4000,1000]);
+ const request=JSON.parse(mock.mock.calls[0].arguments[1].body);
+ assert.equal(request.destinations.length,4);
+ assert.deepEqual(request.destinations[3],{waypoint:{location:{latLng:{latitude:51.303758,longitude:-0.635748}}}});
+ rows=[ok(0,1000)];
+ assert.equal((await read(extras({origin:pin,destinations:[],stationId:"9100BRKWOOD"}))).routes[0].distanceMeters,1000);
+ rows=[ok(0,3000)];
+ assert.deepEqual((await read(extras({origin:pin,destinations:["GU21 1AA"],stationId:"9100ZZZZZZ"}))).routes,[{distanceMeters:3000,durationSeconds:120,source:"pin"},null]);
+ await read(extras({...body,stationId:"https://example.com"}),400);
+});

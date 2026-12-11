@@ -1,4 +1,5 @@
 import { ApiError, readBoundedJson } from "../shared/http.mjs";
+import { railStationById } from "./rail-stations.mjs";
 
 const ROUTES = "https://routes.googleapis.com/directions/v2:computeRoutes";
 const STATION = "Woking Railway Station, Woking, Surrey, UK";
@@ -106,7 +107,7 @@ function extraAddress(value) {
 export async function extraDrives(request,env,fetcher=fetch) {
   if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")throw new ApiError(415,"Send the destinations as JSON.");
   const input=await readBoundedJson(request.body,4096,new ApiError(413,"Destinations too large."),new ApiError(400,"Invalid destinations."));
-  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["origin","destinations"].includes(k))||!Array.isArray(input.destinations)||input.destinations.length<1||input.destinations.length>3)throw new ApiError(400,"Send one origin and up to three destinations.");
+  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["origin","destinations","stationId"].includes(k))||!Array.isArray(input.destinations)||input.destinations.length>3||(!input.destinations.length&&!input.stationId)||("stationId" in input&&(typeof input.stationId!=="string"||!/^910[A-Z0-9]{4,12}$/.test(input.stationId))))throw new ApiError(400,"Send one origin, up to three addresses and an optional rail station ID.");
   const {origin,source}=originFor(input.origin);
   // Keep invalid individual destinations out of the provider call. Their
   // slots remain null; valid destinations retain their original indices.
@@ -115,7 +116,13 @@ export async function extraDrives(request,env,fetcher=fetch) {
     try{destinations.push(extraAddress(input.destinations[i]));slots.push(i);}
     catch(e){if(!(e instanceof ApiError))throw e;}
   }
-  const routes=Array(input.destinations.length).fill(null);
+  // Append a trusted public station waypoint after the existing addresses.
+  const station=railStationById(input.stationId);
+  if(station){
+    destinations.push({waypoint:{location:{latLng:{latitude:station.latitude,longitude:station.longitude}}}});
+    slots.push(input.destinations.length);
+  }
+  const routes=Array(input.destinations.length+(input.stationId?1:0)).fill(null);
   if(!destinations.length)return {routes};
   const key=typeof env.GOOGLE_ROUTES_API_KEY==="string"&&env.GOOGLE_ROUTES_API_KEY.trim();
   if(!key||!/^[\x21-\x7E]+$/.test(key))throw new ApiError(503,"Driving routes are not configured.");

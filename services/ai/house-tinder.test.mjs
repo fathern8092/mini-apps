@@ -71,3 +71,14 @@ test("distance fallback retains postcode and only exact Woking railway station",
  assert.equal(r.postcode,"GU21 5AA");assert.equal(r.wokingStationMiles,2.2);
  assert.equal(normalize([{...fixture,nearestStations:[{name:"West Byfleet Station",distanceMiles:0.1}]}])[0].wokingStationMiles,null);
 });
+
+
+test("nearest station excludes Underground-only entries, picks nearest typed rail and resolves from official index",()=>{
+ const p=normalize([{...fixture,latitude:51.3038,longitude:-0.6357,nearestStations:[{name:"Woking Station",types:["NATIONAL_TRAIN"],distanceMiles:3.2},{name:"Example Underground",types:["LONDON_UNDERGROUND"],distanceMiles:0.01},{name:"Brookwood Station",types:["NATIONAL_TRAIN"],distanceMiles:"0.1"}]}])[0];
+ assert.deepEqual(p.nearestRailStation,{id:"9100BRKWOOD",name:"Brookwood",source:"listing"});
+ const fallback=normalize([{...fixture,latitude:51.3392,longitude:-0.5055}])[0];
+ assert.deepEqual(fallback.nearestRailStation,{id:"9100WBYFLET",name:"West Byfleet",source:"naptan"});
+ const noPin=normalize([{...fixture,nearestStations:[{name:"Guildford Station",types:["NATIONAL_TRAIN"],distanceMiles:0.4}]}])[0];
+ assert.equal(noPin.nearestRailStation.id,"9100GUILDFD");
+ assert.equal(normalize([fixture])[0].nearestRailStation,null);
+});
