@@ -56,6 +56,13 @@
   position:absolute; top:12px; right:12px; pointer-events:auto; padding:5px 9px; border-radius:99px;
   background:#321a24; color:#ff90a8; font-size:12px; line-height:16px; font-weight:600;
 }
+.likes-face:has(.likes-status) .likes-thumb { align-self:stretch; height:auto; min-height:96px; }
+.likes-copy:has(.likes-status) { align-self:stretch; align-content:space-between; grid-template-columns:minmax(0,1fr); }
+.likes-status { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; }
+.likes-status span {
+  margin-left:auto; padding:5px 9px; border-radius:99px; white-space:nowrap;
+  background:#142c49; color:#8dc9ff; font-size:12px; line-height:16px; font-weight:600;
+}
 .likes-unlike::after { content:""; position:absolute; inset:-9px -3px; }
 .likes-town .likes-unlike:active { background:#552333; }
 .likes-screen:not(.matches-screen) .matrix-thumb { height:88px; }

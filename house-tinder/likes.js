@@ -148,6 +148,10 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
   }
   function card(r) {
     const id = attr(r.id);
+    const type = r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "";
+    const lastLine = !matches && r.starred
+      ? '<div class="likes-status">'+type+'<span>Super Liked</span></div>'
+      : type;
     const spec = (symbol,label,value) => '<span title="'+label+'">'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+value+'</span>';
     return '<article class="likes-item" data-house="'+esc(r.id)+'">'+
       (matches?"":'<button class="likes-reveal" data-likes="remove"'+id+' inert>Unlike</button>')+
@@ -158,7 +162,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
       '<div class="likes-town"><p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(matches && r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
       (matches?"":'<button class="likes-unlike" data-likes="remove"'+id+' aria-label="Unlike '+esc(r.p.address)+'">Unlike</button>')+'</div>'+
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
-      (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
+      lastLine+'</div>'+
       '<div class="likes-drives">'+cardDrives(r)+'</div>'+
       (matches?'<span class="match-chevron">'+icon("next")+'</span>':'')+'</div></article>';
   }
