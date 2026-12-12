@@ -699,8 +699,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    else{
      const passed=S().decisions.filter(d=>d.choice==="pass").length,marked=S().offMarket?.length||0;
      const destinations=savedDestinations().map((d,i)=>'<button class="settings-row destination-row" data-action="destination-edit" data-value="'+i+'" aria-label="Edit '+esc(d.label)+'">'+icon(destinationIcon(d))+'<span class="destination-line"><strong>'+esc(d.label)+'</strong><span> · '+esc(d.address)+'</span></span><span class="destination-tag">'+(d.pinned?"Card":"Map")+'</span>'+icon("next")+'</button>').join("");
-     body=heading("Settings")+group("Household",accountSettings())+group("Search filters",searchControls())+group(accounts.session?"Shared destinations":"Destinations",destinations+'<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>')+
+     body=heading("Settings")+group("Search filters",searchControls())+group(accounts.session?"Shared destinations":"Destinations",destinations+'<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>')+
        group("History",row("settings-passed","Passed homes",meta(passed))+(marked?row("settings-marked","Marked off market",meta(marked)):"")+(isDemo()?'<button class="settings-row settings-danger" data-action="clear">Clear demo decisions</button>':""))+
+       group("Household",accountSettings())+
        group("Feed & system",row("settings-feed","Property feed",feedPill())+row("settings-about","About & legal",meta("Privacy, data sources & licences")));
    }
    return '<div class="settings-screen">'+body+'</div>';
