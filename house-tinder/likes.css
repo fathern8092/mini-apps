@@ -160,3 +160,21 @@
 .match-footer { gap:12px; }
 .match-footer a { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; background:#222226; color:white; border-radius:10px; font-weight:600; font-size:14px; text-decoration:none; }
 .match-footer button { color:#fda4af; font-size:14px; }
+
+.likes-screen:not(.matches-screen) .likes-toggle { width:226px; }
+.saved-deck { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden auto; scrollbar-width:none; background:#000; }
+.saved-deck .deck { overflow:hidden; }
+.saved-deck .photo { flex-basis:120px; }
+.saved-deck #swipe-card .card-copy { touch-action:pan-y; padding-bottom:8px; }
+.saved-pager { flex:none; display:flex; align-items:center; justify-content:center; gap:12px; background:#000; min-height:40px; }
+.saved-pager button { display:grid; place-items:center; width:48px; height:44px; background:transparent; color:#e4e4e7; }
+.saved-pager .icon { width:21px; height:21px; }
+.saved-position { min-width:68px; text-align:center; font-size:14px; font-weight:600; color:#d4d4d8; font-variant-numeric:tabular-nums; }
+@media(max-width:369px) {
+  .likes-screen:not(.matches-screen) .likes-toggle { width:187px; }
+  .likes-screen:not(.matches-screen) .likes-toggle .icon { display:none; }
+}
+.saved-flags { position:absolute; inset:18px 12px auto; z-index:2; display:flex; gap:6px; align-items:center; pointer-events:none; }
+.saved-flags .likes-star, .saved-flags .likes-market { position:static; border-radius:999px; }
+.saved-flags .likes-star { flex:none; width:26px; height:26px; color:#51acff; }
+.saved-flags .likes-market { padding:5px 10px; }

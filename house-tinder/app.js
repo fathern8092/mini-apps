@@ -456,7 +456,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
  const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getDestinations:extraDestinations,
-   requestDrives, destinationIcon, paintExtras, priceChange, marketLabel,
+   requestDrives, propertyCard, destinationIcon, paintExtras, priceChange, marketLabel,
    localities, mode, esc, money, pics, imageTag, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
  const compactPrice=n=>n>=1000000&&n%10000===0?"£"+n/1000000+"m":n>=1000&&n%1000===0?"£"+n/1000+"k":money(n);
@@ -1439,10 +1439,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function changePhoto(step, trigger) {
    const p = current();
    if (!p || trigger.getAttribute("aria-disabled") === "true") return;
-   photo = Math.max(0, Math.min(photo+step, pics(p).length-1));
+   const index=screen==="shortlist"?likesPage.photo:photo;
+   const updated=Math.max(0,Math.min(index+step,pics(p).length-1));
+   if(screen==="shortlist")likesPage.photo=updated;
+   else photo=updated;
    const container = view.querySelector("#swipe-card .photo");
    const restoreFocus = trigger === document.activeElement;
-   container.innerHTML = photoContent(p,photo);
+   container.innerHTML = photoContent(p,updated);
    if (restoreFocus) {
      const enabled = 'button:not([aria-disabled="true"])';
      const target = container.querySelector(enabled+'[data-action="'+trigger.dataset.action+'"]') || container.querySelector(enabled);
@@ -1494,7 +1497,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  document.addEventListener("click", event => {
    const el = event.target.closest("[data-action]");
-   if (!el || !ready || (swipe?.exiting && el.closest("#swipe-card"))) return;
+   if (!el || !ready || ((swipe?.exiting || likesPage.exiting) && el.closest("#swipe-card"))) return;
    const action = el.dataset.action, value = el.dataset.value;
    if(action.startsWith("preview-")){
      if(inDiagnostics())previewAlert(action,el).catch(e=>notify(e.message));

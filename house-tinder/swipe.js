@@ -1,8 +1,8 @@
 "use strict";
 
 // One controller owns the visible card until it leaves the deck.
-window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
-  const glows = {
+window.HouseSwipe = function houseSwipe(card, under, {commit, advance, browse=false}) {
+  const glows = browse ? {} : {
     pass:document.querySelector(".glow-pass"), like:document.querySelector(".glow-like"),
     "super-like":document.querySelector(".glow-super")
   };
@@ -32,12 +32,13 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
   }
 
   function dragChoice() {
-    if (y < -Math.abs(x) * 1.25) return "super-like";
+    if (!browse && y < -Math.abs(x) * 1.25) return "super-like";
     if (x && Math.abs(x) >= Math.abs(y)) return x > 0 ? "like" : "pass";
     return null;
   }
 
   function showChoice(choice, strength) {
+    if (browse) return;
     for (const [name, glow] of Object.entries(glows)) glow.style.opacity = name === choice ? strength : 0;
     const label = labels[choice] || "";
     if (stamp.textContent !== label) stamp.textContent = label;
@@ -91,7 +92,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
     stopFrame();
     exiting = true;
     paint();
-    const accepted = await commit(choice);
+    const accepted = browse || await commit(choice);
     if (lifetime.signal.aborted) return;
     if (!accepted) {
       exiting = false;
@@ -117,16 +118,17 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance}) {
       {transform: transform(endX, endY, vertical ? 0 : direction * tilt * 19)}
     ], timing);
     animations.push(flight);
+    flight.onfinish = advance;
     if (under) animations.push(under.animate([
       {transform: under.style.transform}, {transform: "none"}
     ], timing));
+    if (browse) return;
     const glow = glows[choice];
     const opacity = Number(glow.style.opacity);
     showChoice(choice, 1);
     animations.push(glow.animate([
       {opacity}, {opacity: .95, offset: .24}, {opacity: 0}
     ], timing));
-    flight.onfinish = advance;
   }
 
   card.addEventListener("pointerdown", event => {

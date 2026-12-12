@@ -1,5 +1,5 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, propertyCard, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const Rail=window.StationDrive;
   const notice = document.querySelector("#likes-removal");
@@ -14,7 +14,8 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
   try {
     sessionStorage.removeItem("house-tinder.likes.view");
     sessionStorage.removeItem("house-tinder.likes.view.v2");
-    if (sessionStorage.getItem(viewKey) === "compare") layout = "compare";
+    const saved=sessionStorage.getItem(viewKey);
+    if (["compare","cards"].includes(saved)) layout=saved;
   } catch {}
   let rows = [], best = {}, positions = {}, range = "", pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
   const missing = '<span class="likes-missing" aria-label="Unavailable">—</span>';
@@ -71,6 +72,14 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     return '<div class="likes-drive"><span>'+icon("train")+esc(Rail.railLabel(r.p))+'</span><b>'+railValue(r)+'</b></div>'+destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d))+
       esc(d.label)+'</span><b>'+driveValue(r,i)+'</b></div>').join("")+(r.routes?.some(Boolean) ? credit : "");
   }
+  let browserSwipe=null;
+  function paintDeckRoutes(){
+    if(layout!=="cards")return;
+    for(const id of visibleIds){
+      const row=entry(id);
+      if(row)paintExtras(row.p,getRoutes(row.p));
+    }
+  }
   function syncRoutes(property = detail) {
     detail = property;
     if (!select(".likes-screen")) return;
@@ -81,6 +90,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
       else targets=rows.filter(r=>visibleIds.has(r.id)).map(r=>r.p);
     }
     drives.show(targets,addresses);
+    paintDeckRoutes();
     if (detail) paintExtras(detail,getRoutes(detail));
   }
   function readyDrives() { return rows.every(r=>r.routes !== undefined); }
@@ -90,6 +100,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
   function routesChanged() {
     if (!select(".likes-screen")) return;
     const changed = readRoutes();
+    paintDeckRoutes();
     if (detail) paintExtras(detail,getRoutes(detail));
     if (!matches && driveSort() && readyDrives()) {
       // Reorder once, after the whole shortlist can be ranked.
@@ -156,7 +167,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     if(matches)return '<header class="likes-heading"><h1>Matches</h1>'+(rows.length>=2?
       '<div class="likes-toggle" role="group" aria-label="Mutual matches view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>':"")+'</header>';
     return '<header class="likes-heading"><h1>Likes <span>'+rows.length+'</span></h1>'+
-      (rows.length ? '<div class="likes-toggle" role="group" aria-label="Shortlist view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>' : "")+'</header>'+
+      (rows.length ? '<div class="likes-toggle" role="group" aria-label="Shortlist view">'+segment("list","List","list")+segment("cards","Cards","photo")+segment("compare","Compare","columns")+'</div>' : "")+'</header>'+
       (rows.length ? '<div class="likes-sorts" role="group" aria-label="Sort saved houses">'+Object.entries(sorts).map(([key,option])=>{
         const active = sort === key;
         const label = destinations.some(d=>d.key===key) ? "Driving distance to "+option.label : option.label;
@@ -228,7 +239,47 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
         '<td data-house="'+esc(r.id)+'"><button class="matrix-details" data-action="detail"'+attr(r.id)+' aria-label="Details for '+propertyLabel(r)+'">Details '+icon("next")+'</button></td>').join("")+(ghost ? '<td class="ghost-space"></td>' : ""))+'</tr></tbody>';
     table.prepend(group);
   }
+  // Cards only moves a cursor through the sorted shortlist. It has no decision callback.
+  function showCard(step=0){
+    const host=select(".saved-deck");
+    if(!host||!rows.length)return;
+    browserSwipe?.destroy();
+    const pos=position();
+    const start=Math.max(0,rows.findIndex(row=>row.id===pos.cardId));
+    const index=(start+step+rows.length)%rows.length;
+    const front=rows[index],next=rows.length>1?rows[(index+1)%rows.length]:null;
+    if(pos.cardId!==front.id)pos.photo=0;
+    pos.cardId=front.id;
+    visibleIds.clear();
+    visibleIds.add(front.id);
+    if(next)visibleIds.add(next.id);
+    host.innerHTML='<div class="deck">'+propertyCard(front.p,pos.photo,false)+
+      (next?propertyCard(next.p,0,true):"")+'</div>';
+    host.scrollTop=0;
+    for(const el of host.querySelectorAll(".card")){
+      const row=entry(el.dataset.id);
+      if(row.starred||row.market)el.insertAdjacentHTML("beforeend",'<div class="saved-flags">'+
+        (row.starred?'<span class="likes-star" role="img" aria-label="Super Liked">'+icon("star")+'</span>':"")+
+        (row.market?'<span class="likes-market">'+esc(row.market)+'</span>':"")+'</div>');
+    }
+    const card=host.querySelector("#swipe-card");
+    for(const trigger of card.querySelectorAll('[data-action="detail"]')){
+      trigger.classList.add("saved-open");
+      trigger.dataset.value=front.id;
+    }
+    const counter=select(".saved-position");
+    counter.textContent=(index+1)+" of "+rows.length;
+    browserSwipe=next?window.HouseSwipe(card,host.querySelector(".under-card"),{browse:true,advance:()=>showCard(1)}):null;
+    syncRoutes();
+  }
+  function deckBody(){
+    const arrow=(key,label)=>rows.length>1?'<button data-likes="'+key+'" aria-label="'+label+'">'+icon(key)+'</button>':"";
+    return '<div class="saved-deck"></div><div class="saved-pager">'+arrow("previous","Previous saved home")+
+      '<span class="saved-position" aria-live="polite" aria-atomic="true"></span>'+arrow("next","Next saved home")+'</div>';
+  }
   function remember() {
+    browserSwipe?.destroy();
+    browserSwipe=null;
     const list = select(".matches-scroll, .likes-list"), compare = select(".compare-scroll"), strip = select(".likes-sorts");
     const pos = position();
     if (list) pos.list = list.scrollTop;
@@ -253,7 +304,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     if (fade && !matchMedia("(prefers-reduced-motion: reduce)").matches) oldBody = select(".likes-body");
     const pos = position();
     if (resetX) pos.x = 0;
-    if (resetTop) pos[layout] = 0;
+    if (resetTop) {pos.list=pos.compare=0; delete pos.cardId;}
     configureDestinations();
     const state = getState();
     rows = D.entries(matches||state,localities);
@@ -262,6 +313,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     if(!matches)rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
     best = layout === "compare" ? highlight() : {};
     const body = !rows.length ? '<div class="likes-empty"><h2>No likes yet</h2><p>Swipe right on properties in Discover to build your shortlist.</p><button class="primary" data-action="screen" data-value="discover">Go to Discover</button></div>' :
+      layout === "cards" ? deckBody() :
       layout === "list" ? '<div class="likes-list">'+rows.map(card).join("")+'</div>' :
       '<div class="compare-scroll" tabindex="0" role="region" aria-label="Compare saved houses"><div class="matrix-inner"><table aria-label="Property comparison"></table><div class="matrix-snaps" aria-hidden="true"></div></div></div>'+
         (rows.length > 2 ? '<div class="matrix-progress" aria-hidden="true"><i></i></div>' : "");
@@ -304,7 +356,8 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     }
     const strip = select(".likes-sorts");
     if (strip) strip.scrollLeft = pos.strip;
-    syncRoutes();
+    if(freshBody.querySelector(".saved-deck"))showCard();
+    else syncRoutes();
   }
   function dismissUndo() { clearTimeout(expiry); pendingUndo=null; notice.hidden=true; }
   function remove(r) {
@@ -329,6 +382,10 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     if (!el) return;
     const id = el.dataset.value;
     switch (el.dataset.likes) {
+      case "previous":
+      case "next":
+        if(layout==="cards"&&!browserSwipe?.busy)showCard(el.dataset.likes==="previous"?-1:1);
+        break;
       case "layout":
         if (layout === id) return;
         layout=id;
@@ -405,5 +462,9 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     best={};
     drives.reset();
   }
-  return {mount, syncRoutes, resetRoutes, leave};
+  return {mount, syncRoutes, resetRoutes, leave,
+    get photo(){return position().photo||0;},
+    set photo(index){position().photo=index;},
+    get exiting(){return browserSwipe?.exiting;}
+  };
 };
