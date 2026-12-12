@@ -10,6 +10,8 @@ In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pou
 
 Sign in with one of the household’s two Google accounts. Likes, passes and seen homes sync to that account. An undecided home stays in Discover. The Matches tab shows mutual likes and incoming Super Likes, including homes you passed. Like back to match or dismiss the recommendation privately. Undoing or removing a Like updates the shared result. Decisions made on a loaded deck while offline sync on reconnect. A Super Like requires a connection.
 
+House Tinder celebrates a mutual Like as soon as the service confirms it. On opening or returning to the app, new matches and incoming Super Likes appear together in one popup. **View matches** opens the shared list. Dismiss the popup to carry on browsing. Each signed-in profile on this phone remembers which announcements it has shown. Opening a phone notification goes straight to the home and skips its popup. Withdrawn homes remain in Matches without a new celebration.
+
 Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks stay local. Signed-in destinations sync between both accounts. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
 
 ### Reset and sync

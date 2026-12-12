@@ -631,3 +631,106 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   color: #ff9dbb;
   font-weight: 650;
 }
+
+/* New matches and incoming Super Likes share the welcome screen's type and palette. */
+#celebration {
+  --tone: #ff3773;
+  --glint: #ff8755;
+  --tint: #ffb7ac;
+  --panel: #1c151b;
+  width: min(388px, calc(100% - 36px));
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff24;
+  border-radius: 28px;
+  text-align: center;
+  color: #fff;
+  background: var(--panel);
+  box-shadow: 0 24px 88px #0009;
+}
+#celebration.star-only {
+  --tone: #3979ff;
+  --glint: #53dcff;
+  --tint: #a3dfff;
+  --panel: #111b2b;
+}
+#celebration::backdrop {
+  background: rgb(6 7 14 / 78%);
+  backdrop-filter: blur(9px);
+}
+#celebration[open] { animation: celebration-in .35s cubic-bezier(.16,.94,.31,1.22); }
+.celebration-art {
+  position: relative;
+  flex: none;
+  height: clamp(105px, 27dvh, 232px);
+  background: linear-gradient(120deg, var(--tone), var(--glint));
+}
+.celebration-photo, .celebration-photo img, .celebration-photo::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.celebration-photo { display: grid; place-items: center; }
+.celebration-photo .icon { width: 38%; height: 38%; stroke-width: 1.4; }
+.celebration-photo img { object-fit: cover; }
+.celebration-photo::after {
+  content: "";
+  background: linear-gradient(transparent 45%, var(--panel));
+}
+.celebration-badge {
+  position: absolute;
+  bottom: -23px;
+  left: calc(50% - 33px);
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border: 2px solid #ffffff6b;
+  border-radius: 50%;
+  background: linear-gradient(45deg, var(--tone) 18%, var(--glint));
+  box-shadow: 0 4px 36px color-mix(in srgb, var(--tone) 50%, transparent);
+  animation: celebration-pop .52s .1s both;
+}
+.celebration-badge .icon { width: 34px; height: 34px; stroke-width: 1; fill: currentColor; }
+.celebration-badge::before, .celebration-badge::after {
+  content: "✦";
+  position: absolute;
+  color: var(--tint);
+  font-size: 26px;
+  right: -29px;
+  top: -5px;
+}
+.celebration-badge::after { left: -26px; right: auto; top: 21px; font-size: 19px; }
+.celebration-body { padding: 36px 22px 12px; flex: none; }
+#celebration-title {
+  font: italic 400 clamp(2.5rem, 13vw, 3.6rem)/1.02 "Instrument Serif", serif;
+  letter-spacing: -.02em;
+  color: var(--tint);
+  text-wrap: balance;
+}
+#celebration-summary { margin-top: 10px; text-wrap: balance; }
+.celebration-home { margin-top: 6px; color: #ffffffb8; font-size: .9rem; overflow-wrap: anywhere; }
+.celebration-body button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 32px;
+  border: 0;
+  font-weight: 650;
+  background: transparent;
+}
+#view-matches { margin: 24px 0 4px; background: #fff; color: var(--panel); outline-offset: 3px; outline-color: var(--tint); }
+.celebration-body button:active { opacity: .78; }
+@keyframes celebration-in {
+  from { opacity: 0; transform: translateY(24px) scale(.9); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes celebration-pop {
+  0% { opacity: 0; transform: rotate(-22deg) scale(.5); }
+  55% { opacity: 1; transform: rotate(8deg) scale(1.18); }
+  100% { transform: none; }
+}

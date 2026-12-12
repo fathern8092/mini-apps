@@ -45,8 +45,17 @@ test("two private accounts, a pass then a partner star, like back, undo, dismiss
   await applyCommand(db,A,cmd,1000);await applyCommand(db,A,cmd,2000);
   assert.equal((await state(db,B)).shared[0].kind,"star");
   assert.equal((await state(db,B)).decisions[0].choice,"pass");
-  assert.equal((await act(B,"a","like")).matched,true);
-  for(const who of [A,B])assert.deepEqual((await state(db,who)).shared.map(r=>r.kind),["match"]);
+  assert.equal((await state(db,B)).shared[0].matchedAt,undefined);
+  assert.equal((await act(B,"a","like",1500)).matched,true);
+  await act(B,"a","like",1600);
+  for(const who of [A,B]){
+    const shared=(await state(db,who)).shared;
+    assert.deepEqual(shared.map(r=>r.kind),["match"]);
+    assert.equal(shared[0].matchedAt,1500);
+  }
+  await act(B,"a","remove",1700);
+  await act(B,"a","like",1800);
+  assert.equal((await state(db,A)).shared[0].matchedAt,1800);
   assert.equal(sql.prepare("SELECT count(*) n FROM ht_alerts WHERE kind='match'").get().n,1);
   await act(B,"a","remove");
   await act(B,"a","dismiss",1001,{starId:cmd.id});
@@ -129,6 +138,11 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.deepEqual((await (await account("inbox",null,a)).json()).alerts,[]);
   globalThis.fetch=async()=>new Response(null,{status:503});
   assert.equal((await account("test-push",{},a)).status,503);
+  const back={id:crypto.randomUUID(),listing:"a",action:"like",includeMatchState:true};
+  const answer=await (await account("decision",back,b)).json();
+  assert.equal(answer.matched,true);
+  assert.equal(answer.matchState.shared[0].kind,"match");
+  assert.deepEqual(answer.matchState,await (await account("state",null,b)).json());
   assert.equal((await account("logout",{},b)).status,200);
   assert.equal((await account("state",null,b)).status,401);
 });

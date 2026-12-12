@@ -375,3 +375,36 @@ test("foreground checks wait for the daily UK run, including British Summer Time
  ];
  for(const [now,latest,due] of times)assert.equal(C.dailyDue(latest,Date.parse(now)),due);
 });
+
+test("a Super Like, Like back and later rematch are distinct announcements",()=>{
+  const property={...a,catalogueStatus:"available"};
+  const star={kind:"star",starId:"first",property};
+  const match={...star,kind:"match",matchedAt:120};
+  assert.equal(C.matchActivity([star],[]).pending.length,1);
+  const liked=C.matchActivity([match],[C.activityKey(star)]);
+  assert.equal(liked.pending[0],match);
+  const known=[...liked.seen,C.activityKey(match)];
+  assert.equal(C.matchActivity([star],known).pending.length,0);
+  assert.equal(C.matchActivity([{...star,starId:"another"}],known).pending.length,1);
+  assert.equal(C.matchActivity([{...match,property:{...property,price:10}}],known).pending.length,0);
+  assert.equal(C.matchActivity([{...match,matchedAt:240}],known).pending.length,1);
+  const prior=C.activityKey({kind:"match",property});
+  const upgraded=C.matchActivity([match],[prior]);
+  assert.equal(upgraded.pending.length,0);
+  assert.ok(upgraded.seen.includes(C.activityKey(match)));
+});
+test("a notification link or withdrawn home doesn't hide other new activity",()=>{
+  const match={kind:"match",matchedAt:100,property:{...a,catalogueStatus:"available"}};
+  const star={kind:"star",starId:"s",property:{...b,catalogueStatus:"available"}};
+  const withdrawn={kind:"star",starId:"gone",property:{id:"c",catalogueStatus:"sold_stc"}};
+  const {pending,seen}=C.matchActivity([match,star,withdrawn],[],"a");
+  assert.equal(pending.length,1);
+  assert.equal(pending[0],star);
+  assert.ok(seen.includes(C.activityKey(match))&&seen.includes(C.activityKey(withdrawn)));
+  assert.equal(C.activityCopy(pending).title,"A Super Like!");
+  assert.equal(C.activityCopy([match]).title,"It’s a match!");
+  assert.equal(C.activityCopy([star,star]).title,"2 Super Likes!");
+  const mixed=C.activityCopy([match,match,star]);
+  assert.equal(mixed.title,"2 new matches!");
+  assert.match(mixed.summary,/a Super Like/);
+});

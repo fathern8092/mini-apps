@@ -57,7 +57,9 @@ export async function state(db, {owner,partner,admin=false,members=[]}) {
   const places={version:saved?.version??0,editor:saved?.editor??null,places:JSON.parse(saved?.places??"[]")};
   return {admin,members,destinations:places,version:version.results[0].version,search:search.results[0],decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
       ...(r.choice==="like"?{property:property(r)}:{}),...(r.star?{starred:true,starId:r.star}:{})})),
-    shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:property(r)})),
+    shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:property(r),
+      // Only mutual likes expose a match time. A pass must stay private.
+      ...(r.kind==="match"?{matchedAt:r.at}:{})})),
     seen:seen.results.map(r=>r.listing),nextSuperLikeAt:user.results[0]?.next_star||0};
 }
 

@@ -26,7 +26,7 @@ window.HouseAccounts=(()=>{
   }
   const connection=()=>session?{url:origin,token:session.token}:window.MiniAppsConnection?.read();
   const queue=()=>transaction("queue","readonly",s=>s.index("owner").getAll(session.owner));
-  async function syncOnce(){
+  async function syncOnce(matchState){
     if(!session)return;
     try{
       await writes;
@@ -40,9 +40,10 @@ window.HouseAccounts=(()=>{
         }
       }
       for(const row of pending){
+        matchState=null;
         try{
-          const answer=await api("decision",session,row.command);
-          if(answer.matched)report?.("It’s a match! You both liked this home.");
+          const answer=await api("decision",session,{...row.command,includeMatchState:row===pending.at(-1)});
+          matchState=answer.matchState;
         }catch(e){
           if(e.status!==409)throw e;
           report?.(e.message);
@@ -50,8 +51,9 @@ window.HouseAccounts=(()=>{
         await transaction("queue","readwrite",s=>s.delete(row.seq));
       }
       const start=revision;
-      const result=await api("state",session);
-      if((await queue()).length || start!==revision)return;
+      const result=matchState??await api("state",session);
+      // The next card's seen receipt doesn't change any likes or matches.
+      if((await queue()).some(row=>row.command.action!=="seen") || start!==revision)return;
       const reset=(lastState?.version??0)!==result.version && result.version!==undefined;
       if(reset)seen.clear();
       for(const id of result.seen)seen.add(id);
@@ -66,11 +68,11 @@ window.HouseAccounts=(()=>{
       throw e;
     }
   }
-  function sync(){
+  function sync(matchState){
     if(!session)return Promise.resolve();
     if(!running)running=(async()=>{
       let start;
-      do {start=revision;await syncOnce();}while(start!==revision);
+      do {start=revision;await syncOnce(matchState);matchState=null;}while(start!==revision);
     })().finally(()=>{running=null;});
     return running;
   }
@@ -106,9 +108,9 @@ window.HouseAccounts=(()=>{
     const version=lastState?.version??0;
     await sync();
     const id=crypto.randomUUID();
-    const result=await api("decision",session,{id,action,listing,starId,version});
-    if(result.matched)report?.("It’s a match! You both liked this home.");
-    await sync();
+    const result=await api("decision",session,{id,action,listing,starId,version,includeMatchState:true});
+    revision++;
+    await sync(result.matchState);
     return result;
   }
   async function signIn(target){

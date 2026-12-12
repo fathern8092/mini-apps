@@ -95,6 +95,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.savedDestinations=normalizeDestinations(stored);
     data.destinationVersion=stored?.destinationVersion;
     data.destinationNotice=stored?.destinationNotice;
+    data.announced=stored?.announced??accounts.snapshot?.shared.map(C.activityKey)??[];
     if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo.toLowerCase()===stationName.toLowerCase()?stationName:stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
  }
@@ -662,6 +663,56 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const time=Date.parse(p.checkedAt||data.live.updatedAt);
    return Number.isFinite(time)?"Checked "+new Date(time).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"";
  }
+ const celebration=document.getElementById("celebration");
+ const viewMatches=document.getElementById("view-matches");
+ const dismissCelebration=document.getElementById("dismiss-celebration");
+ let displayed=[],deferredActivity=false;
+ function showActivity(rows){
+   const match=rows.find(r=>r.kind==="match"),home=(match||rows[0]).property;
+   const {title,summary}=C.activityCopy(rows);
+   celebration.classList.toggle("star-only",!match);
+   celebration.querySelector("#celebration-title").textContent=title;
+   celebration.querySelector("#celebration-summary").textContent=summary;
+   celebration.querySelector(".celebration-badge").innerHTML=icon(match?"heart":"star");
+   celebration.querySelector(".celebration-photo").innerHTML=icon("home")+imageTag(pics(home)[0],"");
+   celebration.querySelector(".celebration-home").textContent=rows.length===1?
+     home.address+" · "+money(home.price):"";
+   dismissCelebration.textContent=screen==="discover"&&current()?"Keep swiping":"Close";
+   if(!celebration.open)celebration.showModal();
+ }
+ function updateActivity(shared,openedId){
+   // Keep a visible announcement current if a home is withdrawn or a star becomes a match.
+   const known=celebration.open?data.announced.filter(key=>!displayed.includes(key)):data.announced;
+   const {seen,pending}=C.matchActivity(shared,known,openedId);
+   deferredActivity=false;
+   if(!pending.length){
+     if(celebration.open)celebration.close();
+   }else if(document.hidden||isDemo()||document.querySelector("dialog[open]:not(#celebration)")){
+     deferredActivity=true;
+   }else{
+     const keys=pending.map(C.activityKey);
+     if(!celebration.open||JSON.stringify(keys)!==JSON.stringify(displayed))showActivity(pending);
+     displayed=keys;
+     seen.push(...keys);
+   }
+   if(JSON.stringify(seen)!==JSON.stringify(data.announced)){
+     data.announced=seen;
+     persist();
+   }
+ }
+ // Don't interrupt an open property, menu or destination form.
+ document.addEventListener("close",()=>{
+   if(deferredActivity&&!isDemo()&&!document.hidden&&!document.querySelector("dialog[open]")){
+     accounts.sync().catch(()=>{});
+   }
+ },true);
+ dismissCelebration.addEventListener("click",()=>celebration.close());
+ viewMatches.addEventListener("click",()=>{
+   const starsOnly=celebration.classList.contains("star-only");
+   celebration.close();
+   navigateTo("matches");
+   if(starsOnly)view.querySelector(".household-list section:last-child")?.scrollIntoView({block:"start"});
+ });
  function matchesView(){
    if(!accounts.session||isDemo())return empty("Matches","Partner matches are available in your signed-in live feed.",button("live","Open live feed"));
    const shared=accounts.snapshot?.shared||[];
@@ -1078,7 +1129,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    message = "";
    persist();
    navigateTo("discover");
-   if (next === "live") refresh(true);
+   if (next === "live"){
+     refresh(true);
+     if(deferredActivity)accounts.sync().catch(()=>{});
+   }
  }
  function changePhoto(step, trigger) {
    const p = current();
@@ -1213,7 +1267,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      event.preventDefault();
    }
  });
- document.addEventListener("keydown",e=>{if(!ready||dialog.open||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)swipe?.choose(e.key==="ArrowRight"?"like":"pass");}});
+ document.addEventListener("keydown",e=>{if(!ready||document.querySelector("dialog[open]")||screen!=="discover"||e.target.closest("button,a,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)swipe?.choose(e.key==="ArrowRight"?"like":"pass");}});
  document.addEventListener("error", event => {
    const img = event.target;
    if (!(img instanceof HTMLImageElement) || img.closest("header")) return;
@@ -1302,16 +1356,22 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if((!isDemo()||destinationsChanged)&&!dialog.open&&!swipe?.busy&&!starPending)render();
      else renderContext();
    }
-   if(!cached && fromNotification!==null && accounts.session){
+   if(cached)return;
+   let openedId;
+   if(fromNotification!==null && accounts.session){
      const id=fromNotification;fromNotification=null;
      const kind=landing.searchParams.get("house-kind");
      landing.searchParams.delete("house-kind");
      landing.searchParams.delete("house-match");history.replaceState(null,"",landing);
      data.mode="live";navigateTo("matches");
      const entry=snapshot.shared.find(r=>r.property.id===id);
-     if(entry&&(!kind||entry.kind===kind||kind==="star"&&entry.kind==="match"))openDetails(newestProperty(entry.property),view);
+     if(entry&&(!kind||entry.kind===kind||kind==="star"&&entry.kind==="match")){
+       openedId=id;
+       openDetails(newestProperty(entry.property),view);
+     }
      else if(id)notify("This match has changed.");
    }
+   updateActivity(snapshot.shared,openedId);
  }
  accounts.init().then(initDB).then(()=>{
    householdReady=!!accounts.snapshot;

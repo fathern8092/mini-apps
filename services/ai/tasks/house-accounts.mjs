@@ -105,8 +105,11 @@ export async function accountRoute(request,env,ctx){
   if(path==="version")return db.prepare(versionQuery).bind(who.owner).first();
   if(path==="state")return state(db,who);
   if(path==="decision"){
-    const result=await applyCommand(db,who,await json(request));
+    const command=await json(request);
+    const result=await applyCommand(db,who,command);
     runPush();
+    // The matching swipe can open Matches without a second network round trip.
+    if(result.matched&&command.includeMatchState===true)result.matchState=await state(db,who);
     return result;
   }
   if(path==="subscribe"){
