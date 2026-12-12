@@ -144,9 +144,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    warning.className="super-like-warning";
    warning.setAttribute("role","alert");
    warning.textContent=text;
-   const sheet=document.getElementById("likes-menu");
    if (dialog.open) dialog.insertBefore(warning,dialog.querySelector(".detail-decisions"));
-   else if (sheet.open) sheet.append(warning);
    else actions.before(warning);
    warningTimer=setTimeout(()=>warning.remove(),6500);
  }
@@ -194,7 +192,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    const source=mode(), origin=screen, inDetails=dialog.open;
    const here=()=>mode()===source && screen===origin && dialog.open===inDetails &&
-     (fromLikes ? document.getElementById("likes-menu").open : verified() && current()?.id===property.id);
+     (fromLikes ? dialog.open && detailOrigin?.id===property.id : verified() && current()?.id===property.id);
    // Keep the allowance independent of the app snapshot. A stale tab or a history reset
    // cannot rewind it. Save the star and the allowance together, or neither on a write failure.
    starPending=true;
@@ -457,9 +455,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
- const likesPage = window.createHouseTinderLikes({view, getState:S, setState, awardSuperLike, takeBack, getDestinations:extraDestinations,
+ const likesPage = window.createHouseTinderLikes({view, getState:S, setState, getDestinations:extraDestinations,
    requestDrives, destinationIcon, paintExtras, priceChange, marketLabel,
-   localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge:renderContext});
+   localities, mode, esc, money, pics, imageTag, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
  const compactPrice=n=>n>=1000000&&n%10000===0?"£"+n/1000000+"m":n>=1000&&n%1000===0?"£"+n/1000+"k":money(n);
  const priceBand=f=>compactPrice(f.minPrice)+" – "+compactPrice(f.maxPrice);
@@ -1217,9 +1215,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      for (const button of actions.querySelectorAll(".pass, .like, .super-like")) footer.append(button.cloneNode(true));
      dialog.append(footer);
    }
-   if(["matches","shortlist"].includes(detailOrigin.screen)&&S().decisions.some(d=>d.id===p.id&&d.starred)){
+   const saved=S().decisions.find(d=>d.id===p.id&&d.choice==="like");
+   if(saved&&(detailOrigin.screen==="shortlist"||detailOrigin.screen==="matches"&&saved.starred)){
+     const action=saved.starred?"house-take-back":"house-super-like";
      dialog.querySelector(".detail-overview").insertAdjacentHTML("beforeend",
-       '<button class="take-back" data-action="house-take-back" data-value="'+esc(p.id)+'">'+icon("star")+'Take back Super Like</button>');
+       '<button class="saved-star-action" data-action="'+action+'" data-value="'+esc(p.id)+'">'+icon("star")+
+       (saved.starred?"Take back Super Like":"Super Like")+'</button>');
    }
    if(detailOrigin.screen==="matches"&&matchGroups().mutual.some(r=>r.property.id===p.id)){
      dialog.insertAdjacentHTML("beforeend",'<footer class="detail-decisions match-footer">'+
@@ -1477,6 +1478,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }finally{
        el.disabled=false;
        if(action==="house-notify"&&screen==="settings"&&settingsPage==="notifications")render();
+     }
+     return;
+   }
+   if(action==="house-super-like"){
+     const saved=S().decisions.find(d=>d.id===value&&d.choice==="like"&&!d.starred);
+     if(saved&&await awardSuperLike(saved.property,true)&&dialog.open&&detailOrigin?.id===value){
+       closeDetails();
+       render();
      }
      return;
    }

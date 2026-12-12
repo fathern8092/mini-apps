@@ -1,8 +1,7 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, takeBack, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const Rail=window.StationDrive;
-  const sheet = document.querySelector("#likes-menu");
   const notice = document.querySelector("#likes-removal");
   const size = new Intl.NumberFormat("en-GB",{maximumFractionDigits:0});
   const propertyMetrics = [["price","Price"],["value","£/sq ft"],["size","Size"],["beds","Beds / Baths"],["type","Type"]];
@@ -17,7 +16,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     sessionStorage.removeItem("house-tinder.likes.view.v2");
     if (sessionStorage.getItem(viewKey) === "compare") layout = "compare";
   } catch {}
-  let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
+  let rows = [], best = {}, positions = {}, range = "", pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
   const missing = '<span class="likes-missing" aria-label="Unavailable">—</span>';
   let matches=null, likesLayout=layout, matchLayout="list";
   const position = () => positions[matches?"matches":mode()] ||= {list:0,compare:0,x:0,strip:0};
@@ -140,16 +139,17 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     const id = attr(r.id);
     const spec = (symbol,label,value) => '<span title="'+label+'">'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+value+'</span>';
     return '<article class="likes-item" data-house="'+esc(r.id)+'">'+
-      (matches?"":'<button class="likes-reveal" data-likes="remove"'+id+' inert>Remove</button>')+
+      (matches?"":'<button class="likes-reveal" data-likes="remove"'+id+' inert>Unlike</button>')+
       '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+propertyLabel(r)+'"></button>'+
       '<div class="likes-thumb">'+thumb(r)+'</div><div class="likes-copy">'+
       '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
       priceChange(r.p)+
-      '<p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
+      '<div class="likes-town"><p class="likes-location"><strong>'+esc(name(r))+'</strong>'+(matches && r.address.street ? ' · '+esc(r.address.street) : "")+'</p>'+
+      (matches?"":'<button class="likes-unlike" data-likes="remove"'+id+' aria-label="Unlike '+esc(r.p.address)+'">Unlike</button>')+'</div>'+
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
       (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
       '<div class="likes-drives">'+cardDrives(r)+'</div>'+
-      (matches?'<span class="match-chevron">'+icon("next")+'</span>':'<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button>')+'</div></article>';
+      (matches?'<span class="match-chevron">'+icon("next")+'</span>':'')+'</div></article>';
   }
   function controls() {
     const segment = (key,label,symbol) => '<button data-likes="layout"'+attr(key)+' aria-pressed="'+(layout === key)+'">'+icon(symbol)+label+'</button>';
@@ -165,7 +165,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   }
   function headerCell(r) {
     return '<th class="matrix-house" scope="col" data-house="'+esc(r.id)+'"><button class="matrix-open saved-open" data-action="detail"'+attr(r.id)+' aria-label="Property details for '+propertyLabel(r)+'">'+
-      '<span class="matrix-thumb">'+thumb(r)+'</span><strong>'+esc(name(r))+'</strong><span class="matrix-street">'+esc(r.address.street)+'</span></button>'+
+      '<span class="matrix-thumb">'+thumb(r)+'</span><strong>'+esc(name(r))+'</strong>'+(matches?'<span class="matrix-street">'+esc(r.address.street)+'</span>':"")+'</button>'+
       (matches?"":'<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button>')+'</th>';
   }
   function metric(r,key) {
@@ -306,24 +306,15 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if (strip) strip.scrollLeft = pos.strip;
     syncRoutes();
   }
-  function menu(r) {
-    const url = safeURL(r.p.url);
-    menuId = r.id;
-    sheet.innerHTML = '<h2>'+esc(name(r))+'</h2><button data-likes="star">'+icon("star")+(r.starred ? "Take back Super Like" : "Super Like")+'</button>'+
-      (url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+icon("external")+'Open original listing</a>' : '<button disabled>'+icon("external")+'Open original listing</button>')+
-      '<button class="menu-remove" data-likes="remove"'+attr(r.id)+'>'+icon("pass")+'Remove from Likes</button><button data-likes="dismiss">Cancel</button>';
-    sheet.showModal();
-  }
   function dismissUndo() { clearTimeout(expiry); pendingUndo=null; notice.hidden=true; }
   function remove(r) {
-    if (sheet.open) sheet.close();
     const state = getState(), index = state.decisions.findIndex(d=>d.id === r.id && d.choice === "like");
     if (index < 0) return;
     pendingUndo = {mode:mode(), decision:state.decisions[index], index};
     setState(window.HouseTinderCore.remove(state,r.id));
     updateBadge();
     clearTimeout(expiry);
-    notice.querySelector("span").textContent = "Removed "+name(r);
+    notice.querySelector("span").textContent = "Unliked "+name(r);
     notice.hidden=false;
     expiry=setTimeout(dismissUndo,4000);
     const els = [...view.querySelectorAll("[data-house]")].filter(el=>el.dataset.house===r.id);
@@ -355,22 +346,6 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
         mount({resetX:true,resetTop:true});
         focusButton("sort",id);
         break;
-      case "menu": if (entry(id)) menu(entry(id)); break;
-      case "dismiss": sheet.close(); break;
-      case "star": {
-        const state=getState();
-        const saved=state.decisions.find(d=>d.id===menuId && d.choice==="like");
-        if (!saved) break;
-        if (saved.starred) {
-          sheet.close();
-          await takeBack(saved.id);
-          focusButton("menu",saved.id);
-          break;
-        } else if (!await awardSuperLike(saved.property,true)) break;
-        if (sheet.open && menuId===saved.id) sheet.close();
-        if (select(".likes-screen")) {mount();focusButton("menu",saved.id);}
-        break;
-      }
       case "remove": if (entry(id)) remove(entry(id)); break;
       case "undo":
         if (pendingUndo && pendingUndo.mode===mode()) {
@@ -380,7 +355,6 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
         dismissUndo(); break;
     }
   });
-  sheet.addEventListener("click",e=>{if (e.target===sheet || e.target.closest("a")) sheet.close();});
   function reveal(item,open) {
     item.classList.toggle("revealed",open);
     item.querySelector(".likes-reveal").inert = !open;
@@ -391,7 +365,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if(matches)return;
     const item=e.target.closest(".likes-item");
     view.querySelectorAll(".likes-item.revealed").forEach(other=>{if (other!==item) reveal(other,false);});
-    if (!e.isPrimary || e.button !== 0 || !item || e.target.closest(".likes-more,.likes-reveal")) return;
+    if (!e.isPrimary || e.button !== 0 || !item || e.target.closest(".likes-unlike,.likes-reveal")) return;
     gesture={item, x:e.clientX, y:e.clientY, id:e.pointerId, wasOpen:item.classList.contains("revealed"), dragging:false};
   });
   view.addEventListener("pointermove",e=>{

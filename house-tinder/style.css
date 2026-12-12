@@ -786,11 +786,11 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   font-weight: 600;
 }
 
-.take-back {
+.saved-star-action {
   display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; margin-top:12px;
   color:#9dd5ff; background:#152841; border:1px solid #274668; border-radius:24px; font-size:14px; font-weight:600;
 }
-.take-back .icon { width:17px; height:17px; fill:currentColor; }
+.saved-star-action .icon { width:17px; height:17px; fill:currentColor; }
 #view:has(> .caught-up) { display:grid; flex:1 0 auto; place-items:center; }
 .caught-up { width:min(100%,380px); padding-block:12px; text-align:center; text-wrap:balance; }
 .caught-up img { display:block; width:100%; height:min(29dvh,242px); object-fit:contain; }
