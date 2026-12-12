@@ -1,5 +1,5 @@
 import {ApiError,readBoundedJson} from "../shared/http.mjs";
-import {resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
+import {updateDestinations,resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
 import {applyCommand,ensureAccounts,state} from "./house-account-store.mjs";
 import {deliverPush,validEndpoint,vapidPublic} from "./house-push.mjs";
 
@@ -89,6 +89,11 @@ export async function accountRoute(request,env,ctx){
   }
   const who=await houseSession(request,env);
   const runPush=()=>ctx?.waitUntil(deliverPush(env).catch(()=>{}));
+  if(path==="destinations"){
+    const body=await readBoundedJson(request.body,262144,new ApiError(400,"Invalid destination list."));
+    await updateDestinations(db,who,body);
+    return {};
+  }
   if(path==="reset"||path==="search"){
     await (path==="reset"?resetHistory:updateSearch)(db,who,await json(request));
     return {};
@@ -100,8 +105,11 @@ export async function accountRoute(request,env,ctx){
   if(path==="version")return db.prepare(versionQuery).bind(who.owner).first();
   if(path==="state")return state(db,who);
   if(path==="decision"){
-    const result=await applyCommand(db,who,await json(request));
+    const command=await json(request);
+    const result=await applyCommand(db,who,command);
     runPush();
+    // The matching swipe can open Matches without a second network round trip.
+    if(result.matched&&command.includeMatchState===true)result.matchState=await state(db,who);
     return result;
   }
   if(path==="subscribe"){

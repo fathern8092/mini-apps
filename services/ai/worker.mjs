@@ -32,7 +32,8 @@ const routes = Object.freeze({
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([syncMonitor(env), deliverPush(env).catch(()=>console.warn("House Tinder notification retry unavailable."))]);
+    await syncMonitor(env);
+    await deliverPush(env).catch(()=>console.warn("House Tinder notification retry unavailable."));
   },
   async fetch(request, env, ctx) {
     const headers = { "Content-Type": "application/json", "Cache-Control": "no-store",

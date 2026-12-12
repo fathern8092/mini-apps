@@ -18,6 +18,7 @@ async function storage(t) {
           for (const value of args) if (typeof value === "string") assert.ok(Buffer.byteLength(value) < 2000000);
           return { ...statement, args };
         },
+        async all() { return {results:sql.prepare(query).all(...this.args)}; },
         async first() { return sql.prepare(query).get(...this.args) ?? null; }
       };
       return statement;
@@ -309,4 +310,33 @@ test("large full scans use one bounded write batch with all photos, descriptions
   assert.deepEqual(changed.unavailable,[off(894,"off_market")]);
   assert.equal(changed.listings.find(h=>h.id==="978").previousPrice,900978);
   assert.deepEqual(db.batches,[2,3,2]);
+});
+
+test("new homes produce one Discover alert only for the member who cleared the filtered deck",async t=>{
+  const {discoverAlerts}=await import("./tasks/house-discover-alerts.mjs");
+  const {ensureAccounts}=await import("./tasks/house-account-store.mjs");
+  const {db,sql}=await storage(t);
+  await ensureAccounts(db);
+  sql.exec(`INSERT INTO ht_sessions VALUES ('A','anna',9999999999999),('B','ben',9999999999999);
+    INSERT INTO ht_subscriptions VALUES ('phone-a','A','anna'),('phone-b','B','ben');
+    UPDATE ht_search SET radiusMiles=2,maxPrice=1050000;
+    INSERT INTO ht_choices VALUES ('anna','1','pass',1,NULL);
+    INSERT INTO ht_seen VALUES ('ben','1');`);
+  const nearby=id=>({...home(id),latitude:51.319,longitude:-.557});
+  const run=(n,rows)=>snapshot(n,n===1,rows,[],{
+    updatedAt:new Date(Date.now()-(10-n)*60000).toISOString(),prepareAlerts:discoverAlerts
+  });
+  await applyCatalogue(db,run(1,[nearby(1),{...nearby(2),price:1100000}]));
+  await applyCatalogue(db,run(2,[{...nearby(1),price:990000},{...nearby(3),latitude:51.39}]));
+  assert.equal(sql.prepare("SELECT count(*) n FROM ht_alerts").get().n,0);
+  const update=run(3,[nearby(4),nearby(5),{...nearby(6),price:1150000}]);
+  await applyCatalogue(db,update);
+  await applyCatalogue(db,update);
+  await applyCatalogue(db,run(4,[nearby(7)]));
+  const alerts=sql.prepare("SELECT owner,kind,listing,endpoint FROM ht_alerts JOIN ht_delivery ON alert=id").all();
+  assert.equal(alerts.length,1);
+  assert.equal(alerts[0].kind,"discover");
+  assert.equal(alerts[0].owner,"anna");
+  assert.equal(alerts[0].endpoint,"phone-a");
+  assert.deepEqual(JSON.parse(alerts[0].listing),["4","5"]);
 });
