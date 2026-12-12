@@ -607,7 +607,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    swipe?.destroy();
    swipe = null;
    renderContext();
-   if(signedOut())view.innerHTML=signInView();
+   if(signedOut()){
+     // Keep Google's in-flight sign-in and its button attached across background renders.
+     if(!view.querySelector("#house-signin"))view.innerHTML=signInView();
+   }
    else if (screen === "shortlist") likesPage.mount();
    else {
      if (view.querySelector(".likes-screen")) likesPage.leave();
@@ -1104,7 +1107,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
   }catch{ /* Listings with their own distances still work without the index. */ }
   finally{
     locating=false;
-    if (ready && screen==="shortlist" && !dialog.open) likesPage.mount();
+    if (ready && !signedOut() && screen==="shortlist" && !dialog.open) likesPage.mount();
     if(ready&&screen==="discover"&&!isDemo()&&!dialog.open&&!swipe?.busy){
       if(current()?.id!==pending()[0]?.id)photo=0;
       render();
