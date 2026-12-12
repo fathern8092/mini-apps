@@ -28,6 +28,14 @@ export async function ensureCatalogue(db) {
       in_search INTEGER NOT NULL,
       CHECK ((status = 'available') = (payload IS NOT NULL))
     )`),
+    db.prepare("CREATE TABLE IF NOT EXISTS ht_homes (id TEXT PRIMARY KEY,payload TEXT NOT NULL)"),
+    db.prepare(`CREATE TRIGGER IF NOT EXISTS house_archive_unavailable BEFORE UPDATE OF payload ON house_listings
+      WHEN OLD.payload IS NOT NULL AND NEW.payload IS NULL BEGIN
+        INSERT INTO ht_homes(id,payload) VALUES(OLD.id,json_object('id',OLD.id,'address',json_extract(OLD.payload,'$.address'),
+          'price',OLD.price,'type',json_extract(OLD.payload,'$.type'),'url',json_extract(OLD.payload,'$.url'),
+          'images',json_array(json_extract(OLD.payload,'$.images[0]'))))
+        ON CONFLICT(id) DO UPDATE SET payload=excluded.payload;
+      END`),
     db.prepare(`CREATE TABLE IF NOT EXISTS house_prices (
       id TEXT NOT NULL, observed_at TEXT NOT NULL, price INTEGER NOT NULL, previous_price INTEGER,
       PRIMARY KEY(id, observed_at)

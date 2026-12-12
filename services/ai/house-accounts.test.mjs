@@ -8,8 +8,8 @@ import {deliverPush,validEndpoint} from "./tasks/house-push.mjs";
 
 function database(t){
   const sql=new DatabaseSync(":memory:"); t.after(()=>sql.close());
-  sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE house_listings(id TEXT PRIMARY KEY,payload TEXT);");
-  for(const id of ["a","b","c"])sql.prepare("INSERT INTO house_listings VALUES (?,?)").run(id,JSON.stringify({id,address:id+" Avenue",price:950000}));
+  sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE house_listings(id TEXT PRIMARY KEY,payload TEXT,status TEXT DEFAULT 'available',price INTEGER);CREATE TABLE house_runs(updated_at TEXT);");
+  for(const id of ["a","b","c"])sql.prepare("INSERT INTO house_listings(id,payload) VALUES (?,?)").run(id,JSON.stringify({id,address:id+" Avenue",price:950000}));
   const db={
     prepare(query){
       function stmt(args){
@@ -97,7 +97,7 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.equal((await account("decision",{id:crypto.randomUUID(),listing:"a",action:"super-like",owner:b.owner},a)).status,200);
   let calls=0;
   await deliverPush(env,async (url,options)=>{
-    calls++;assert.equal(url,endpoint);assert.equal(options.redirect,"error");
+    calls++;assert.equal(url,endpoint);assert.equal(options.redirect,"manual");
     assert.match(options.headers.Authorization,/^vapid t=.+, k=/);return new Response(null,{status:201});
   });
   assert.equal(calls,1);
@@ -108,4 +108,62 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.deepEqual((await (await account("inbox",null,b)).json()).alerts,[]);
   assert.equal((await account("logout",{},b)).status,200);
   assert.equal((await account("state",null,b)).status,401);
+});
+
+test("household reset rejects old offline commands, preserves sessions and restores both allowances",async t=>{
+  const {resetHistory,updateSearch}=await import("./tasks/house-household.mjs");
+  const {db,sql}=database(t);await ensureAccounts(db);
+  sql.exec("INSERT INTO ht_users VALUES ('A','a',0),('B','b',0); INSERT INTO ht_sessions VALUES ('phone','A',9999999999999)");
+  const a={owner:"A",partner:"B",admin:true},b={owner:"B",partner:"A",admin:false};
+  const command=(action,listing,version=0)=>({id:crypto.randomUUID(),action,listing,version});
+  const offline=command("like","c");
+  await applyCommand(db,a,command("super-like","a"));
+  await applyCommand(db,b,command("super-like","b"));
+  await applyCommand(db,b,command("like","a"));
+  await applyCommand(db,b,command("seen","a"));
+  const search={version:0,radiusMiles:3,minPrice:875000,maxPrice:1100000};
+  await updateSearch(db,a,search);
+  await assert.rejects(updateSearch(db,b,{...search,radiusMiles:2}),e=>e.status===409);
+  assert.equal((await state(db,b)).search.radiusMiles,3);
+  await assert.rejects(resetHistory(db,b,{scope:"household",version:0}),e=>e.status===403);
+  await resetHistory(db,b,{scope:"mine",version:0});
+  assert.equal((await state(db,a)).decisions.length,1);
+  assert.deepEqual((await state(db,b)).seen,[]);
+  assert.ok((await state(db,b)).nextSuperLikeAt>0);
+  await assert.rejects(applyCommand(db,b,offline),e=>e.status===409);
+  await applyCommand(db,b,command("like","c",1));
+  await resetHistory(db,a,{scope:"household",version:0});
+  await assert.rejects(resetHistory(db,a,{scope:"household",version:0}),e=>e.status===409);
+  for(const who of [a,b]){
+    const snap=await state(db,who);
+    assert.deepEqual([snap.decisions,snap.seen,snap.shared],[[],[],[]]);
+    assert.equal(snap.nextSuperLikeAt,0);
+    assert.equal(snap.search.radiusMiles,5);
+    await assert.rejects(applyCommand(db,who,offline),e=>e.status===409);
+  }
+  for(const who of [a,b])await applyCommand(db,who,command("super-like","b",(await state(db,who)).version));
+  assert.equal(sql.prepare("SELECT count(*) n FROM ht_sessions").get().n,1);
+});
+
+test("saved recommendations follow catalogue status and delayed likes on withdrawn homes suppress push",async t=>{
+  const {db,sql}=database(t);await ensureAccounts(db);
+  sql.exec("INSERT INTO ht_users VALUES ('A','a',0),('B','b',0)");
+  const a={owner:"A",partner:"B"},b={owner:"B",partner:"A"};
+  const act=(who,listing,action)=>applyCommand(db,who,{id:crypto.randomUUID(),listing,action});
+  await act(b,"a","pass");await act(a,"a","super-like");
+  sql.exec("UPDATE house_listings SET status='sold_stc',payload=NULL,price=920000 WHERE id='a'");
+  const star=(await state(db,b)).shared[0];
+  assert.equal(star.kind,"star");assert.equal(star.property.catalogueStatus,"sold_stc");assert.equal(star.property.price,920000);
+  await assert.rejects(act(b,"a","super-like"),e=>e.status===409);
+  assert.equal((await state(db,b)).nextSuperLikeAt,0);
+  await act(b,"a","like");
+  assert.equal((await state(db,a)).shared[0].kind,"match");
+  assert.equal(sql.prepare("SELECT count(*) n FROM ht_alerts WHERE kind='match'").get().n,0);
+  await act(a,"a","remove");
+  assert.deepEqual((await state(db,b)).shared,[]);
+  sql.exec("UPDATE house_listings SET status='missing',payload=NULL WHERE id='c'");
+  await act(b,"c","like");
+  const saved=(await state(db,b)).decisions.find(d=>d.id==="c").property;
+  assert.equal(saved.catalogueStatus,"missing");
+  assert.equal(saved.address,"c Avenue");
 });

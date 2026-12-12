@@ -31,7 +31,7 @@ export async function deliverPush(env,fetcher=fetch){
       .bind(now+Math.min(3600000,60000*2**Math.min(row.attempts,6)),row.alert,row.endpoint,now).first();
     if(!lease)continue;
     try{
-      const r=await fetcher(row.endpoint,{method:"POST",redirect:"error",headers:{TTL:"86400",Authorization:"vapid t="+jwt+"."+encode(signature)+", k="+pub},signal:AbortSignal.timeout(8000)});
+      const r=await fetcher(row.endpoint,{method:"POST",redirect:"manual",headers:{TTL:"86400",Authorization:"vapid t="+jwt+"."+encode(signature)+", k="+pub},signal:AbortSignal.timeout(8000)});
       if([404,410].includes(r.status))await db.prepare("DELETE FROM ht_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
       else if(r.ok)await db.prepare("UPDATE ht_delivery SET due=? WHERE alert=? AND endpoint=?").bind(now+86400000,row.alert,row.endpoint).run();
     }catch{ /* A later cron run retries the leased delivery. */ }

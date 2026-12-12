@@ -30,7 +30,16 @@ window.HouseAccounts=(()=>{
     if(!session)return;
     try{
       await writes;
-      for(const row of await queue()){
+      let pending=await queue();
+      if(pending.length){
+        const {version}=await api("version",session);
+        const expired=pending.filter(row=>(row.command.version??0)!==version);
+        if(expired.length){
+          await transaction("queue","readwrite",store=>{for(const row of expired)store.delete(row.seq);});
+          pending=pending.filter(row=>(row.command.version??0)===version);
+        }
+      }
+      for(const row of pending){
         try{
           const answer=await api("decision",session,row.command);
           if(answer.matched)report?.("It’s a match! You both liked this home.");
@@ -43,10 +52,13 @@ window.HouseAccounts=(()=>{
       const start=revision;
       const result=await api("state",session);
       if((await queue()).length || start!==revision)return;
+      const reset=(lastState?.version??0)!==result.version && result.version!==undefined;
+      if(reset)seen.clear();
       for(const id of result.seen)seen.add(id);
       await save("snapshot:"+session.owner,result);
       if(start!==revision)return;
       lastState=result;
+      if(reset){location.reload();return;}
       status("");listener?.(result);
     }catch(e){
       if(e.status===401){await changeSession(null);return;}
@@ -65,10 +77,10 @@ window.HouseAccounts=(()=>{
   function background(){sync().catch(()=>{});}
   function record(items){
     if(!items.length)return;
-    const owner=session.owner;
+    const owner=session.owner,version=lastState?.version??0;
     revision++;
     writes=writes.catch(()=>{}).then(()=>transaction("queue","readwrite",s=>{
-      for(const item of items)s.add({owner,command:{...item,id:crypto.randomUUID()}});
+      for(const item of items)s.add({owner,command:{...item,version,id:crypto.randomUUID()}});
     }));
     writes.then(background,()=>status("Device storage is unavailable. Your latest decision could not be saved."));
     return writes;
@@ -91,9 +103,10 @@ window.HouseAccounts=(()=>{
     record([{listing:id,action:"seen"}]);
   }
   async function immediate(action,listing,starId){
+    const version=lastState?.version??0;
     await sync();
     const id=crypto.randomUUID();
-    const result=await api("decision",session,{id,action,listing,starId});
+    const result=await api("decision",session,{id,action,listing,starId,version});
     if(result.matched)report?.("It’s a match! You both liked this home.");
     await sync();
     return result;
@@ -166,6 +179,33 @@ window.HouseAccounts=(()=>{
     await api("subscribe",session,{endpoint:sub.endpoint});
     return "Phone notifications enabled.";
   }
+  async function configure(path,body){
+    if(!lastState)throw Error("Connect to load household settings first.");
+    try{await api(path,session,body);}finally{await sync();}
+  }
+  async function erasePhone(closeProfile){
+    if(session){
+      try{await api("logout",session,{});}catch(e){if(e.status!==401)throw e;}
+    }
+    const registration=await navigator.serviceWorker?.getRegistration("./");
+    if(registration?.scope===new URL("./",location.href).href){
+      for(const note of await registration.getNotifications())note.close();
+      const subscription=await registration.pushManager?.getSubscription();
+      if(subscription)await subscription.unsubscribe();
+      await registration.unregister();
+    }
+    await writes.catch(()=>{});
+    await closeProfile();
+    const names=(await indexedDB.databases()).map(entry=>entry.name).filter(name=>
+      ["house-tinder-guest","house-tinder-v1","house-tinder-household"].includes(name)||name?.startsWith("house-tinder-profile-"));
+    await Promise.all(names.map(name=>new Promise((resolve,reject)=>{
+      const req=indexedDB.deleteDatabase(name);
+      req.onblocked=()=>report?.("Close other House Tinder tabs to finish erasing this phone.");
+      req.onerror=()=>reject(req.error);req.onsuccess=resolve;
+    })));
+    for(const key of Object.keys(sessionStorage))if(key.startsWith("house-tinder."))sessionStorage.removeItem(key);
+    location.reload();
+  }
   function listen(fn,message){
     listener=fn;report=message;
     if(!session)return;
@@ -174,6 +214,6 @@ window.HouseAccounts=(()=>{
     setInterval(()=>{if(!document.hidden)background();},30000);
     background();
   }
-  return {init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
+  return {configure,erasePhone,init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
     get status(){return syncMessage;},get session(){return session;},get snapshot(){return lastState;}};
 })();

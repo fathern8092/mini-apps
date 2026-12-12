@@ -1,4 +1,5 @@
 import {ApiError,readBoundedJson} from "../shared/http.mjs";
+import {resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
 import {applyCommand,ensureAccounts,state} from "./house-account-store.mjs";
 import {deliverPush,validEndpoint,vapidPublic} from "./house-push.mjs";
 
@@ -57,12 +58,12 @@ export async function houseSession(request,env){
   const members=await Promise.all(allowed.map(digest));
   const index=members.indexOf(row.owner);
   if(index<0)throw denied();
-  return {owner:row.owner,partner:members[1-index],email:allowed[index],session};
+  return {owner:row.owner,partner:members[1-index],email:allowed[index],admin:index===0,members:allowed,session};
 }
 export async function accountRoute(request,env,ctx){
   const db=env.HOUSE_DB,allowed=config(env),path=new URL(request.url).pathname.split("/").pop();
   await ensureAccounts(db);
-  const get=["config","state","inbox"].includes(path);
+  const get=["config","state","inbox","version"].includes(path);
   if(request.method!==(get?"GET":"POST"))throw new ApiError(405,"Method not allowed.");
   if(path==="config")return {clientId:env.HOUSE_GOOGLE_CLIENT_ID,pushKey:vapidPublic(env)};
   if(path==="challenge"){
@@ -88,10 +89,15 @@ export async function accountRoute(request,env,ctx){
   }
   const who=await houseSession(request,env);
   const runPush=()=>ctx?.waitUntil(deliverPush(env).catch(()=>{}));
+  if(path==="reset"||path==="search"){
+    await (path==="reset"?resetHistory:updateSearch)(db,who,await json(request));
+    return {};
+  }
   if(path==="logout"){
     await db.prepare("DELETE FROM ht_sessions WHERE token=?").bind(who.session).run();
     return {};
   }
+  if(path==="version")return db.prepare(versionQuery).bind(who.owner).first();
   if(path==="state")return state(db,who);
   if(path==="decision"){
     const result=await applyCommand(db,who,await json(request));
