@@ -196,7 +196,7 @@
 .saved-flags .likes-market { padding:5px 10px; }
 
 #unlike-confirm {
-  width:min(360px, calc(100% - 32px)); height:auto; margin:auto; padding:22px;
+  width:min(360px, calc(100% - 32px)); height:fit-content; max-height:calc(100dvh - 32px); margin:auto; padding:22px;
   border:1px solid #2e2e34; border-radius:18px; background:#18181b; color:white;
   text-align:center; overflow:auto;
 }

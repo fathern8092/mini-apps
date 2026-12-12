@@ -368,7 +368,6 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
   function confirmUnlike(r) {
     if (!r || confirmation.open) return;
     const source = mode();
-    confirmation.querySelector("p").textContent = r.p.address || name(r);
     confirmation.returnValue = "";
     confirmation.addEventListener("close", () => {
       if (confirmation.returnValue === "unlike" && mode() === source) remove(r);
