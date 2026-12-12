@@ -611,7 +611,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   .welcome-content > p { margin: 8px 0 14px; }
 }
 
-#destination-notice {
+.destination-notice {
   display: flex;
   flex: none;
   align-items: center;
@@ -622,7 +622,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   background: var(--surface);
   font-size: .875rem;
 }
-#destination-notice button {
+.destination-notice button {
   flex: none;
   margin-left: auto;
   min-height: 44px;
@@ -733,4 +733,24 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   0% { opacity: 0; transform: rotate(-22deg) scale(.5); }
   55% { opacity: 1; transform: rotate(8deg) scale(1.18); }
   100% { transform: none; }
+}
+
+.diagnostic-intro { color: var(--muted); font-size: .86rem; padding-inline: 4px; }
+.diagnostic-push select { width: 100%; min-height: 44px; padding: 0 8px; font: inherit; }
+.diagnostic-sample { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px; }
+.diagnostic-sample img { border-radius: 10px; }
+.diagnostic-sample small { color: var(--muted); }
+.diagnostic-sample strong { display: block; }
+.diagnostic-push button { min-height: 44px; font-size: .85rem; }
+.settings-card .destination-notice { margin: 4px 10px 10px; font-size: .84rem; }
+#celebration[data-preview] .celebration-art::after {
+  content: "Preview";
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: #101418d9;
+  font-size: .8rem;
+  font-weight: 600;
 }

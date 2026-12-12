@@ -1,5 +1,7 @@
 "use strict";
-importScripts("./account-storage.js?v=2");
+importScripts("./account-storage.js?v=2","./notifications.js?v=1");
+// This worker only handles notifications. Update click handling for installed apps too.
+self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener("push",event=>event.waitUntil((async()=>{
   const {read,api}=HouseAccountStorage;
   const session=await read("session");
@@ -8,20 +10,10 @@ self.addEventListener("push",event=>event.waitUntil((async()=>{
   for(const alert of alerts){
     if((await read("session"))?.owner!==session.owner)return;
     const {kind,listing,id}=alert;
-    const titles={
-      star:"Your partner Super Liked a home",
-      match:"It’s a match!",
-      test:"House Tinder notifications are on"
-    };
-    let title=titles[kind];
-    let body=listing?"Tap to see the home.":"Your phone is ready.";
-    if(kind==="discover"){
-      const count=JSON.parse(listing).length;
-      title=count===1?"A new home to explore":count+" new homes to explore";
-      body="Your search has new results. Tap to open Discover.";
-    }
+    const count=kind==="discover"?JSON.parse(listing).length:1;
+    const {title,body,icon}=self.HouseNotification(kind,count);
     await self.registration.showNotification(title,{
-      body,tag:id,icon:"icon-192.png?art=house",data:{listing,owner:session.owner,kind}
+      body,tag:id,icon,data:{listing,owner:session.owner,kind}
     });
     await api("ack",session,{id:alert.id});
   }
@@ -31,7 +23,10 @@ self.addEventListener("notificationclick",event=>{
   event.waitUntil((async()=>{
     const session=await HouseAccountStorage.read("session");
     const url=new URL("./",self.registration.scope);
-    if(session && session.owner===event.notification.data?.owner){
+    const kind=event.notification.data?.kind;
+    if(kind==="preview"||kind==="test"){
+      url.searchParams.set("house-diagnostics","1");
+    }else if(session && session.owner===event.notification.data?.owner){
       if(event.notification.data.kind==="discover"){
         await HouseAccountStorage.save("discover:"+session.owner,JSON.parse(event.notification.data.listing));
         url.searchParams.set("house-discover","1");

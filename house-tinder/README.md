@@ -16,6 +16,10 @@ Use **Settings → Previous history on this phone** for read-only solo history. 
 
 When all matching listings have a synced Like or Pass, a successful update with new matching listing IDs sends one notification to that account’s subscribed phones. Open it to put those homes first in Discover. Viewed but undecided cards still count as pending. A price change or a returning listing with the same ID does not trigger the alert.
 
+### Test notifications
+
+Open **Settings → Feed & system → Diagnostics**. Preview match and Super Like popups, toasts, the shared destinations notice and notification wording without making any decisions. **Show sample on this phone** uses this device’s notification permission and labels the sample as a preview. It works without sending a push to either account. **Send test notification** uses the real server push route for the current signed-in phone only. Tapping a sample or test notification opens Diagnostics.
+
 ### Reset and sync
 
 The first approved Google address in `HOUSE_ALLOWED_EMAILS` is the household owner. Settings → **Clear my history** removes that account’s decisions and seen history. **Reset household for a fresh start** clears both histories, resets both daily stars and restores the shared search. Both accounts and the catalogue remain available. Offline changes from before a reset are discarded when the phone reconnects. **Erase House Tinder data on this phone** removes this app’s local profiles, queued swipes, old history and push registration. Use it on each phone for a fresh-install test.
