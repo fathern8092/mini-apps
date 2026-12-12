@@ -109,4 +109,3 @@
 #likes-removal { position:absolute; z-index:5; left:50%; bottom:10px; transform:translateX(-50%); display:flex; align-items:center; gap:12px; max-width:calc(100% - 32px); width:max-content; padding:3px 6px 3px 14px; border-radius:24px; background:#222226; color:white; box-shadow:0 3px 12px #0006; font-size:14px; }
 #likes-removal span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #likes-removal button { min-height:36px; padding-inline:8px; font-size:14px; font-weight:700; background:none; border:0; color:#fe3c72; }
-nav [aria-current] .count { background:#fff; color:#09090b; box-shadow:0 0 0 1.5px #0a0a0a; }

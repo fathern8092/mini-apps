@@ -337,11 +337,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if (tab.dataset.value === screen) tab.setAttribute("aria-current", "page");
      else tab.removeAttribute("aria-current");
    });
-   const count = document.getElementById("count");
    const saved = signedOut()?0:C.likes(S()).length;
-   count.textContent = saved;
-   count.hidden = saved === 0;
-   count.closest("button").setAttribute("aria-label",saved ? "Likes, "+saved+" saved" : "Likes");
+   const matches = accounts.session&&!isDemo()?accounts.snapshot?.shared.filter(r=>r.kind==="match").length??0:0;
+   updateCount("count",saved,"Likes","saved");
+   updateCount("match-count",matches,"Matches","mutual");
+ }
+ function updateCount(id,total,label,description){
+   const badge=document.getElementById(id);
+   badge.textContent=total;
+   badge.hidden=total===0;
+   badge.closest("button").setAttribute("aria-label",total?label+", "+total+" "+description:label);
  }
  window.addEventListener("house-account-status",()=>{if(ready)renderContext();});
  function empty(title, copy, buttons = "") {
