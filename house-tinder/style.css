@@ -305,7 +305,6 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   .detail-content:last-child { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
-.swipe-stamp{position:absolute;top:24px;left:20px;opacity:0;border:3px solid currentColor;border-radius:9px;padding:6px 12px;transform:rotate(-12deg);font-size:26px;font-weight:900;pointer-events:none;z-index:4;background:#fffB;color:var(--green)}.swipe-stamp.pass{left:auto;right:20px;transform:rotate(12deg);color:#c64b57}
 .app { overflow-x: clip; }
 .deck .card { user-select: none; -webkit-user-select: none; }
 #swipe-card { z-index: 1; cursor: grab; }
@@ -341,7 +340,15 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   height: min(32vh, 220px);
   background: radial-gradient(ellipse at top center, rgb(0 168 255 / 72%), transparent 74%);
 }
-.deck .swipe-stamp { top: 52px; }
+.deck .swipe-stamp {
+  position:absolute; top:52px; left:20px; z-index:4; opacity:0; pointer-events:none;
+  border:3px solid currentColor; border-radius:9px; padding:6px 12px;
+  transform:rotate(-12deg); font-size:26px; font-weight:900; color:#34D399;
+  background:rgba(10, 10, 14, 0.75);
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+}
+.deck .swipe-stamp.pass { left:auto; right:20px; transform:rotate(12deg); color:#FB7185; }
 .deck .swipe-stamp.super-like {
   top: 48%;
   left: 50%;
@@ -355,8 +362,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   padding: .15em .2em;
   border-width: 5px;
   border-radius: 14px;
-  color: #48c5ff;
-  background: rgb(4 19 38 / 84%);
+  color: #38BDF8;
 }
 .radius-row { flex-wrap: wrap; align-items: center; border-bottom: 0; padding: 0; }
 .radius-row label { font-weight: 600; }

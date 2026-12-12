@@ -260,12 +260,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const hasRoutes=!isDemo()&&Array.isArray(routes)&&routes.some(Boolean);
    const credit=hasRoutes?'<span class="station-source route-credit" translate="no">Google Maps</span>':"";
    const station=window.StationDrive.railStation(property);
-   const route=routes?.[destinations.length];
-   const railValue=!station?"Unavailable":isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
+   const driveValue=route=>{
+     if(isDemo())return "Demo";
+     if(routes===undefined)return "Calculating…";
+     if(!route)return "Unavailable";
+     return (detailed?route.miles+" mi · ":"")+route.minutes+" min";
+   };
+   const railValue=station?driveValue(routes?.[destinations.length]):"Unavailable";
    const railRow='<span class="station-name" title="Nearest National Rail station by direct distance">'+icon("train")+'<span>'+esc(window.StationDrive.railLabel(property))+'</span></span><strong class="station-value">'+esc(railValue)+'</strong>';
    return credit+railRow+destinations.map((d,i)=>{
-     const route=Array.isArray(routes)?routes[i]:null;
-     const value=isDemo()?"Demo":routes===undefined?"Calculating…":route?route.miles+" mi · "+route.minutes+" min":"Unavailable";
+     const value=driveValue(routes?.[i]);
      return '<span class="station-name">'+icon(destinationIcon(d))+'<span>'+esc(d.label)+'</span></span><strong class="station-value">'+esc(value)+'</strong>';
    }).join("")+(detailed?(isDemo()?'<span class="station-note">Illustrative destinations</span>':hasRoutes?'<span class="station-note">'+esc("Driving times exclude live traffic. "+routes.find(Boolean).location+" may be approximate.")+'</span>':""):"");
  }
