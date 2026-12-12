@@ -12,6 +12,8 @@ Sign in with one of the household’s two Google accounts. Likes, passes and see
 
 Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks and destinations stay local. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
 
+When all matching listings have a synced Like or Pass, a successful update with new matching listing IDs sends one notification to that account’s subscribed phones. Open it to put those homes first in Discover. Viewed but undecided cards still count as pending. A price change or a returning listing with the same ID does not trigger the alert.
+
 ### Reset and sync
 
 The first approved Google address in `HOUSE_ALLOWED_EMAILS` is the household owner. Settings → **Clear my history** removes that account’s decisions and seen history. **Reset household for a fresh start** clears both histories, resets both daily stars and restores the shared search. Both accounts and the catalogue remain available. Offline changes from before a reset are discarded when the phone reconnects. **Erase House Tinder data on this phone** removes this app’s local profiles, queued swipes, old history and push registration. Use it on each phone for a fresh-install test.
