@@ -580,8 +580,17 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      section("star","Super Liked by your partner","No Super Likes to review.")+'</div>';
  }
  function signInView(){
-   return empty("House Tinder for two","Sign in to save your decisions and see homes you both like.",
-     '<div id="house-signin">'+button("house-login","Sign in with Google","primary")+'</div>'+button("demo","Try the demo"));
+   return `<section class="welcome" aria-labelledby="welcome-title">
+     <div class="welcome-photo" aria-hidden="true"></div>
+     <div class="welcome-content">
+       <h1 id="welcome-title">Find a home<br><em>together.</em></h1>
+       <p>Save your favourite homes and see which ones you both love.</p>
+       <div class="welcome-actions">
+         <div id="house-signin"><span class="welcome-loading" role="status">Loading Google sign-in…</span></div>
+         <button class="welcome-demo" data-action="demo">Try the demo ${icon("next")}</button>
+       </div>
+     </div>
+   </section>`;
  }
  function settings(){
    let body;
@@ -609,7 +618,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    renderContext();
    if(signedOut()){
      // Keep Google's in-flight sign-in and its button attached across background renders.
-     if(!view.querySelector("#house-signin"))view.innerHTML=signInView();
+     if(!view.querySelector("#house-signin")){
+       view.innerHTML=signInView();
+       accounts.signIn(view.querySelector("#house-signin"));
+     }
    }
    else if (screen === "shortlist") likesPage.mount();
    else {

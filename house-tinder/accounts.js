@@ -2,6 +2,7 @@
 window.HouseAccounts=(()=>{
   const {origin,read,save,api,transaction}=HouseAccountStorage;
   let session,config,lastState,listener,report,revision=0,running,channel,loginScript;
+  let signInSize;
   let seen=new Set(),writes=Promise.resolve(),syncMessage="";
   function status(message){
     if(syncMessage===message)return;
@@ -98,7 +99,10 @@ window.HouseAccounts=(()=>{
     return result;
   }
   async function signIn(target){
+    signInSize?.disconnect();
     try{
+      const retry=target.querySelector("button");
+      if(retry)retry.disabled=true;
       config=await api("config");
       if(!window.google?.accounts?.id){
         if(!loginScript)loginScript=new Promise((resolve,reject)=>{
@@ -115,13 +119,31 @@ window.HouseAccounts=(()=>{
         catch(e){report?.(e.message);if(target.isConnected)signIn(target);}
       }});
       target.replaceChildren();
-      google.accounts.id.renderButton(target,{theme:"filled_black",size:"large",text:"signin_with"});
+      if(target.id==="house-signin"){
+        let buttonWidth;
+        const fitButton=()=>{
+          if(!target.isConnected){observer.disconnect();return;}
+          const width=Math.min(400,target.clientWidth);
+          if(width===buttonWidth||!width)return;
+          buttonWidth=width;
+          target.replaceChildren();
+          google.accounts.id.renderButton(target,{theme:"outline",shape:"pill",size:"large",text:"signin_with",width});
+        };
+        const observer=new ResizeObserver(fitButton);
+        signInSize=observer;
+        observer.observe(target);
+        fitButton();
+      }else{
+        google.accounts.id.renderButton(target,{theme:"filled_black",size:"large",text:"signin_with"});
+      }
     }catch(e){
       if(!target.isConnected)return;
       const retry=document.createElement("button");
       retry.className="secondary";retry.textContent="Retry Google sign-in";
       retry.onclick=()=>signIn(target);
-      target.replaceChildren(document.createTextNode(e.message+" "),retry);
+      const error=document.createElement("span");
+      error.setAttribute("role","status");error.textContent=e.message;
+      target.replaceChildren(error,retry);
     }
   }
   async function logout(){
