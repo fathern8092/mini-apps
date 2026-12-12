@@ -1,4 +1,4 @@
-name: House Tinder street index
+name: timber street index
 on:
   push:
     branches: [house-tinder-geodata]
