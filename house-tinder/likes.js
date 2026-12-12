@@ -364,6 +364,17 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
     else syncRoutes();
   }
   function dismissUndo() { clearTimeout(expiry); pendingUndo=null; notice.hidden=true; }
+  const confirmation = document.querySelector("#unlike-confirm");
+  function confirmUnlike(r) {
+    if (!r || confirmation.open) return;
+    const source = mode();
+    confirmation.querySelector("p").textContent = r.p.address || name(r);
+    confirmation.returnValue = "";
+    confirmation.addEventListener("close", () => {
+      if (confirmation.returnValue === "unlike" && mode() === source) remove(r);
+    }, {once:true});
+    confirmation.showModal();
+  }
   function remove(r) {
     const state = getState(), index = state.decisions.findIndex(d=>d.id === r.id && d.choice === "like");
     if (index < 0) return;
@@ -407,7 +418,7 @@ window.createHouseTinderLikes = function({view, getState, setState, getDestinati
         mount({resetX:true,resetTop:true});
         focusButton("sort",id);
         break;
-      case "remove": if (entry(id)) remove(entry(id)); break;
+      case "remove": confirmUnlike(entry(id)); break;
       case "undo":
         if (pendingUndo && pendingUndo.mode===mode()) {
           setState(D.restoreDecision(getState(),pendingUndo.decision,pendingUndo.index));

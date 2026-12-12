@@ -194,3 +194,14 @@
 .saved-flags .likes-star, .saved-flags .likes-market { position:static; border-radius:999px; }
 .saved-flags .likes-star { flex:none; width:26px; height:26px; color:#51acff; }
 .saved-flags .likes-market { padding:5px 10px; }
+
+#unlike-confirm {
+  width:min(360px, calc(100% - 32px)); height:auto; margin:auto; padding:22px;
+  border:1px solid #2e2e34; border-radius:18px; background:#18181b; color:white;
+  text-align:center; overflow:auto;
+}
+#unlike-confirm h2 { margin:0; font-size:21px; }
+#unlike-confirm p { margin:8px 0 22px; font-size:15px; line-height:1.4; color:#d4d4d8; overflow-wrap:anywhere; }
+#unlike-confirm form { display:flex; gap:10px; }
+#unlike-confirm button { flex:1; min-height:46px; border:0; border-radius:12px; background:#2e2e34; font-size:15px; font-weight:600; }
+#unlike-confirm button[value="unlike"] { background:#be123c; color:white; }
