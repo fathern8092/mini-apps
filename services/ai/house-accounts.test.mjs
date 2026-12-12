@@ -97,7 +97,7 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.equal((await account("decision",{id:crypto.randomUUID(),listing:"a",action:"super-like",owner:b.owner},a)).status,200);
   let calls=0;
   await deliverPush(env,async (url,options)=>{
-    calls++;assert.equal(url,endpoint);assert.equal(options.redirect,"error");
+    calls++;assert.equal(url,endpoint);assert.equal(options.redirect,"manual");
     assert.match(options.headers.Authorization,/^vapid t=.+, k=/);return new Response(null,{status:201});
   });
   assert.equal(calls,1);
@@ -106,6 +106,18 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.deepEqual((await (await account("inbox",null,a)).json()).alerts,[]);
   await account("ack",{id:inbox.alerts[0].id},b);
   assert.deepEqual((await (await account("inbox",null,b)).json()).alerts,[]);
+  const otherEndpoint="https://fcm.googleapis.com/fcm/send/second-phone";
+  await account("subscribe",{endpoint:otherEndpoint},a);
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(url,endpoint);assert.equal(options.redirect,"manual");
+    return new Response(null,{status:201});
+  };
+  const sent=await account("test-push",{},b);
+  assert.equal(sent.status,200);assert.equal((await sent.json()).delivery,"accepted");
+  assert.equal((await (await account("inbox",null,b)).json()).alerts[0].kind,"test");
+  assert.deepEqual((await (await account("inbox",null,a)).json()).alerts,[]);
+  globalThis.fetch=async()=>new Response(null,{status:503});
+  assert.equal((await account("test-push",{},a)).status,503);
   assert.equal((await account("logout",{},b)).status,200);
   assert.equal((await account("state",null,b)).status,401);
 });
