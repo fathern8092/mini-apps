@@ -29,6 +29,7 @@ window.HouseAccounts=(()=>{
   async function syncOnce(matchState){
     if(!session)return;
     try{
+      const initialRevision=revision;
       await writes;
       let pending=await queue();
       if(pending.length){
@@ -51,7 +52,7 @@ window.HouseAccounts=(()=>{
         await transaction("queue","readwrite",s=>s.delete(row.seq));
       }
       const start=revision;
-      const result=matchState??await api("state",session);
+      const result=(initialRevision===start?matchState:null)??await api("state",session);
       // The next card's seen receipt doesn't change any likes or matches.
       if((await queue()).some(row=>row.command.action!=="seen") || start!==revision)return;
       const reset=(lastState?.version??0)!==result.version && result.version!==undefined;
@@ -106,24 +107,36 @@ window.HouseAccounts=(()=>{
   }
   async function immediate(action,listing,starId){
     const version=lastState?.version??0;
-    await sync();
+    const superLike=action==="super-like";
     const checkSuperLike=()=>{
       const nextSuperLikeAt=lastState?.nextSuperLikeAt;
-      if(action==="super-like"&&nextSuperLikeAt>Date.now())
+      if(superLike&&nextSuperLikeAt>Date.now())
         throw Object.assign(Error("One Super Like every 24 hours."),{nextSuperLikeAt});
     };
+    if(superLike){
+      checkSuperLike();
+      await writes;
+      // Preserve ordering for edits to this home. Seen receipts and choices
+      // on other homes can finish syncing independently of this swipe.
+      if((await queue()).some(({command})=>command.listing===listing&&command.action!=="seen"))await sync();
+    }else await sync();
     checkSuperLike();
     const id=crypto.randomUUID();
     let result;
     try{result=await api("decision",session,{id,action,listing,starId,version,includeMatchState:true});}
     catch(error){
-      if(action==="super-like"&&error.status===409){
+      if(superLike&&error.status===409){
         await sync().catch(()=>{});
         checkSuperLike();
       }
       throw error;
     }
     revision++;
+    if(superLike){
+      if(lastState)lastState={...lastState,nextSuperLikeAt:result.nextSuperLikeAt};
+      sync(result.matchState).catch(()=>{});
+      return {...result,starId:id};
+    }
     await sync(result.matchState);
     return result;
   }

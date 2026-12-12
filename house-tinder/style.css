@@ -680,7 +680,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   padding: 34px 24px 24px;
 }
 .cooldown-icon { display: grid; place-items: center; width: 92px; height: 92px; margin: 0 auto 24px; border-radius: 50%; background: #253d63; color: #76caff; }
-.cooldown-icon .icon { width: 52px; height: 52px; fill: currentColor; }
+.cooldown-icon .icon { width: 52px; height: 52px; stroke-width: 2.25; }
 #cooldown-title { font-size: clamp(2rem, 8vw, 2.5rem); line-height: 1.05; letter-spacing: -.04em; text-wrap: balance; }
 #cooldown-message { margin-top: 12px; color: #dce8f7; text-wrap: balance; }
 #super-like-cooldown button { width: 100%; min-height: 48px; margin-top: 24px; border: 0; border-radius: 28px; background: #a3dfff; color: #111b2b; font-weight: 700; }

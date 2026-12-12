@@ -155,7 +155,16 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if (!property || starPending) return false;
    if(accounts.session && !isDemo()){
      starPending=true;
-     try{await accounts.immediate("super-like",property.id);return true;}
+     try{
+       const {starId,nextSuperLikeAt}=await accounts.immediate("super-like",property.id);
+       const live=data.live;
+       const now=Date.now();
+       const next=fromLikes?C.starSaved(live,property.id,now):C.decide(live,property,"super-like",now);
+       // The receipt is authoritative. Save the star locally while the rest of the household state refreshes.
+       data.live={...next,nextSuperLikeAt,decisions:next.decisions.map(d=>d.id===property.id&&d.starred?{...d,starId}:d)};
+       persist();
+       return true;
+     }
      catch(e){
        if(e.nextSuperLikeAt>Date.now()){warnCooldown(e.nextSuperLikeAt);return false;}
        warnSuperLike(e.message);
