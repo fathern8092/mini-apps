@@ -95,9 +95,9 @@ window.HouseAccounts=(()=>{
       const prev=old.get(d.id);
       old.delete(d.id);
       if(prev?.choice!==d.choice)items.push({listing:d.id,action:d.starred&&d.starId?"restore-star":d.choice,starId:d.starId});
-      else if(prev.starred&&!d.starred)items.push({listing:d.id,action:"unstar"});
+      else if(prev.starred&&!d.starred)items.push({listing:d.id,action:"unstar",starId:prev.starId});
     }
-    for(const listing of old.keys())items.push({listing,action:"remove"});
+    for(const [listing,oldDecision] of old)items.push({listing,action:"remove",starId:oldDecision.starId});
     return record([...items,...extraCommands]);
   }
   function viewListing(id){
@@ -114,11 +114,13 @@ window.HouseAccounts=(()=>{
         throw Object.assign(Error("One Super Like every 24 hours."),{nextSuperLikeAt});
     };
     if(superLike){
-      checkSuperLike();
       await writes;
       // Preserve ordering for edits to this home. Seen receipts and choices
       // on other homes can finish syncing independently of this swipe.
-      if((await queue()).some(({command})=>command.listing===listing&&command.action!=="seen"))await sync();
+      const pending=await queue();
+      if(pending.some(({command})=>command.listing===listing&&command.action!=="seen" ||
+        command.starId&&["remove","unstar","restore-star"].includes(command.action)))await sync();
+      else if(running&&lastState?.nextSuperLikeAt>Date.now())await running;
     }else await sync();
     checkSuperLike();
     const id=crypto.randomUUID();

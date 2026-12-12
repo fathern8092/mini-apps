@@ -1,5 +1,5 @@
 "use strict";
-window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
+window.createHouseTinderLikes = function({view, getState, setState, awardSuperLike, takeBack, getDestinations, requestDrives, destinationIcon, paintExtras, priceChange, marketLabel, localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge}) {
   const D = window.HouseTinderLikesData;
   const Rail=window.StationDrive;
   const sheet = document.querySelector("#likes-menu");
@@ -309,7 +309,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   function menu(r) {
     const url = safeURL(r.p.url);
     menuId = r.id;
-    sheet.innerHTML = '<h2>'+esc(name(r))+'</h2><button data-likes="star">'+icon("star")+(r.starred ? "Unstar property" : "Star property")+'</button>'+
+    sheet.innerHTML = '<h2>'+esc(name(r))+'</h2><button data-likes="star">'+icon("star")+(r.starred ? "Take back Super Like" : "Super Like")+'</button>'+
       (url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+icon("external")+'Open original listing</a>' : '<button disabled>'+icon("external")+'Open original listing</button>')+
       '<button class="menu-remove" data-likes="remove"'+attr(r.id)+'>'+icon("pass")+'Remove from Likes</button><button data-likes="dismiss">Cancel</button>';
     sheet.showModal();
@@ -362,7 +362,10 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
         const saved=state.decisions.find(d=>d.id===menuId && d.choice==="like");
         if (!saved) break;
         if (saved.starred) {
-          setState({...state,decisions:state.decisions.map(d=>d===saved ? {...d,starred:false} : d)});
+          sheet.close();
+          await takeBack(saved.id);
+          focusButton("menu",saved.id);
+          break;
         } else if (!await awardSuperLike(saved.property,true)) break;
         if (sheet.open && menuId===saved.id) sheet.close();
         if (select(".likes-screen")) {mount();focusButton("menu",saved.id);}

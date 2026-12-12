@@ -132,6 +132,25 @@
     });
     return {...local,nextSuperLikeAt:stored.nextSuperLikeAt,decisions:[...decisions,...awards.values()]};
   }
+  function reconcileStars(before,after,now=Date.now()){
+    if(before.decisions===after.decisions)return after;
+    const expiry=d=>d.starredAt+superLikeInterval;
+    const current=before.decisions.find(d=>d.starred && expiry(d)===before.nextSuperLikeAt);
+    if(current&&!after.decisions.some(d=>d.id===current.id&&d.starred))
+      return {...after,nextSuperLikeAt:0};
+    // Undo a removal only if its allowance hasn't been spent elsewhere.
+    const restored=after.decisions.find(d=>d.starred&&expiry(d)>now&&!before.decisions.some(old=>old.id===d.id));
+    if(!restored)return after;
+    if(before.nextSuperLikeAt>now)return unstar(after,restored.id);
+    return {...after,nextSuperLikeAt:expiry(restored)};
+  }
+  function unstar(s,id){
+    return {...s,decisions:s.decisions.map(d=>{
+      if(d.id!==id)return d;
+      const {starred,starId,starredAt,...like}=d;
+      return like;
+    })};
+  }
   function undo(s){return s.decisions.length?{...s,decisions:s.decisions.slice(0,-1)}:s;}
   function remove(s,id){return {...s,decisions:s.decisions.filter(d=>d.id!==id||d.choice!=="like")};}
   function resetPasses(s){return {...s,decisions:s.decisions.filter(d=>d.choice==="like")};}
@@ -302,5 +321,5 @@
     return stars===1?{title:"A Super Like!",summary:"Your partner Super Liked this home. Like it back to make a match."}:
       {title:stars+" Super Likes!",summary:"Your partner Super Liked these homes. See which ones you like too."};
   }
-  return {activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

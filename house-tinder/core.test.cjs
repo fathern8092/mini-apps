@@ -408,3 +408,17 @@ test("a notification link or withdrawn home doesn't hide other new activity",()=
   assert.equal(mixed.title,"2 new matches!");
   assert.match(mixed.summary,/a Super Like/);
 });
+
+test("withdrawing a Super Like returns its allowance without removing the ordinary Like",()=>{
+ const star=C.decide(C.empty(),a,"super-like",1000);
+ const kept=C.reconcileStars(star,C.unstar(star,a.id),1100);
+ assert.equal(kept.nextSuperLikeAt,0);
+ assert.deepEqual([...C.likes(kept)],[a]);
+ const removed=C.reconcileStars(star,C.remove(star,a.id),1100);
+ assert.equal(removed.nextSuperLikeAt,0);
+ assert.equal(C.reconcileStars(removed,{...removed,decisions:star.decisions},1200).nextSuperLikeAt,star.nextSuperLikeAt);
+ const newer=C.decide(removed,b,"super-like",1200);
+ const restored=C.reconcileStars(newer,{...newer,decisions:[...star.decisions,...newer.decisions]},1300);
+ assert.equal(restored.nextSuperLikeAt,newer.nextSuperLikeAt);
+ assert.deepEqual(restored.decisions.filter(d=>d.starred).map(d=>d.id),[b.id]);
+});

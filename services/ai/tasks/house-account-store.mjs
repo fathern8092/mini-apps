@@ -35,7 +35,7 @@ const currentSummary=`CASE WHEN l.payload IS NULL THEN h.payload ELSE ${summaryS
 
 export async function state(db, {owner,partner,admin=false,members=[]}) {
   const [mine, shared, seen, user, version, search, run, destinations] = await db.batch([
-    db.prepare(`SELECT c.listing id,c.choice,c.at,c.star,${currentSummary} payload,l.status,l.price FROM ht_choices c LEFT JOIN ht_homes h
+    db.prepare(`SELECT c.listing id,c.choice,c.at,c.star,award.at starredAt,${currentSummary} payload,l.status,l.price FROM ht_choices c LEFT JOIN ht_commands award ON award.owner=c.owner AND award.id=c.star LEFT JOIN ht_homes h
       ON c.choice='like' AND h.id=c.listing LEFT JOIN house_listings l ON c.choice='like' AND l.id=c.listing WHERE c.owner=? ORDER BY c.at,c.rowid`).bind(owner),
     db.prepare(`SELECT p.listing id,${currentSummary} payload,l.price,l.status,CASE WHEN m.choice='like' THEN 'match' ELSE 'star' END kind,
       max(p.at,coalesce(m.at,0)) at,p.star FROM ht_choices p LEFT JOIN ht_homes h ON h.id=p.listing LEFT JOIN house_listings l ON l.id=p.listing
@@ -56,7 +56,7 @@ export async function state(db, {owner,partner,admin=false,members=[]}) {
   const saved=destinations.results[0];
   const places={version:saved?.version??0,editor:saved?.editor??null,places:JSON.parse(saved?.places??"[]")};
   return {admin,members,destinations:places,version:version.results[0].version,search:search.results[0],decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
-      ...(r.choice==="like"?{property:property(r)}:{}),...(r.star?{starred:true,starId:r.star}:{})})),
+      ...(r.choice==="like"?{property:property(r)}:{}),...(r.star?{starred:true,starId:r.star,starredAt:r.starredAt}:{})})),
     shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:property(r),
       // Only mutual likes expose a match time. A pass must stay private.
       ...(r.kind==="match"?{matchedAt:r.at}:{})})),
@@ -93,9 +93,20 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
     write(`INSERT OR IGNORE INTO ht_delivery(alert,endpoint,due) SELECT a.id,s.endpoint,?5 FROM ht_alerts a
       JOIN ht_subscriptions s ON s.owner=a.owner WHERE a.id=?2 AND ${fresh}`,...params);
   }
+  // Only the receipt that started this owner's current window can release it.
+  // Test before deleting the choice, in the same transaction as the command.
+  if(["unstar","remove","pass"].includes(action)){
+    write(`UPDATE ht_users SET next_star=0 WHERE id=?1 AND ${fresh} AND EXISTS (
+      SELECT 1 FROM ht_choices c JOIN ht_commands a ON a.owner=c.owner AND a.id=c.star
+      WHERE c.owner=?1 AND c.listing=?3 AND a.action='super-like' AND a.at+86400000=ht_users.next_star
+        AND (?4='' OR c.star=?4))`,...first,starId);
+  }
   if(["like","super-like","pass","restore-star"].includes(action)){
     const star=action==="super-like"?"?2":action==="restore-star"?
-      "(SELECT id FROM ht_commands WHERE owner=?1 AND id=?7 AND listing=?3 AND action='super-like')":"NULL";
+      `(SELECT id FROM ht_commands WHERE owner=?1 AND id=?7 AND listing=?3 AND action='super-like'
+        AND (at+86400000<=?5 OR ((SELECT next_star FROM ht_users WHERE id=?1)=0
+          AND NOT EXISTS (SELECT 1 FROM ht_commands newer WHERE newer.owner=?1 AND newer.action='super-like'
+            AND newer.rowid>ht_commands.rowid))))`:"NULL";
     write(`INSERT INTO ht_choices SELECT ?1,?3,?6,?5,${star} WHERE ${guard}
       ON CONFLICT(owner,listing) DO UPDATE SET choice=excluded.choice,
       at=CASE WHEN ht_choices.choice=excluded.choice THEN ht_choices.at ELSE excluded.at END,
@@ -104,9 +115,15 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
   }
   if(action==="super-like") write(`UPDATE ht_users SET next_star=?5+86400000 WHERE id=?1 AND ${fresh} AND
     EXISTS(SELECT 1 FROM ht_choices WHERE owner=?1 AND listing=?3 AND star=?2)`,...params);
+  // Undo removal reinstates the original expiry, never a fresh 24 hours.
+  if(action==="restore-star") write(`UPDATE ht_users SET next_star=(
+    SELECT at+86400000 FROM ht_commands WHERE owner=?1 AND id=?6)
+    WHERE id=?1 AND next_star=0 AND ${fresh} AND EXISTS (
+      SELECT 1 FROM ht_choices c JOIN ht_commands a ON a.owner=c.owner AND a.id=c.star
+      WHERE c.owner=?1 AND c.listing=?3 AND c.star=?6 AND a.at+86400000>?5)`,...params,starId);
   if(action==="seen") write(`INSERT OR IGNORE INTO ht_seen SELECT ?1,?3 WHERE ${guard}`,...first);
-  if(action==="remove") write(`DELETE FROM ht_choices WHERE owner=?1 AND listing=?3 AND ${fresh}`,...first);
-  if(action==="unstar") write(`UPDATE ht_choices SET star=NULL WHERE owner=?1 AND listing=?3 AND ${fresh}`,...first);
+  if(action==="remove") write(`DELETE FROM ht_choices WHERE owner=?1 AND listing=?3 AND ${fresh} AND (?4='' OR star=?4)`,...first,starId);
+  if(action==="unstar") write(`UPDATE ht_choices SET star=NULL WHERE owner=?1 AND listing=?3 AND ${fresh} AND (?4='' OR star=?4)`,...first,starId);
   if(action==="undismiss") write(`DELETE FROM ht_dismissed WHERE owner=?1 AND star=?5 AND ${fresh}
     AND EXISTS (SELECT 1 FROM ht_choices WHERE owner=?4 AND listing=?3 AND star=?5)`,...first,partner,starId);
   if(action==="dismiss") write(`INSERT OR IGNORE INTO ht_dismissed SELECT ?1,star FROM ht_choices WHERE owner=?4 AND listing=?3 AND star=?5 AND ${fresh}`,...first,partner,starId);

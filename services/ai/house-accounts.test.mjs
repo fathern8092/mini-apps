@@ -64,8 +64,9 @@ test("two private accounts, a pass then a partner star, like back, undo, dismiss
   await act(B,"a","undismiss",1002,{starId:cmd.id});
   assert.equal((await state(db,B)).shared[0].kind,"star");
   await act(A,"a","unstar");await act(A,"a","remove");
-  await assert.rejects(act(A,"b","super-like",2000),e=>e.status===409);
-  await act(A,"b","super-like",1000+86400000);
+  assert.equal((await state(db,A)).nextSuperLikeAt,0);
+  await act(A,"b","super-like",2000);
+  await assert.rejects(act(A,"c","super-like",3000),e=>e.status===409);
   await act(B,"c","like");await act(A,"c","like");
   sql.exec("UPDATE house_listings SET payload=NULL WHERE id='c'");
   assert.equal((await state(db,A)).shared.find(r=>r.property.id==="c").property.address,"c Avenue");
@@ -205,4 +206,33 @@ test("saved recommendations follow catalogue status and delayed likes on withdra
   const saved=(await state(db,b)).decisions.find(d=>d.id==="c").property;
   assert.equal(saved.catalogueStatus,"missing");
   assert.equal(saved.address,"c Avenue");
+});
+
+test("only withdrawing the current Super Like refunds it and Undo restores its original deadline",async t=>{
+  const {db,sql}=database(t);await ensureAccounts(db);
+  sql.exec("INSERT INTO ht_users(id,google_sub) VALUES ('A','sub-a'),('B','sub-b')");
+  const a={owner:"A",partner:"B"},b={owner:"B",partner:"A"},day=86400000;
+  const act=(listing,action,time,starId)=>applyCommand(db,a,{id:crypto.randomUUID(),listing,action,starId},time);
+  await act("a","super-like",100);
+  await act("b","super-like",day+200);
+  const star=(await state(db,a)).decisions.find(d=>d.id==="b");
+  assert.equal(star.starredAt,day+200);
+  await act("a","unstar",day+300);
+  assert.equal((await state(db,a)).nextSuperLikeAt,2*day+200);
+  await act("b","remove",day+400,star.starId);
+  assert.deepEqual((await state(db,b)).shared,[]);
+  assert.equal((await state(db,a)).nextSuperLikeAt,0);
+  await act("b","restore-star",day+500,star.starId);
+  assert.equal((await state(db,a)).nextSuperLikeAt,2*day+200);
+  await act("b","remove",day+600,star.starId);
+  await act("c","super-like",day+700);
+  await act("b","restore-star",day+800,star.starId);
+  const snap=await state(db,a);
+  assert.equal(snap.nextSuperLikeAt,2*day+700);
+  assert.deepEqual(snap.decisions.filter(d=>d.starred).map(d=>d.id),["c"]);
+  await act("c","unstar",day+900,star.starId);
+  assert.equal((await state(db,a)).nextSuperLikeAt,2*day+700);
+  await act("c","unstar",day+1000);
+  assert.equal((await state(db,a)).decisions.find(d=>d.id==="c").choice,"like");
+  assert.equal((await state(db,a)).nextSuperLikeAt,0);
 });

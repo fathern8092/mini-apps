@@ -785,3 +785,31 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   font-size: .8rem;
   font-weight: 600;
 }
+
+.take-back {
+  display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; margin-top:12px;
+  color:#9dd5ff; background:#152841; border:1px solid #274668; border-radius:24px; font-size:14px; font-weight:600;
+}
+.take-back .icon { width:17px; height:17px; fill:currentColor; }
+#view:has(> .caught-up) { display:grid; flex:1 0 auto; place-items:center; }
+.caught-up { width:min(100%,380px); padding-block:12px; text-align:center; text-wrap:balance; }
+.caught-up img { display:block; width:100%; height:min(29dvh,242px); object-fit:contain; }
+.caught-up h1 { font-size:clamp(24px,7vw,30px); line-height:1.16; letter-spacing:-.035em; }
+.caught-up p { color:var(--muted); margin:10px auto 0; line-height:1.5; font-size:15px; }
+.caught-up .recap,.recap span { display:flex; justify-content:center; align-items:center; gap:8px; }
+.caught-up .recap { margin-top:16px; gap:24px; font-weight:600; font-size:15px; }
+.recap .icon { height:18px; width:18px; stroke-width:3; }
+.recap span:first-child .icon { color:#21e2a1; fill:currentColor; }
+.recap span:last-child .icon { color:var(--accent); }
+.caught-up div:last-child { display:grid; margin:22px auto 0; gap:10px; max-width:300px; }
+.caught-up button { min-height:46px; border-radius:24px; font-weight:650; }
+.caught-up .undo-last { font-size:14px; color:var(--muted); border:none; background:none; }
+@media (max-height:650px) {
+  .caught-up { padding:0; }
+  .caught-up img { height:21dvh; }
+  .caught-up h1 { font-size:22px; }
+  .caught-up p { font-size:14px; margin-top:4px; }
+  .caught-up .recap,.caught-up div:last-child { margin-top:8px; }
+  .caught-up div:last-child { gap:4px; }
+  .caught-up button { min-height:44px; }
+}

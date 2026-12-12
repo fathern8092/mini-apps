@@ -46,8 +46,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
  function setState(s,extraCommands=[]){
    const before=S(), key=mode();
+   s=C.reconcileStars(before,s);
    const saved=!isDemo() && accounts.session ? accounts.changed(before.decisions,s.decisions,extraCommands) : null;
-   data[key]=s;persist();
+   data[key]=s;persist(isDemo()&&before.nextSuperLikeAt!==s.nextSuperLikeAt?before.nextSuperLikeAt||0:null);
    return saved?saved.then(()=>true,()=>{
      if(data[key]===s){data[key]=before;persist();render();}
      notify("Could not save this decision on your phone.");return false;
@@ -104,7 +105,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
  }
  
- function persist(){
+ function persist(previousDemoLimit=null){
    if(!db){storageOK=false;return;}
    // Discover requires verification on every launch. Save full Like records
    // but avoid rewriting the entire catalogue to IndexedDB on every swipe.
@@ -113,6 +114,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      const tx=db.transaction("state","readwrite"), store=tx.objectStore("state");
      const limits=store.get(allowanceKey);
      limits.onsuccess=()=>{
+       if(previousDemoLimit!==null && (limits.result?.demo||0)===previousDemoLimit){
+         const updated={...limits.result,demo:copy.demo.nextSuperLikeAt};
+         store.put(updated,allowanceKey);
+         store.put(copy,appKey);return;
+       }
        const sources=["live","demo"].filter(source=>limits.result?.[source] > (copy[source].nextSuperLikeAt || 0));
        if (!sources.length) {store.put(copy,appKey);return;}
        const read=store.get(appKey);
@@ -152,14 +158,23 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    cooldownDialog.querySelector("#cooldown-message").textContent="You get one Super Like every 24 hours. Try again in "+wait+".";
    cooldownDialog.showModal();
  }
+ async function takeBack(id){
+   const state=S(),saved=state.decisions.find(d=>d.id===id&&d.starred);
+   if(!saved)return;
+   const written=setState(C.unstar(state,id));
+   const refunded=state.nextSuperLikeAt>Date.now()&&!S().nextSuperLikeAt;
+   if(dialog.open)closeDetails();
+   render();
+   if(await written)notify(refunded?"Super Like returned. Still in Likes.":"Super Like removed. Still in Likes.");
+ }
  async function awardSuperLike(property, fromLikes=false) {
    if (!property || starPending) return false;
    if(accounts.session && !isDemo()){
      starPending=true;
      try{
        const {starId,nextSuperLikeAt}=await accounts.immediate("super-like",property.id);
-       const live=data.live;
-       const now=Date.now();
+       const live={...data.live,nextSuperLikeAt:0};
+       const now=nextSuperLikeAt-86400000;
        const next=fromLikes?C.starSaved(live,property.id,now):C.decide(live,property,"super-like",now);
        // The receipt is authoritative. Save the star locally while the rest of the household state refreshes.
        data.live={...next,nextSuperLikeAt,decisions:next.decisions.map(d=>d.id===property.id&&d.starred?{...d,starId}:d)};
@@ -180,7 +195,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const source=mode(), origin=screen, inDetails=dialog.open;
    const here=()=>mode()===source && screen===origin && dialog.open===inDetails &&
      (fromLikes ? document.getElementById("likes-menu").open : verified() && current()?.id===property.id);
-   // Keep the allowance independent of the app snapshot. A stale tab, Undo or a history reset
+   // Keep the allowance independent of the app snapshot. A stale tab or a history reset
    // cannot rewind it. Save the star and the allowance together, or neither on a write failure.
    starPending=true;
    try {
@@ -379,6 +394,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      (buttons ? '<div class="choices">'+buttons+'</div>' : "")+'</section>';
  }
  const button=(action,text,cls="secondary",value="")=>'<button class="'+cls+'" data-action="'+action+'" data-value="'+esc(value)+'">'+esc(text)+'</button>';
+ function caughtUp(title,copy,buttons,recap=""){
+   return '<section class="caught-up"><img src="caught-up.svg" alt="" width="360" height="242">'+
+     '<h1>'+esc(title)+'</h1><p>'+esc(copy)+'</p>'+recap+'<div>'+buttons+'</div></section>';
+ }
  function discover() {
    const listings = pending(), p = listings[0];
    if (!p) {
@@ -388,21 +407,25 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
          button("refresh","Try again","primary")+button("screen","View likes","secondary","shortlist"));
        return empty("Connect your property feed", "Connect Mini Apps to see homes for sale around Woking.", button("settings-feed","Connection settings","primary")+button("demo","Try the demo"));
      }
-     if(!S().listings.length)return empty("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Likes","secondary","shortlist"));
+     if(!S().listings.length)return caughtUp("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Likes","secondary","shortlist"));
      if(C.unseen(S()).length){
        const source=C.DAILY,narrow=radius()<source.radiusMiles;
        const waiting=locating&&!isDemo()&&narrow;
        const priceChanged=S().minPrice!==undefined&&(S().minPrice!==source.minPrice||S().maxPrice!==source.maxPrice);
-       return empty(waiting?"Checking distances…":priceChanged?"No more homes match your filters":"No more homes within "+miles(radius()),
-         waiting?"Looking up postcodes and streets around Woking.":"You can change your filters or show all the homes in these results.",
+       if(waiting)return empty("Checking distances…","Looking up postcodes and streets around Woking.");
+       return caughtUp(priceChanged?"No more homes match your filters":"No more homes within "+miles(radius()),
+         "Widen your search to see more homes.",
          button("full-radius",narrow&&!priceChanged?"Widen to "+miles(source.radiusMiles):"Clear filters","primary")+
          button("screen","Edit search","secondary","settings")+(S().decisions.length?button("undo","Undo last decision"):""));
      }
      const passed = S().decisions.filter(d => d.choice === "pass").length;
-     const summary = C.likes(S()).length+" liked · "+passed+" passed. ";
-     return empty(isDemo() ? "End of the demo" : "All homes reviewed",
-       summary+(isDemo() ? "You’ve reviewed all the fictional listings." : "Check back after the next feed update."),
-       button("screen","View likes","primary","shortlist")+button("undo","Undo last decision")+(passed ? button("reset-passes","Review passed homes") : ""));
+     const liked=C.likes(S()).length;
+     const recap='<div class="recap"><span>'+icon("heart")+liked+' liked</span><span>'+icon("pass")+passed+' passed</span></div>';
+     return caughtUp(isDemo()?"Demo complete":"You’re all caught up!",
+       isDemo()?"You’ve seen every home in the demo.":"You’ve seen every home in your feed. New listings will appear here.",
+       (liked?button("screen","View likes","primary","shortlist"):"")+
+       (passed?button("reset-passes","Review passed homes",liked?"secondary":"primary"):"")+
+       (S().decisions.length?button("undo","Undo last decision","undo-last"):button("screen","Edit search","primary","settings")),recap);
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div><div class="swipe-glow glow-super" aria-hidden="true"></div>'+
      '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>';
@@ -434,7 +457,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<article '+attributes+' data-id="'+esc(p.id)+'" aria-label="Property card: '+esc(p.address)+'">'+
      '<div class="photo">'+photoContent(p,index)+'</div>'+cardSummary(p)+'<span class="swipe-stamp" aria-hidden="true"></span></article>';
  }
- const likesPage = window.createHouseTinderLikes({view, getState:S, setState, awardSuperLike, getDestinations:extraDestinations,
+ const likesPage = window.createHouseTinderLikes({view, getState:S, setState, awardSuperLike, takeBack, getDestinations:extraDestinations,
    requestDrives, destinationIcon, paintExtras, priceChange, marketLabel,
    localities, mode, esc, money, pics, imageTag, safeURL, icon, updateBadge:renderContext});
  const pounds=n=>n.toLocaleString("en-GB");
@@ -1194,6 +1217,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      for (const button of actions.querySelectorAll(".pass, .like, .super-like")) footer.append(button.cloneNode(true));
      dialog.append(footer);
    }
+   if(["matches","shortlist"].includes(detailOrigin.screen)&&S().decisions.some(d=>d.id===p.id&&d.starred)){
+     dialog.querySelector(".detail-overview").insertAdjacentHTML("beforeend",
+       '<button class="take-back" data-action="house-take-back" data-value="'+esc(p.id)+'">'+icon("star")+'Take back Super Like</button>');
+   }
    if(detailOrigin.screen==="matches"&&matchGroups().mutual.some(r=>r.property.id===p.id)){
      dialog.insertAdjacentHTML("beforeend",'<footer class="detail-decisions match-footer">'+
        (url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing '+icon("external")+'</a>':"")+
@@ -1453,6 +1480,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
      return;
    }
+   if(action==="house-take-back")return takeBack(value);
    if(["house-like","house-dismiss","house-remove","house-undo"].includes(action))return editMatch(action,value);
  }
  document.addEventListener("click", event => {
