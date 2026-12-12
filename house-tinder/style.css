@@ -342,14 +342,14 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 }
 .deck .swipe-stamp {
   position:absolute; top:38px; left:22px; z-index:4; opacity:0; pointer-events:none;
-  display:grid; justify-items:center; transform:rotate(-12deg);
+  display:grid; justify-items:center;
   filter:drop-shadow(0 2px 5px rgb(0 0 0 / 48%));
 }
 .swipe-stamp .icon {
   width:clamp(64px,18vw,90px); height:auto; aspect-ratio:1;
   fill:var(--icon-paint); stroke:var(--icon-paint); stroke-width:1.5;
 }
-.deck .swipe-stamp.pass { left:auto; right:22px; transform:rotate(12deg); }
+.deck .swipe-stamp.pass { left:auto; right:22px; }
 .swipe-stamp.pass .icon { fill:none; stroke-width:4; }
 .deck .swipe-stamp.super-like {
   top:48%; left:50%; transform:translate(-50%, -50%); gap:6px;
