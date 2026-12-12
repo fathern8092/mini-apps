@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev https://accounts.google.com/gsi/; frame-src https://www.google.com https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=47"><link rel="stylesheet" href="likes.css?v=4">
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=48"><link rel="stylesheet" href="likes.css?v=4">
 <script defer src="../shared/connection.js"></script><script defer src="core.js?v=19"></script><script defer src="swipe.js?v=6"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=12"></script><script defer src="account-storage.js?v=2"></script><script defer src="accounts.js?v=8"></script><script defer src="notifications.js?v=1"></script><script defer src="app.js?v=60"></script>
 </head>
 <body>
@@ -84,9 +84,9 @@
 </dialog>
 <dialog id="super-like-cooldown" aria-labelledby="cooldown-title" aria-describedby="cooldown-message">
   <div class="cooldown-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></div>
-  <h2 id="cooldown-title">Super Like used</h2>
+  <h2 id="cooldown-title" tabindex="-1" autofocus>Super Like used</h2>
   <p id="cooldown-message"></p>
-  <form method="dialog"><button type="submit" autofocus>Got it</button></form>
+  <form method="dialog"><button type="submit">Got it</button></form>
 </dialog>
 <dialog id="likes-menu" aria-label="Saved property actions"></dialog>
 <dialog id="details" aria-labelledby="detail-title"></dialog>
