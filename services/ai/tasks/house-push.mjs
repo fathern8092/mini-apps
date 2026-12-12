@@ -15,13 +15,14 @@ export function vapidPublic(env){
   const key=JSON.parse(env.HOUSE_VAPID_JWK);
   return encode(Uint8Array.of(4,...decode(key.x),...decode(key.y)));
 }
-export async function deliverPush(env,fetcher=fetch){
+export async function deliverPush(env,fetcher=fetch,alertId=null){
   const db=env.HOUSE_DB, pub=vapidPublic(env);
-  if(!db||!pub)return;
+  if(!db||!pub)return "unconfigured";
   const now=Date.now();
   const {results}=await db.prepare(`SELECT d.alert,d.endpoint,d.attempts FROM ht_delivery d JOIN ht_subscriptions s USING(endpoint)
-    JOIN ht_sessions t ON t.token=s.session WHERE t.expires>? AND d.due<=? ORDER BY due LIMIT 30`).bind(now,now).all();
-  if(!results.length)return;
+    JOIN ht_sessions t ON t.token=s.session WHERE t.expires>? AND d.due<=? AND (? IS NULL OR d.alert=?) ORDER BY due LIMIT 30`).bind(now,now,alertId,alertId).all();
+  if(!results.length)return "queued";
+  let delivery="queued";
   const key=await crypto.subtle.importKey("jwk",JSON.parse(env.HOUSE_VAPID_JWK),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
   const jwt=text(JSON.stringify({typ:"JWT",alg:"ES256"}))+"."+text(JSON.stringify({aud:"https://fcm.googleapis.com",exp:Math.floor(now/1000)+3600,sub:env.HOUSE_VAPID_SUBJECT}));
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(jwt));
@@ -32,8 +33,14 @@ export async function deliverPush(env,fetcher=fetch){
     if(!lease)continue;
     try{
       const r=await fetcher(row.endpoint,{method:"POST",redirect:"manual",headers:{TTL:"86400",Authorization:"vapid t="+jwt+"."+encode(signature)+", k="+pub},signal:AbortSignal.timeout(8000)});
-      if([404,410].includes(r.status))await db.prepare("DELETE FROM ht_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
-      else if(r.ok)await db.prepare("UPDATE ht_delivery SET due=? WHERE alert=? AND endpoint=?").bind(now+86400000,row.alert,row.endpoint).run();
-    }catch{ /* A later cron run retries the leased delivery. */ }
+      if([404,410].includes(r.status)){
+        delivery="expired";
+        await db.prepare("DELETE FROM ht_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+      }else if(r.ok){
+        delivery="accepted";
+        await db.prepare("UPDATE ht_delivery SET due=? WHERE alert=? AND endpoint=?").bind(now+86400000,row.alert,row.endpoint).run();
+      }else delivery="retry";
+    }catch{delivery="retry"; /* A later cron run retries the leased delivery. */}
   }
+  return delivery;
 }

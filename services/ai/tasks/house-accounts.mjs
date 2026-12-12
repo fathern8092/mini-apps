@@ -120,7 +120,11 @@ export async function accountRoute(request,env,ctx){
     const result=await db.batch([db.prepare("INSERT INTO ht_alerts SELECT ?,?,NULL,'test',? WHERE EXISTS(SELECT 1 FROM ht_subscriptions WHERE session=?) AND NOT EXISTS(SELECT 1 FROM ht_alerts WHERE owner=? AND kind='test' AND at>?) RETURNING id").bind(id,who.owner,now,who.session,who.owner,now-30000),
       db.prepare("INSERT INTO ht_delivery SELECT id,endpoint,?,0 FROM ht_alerts,ht_subscriptions WHERE id=? AND session=?").bind(now,id,who.session)]);
     if(!result[0].results.length)throw new ApiError(409,"Enable notifications first and wait 30 seconds between tests.");
-    runPush();return {};
+    const delivery=await deliverPush(env,fetch,id);
+    if(delivery==="expired")throw new ApiError(409,"This phone’s push subscription expired. Enable phone notifications again.");
+    if(delivery==="retry")throw new ApiError(503,"The push service did not confirm the send. House Tinder will retry.");
+    if(delivery==="unconfigured")throw new ApiError(503,"Phone notifications are not configured.");
+    return {delivery};
   }
   if(path==="inbox"){
     const {results}=await db.prepare(`SELECT a.id,a.listing,a.kind FROM ht_alerts a JOIN ht_delivery d ON d.alert=a.id

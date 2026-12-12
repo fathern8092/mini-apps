@@ -167,7 +167,7 @@ window.HouseAccounts=(()=>{
     await changeSession(null);
   }
   async function notifications(test){
-    if(test){await api("test-push",session,{});return "Test notification requested.";}
+    if(test){const {delivery}=await api("test-push",session,{});return delivery==="accepted"?"Google accepted the test for this phone.":"Test notification queued for this phone.";}
     if(!("Notification" in window)||!("PushManager" in window))throw Error("This browser does not support phone notifications.");
     if(await Notification.requestPermission()!=="granted")throw Error("Notifications are off. You can change this in Android site settings.");
     config=await api("config");
