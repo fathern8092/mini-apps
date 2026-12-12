@@ -90,6 +90,17 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.ok(a.token);assert.equal((await account("login",proof)).status,401);
   const b=await (await account("login",await credentials("b@example.test"))).json();
   assert.ok(b.token);
+  const place={label:"Family",address:"GU21 4AA",icon:"home",pinned:true};
+  const places=(version,rows,user)=>account("destinations",{version,places:rows},user);
+  const readPlaces=async user=>(await (await account("state",null,user)).json()).destinations;
+  assert.equal((await places(0,[place])).status,401);
+  assert.equal((await places(0,[place],a)).status,200);
+  assert.deepEqual(await readPlaces(b),{version:1,editor:a.owner,places:[place]});
+  assert.equal((await places(0,[],b)).status,409);
+  assert.equal((await places(1,[place,{...place,address:"gu21 4aa"}],b)).status,400);
+  assert.equal((await places(1,[1,2,3,4].map(n=>({...place,address:n+" Example Road"})),b)).status,400);
+  assert.equal((await places(1,[],b)).status,200);
+  assert.deepEqual(await readPlaces(a),{version:2,editor:b.owner,places:[]});
   assert.notEqual((await request("/connection",null,a)).status,200);
   const endpoint="https://fcm.googleapis.com/fcm/send/device-token";
   assert.ok(!validEndpoint("https://example.test/fcm/send/device-token"));

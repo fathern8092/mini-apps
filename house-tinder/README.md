@@ -10,7 +10,7 @@ In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pou
 
 Sign in with one of the household’s two Google accounts. Likes, passes and seen homes sync to that account. An undecided home stays in Discover. The Matches tab shows mutual likes and incoming Super Likes, including homes you passed. Like back to match or dismiss the recommendation privately. Undoing or removing a Like updates the shared result. Decisions made on a loaded deck while offline sync on reconnect. A Super Like requires a connection.
 
-Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks and destinations stay local. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
+Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks stay local. Signed-in destinations sync between both accounts. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
 
 ### Reset and sync
 
@@ -104,7 +104,9 @@ If a listing has no valid coordinates, the app looks for the full published post
 
 ### Extra card destinations
 
-In Settings → Card destinations, enter up to three display names and UK addresses or postcodes, then save. All three destinations start blank. Leave an address empty to hide that row. Private addresses are stored only in this browser and sent to the Worker and Google for routing. The Woking search centre remains unchanged; Woking station is still an optional map destination. For each currently rendered live card, one authenticated route matrix includes the configured destinations. Results are mapped by destination index, with independent unavailable slots. Routes use the existing Google Routes key and traffic-unaware driving, with no persistent result cache. Each destination uses one Google Routes element. No new API key or Apify call is needed.
+In **Settings → Shared destinations**, add a name and UK address or postcode. Pin up to three places to cards. Both accounts can edit or remove places while online. The other person sees a notice on sync or next sign-in until they tap **Got it**. A stale save cannot overwrite a newer edit.
+
+The first sync merges this profile’s saved places by address. Shared names, icons and pins take priority. Additional places remain available on the map. Signed-in places are stored in Cloudflare D1 and guest places stay on this phone. Routes send addresses to the Worker and Google. The Woking search centre remains unchanged; Woking station is still an optional map destination. For each currently rendered live card, one authenticated route matrix includes the configured destinations. Results are mapped by destination index, with independent unavailable slots. Routes use the existing Google Routes key and traffic-unaware driving, with no persistent result cache. Each destination uses one Google Routes element. No new API key or Apify call is needed.
 
 ### Nearest National Rail station
 

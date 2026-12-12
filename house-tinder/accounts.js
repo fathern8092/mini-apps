@@ -181,7 +181,7 @@ window.HouseAccounts=(()=>{
   }
   async function configure(path,body){
     if(!lastState)throw Error("Connect to load household settings first.");
-    try{await api(path,session,body);}finally{await sync();}
+    try{await api(path,session,body);}finally{revision++;await sync();}
   }
   async function erasePhone(closeProfile){
     if(session){

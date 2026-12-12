@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev https://accounts.google.com/gsi/; frame-src https://www.google.com https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=40"><link rel="stylesheet" href="likes.css?v=3">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=17"></script><script defer src="swipe.js?v=6"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=12"></script><script defer src="account-storage.js?v=2"></script><script defer src="accounts.js?v=4"></script><script defer src="app.js?v=51"></script>
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=41"><link rel="stylesheet" href="likes.css?v=3">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=17"></script><script defer src="swipe.js?v=6"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=12"></script><script defer src="account-storage.js?v=2"></script><script defer src="accounts.js?v=5"></script><script defer src="app.js?v=52"></script>
 </head>
 <body>
 <svg class="icon-palette" width="0" height="0" aria-hidden="true" focusable="false">
@@ -43,6 +43,10 @@
         <span id="remaining" class="remaining" hidden></span>
         <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#refresh"></use></svg></button>
       </header>
+      <div id="destination-notice" role="status" hidden>
+        <span>Your partner updated your shared destinations.</span>
+        <button type="button" data-action="house-places-seen">Got it</button>
+      </div>
       <div id="view"><div class="empty"><h1>Opening House Tinder…</h1></div></div>
       <div id="context" class="context" hidden></div>
     </div>

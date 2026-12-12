@@ -1,5 +1,5 @@
 import {ApiError,readBoundedJson} from "../shared/http.mjs";
-import {resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
+import {updateDestinations,resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
 import {applyCommand,ensureAccounts,state} from "./house-account-store.mjs";
 import {deliverPush,validEndpoint,vapidPublic} from "./house-push.mjs";
 
@@ -89,6 +89,11 @@ export async function accountRoute(request,env,ctx){
   }
   const who=await houseSession(request,env);
   const runPush=()=>ctx?.waitUntil(deliverPush(env).catch(()=>{}));
+  if(path==="destinations"){
+    const body=await readBoundedJson(request.body,262144,new ApiError(400,"Invalid destination list."));
+    await updateDestinations(db,who,body);
+    return {};
+  }
   if(path==="reset"||path==="search"){
     await (path==="reset"?resetHistory:updateSearch)(db,who,await json(request));
     return {};

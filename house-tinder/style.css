@@ -610,3 +610,24 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   .welcome h1 { font-size: 2.5rem; }
   .welcome-content > p { margin: 8px 0 14px; }
 }
+
+#destination-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin: 0 16px 10px;
+  padding: 4px 8px 4px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: .875rem;
+}
+#destination-notice button {
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #ff9dbb;
+  font-weight: 650;
+}

@@ -1,7 +1,7 @@
 import {ensureCatalogue} from "./house-catalogue.mjs";
 import { ApiError } from "../shared/http.mjs";
 
-import {householdSchema,versionQuery,guarded} from "./house-household.mjs";
+import {householdKey,householdSchema,versionQuery,guarded} from "./house-household.mjs";
 
 const schema = [
   ...householdSchema,
@@ -34,7 +34,7 @@ const summarySql=column=>`json_object('id',json_extract(${column},'$.id'),'addre
 const currentSummary=`CASE WHEN l.payload IS NULL THEN h.payload ELSE ${summarySql("l.payload")} END`;
 
 export async function state(db, {owner,partner,admin=false,members=[]}) {
-  const [mine, shared, seen, user, version, search, run] = await db.batch([
+  const [mine, shared, seen, user, version, search, run, destinations] = await db.batch([
     db.prepare(`SELECT c.listing id,c.choice,c.at,c.star,${currentSummary} payload,l.status,l.price FROM ht_choices c LEFT JOIN ht_homes h
       ON c.choice='like' AND h.id=c.listing LEFT JOIN house_listings l ON c.choice='like' AND l.id=c.listing WHERE c.owner=? ORDER BY c.at,c.rowid`).bind(owner),
     db.prepare(`SELECT p.listing id,${currentSummary} payload,l.price,l.status,CASE WHEN m.choice='like' THEN 'match' ELSE 'star' END kind,
@@ -45,14 +45,17 @@ export async function state(db, {owner,partner,admin=false,members=[]}) {
     db.prepare("SELECT listing FROM ht_seen WHERE owner=?").bind(owner),
     db.prepare("SELECT next_star FROM ht_users WHERE id=?").bind(owner),
     db.prepare(versionQuery).bind(owner),db.prepare("SELECT * FROM ht_search WHERE id=1"),
-    db.prepare("SELECT max(updated_at) checked FROM house_runs")
+    db.prepare("SELECT max(updated_at) checked FROM house_runs"),
+    db.prepare("SELECT version,places,editor FROM ht_destinations WHERE household=?").bind(householdKey({owner,partner}))
   ]);
   function property(row){
     const home=JSON.parse(row.payload||"null")||{};
     return {...home,id:row.id,address:home.address||"Listing "+row.id,price:row.price??home.price,
       catalogueStatus:row.status||"missing",checkedAt:run.results[0]?.checked};
   }
-  return {admin,members,version:version.results[0].version,search:search.results[0],decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
+  const saved=destinations.results[0];
+  const places={version:saved?.version??0,editor:saved?.editor??null,places:JSON.parse(saved?.places??"[]")};
+  return {admin,members,destinations:places,version:version.results[0].version,search:search.results[0],decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
       ...(r.choice==="like"?{property:property(r)}:{}),...(r.star?{starred:true,starId:r.star}:{})})),
     shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:property(r)})),
     seen:seen.results.map(r=>r.listing),nextSuperLikeAt:user.results[0]?.next_star||0};

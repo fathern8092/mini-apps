@@ -93,6 +93,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
     data.savedDestinations=normalizeDestinations(stored);
+    data.destinationVersion=stored?.destinationVersion;
+    data.destinationNotice=stored?.destinationNotice;
     if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo.toLowerCase()===stationName.toLowerCase()?stationName:stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
  }
@@ -472,13 +474,74 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    return result;
  }
- function commitDestinations(rows){
+ function replaceDestinations(rows){
    data.savedDestinations=rows;
    data.cardDestinations=extraDestinations().map(({label,address})=>({label,address}));
    data.destinations=rows.filter(d=>!d.pinned).map(d=>d.address);
    if(data.driveTo!==stationName&&!mapDestinations().includes(data.driveTo))data.driveTo="";
-   extraDrive.reset();likesPage.resetRoutes();persist();render();
-   notify(storageOK?"Destinations saved":"Destinations updated for this session");
+   extraDrive.reset();
+   likesPage.resetRoutes();
+ }
+ const destinationNotice=document.getElementById("destination-notice");
+ function showDestinationNotice(){
+   destinationNotice.hidden=!accounts.session||!data.destinationNotice;
+ }
+ let importingPlaces=false;
+ function receiveDestinations(shared){
+   if(!shared||shared.version<=data.destinationVersion)return;
+   if(data.destinationVersion===undefined&&savedDestinations().length){
+     // Import this profile once, preserving shared labels and the three existing pin slots.
+     const merged=normalizeDestinations({savedDestinations:[...shared.places,...savedDestinations()]});
+     if(merged.length>shared.places.length){
+       if(!importingPlaces){
+         importingPlaces=true;
+         accounts.configure("destinations",{version:shared.version,places:merged})
+           .catch(error=>notify(error.status===409?"Destinations changed. Retrying sync.":"Connect to sync saved destinations."))
+           .finally(()=>{importingPlaces=false;});
+       }
+       if(shared.editor&&shared.editor!==accounts.session.owner)data.destinationNotice=true;
+       return;
+     }
+   }
+   if(shared.editor&&shared.editor!==accounts.session.owner)data.destinationNotice=true;
+   data.destinationVersion=shared.version;
+   replaceDestinations(shared.places);
+   if(destinationSheet.open&&!savingPlace&&editVersion!==undefined){
+     destinationSheet.close();
+     notify("Destinations changed. Review the latest list and try again.");
+   }
+   const section=dialog.open&&dialog.querySelector(".drive-picker")?.closest("section");
+   const property=section&&lookup(detailOrigin?.id);
+   if(property)section.outerHTML=locationSection(property);
+   showDestinationNotice();
+ }
+ let editVersion,savingPlace=false;
+ async function commitDestinations(rows){
+   if(savingPlace)return;
+   savingPlace=true;
+   const error=destinationSheet.querySelector("#destination-error");
+   try{
+     if(accounts.session){
+       if(editVersion===undefined)throw Error("Wait for household sync, then reopen this destination.");
+       await accounts.configure("destinations",{version:editVersion,places:rows});
+     }else{
+       replaceDestinations(rows);
+       persist();
+     }
+     destinationSheet.close();
+     render();
+     notify(accounts.session?"Destinations saved for both of you.":"Destinations saved on this phone.");
+   }catch(e){
+     if(e.status===409){
+       destinationSheet.close();
+       render();
+       notify(e.message);
+     }else{
+       error.textContent=e.status===400||editVersion===undefined?e.message:"Connect to save destinations and try again.";
+       error.hidden=false;
+     }
+   }finally{savingPlace=false;}
+
  }
  const destinationSheet=document.createElement("dialog");
  destinationSheet.id="destination-sheet";
@@ -489,6 +552,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function openDestination(index){
    const rows=savedDestinations(),existing=rows[index];
    if(index!==-1&&!existing)return;
+   editVersion=data.destinationVersion;
    editingDestination=index;
    const d=existing||{label:"",address:"",pinned:false,icon:"pin"};
    const atLimit=rows.filter((r,i)=>r.pinned&&i!==index).length>=3;
@@ -514,12 +578,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(problem){error.textContent=problem;error.hidden=false;return;}
    const d={label,address,pinned,icon:destinationIcons.includes(selected)?selected:"pin"};
    if(editingDestination<0)rows.push(d);else rows[editingDestination]=d;
-   destinationSheet.close();commitDestinations(rows);
+   commitDestinations(rows);
  });
  function deleteDestination(){
    const rows=savedDestinations().slice();
    if(editingDestination<0||!rows[editingDestination]||!confirm("Remove this destination?"))return;
-   rows.splice(editingDestination,1);destinationSheet.close();commitDestinations(rows);
+   rows.splice(editingDestination,1);commitDestinations(rows);
  }
  const group=(label,body)=>'<section class="settings-group"><h2>'+esc(label)+'</h2><div class="settings-card">'+body+'</div></section>';
  const meta=s=>'<span class="settings-meta">'+esc(s)+'</span>';
@@ -547,7 +611,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function aboutSettings(){
    return heading("About & legal",true)+group("Privacy & terms",link("privacy.html","Privacy and terms",true))+
      group("Property data",info("<p>Apify checks for changes daily. Refresh reads saved results without starting another search. Discover pauses if a check fails or is over 36 hours old. Sold and withdrawn homes stay in Likes with their status. A missing home may have moved outside the price range, so its availability is unconfirmed.</p><p>Filters use the daily catalogue locally. Narrower radii hide homes without a reliable distance.</p>"))+
-     group("Routes & attribution",info('<p>The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Pins can be approximate. Times exclude live traffic. Each displayed driving route uses one Google Routes calculation for the visible home and next rendered card. Addresses are saved on this device and sent to Google only when calculating a route.</p><p>Station locations use DfT NaPTAN (Open Government Licence). Search radius and straight-line estimates use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'));
+     group("Routes & attribution",info('<p>The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Pins can be approximate. Times exclude live traffic. Each displayed driving route uses one Google Routes calculation for the visible home and next rendered card. Signed-in destinations are shared with your partner. Google receives addresses when calculating a route or displaying directions.</p><p>Station locations use DfT NaPTAN (Open Government Licence). Search radius and straight-line estimates use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'));
  }
  function historySettings(){
    const passes=S().decisions.filter(d=>d.choice==="pass").slice().reverse(),byId=new Map(S().listings.map(p=>[p.id,p]));
@@ -635,7 +699,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    else{
      const passed=S().decisions.filter(d=>d.choice==="pass").length,marked=S().offMarket?.length||0;
      const destinations=savedDestinations().map((d,i)=>'<button class="settings-row destination-row" data-action="destination-edit" data-value="'+i+'" aria-label="Edit '+esc(d.label)+'">'+icon(destinationIcon(d))+'<span class="destination-line"><strong>'+esc(d.label)+'</strong><span> · '+esc(d.address)+'</span></span><span class="destination-tag">'+(d.pinned?"Card":"Map")+'</span>'+icon("next")+'</button>').join("");
-     body=heading("Settings")+group("Household",accountSettings())+group("Search filters",searchControls())+group("Destinations",destinations+'<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>')+
+     body=heading("Settings")+group("Household",accountSettings())+group("Search filters",searchControls())+group(accounts.session?"Shared destinations":"Destinations",destinations+'<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>')+
        group("History",row("settings-passed","Passed homes",meta(passed))+(marked?row("settings-marked","Marked off market",meta(marked)):"")+(isDemo()?'<button class="settings-row settings-danger" data-action="clear">Clear demo decisions</button>':""))+
        group("Feed & system",row("settings-feed","Property feed",feedPill())+row("settings-about","About & legal",meta("Privacy, data sources & licences")));
    }
@@ -1030,7 +1094,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  async function handleHouseAction(action,value,el){
    if(action==="house-erase"){
-     if(!confirm("Erase all House Tinder data on this phone, including queued swipes, destinations and previous history? Your synced household history will stay available."))return;
+     if(!confirm("Erase all House Tinder data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
      await accounts.erasePhone(async()=>{ready=false;await saveChain;db?.close();});return;
    }
    if(action==="house-clear"||action==="house-reset"){
@@ -1039,6 +1103,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!confirm(all?"Reset all history, matches, alerts, search filters and star allowances for "+snap.members.join(" and ")+"? This cannot be undone.":"Clear your seen homes, likes, passes and Super Likes on all your devices? Your partner keeps their decisions."))return;
      el.disabled=true;
      try{await accounts.configure("reset",{scope:all?"household":"mine",version:snap.version});}finally{el.disabled=false;}
+     return;
+   }
+   if(action==="house-places-seen"){
+     data.destinationNotice=false;
+     showDestinationNotice();
+     persist();
      return;
    }
    if(action==="house-login")return accounts.signIn(el.parentElement);
@@ -1216,16 +1286,19 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        notify("Household search changed from "+fullCriteria(previous)+" to "+fullCriteria(search)+".");
      Object.assign(data.live,C.filters(search),{searchVersion:search.version});
    }
+   const previousVersion=data.destinationVersion;
+   if(!cached)receiveDestinations(snapshot.destinations);
+   const destinationsChanged=previousVersion!==data.destinationVersion;
    data.live.historyVersion=snapshot.version;
    const signature=JSON.stringify([snapshot.decisions,snapshot.shared,snapshot.nextSuperLikeAt,snapshot.version,search?.version]);
    const decisionsKey=rows=>JSON.stringify(rows.map(d=>[d.id,d.choice,!!d.starred,d.starId]));
    const changed=signature!==lastHouseholdSignature || decisionsKey(data.live.decisions)!==decisionsKey(snapshot.decisions);
    lastHouseholdSignature=signature;
-   if(changed||first){
+   if(changed||first||destinationsChanged){
      data.live.decisions=snapshot.decisions.map(d=>d.property?{...d,property:newestProperty(d.property)}:d);
      data.live.nextSuperLikeAt=snapshot.nextSuperLikeAt;
      persist();
-     if(!isDemo()&&!dialog.open&&!swipe?.busy&&!starPending)render();
+     if((!isDemo()||destinationsChanged)&&!dialog.open&&!swipe?.busy&&!starPending)render();
      else renderContext();
    }
    if(!cached && fromNotification!==null && accounts.session){
@@ -1242,6 +1315,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  accounts.init().then(initDB).then(()=>{
    householdReady=!!accounts.snapshot;
    ready=true;
+   showDestinationNotice();
    if(accounts.snapshot&&data.live.historyVersion!==accounts.snapshot.version)applyHousehold(accounts.snapshot,true);
    render();syncDetailHistory();
    accounts.listen(applyHousehold,notify);
