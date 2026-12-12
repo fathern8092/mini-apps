@@ -180,9 +180,9 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
 .action { width: var(--decision-size); height: var(--decision-size); padding: 0; border: 1px solid #343d48; border-radius: 50%; background: var(--surface); }
 .action.undo, .action.super-like { width: calc(var(--decision-size) * .75); height: calc(var(--decision-size) * .75); }
 .action.undo { color: #ffb031; --icon-paint: url(#undo-gold) currentColor; }
-.action.pass { color: #ff1768; --icon-paint: url(#pass-pink) currentColor; }
-.action.like { color: #00d976; --icon-paint: url(#like-green) currentColor; }
-.action.super-like { color: #47baff; --icon-paint: url(#star-blue) currentColor; }
+:is(.action, .swipe-stamp).pass { color: #ff1768; --icon-paint: url(#pass-pink) currentColor; }
+:is(.action, .swipe-stamp).like { color: #00d976; --icon-paint: url(#like-green) currentColor; }
+:is(.action, .swipe-stamp).super-like { color: #47baff; --icon-paint: url(#star-blue) currentColor; }
 .action .icon { width: 32px; height: 32px; stroke: var(--icon-paint); stroke-width: 3; }
 .action.pass .icon { width: 38px; height: 38px; stroke-width: 4; }
 .action.undo .icon, .action.super-like .icon { width: 23px; height: 23px; }
@@ -341,28 +341,46 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   background: radial-gradient(ellipse at top center, rgb(0 168 255 / 72%), transparent 74%);
 }
 .deck .swipe-stamp {
-  position:absolute; top:52px; left:20px; z-index:4; opacity:0; pointer-events:none;
-  border:3px solid currentColor; border-radius:9px; padding:6px 12px;
-  transform:rotate(-12deg); font-size:26px; font-weight:900; color:#34D399;
-  background:rgba(10, 10, 14, 0.75);
-  -webkit-backdrop-filter:blur(6px);
-  backdrop-filter:blur(6px);
+  position:absolute; top:38px; left:22px; z-index:4; opacity:0; pointer-events:none;
+  display:grid; justify-items:center; transform:rotate(-12deg);
+  filter:drop-shadow(0 2px 5px rgb(0 0 0 / 48%));
 }
-.deck .swipe-stamp.pass { left:auto; right:20px; transform:rotate(12deg); color:#FB7185; }
+.swipe-stamp .icon {
+  width:clamp(64px,18vw,90px); height:auto; aspect-ratio:1;
+  fill:var(--icon-paint); stroke:var(--icon-paint); stroke-width:1.5;
+}
+.deck .swipe-stamp.pass { left:auto; right:22px; transform:rotate(12deg); }
+.swipe-stamp.pass .icon { fill:none; stroke-width:4; }
 .deck .swipe-stamp.super-like {
-  top: 48%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-8deg);
-  width: 4em;
-  max-width: 82%;
-  font-size: clamp(52px, 17vw, 86px);
-  line-height: .94;
-  text-align: center;
-  letter-spacing: -.045em;
-  padding: .15em .2em;
-  border-width: 5px;
-  border-radius: 14px;
-  color: #38BDF8;
+  top:48%; left:50%; transform:translate(-50%, -50%); gap:6px;
+  font-size:clamp(32px,10vw,52px); line-height:1; font-weight:900;
+  letter-spacing:-.035em; white-space:nowrap; color:white;
+  text-shadow:0 2px 4px #042d5c, 0 0 10px #00a8ff, 0 0 24px #007aff;
+}
+.swipe-stamp.super-like .icon {
+  width:clamp(105px,32vw,164px); filter:drop-shadow(0 0 16px rgb(0 168 255 / 70%));
+}
+#swipe-card:has(.swipe-stamp.super-like) {
+  border-radius:12px;
+  box-shadow:0 0 18px rgb(38 177 255 / calc(.65 * var(--star-strength)));
+}
+#swipe-card:has(.swipe-stamp.super-like)::after {
+  content:""; position:absolute; inset:0; z-index:3; border-radius:inherit; pointer-events:none;
+  border:2px solid #80d5ff; box-shadow:inset 0 0 16px rgb(38 177 255 / 40%);
+  opacity:var(--star-strength);
+}
+.actions .action:not(.undo) { position:relative; isolation:isolate; }
+.actions .pass { --active-fill:linear-gradient(135deg,#ff0099,#ff1646); }
+.actions .like { --active-fill:linear-gradient(135deg,#4ce7ad,#00b878); }
+.actions .super-like { --active-fill:linear-gradient(135deg,#50caff,#008eea); }
+.actions .action:not(.undo)::before {
+  content:""; position:absolute; inset:-1px; z-index:-1; border-radius:50%; pointer-events:none;
+  background:var(--active-fill); box-shadow:inset 0 0 0 1px #ffffff40,0 0 20px currentColor;
+  opacity:var(--swipe-strength,0);
+}
+.actions .action:not(.undo) .icon {
+  /* Fade the gradient towards white without a grey midpoint. */
+  filter:invert(1) brightness(calc(1 - var(--swipe-strength,0))) invert(1);
 }
 .radius-row { flex-wrap: wrap; align-items: center; border-bottom: 0; padding: 0; }
 .radius-row label { font-weight: 600; }

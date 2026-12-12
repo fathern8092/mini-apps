@@ -6,7 +6,9 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance, browse=fa
     pass:document.querySelector(".glow-pass"), like:document.querySelector(".glow-like"),
     "super-like":document.querySelector(".glow-super")
   };
-  const labels = {pass:"NOPE", like:"LIKE", "super-like":"SUPER LIKE"};
+  const buttons = {};
+  for (const name of Object.keys(glows)) buttons[name] = document.querySelector(".actions .action."+name);
+  let activeChoice = null;
   const scroller = card.closest(".scroll-content");
   const header = scroller.querySelector(".app-header");
   function checkSpace() {
@@ -40,10 +42,18 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance, browse=fa
   function showChoice(choice, strength) {
     if (browse) return;
     for (const [name, glow] of Object.entries(glows)) glow.style.opacity = name === choice ? strength : 0;
-    const label = labels[choice] || "";
-    if (stamp.textContent !== label) stamp.textContent = label;
-    stamp.classList.toggle("pass", choice === "pass");
-    stamp.classList.toggle("super-like", choice === "super-like");
+    if (choice !== activeChoice) {
+      if (activeChoice) buttons[activeChoice].style.removeProperty("--swipe-strength");
+      activeChoice = choice;
+      stamp.className = "swipe-stamp"+(choice ? " "+choice : "");
+      if (choice) {
+        stamp.replaceChildren(buttons[choice].querySelector(".icon").cloneNode(true));
+        if (choice === "super-like") stamp.append("SUPER LIKE");
+      } else stamp.replaceChildren();
+    }
+    if (choice) buttons[choice].style.setProperty("--swipe-strength",strength);
+    if (choice === "super-like") card.style.setProperty("--star-strength",strength);
+    else card.style.removeProperty("--star-strength");
     stamp.style.opacity = strength;
   }
 
@@ -236,7 +246,7 @@ window.HouseSwipe = function houseSwipe(card, under, {commit, advance, browse=fa
         animation.cancel();
       }
       if (under) under.style.removeProperty("transform");
-      for (const glow of Object.values(glows)) glow.style.opacity = 0;
+      showChoice(null, 0);
     }
   };
 };
