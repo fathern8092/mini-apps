@@ -273,5 +273,34 @@
       &&inRadius(p,criteria.radiusMiles,index,source.radiusMiles);
   }
   const pricePerSqFt=p=>Number.isFinite(p.price)&&p.price>0&&Number.isFinite(p.sizeSqFt)&&p.sizeSqFt>0?p.price/p.sizeSqFt:null;
-  return {cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  // Repricing and editing a listing don't create a new match. A fresh mutual like does.
+  function activityKey(row){
+    return row.kind==="star"?"star:"+row.starId:JSON.stringify([row.property.id,row.matchedAt]);
+  }
+  function matchActivity(shared,announced,openedId){
+    const known=new Set(announced),seen=[],pending=[];
+    for(const row of shared){
+      const key=activityKey(row);
+      // Upgrade cached matches from versions that didn't include matchedAt.
+      const existing=known.has(key)||(row.kind==="match"&&known.has(activityKey({property:row.property})));
+      if(existing||row.property.id===openedId||row.property.catalogueStatus!=="available"){
+        seen.push(key);
+      }else pending.push(row);
+      // Undoing a Like back mustn't re-announce the same recommendation.
+      if(row.kind==="match"&&row.starId)seen.push("star:"+row.starId);
+    }
+    return {seen,pending};
+  }
+  function activityCopy(rows){
+    const matches=rows.filter(row=>row.kind==="match").length,stars=rows.length-matches;
+    if(matches){
+      const title=matches===1?"It’s a match!":matches+" new matches!";
+      let summary=matches===1?"You both liked this home.":"You both liked these homes.";
+      if(stars)summary+=" Your partner also sent "+(stars===1?"a Super Like.":stars+" Super Likes.");
+      return {title,summary};
+    }
+    return stars===1?{title:"A Super Like!",summary:"Your partner Super Liked this home. Like it back to make a match."}:
+      {title:stars+" Super Likes!",summary:"Your partner Super Liked these homes. See which ones you like too."};
+  }
+  return {activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();
