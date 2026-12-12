@@ -1,3 +1,4 @@
+import { discoverAlerts } from "./house-discover-alerts.mjs";
 import { ApiError } from "../shared/http.mjs";
 import { apifyReader, apifyToken, DAILY } from "./house-tinder.mjs";
 import { normalizeMonitor } from "./house-monitor-map.mjs";
@@ -136,6 +137,7 @@ export async function syncMonitor(env, fetcher = fetch) {
       const {listings, unavailable} = normalizeMonitor(rows, updatedAt);
       stage = "catalogue";
       cursor = await applyCatalogue(db, {runId:run.id, updatedAt, full, listings, unavailable,
+        prepareAlerts:env.HOUSE_ALLOWED_EMAILS ? discoverAlerts : undefined,
         rawCount:rows.length, total, previousRunId:cursor?.runId});
     }
     await record(db, "ok");

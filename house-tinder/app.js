@@ -29,10 +29,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!verified()&&!C.marked(S(),p.id))return "Availability unconfirmed";
    return C.marketLabel(p,S());
  }
+ let priorityHomes;
  function pending(){
    if(!verified())return [];
    const f=C.filters(S()),source=C.DAILY;
-   return C.unseen(S()).filter(p=>C.matches(p,f,source,geodata));
+   const homes=C.unseen(S()).filter(p=>C.matches(p,f,source,geodata));
+   if(!priorityHomes||isDemo())return homes;
+   return homes.sort((a,b)=>Number(priorityHomes.has(b.id))-Number(priorityHomes.has(a.id)));
  }
  // A postcode match may arrive during a gesture. Act on the card that's on screen.
  const current=()=>lookup(main.querySelector("#swipe-card")?.dataset.id);
@@ -1211,7 +1214,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      else if(id)notify("This match has changed.");
    }
  }
- accounts.init().then(initDB).then(()=>{
+ accounts.init().then(initDB).then(async()=>{
+   if(landing.searchParams.has("house-discover")&&accounts.session){
+     priorityHomes=new Set(await HouseAccountStorage.read("discover:"+accounts.session.owner));
+     landing.searchParams.delete("house-discover");
+     landing.searchParams.delete("house-kind");
+     history.replaceState(null,"",landing);
+     data.mode="live";
+   }
    householdReady=!!accounts.snapshot;
    ready=true;
    if(accounts.snapshot&&data.live.historyVersion!==accounts.snapshot.version)applyHousehold(accounts.snapshot,true);

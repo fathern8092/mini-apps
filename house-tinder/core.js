@@ -1,5 +1,5 @@
 "use strict";
-window.HouseTinderCore = (function coreFactory(){
+(typeof window === "undefined" ? globalThis : window).HouseTinderCore = (function coreFactory(){
   const empty=()=>({listings:[],decisions:[],updatedAt:null,capped:false});
   const marketNames = Object.freeze({
     sold:"Sold", sold_stc:"Sold STC", under_offer:"Under offer", withdrawn:"Withdrawn",

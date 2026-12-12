@@ -258,6 +258,10 @@ export async function applyCatalogue(db, snapshot) {
       THEN ? ELSE NULL END, ?, ?, ?, ?, ?, ?, ?)`).bind(
     runId, parent, parent, updatedAt, baselineAt, Number(full), count, activeCount, records, changes)];
   appendWrites(statements, db, writes, prices, dates);
+  if (prior && snapshot.prepareAlerts) {
+    const additions = listings.filter(home => !old.has(home.id));
+    statements.push(...await snapshot.prepareAlerts(db, additions, updatedAt));
+  }
   try {
     await db.batch(statements);
   } catch (e) {
