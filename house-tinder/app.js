@@ -363,7 +363,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    updateCount("count",saved,"Likes","saved");
    const badge=document.getElementById("match-count");
-   badge.classList.toggle("pending-stars",!!stars.length);
    const newMatches=screen==="matches"?0:unseen;
    updateCount("match-count",stars.length||newMatches,"Matches",stars.length?"partner Super Likes":"new matches");
    badge.classList.toggle("unseen-dot",!stars.length&&!!newMatches);

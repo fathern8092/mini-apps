@@ -217,7 +217,7 @@ nav button[aria-current] { color: var(--ink); font-weight: 650; }
 .count {
   position: absolute; top: 0; right: 0; transform: translate(55%, -24%);
   display: grid; place-items: center; min-width: 17px; height: 17px; padding-inline: 4px;
-  color: white; background: #fe3c72; border-radius: 99px; box-shadow: 0 0 0 1px var(--canvas);
+  color: #211606; background: linear-gradient(125deg, #e5aa36, #ffe49b 55%, #efb542); border-radius: 99px; box-shadow: 0 0 0 1px var(--canvas);
   font-size: .625rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .toast { position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); pointer-events: none; width: max-content; max-width: calc(100% - 32px); border-radius: 6px; background: #303843; color: var(--ink); font-size: .875rem; padding: 7px 12px; }
