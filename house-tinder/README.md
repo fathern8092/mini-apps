@@ -4,11 +4,20 @@
 
 ## Browse and save homes
 
-Swipe right to like, left to pass or up to Super Like. The blue star also gives a Super Like. You get one new star every 24 hours per browser per feed. Undoing a swipe, removing a Like or un-starring a home keeps the original reset time. Tap a listing for details, photos, floorplans and the agent’s listing where available.
+Swipe right to like, left to pass or up to Super Like. The blue star also gives a Super Like. You get one new star every 24 hours per signed-in account (the demo has its own local allowance). Undoing a swipe, removing a Like or un-starring a home keeps the original reset time. Tap a listing for details, photos, floorplans and the agent’s listing where available.
 
 In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pound prices within the range above. Both endpoints are inclusive. **Apply filters** narrows the results on this device. **Reset filters** shows the full search. At five miles, homes without a reliable map pin remain eligible. Smaller radii use straight-line distances from Woking station and hide homes with unknown distances or estimates straddling the boundary. Rightmove’s search centre can differ slightly.
 
-Likes, passes, manual marks, destinations and filters are local to each browser. Each launch checks the daily catalogue. The app keeps saved property details on this device and does not sync decisions across devices.
+Sign in with one of the household’s two Google accounts. Likes, passes and seen homes sync to that account. An undecided home stays in Discover. The Matches tab shows mutual likes and incoming Super Likes, including homes you passed. Like back to match or dismiss the recommendation privately. Undoing or removing a Like updates the shared result. Decisions made on a loaded deck while offline sync on reconnect. A Super Like requires a connection.
+
+Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Search settings, manual marks and destinations stay local. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
+
+### Set up the household
+
+1. Configure the Google Auth Platform branding and select **External** for the audience. You can leave the publishing status at **Testing** and skip **Test users**. House Tinder uses only Sign in with Google, which qualifies for [Google’s basic sign-in exception](https://support.google.com/cloud/answer/15549945?hl=en). In [Clients](https://console.cloud.google.com/auth/clients), create a **Web application** client. Add `https://fathern8092.github.io` under **Authorized JavaScript origins** and leave **Authorized redirect URIs** empty. Copy the client ID for step 3.
+2. Deploy the backend from `services/ai` to the existing `sleevenote` Worker with its existing `HOUSE_DB` binding. The account tables initialize additively on first configured request.
+3. From a trusted terminal with Wrangler access to that Worker, run `node services/ai/setup-house-accounts.mjs` from the repository root. Enter the Web client ID and both approved addresses privately. The helper generates a Web Push signing key on first setup and preserves it on reruns. Keep the allowlist and private key out of Git.
+4. Check `GET /house-tinder/account/config` on the existing Worker. It returns the public client ID and public push key. Before publishing the sign-in UI, verify both approved accounts and a denied third account using the account build. After Pages deploys, sign in on each phone, enable notifications, and send a test with the receiving app closed. Test a mutual like and an incoming Super Like, including tapping the notification to open the property.
 
 ### Fresh start on 11 December 2026
 
