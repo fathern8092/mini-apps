@@ -11,7 +11,7 @@ self.HouseAccountStorage = (() => {
         const queue=request.result.createObjectStore("queue",{keyPath:"seq",autoIncrement:true});
         queue.createIndex("owner","owner");
       };
-      request.onsuccess=()=>resolve(request.result);
+      request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opening=null;};resolve(request.result);};
       request.onerror=()=>reject(request.error);
     });
     return opening;

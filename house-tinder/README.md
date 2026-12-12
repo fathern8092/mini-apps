@@ -6,11 +6,15 @@
 
 Swipe right to like, left to pass or up to Super Like. The blue star also gives a Super Like. You get one new star every 24 hours per signed-in account (the demo has its own local allowance). Undoing a swipe, removing a Like or un-starring a home keeps the original reset time. Tap a listing for details, photos, floorplans and the agent’s listing where available.
 
-In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pound prices within the range above. Both endpoints are inclusive. **Apply filters** narrows the results on this device. **Reset filters** shows the full search. At five miles, homes without a reliable map pin remain eligible. Smaller radii use straight-line distances from Woking station and hide homes with unknown distances or estimates straddling the boundary. Rightmove’s search centre can differ slightly.
+In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pound prices within the range above. Both endpoints are inclusive. **Apply for both of us** updates both signed-in accounts online. A partner’s changes appear at the next sync. Demo filters apply on this device. **Reset filters** shows the full search. At five miles, homes without a reliable map pin remain eligible. Smaller radii use straight-line distances from Woking station and hide homes with unknown distances or estimates straddling the boundary. Rightmove’s search centre can differ slightly.
 
 Sign in with one of the household’s two Google accounts. Likes, passes and seen homes sync to that account. An undecided home stays in Discover. The Matches tab shows mutual likes and incoming Super Likes, including homes you passed. Like back to match or dismiss the recommendation privately. Undoing or removing a Like updates the shared result. Decisions made on a loaded deck while offline sync on reconnect. A Super Like requires a connection.
 
-Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Search settings, manual marks and destinations stay local. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
+Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks and destinations stay local. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
+
+### Reset and sync
+
+The first approved Google address in `HOUSE_ALLOWED_EMAILS` is the household owner. Settings → **Clear my history** removes that account’s decisions and seen history. **Reset household for a fresh start** clears both histories, resets both daily stars and restores the shared search. Both accounts and the catalogue remain available. Offline changes from before a reset are discarded when the phone reconnects. **Erase House Tinder data on this phone** removes this app’s local profiles, queued swipes, old history and push registration. Use it on each phone for a fresh-install test.
 
 ### Set up the household
 

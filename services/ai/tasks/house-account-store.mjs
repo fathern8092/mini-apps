@@ -1,6 +1,10 @@
+import {ensureCatalogue} from "./house-catalogue.mjs";
 import { ApiError } from "../shared/http.mjs";
 
+import {householdSchema,versionQuery,guarded} from "./house-household.mjs";
+
 const schema = [
+  ...householdSchema,
   "CREATE TABLE IF NOT EXISTS ht_users (id TEXT PRIMARY KEY, google_sub TEXT UNIQUE NOT NULL, next_star INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS ht_sessions (token TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS ht_nonces (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
@@ -17,25 +21,40 @@ const schema = [
 const initialized = new WeakMap();
 export function ensureAccounts(db) {
   if (!db) throw new ApiError(503,"House Tinder storage is unavailable.");
-  if (!initialized.has(db)) initialized.set(db, db.batch(schema.map(s=>db.prepare(s))).catch(e=>{initialized.delete(db);throw e;}));
+  if (!initialized.has(db)) initialized.set(db, ensureCatalogue(db).then(()=>db.batch(schema.map(s=>db.prepare(s)))).catch(e=>{initialized.delete(db);throw e;}));
   return initialized.get(db);
 }
 
-export async function state(db, {owner,partner}) {
-  const [mine, shared, seen, user] = await db.batch([
-    db.prepare(`SELECT c.listing id,c.choice,c.at,c.star,h.payload FROM ht_choices c LEFT JOIN ht_homes h
-      ON c.choice='like' AND h.id=c.listing WHERE c.owner=? ORDER BY c.at,c.rowid`).bind(owner),
-    db.prepare(`SELECT p.listing id,h.payload,CASE WHEN m.choice='like' THEN 'match' ELSE 'star' END kind,
-      max(p.at,coalesce(m.at,0)) at,p.star FROM ht_choices p JOIN ht_homes h ON h.id=p.listing
+// Polling accounts should not resend the catalogue's photo galleries and descriptions.
+const summarySql=column=>`json_object('id',json_extract(${column},'$.id'),'address',json_extract(${column},'$.address'),
+  'price',json_extract(${column},'$.price'),'type',json_extract(${column},'$.type'),
+  'bedrooms',json_extract(${column},'$.bedrooms'),'bathrooms',json_extract(${column},'$.bathrooms'),
+  'sizeSqFt',json_extract(${column},'$.sizeSqFt'),'firstListedDate',json_extract(${column},'$.firstListedDate'),
+  'url',json_extract(${column},'$.url'),'images',json_array(json_extract(${column},'$.images[0]')))`;
+const currentSummary=`CASE WHEN l.payload IS NULL THEN h.payload ELSE ${summarySql("l.payload")} END`;
+
+export async function state(db, {owner,partner,admin=false,members=[]}) {
+  const [mine, shared, seen, user, version, search, run] = await db.batch([
+    db.prepare(`SELECT c.listing id,c.choice,c.at,c.star,${currentSummary} payload,l.status,l.price FROM ht_choices c LEFT JOIN ht_homes h
+      ON c.choice='like' AND h.id=c.listing LEFT JOIN house_listings l ON c.choice='like' AND l.id=c.listing WHERE c.owner=? ORDER BY c.at,c.rowid`).bind(owner),
+    db.prepare(`SELECT p.listing id,${currentSummary} payload,l.price,l.status,CASE WHEN m.choice='like' THEN 'match' ELSE 'star' END kind,
+      max(p.at,coalesce(m.at,0)) at,p.star FROM ht_choices p LEFT JOIN ht_homes h ON h.id=p.listing LEFT JOIN house_listings l ON l.id=p.listing
       LEFT JOIN ht_choices m ON m.owner=? AND m.listing=p.listing
       WHERE p.owner=? AND p.choice='like' AND (m.choice='like' OR (p.star IS NOT NULL AND NOT EXISTS
         (SELECT 1 FROM ht_dismissed WHERE owner=? AND star=p.star))) ORDER BY at DESC`).bind(owner,partner,owner),
     db.prepare("SELECT listing FROM ht_seen WHERE owner=?").bind(owner),
-    db.prepare("SELECT next_star FROM ht_users WHERE id=?").bind(owner)
+    db.prepare("SELECT next_star FROM ht_users WHERE id=?").bind(owner),
+    db.prepare(versionQuery).bind(owner),db.prepare("SELECT * FROM ht_search WHERE id=1"),
+    db.prepare("SELECT max(updated_at) checked FROM house_runs")
   ]);
-  return {decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
-      ...(r.payload?{property:JSON.parse(r.payload)}:{}),...(r.star?{starred:true,starId:r.star}:{})})),
-    shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:JSON.parse(r.payload)})),
+  function property(row){
+    const home=JSON.parse(row.payload||"null")||{};
+    return {...home,id:row.id,address:home.address||"Listing "+row.id,price:row.price??home.price,
+      catalogueStatus:row.status||"missing",checkedAt:run.results[0]?.checked};
+  }
+  return {admin,members,version:version.results[0].version,search:search.results[0],decisions:mine.results.map(r=>({id:r.id,choice:r.choice,at:new Date(r.at).toISOString(),
+      ...(r.choice==="like"?{property:property(r)}:{}),...(r.star?{starred:true,starId:r.star}:{})})),
+    shared:shared.results.map(r=>({kind:r.kind,starId:r.star,property:property(r)})),
     seen:seen.results.map(r=>r.listing),nextSuperLikeAt:user.results[0]?.next_star||0};
 }
 
@@ -48,17 +67,14 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
   const fresh="NOT EXISTS (SELECT 1 FROM ht_commands WHERE owner=?1 AND id=?2)";
   const eligible="(SELECT next_star FROM ht_users WHERE id=?1)<=?5";
   const priorStar="EXISTS (SELECT 1 FROM ht_choices WHERE owner=?1 AND listing=?3 AND star IS NOT NULL)";
-  const allowedStar=action==="super-like" ? ` AND ${eligible} AND NOT ${priorStar}` : "";
+  const active="EXISTS(SELECT 1 FROM house_listings WHERE id=?3 AND status='available' AND payload IS NOT NULL)";
+  const allowedStar=action==="super-like" ? ` AND ${eligible} AND NOT ${priorStar} AND ${active}` : "";
   const statements=[];
   function write(sql,...args){ statements.push(db.prepare(sql).bind(...args)); }
   const first=[owner,id,listing], params=[...first,partner,now];
   // Only server catalogue rows or previously saved snapshots can create a public-to-partner card.
   if(["like","super-like","restore-star"].includes(action)){
-    write(`INSERT INTO ht_homes SELECT id,json_object('id',id,'address',json_extract(payload,'$.address'),
-      'price',json_extract(payload,'$.price'),'type',json_extract(payload,'$.type'),
-      'bedrooms',json_extract(payload,'$.bedrooms'),'bathrooms',json_extract(payload,'$.bathrooms'),
-      'sizeSqFt',json_extract(payload,'$.sizeSqFt'),'firstListedDate',json_extract(payload,'$.firstListedDate'),
-      'url',json_extract(payload,'$.url'),'images',json_array(json_extract(payload,'$.images[0]')))
+    write(`INSERT INTO ht_homes SELECT id,${summarySql("payload")}
       FROM house_listings WHERE id=?3 AND payload IS NOT NULL AND ${fresh}
       ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`,...first);
   }
@@ -68,7 +84,7 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
     const wasLike="EXISTS (SELECT 1 FROM ht_choices WHERE owner=?1 AND listing=?3 AND choice='like')";
     const partnerLikes="EXISTS (SELECT 1 FROM ht_choices WHERE owner=?4 AND listing=?3 AND choice='like')";
     write(`INSERT INTO ht_alerts SELECT ?2,?4,?3,CASE WHEN ${partnerLikes} THEN 'match' ELSE 'star' END,?5
-      WHERE ${guard} AND ((${partnerLikes} AND NOT ${wasLike}) OR (?6='super-like' AND NOT ${partnerLikes}))`,...params,action);
+      WHERE ${guard} AND ${active} AND ((${partnerLikes} AND NOT ${wasLike}) OR (?6='super-like' AND NOT ${partnerLikes}))`,...params,action);
     write(`INSERT OR IGNORE INTO ht_delivery(alert,endpoint,due) SELECT a.id,s.endpoint,?5 FROM ht_alerts a
       JOIN ht_subscriptions s ON s.owner=a.owner WHERE a.id=?2 AND ${fresh}`,...params);
   }
@@ -101,7 +117,11 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
   write("SELECT action,listing FROM ht_commands WHERE owner=? AND id=?",owner,id);
   write("SELECT kind FROM ht_alerts WHERE id=? AND owner=?",id,partner);
   write("SELECT next_star FROM ht_users WHERE id=?",owner);
-  const result=await db.batch(statements),receipt=result.at(-3).results[0];
-  if(!receipt || receipt.action!==action || receipt.listing!==listing) throw new ApiError(409, action==="super-like"?"Super Like unavailable. Check your allowance and refresh.":"This property decision could not be applied.");
+  const result=await guarded(db,owner,cmd.version??0,statements),receipt=result.at(-3).results[0];
+  if(!receipt && action==="super-like"){
+    const listingState=await db.prepare("SELECT status FROM house_listings WHERE id=?").bind(listing).first();
+    if(listingState?.status!=="available")throw new ApiError(409,"This home is no longer in the active feed. Your star was not spent.");
+  }
+  if(!receipt || receipt.action!==action || receipt.listing!==listing) throw new ApiError(409, action==="super-like"?"Super Like unavailable. Refresh to check the listing and your allowance. No star was spent.":"This property decision could not be applied.");
   return {matched:result.at(-2).results[0]?.kind==="match",nextSuperLikeAt:result.at(-1).results[0]?.next_star||0};
 }
