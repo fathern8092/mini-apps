@@ -485,3 +485,118 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .household-home .choices { display: flex; gap: 10px; }
 .household-list { display: grid; gap: 8px; }
 .household-list h2 { margin-top: 20px; }
+
+/* The welcome screen uses the full viewport before the property tabs are available. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("fonts/InstrumentSerif-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+.app:has(.welcome) {
+  --welcome-bg: #191619;
+  --welcome-inset: clamp(22px, 7vw, 38px);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--welcome-bg);
+}
+.app:has(.welcome) > nav,
+.scroll-content:has(.welcome) > .context { display: none; }
+.scroll-content:has(.welcome) { position: relative; }
+.scroll-content:has(.welcome) .app-header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  padding: max(12px, env(safe-area-inset-top)) var(--welcome-inset) 16px;
+  background: transparent;
+}
+.app:has(.welcome) .brand { color: #fff9f5; font-size: 1.28rem; }
+.app:has(.welcome) .brand span { color: inherit; background: none; }
+.app:has(.welcome) .brand img { width: 30px; height: 30px; margin-right: 8px; border-radius: 8px; }
+#view:has(> .welcome) { flex: 1 0 auto; display: flex; padding: 0; }
+.welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  color: #fff8f2;
+  background: var(--welcome-bg);
+}
+.welcome-photo {
+  flex: 1 0 clamp(180px, 35svh, 440px);
+  background:
+    linear-gradient(to bottom, rgb(22 17 24 / 55%), transparent 30%),
+    linear-gradient(to top, var(--welcome-bg), transparent 27%),
+    url("welcome-house.webp") center 52% / cover;
+}
+.welcome-content {
+  position: relative;
+  padding: 0 max(var(--welcome-inset), env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(var(--welcome-inset), env(safe-area-inset-left));
+  margin-top: -16px;
+}
+.welcome h1 {
+  font-size: clamp(2.75rem, 12vw, 4.2rem);
+  line-height: .98;
+  letter-spacing: -.065em;
+  font-weight: 650;
+}
+.welcome h1 em {
+  color: #ffbaa9;
+  font-family: "Instrument Serif", serif;
+  font-size: 1.14em;
+  font-weight: 400;
+  letter-spacing: -.025em;
+}
+.welcome-content > p { max-width: 33ch; margin: 14px 0 24px; color: #d5cdd1; line-height: 1.5; }
+.welcome-actions { width: 100%; max-width: 400px; display: grid; gap: 6px; }
+#house-signin {
+  color-scheme: light;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.welcome-loading, #house-signin .secondary {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid #655c61;
+  border-radius: 99px;
+  color: #fff8f2;
+  background: #2d272c;
+  font-size: .9375rem;
+}
+.welcome-demo {
+  justify-self: center;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: #e6dfe0;
+  font-weight: 550;
+}
+.welcome-demo .icon { width: 14px; height: 14px; }
+.welcome-demo:hover { background: #332c31; }
+@media (min-width: 760px), (min-width: 540px) and (max-height: 500px) and (orientation: landscape) {
+  .app:has(.welcome) { width: min(100%, 1320px); border: 0; }
+  .welcome { display: grid; grid-template-columns: 1.1fr 1fr; }
+  .welcome-content { align-self: center; margin-top: 0; padding: 64px clamp(32px, 5vw, 80px); }
+  .welcome h1 { font-size: clamp(3.4rem, 5.4vw, 5rem); }
+  .welcome-photo {
+    background:
+      linear-gradient(to bottom, rgb(22 17 24 / 45%), transparent 26%),
+      url("welcome-house.webp") center / cover;
+  }
+}
+@media (min-width: 540px) and (max-height: 500px) and (orientation: landscape) {
+  .welcome { grid-template-columns: .85fr 1fr; }
+  .welcome-content { padding: 18px 22px; }
+  .welcome h1 { font-size: 2.5rem; }
+  .welcome-content > p { margin: 8px 0 14px; }
+}
