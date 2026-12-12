@@ -93,7 +93,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     if(stored?.demo&&Array.isArray(stored.demo.decisions))data.demo=C.feed(stored.demo,demoRows,null);
     if(stored?.mode==="demo")data.mode="demo";
     data.savedDestinations=normalizeDestinations(stored);
-    if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo;
+    if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo.toLowerCase()===stationName.toLowerCase()?stationName:stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
  }
  
@@ -714,21 +714,49 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const location = C.mapLocation(p);
    if (!location) return "";
    const caption = isDemo() ? "Illustrative location for this demo." : location.approximate ? "Approximate location based on the listed address." : "";
-   const selector = '<div class="drive-picker"><label for="drive-to">Driving distance</label><select id="drive-to">'+
-     '<option value="">Show property pin</option><optgroup label="Drive to">'+[stationName,...mapDestinations().filter(x=>x!==stationName)].map(address=>
-       '<option value="'+esc(address)+'"'+(address===data.driveTo?' selected':'')+'>'+esc(address===stationName?"Woking station":savedDestinations().find(d=>d.address===address)?.label||address)+'</option>').join("")+
-     '</optgroup></select></div>';
+   const places = savedDestinations()
+     .filter(d=>d.address.toLowerCase()!==stationName.toLowerCase())
+     .sort((a,b)=>Number(b.pinned)-Number(a.pinned));
+   const shortcuts = [
+     {label:"Property pin",address:"",icon:"pin"},
+     {label:"Woking station",address:stationName,icon:"train"},
+     ...places.slice(0,3)
+   ];
+   const buttons = shortcuts.map(d=>
+     '<button type="button" data-route="'+esc(d.address)+'" aria-pressed="'+(data.driveTo===d.address)+'">'+
+       icon(destinationIcon(d))+'<span>'+esc(d.label)+'</span></button>'
+   ).join("");
+   const extra = places.slice(3);
+   const more = extra.length ? '<select id="drive-to" aria-label="More destinations">'+
+     '<option value="" disabled selected>More destinations</option>'+
+     extra.map(d=>'<option value="'+esc(d.address)+'"'+(data.driveTo===d.address?' selected':'')+'>'+esc(d.label)+'</option>').join("")+
+     '</select>' : "";
+   const selector = '<div class="drive-picker" role="group" aria-label="Map and driving directions">'+buttons+more+'</div>';
    return detailSection("Location",
      (p.address?'<p class="map-address">'+esc(p.address)+'</p>':"")+
      (caption?'<p class="muted">'+caption+'</p>':"")+
      selector+'<div class="location-view">'+locationMap(location,data.driveTo)+'</div>');
  }
- dialog.addEventListener("change", event => {
-   if (event.target.id !== "drive-to") return;
-   const location = C.mapLocation(lookup(detailOrigin.id));
-   data.driveTo = event.target.value;
+ function selectRoute(address) {
+   if(address===data.driveTo)return;
+   const property=lookup(detailOrigin.id);
+   const location=property && C.mapLocation(property);
+   if(!location)return;
+   data.driveTo=address;
    persist();
-   dialog.querySelector(".location-view").innerHTML = locationMap(location,data.driveTo);
+   for(const route of dialog.querySelectorAll("[data-route]")){
+     route.setAttribute("aria-pressed",String(route.dataset.route===address));
+   }
+   const more=dialog.querySelector("#drive-to");
+   if(more && more.value!==address)more.selectedIndex=0;
+   dialog.querySelector(".location-view").innerHTML=locationMap(location,address);
+ }
+ dialog.addEventListener("click",event=>{
+   const route=event.target.closest("[data-route]");
+   if(route)selectRoute(route.dataset.route);
+ });
+ dialog.addEventListener("change",event=>{
+   if(event.target.id==="drive-to")selectRoute(event.target.value);
  });
  function descriptionSection(text) {
    if (!text) return "";

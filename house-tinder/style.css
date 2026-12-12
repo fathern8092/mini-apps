@@ -284,7 +284,17 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .driving-map { height: clamp(320px, 45dvh, 390px); }
 .map-address { color: var(--muted); overflow-wrap: anywhere; }
 .location-view, .drive-picker { display: grid; gap: 8px; min-width: 0; }
-.drive-picker { font-size: .875rem; font-weight: 600; }
+.drive-picker { display: flex; flex-wrap: wrap; font-size: .875rem; font-weight: 600; }
+.drive-picker button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  flex: 1 0 auto; min-height: 44px; max-width: 100%; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+}
+.drive-picker button span { overflow-wrap: anywhere; }
+.drive-picker button .icon { width: 17px; height: 17px; }
+.drive-picker button[aria-pressed="true"], .drive-picker select:has(option:checked:not(:disabled)) {
+  color: #ffb1c7; background: #391c2a; border-color: var(--accent);
+}
 .drive-picker select, #drive-addresses {
   width: 100%; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid var(--line);
   border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; font-size: 1rem;
