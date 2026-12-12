@@ -116,7 +116,7 @@ window.HouseAccounts=(()=>{
       if(!target.isConnected)return;
       google.accounts.id.initialize({client_id:config.clientId,nonce,auto_select:false,callback:async({credential})=>{
         try{await changeSession(await api("login",null,{credential,nonce}));}
-        catch(e){report?.(e.message);if(target.isConnected)signIn(target);}
+        catch(e){showRetry(e);}
       }});
       target.replaceChildren();
       if(target.id==="house-signin"){
@@ -136,8 +136,10 @@ window.HouseAccounts=(()=>{
       }else{
         google.accounts.id.renderButton(target,{theme:"filled_black",size:"large",text:"signin_with"});
       }
-    }catch(e){
+    }catch(e){showRetry(e);}
+    function showRetry(e){
       if(!target.isConnected)return;
+      signInSize?.disconnect();
       const retry=document.createElement("button");
       retry.className="secondary";retry.textContent="Retry Google sign-in";
       retry.onclick=()=>signIn(target);

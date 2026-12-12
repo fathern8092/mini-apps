@@ -26,13 +26,17 @@ export async function verifyGoogle(token,audience,nonce,now=Date.now(),getKeys=l
     const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
     if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,bytes(parts[2]),enc.encode(parts[0]+"."+parts[1])))throw denied();
     return {email:claim.email.toLowerCase(),sub:claim.sub};
-  }catch{throw denied();}
+  }catch(error){if(error instanceof ApiError)throw error;throw denied();}
 }
 async function loadKeys(){
   if(!googleKeys||Date.now()>=keyExpiry){
-    const r=await fetch("https://www.googleapis.com/oauth2/v3/certs",{redirect:"error"});
-    if(!r.ok)throw denied();
-    googleKeys=(await r.json()).keys;
+    try{
+      const r=await fetch("https://www.googleapis.com/oauth2/v3/certs",{redirect:"manual",signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw Error();
+      const {keys}=await r.json();
+      if(!Array.isArray(keys)||!keys.length)throw Error();
+      googleKeys=keys;
+    }catch{throw new ApiError(503,"House Tinder could not reach Google to verify your sign-in. Please retry.");}
     keyExpiry=Date.now()+300000;
   }
   return googleKeys;

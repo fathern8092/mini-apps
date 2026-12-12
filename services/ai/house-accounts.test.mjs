@@ -64,7 +64,8 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   const rsa=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:Uint8Array.of(1,0,1),hash:"SHA-256"},true,["verify","sign"]);
   const pub=await crypto.subtle.exportKey("jwk",rsa.publicKey);pub.kid="test";
   const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);
-  globalThis.fetch=async url=>{assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");return Response.json({keys:[pub]});};
+  let keysAvailable=false;
+  globalThis.fetch=async (url,options)=>{assert.equal(options.redirect,"manual");if(!keysAvailable)return new Response(null,{status:503});assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");return Response.json({keys:[pub]});};
   const vapid=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
   const env={HOUSE_DB:db,HOUSE_GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com",HOUSE_ALLOWED_EMAILS:"a@example.test,b@example.test",HOUSE_VAPID_SUBJECT:"mailto:test@example.test",HOUSE_VAPID_JWK:JSON.stringify(await crypto.subtle.exportKey("jwk",vapid.privateKey))};
   async function request(path,body,session){
@@ -80,6 +81,8 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
     return {credential:signed+"."+base64url(sig),nonce};
   }
   assert.equal((await account("state")).status,401);
+  assert.equal((await account("login",await credentials("a@example.test"))).status,503);
+  keysAvailable=true;
   assert.equal((await account("login",await credentials("outsider@example.test"))).status,403);
   for(const claim of [{aud:"other"},{exp:1},{email_verified:false},{nonce:"no"}])
     assert.equal((await account("login",await credentials("a@example.test",claim))).status,401);
