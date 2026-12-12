@@ -198,7 +198,7 @@ nav {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--canvas);
   padding: 0 8px max(env(safe-area-inset-bottom, 0px), env(safe-area-max-inset-bottom, 0px));
 }
-.app:has(.actions:not([hidden])) nav { padding-top: var(--decision-overlap); }
+.app:has(.actions:not([hidden])) nav { padding-top: calc(var(--decision-overlap) + 8px); }
 nav button { position: relative; min-height: 68px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); border: 0; background: transparent; font-size: .75rem; font-weight: 500; }
 nav .icon { display: block; width: 26px; height: 26px; stroke: url(#tab-inactive) currentColor; stroke-width: 2; }
 nav button[aria-current] .icon { color: var(--accent); fill: url(#tab-active) currentColor; stroke: url(#tab-active) currentColor; }
