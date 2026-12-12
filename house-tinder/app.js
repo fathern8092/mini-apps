@@ -125,9 +125,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    })).catch(()=>{storageOK=false;render();notify("Could not save on this device.");});
  }
  let starPending=false, warningTimer;
+ const cooldownDialog=document.getElementById("super-like-cooldown");
  function clearStarWarning() {
    clearTimeout(warningTimer);
    document.querySelector(".super-like-warning")?.remove();
+   if(cooldownDialog.open)cooldownDialog.close();
  }
  function warnSuperLike(text) {
    clearStarWarning();
@@ -145,7 +147,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const minutes=Math.max(1,Math.ceil((until-Date.now())/60000));
    const hours=Math.floor(minutes/60), rest=minutes%60;
    const wait=[hours && hours+"h",rest && rest+"m"].filter(Boolean).join(" ");
-   warnSuperLike("One Super Like every 24 hours. Try again in "+wait+".");
+   clearStarWarning();
+   cooldownDialog.querySelector("#cooldown-message").textContent="You get one Super Like every 24 hours. Try again in "+wait+".";
+   cooldownDialog.showModal();
  }
  async function awardSuperLike(property, fromLikes=false) {
    if (!property || starPending) return false;
@@ -153,6 +157,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      starPending=true;
      try{await accounts.immediate("super-like",property.id);return true;}
      catch(e){
+       if(e.nextSuperLikeAt>Date.now()){warnCooldown(e.nextSuperLikeAt);return false;}
        warnSuperLike(e.message);
        if(e.status===409){
          const retry=()=>{if(swipe?.busy||starPending)setTimeout(retry,100);else refresh(true);};
@@ -659,7 +664,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const triggers=[["preview-match","Match popup"],["preview-saved","Toast: Info"],["preview-withdrawn","Toast: Unavailable"],
      ["preview-undo","Toast: Undo"],["preview-empty","Empty state"],["preview-offline","Simulate offline"]];
    const moreTriggers=[["preview-star","Super Like popup"],["preview-batch","Grouped alerts"],["preview-search","Toast: Search"],
-     ["preview-cooldown","Toast: Cooldown"],["preview-swipe","Swipe hint"],["preview-banner","Destinations notice"]];
+     ["preview-cooldown","Super Like cooldown"],["preview-swipe","Swipe hint"],["preview-banner","Destinations notice"]];
    const triggerButtons=items=>items.map(([action,label])=>button(action,label,"diagnostic-trigger")).join("");
    return heading("Diagnostics",true)+
      group("Runtime",'<dl class="diagnostic-status">'+status.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join("")+'</dl>')+
@@ -774,11 +779,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return heading("Previous history on this phone",true)+group("Before sign-in",info("<p>Saved on this phone only.</p>")+
      (previousDecisions.length?previousDecisions.slice().reverse().map(d=>'<p>'+esc(d.property?.address||("Listing "+d.id))+' · '+esc(d.starred?"Super Liked":d.choice==="like"?"Liked":"Passed")+'</p>').join(""):info("No previous decisions.")));
  }
- function accountSettings(){
-   if(!accounts.session)return '<div class="settings-login">'+row("house-login","Sign in with Google")+'</div>'+row("house-erase","Erase House Tinder data on this phone");
-   return info('<p>'+esc(accounts.session.email)+'</p>')+row("house-legacy","Previous history on this phone")+row("house-logout","Sign out")+row("house-clear","Clear my history")+
-     (accounts.snapshot?.admin?row("house-reset","Reset household for a fresh start"):"")+row("house-erase","Erase House Tinder data on this phone");
- }
  function newestProperty(saved){
    if(!(Date.parse(data.live.updatedAt)>=Date.parse(saved.checkedAt)))return saved;
    const fresh=data.live.listings.find(p=>p.id===saved.id);
@@ -875,9 +875,17 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function dataSettings(){
    const marked=S().offMarket?.length||0;
-   return heading("Data & reset",true)+group("Household",accountSettings())+
-     group("This feed",row("settings-marked","Marked off market",meta(marked))+
-       (isDemo()?'<button class="settings-row settings-danger" data-action="clear">Clear demo decisions</button>':""));
+   const signedIn=!!accounts.session;
+   const household=signedIn?info('<div class="settings-account"><span class="settings-meta">Signed in</span><strong>'+esc(accounts.session.email)+'</strong></div>')+
+     button("house-logout","Sign out","settings-row"):'<div class="settings-login">'+button("house-login","Sign in with Google","settings-row")+'</div>';
+   const danger=(action,label,scope)=>'<button class="settings-row reset-action" data-action="'+action+'"><span>'+esc(label)+'</span><small>'+esc(scope)+'</small></button>';
+   const resets=(signedIn?danger("house-clear","Clear my history","Clears your likes, passes and Super Likes across devices."):"")+
+     (accounts.snapshot?.admin?danger("house-reset","Reset household","Clears both histories and resets the shared search."):"")+
+     (isDemo()?danger("clear","Clear demo decisions","Clears demo swipes on this phone."):"")+
+     danger("house-erase","Erase data on this phone","Signs out and clears HouseTinder data on this phone.");
+   return heading("Data & reset",true)+group("Household",household)+
+     group("History & feed",(signedIn?row("house-legacy","Previous history on this phone"):"")+row("settings-marked","Marked off market",meta(marked)))+
+     group("Danger zone",resets);
  }
  function settings(){
    const pages={feed:feedSettings,diagnostics,about:aboutSettings,legacy:previousHistory,passed:historySettings,
@@ -1285,7 +1293,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  async function handleHouseAction(action,value,el){
    if(action==="house-erase"){
-     if(!confirm("Erase all House Tinder data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
+     if(!confirm("Erase all HouseTinder data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
      await accounts.erasePhone(async()=>{ready=false;await saveChain;db?.close();});return;
    }
    if(action==="house-clear"||action==="house-reset"){

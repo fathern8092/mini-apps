@@ -451,6 +451,12 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .settings-index .settings-row > :is(.settings-label, .settings-meta, .feed-pill) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-version { justify-self: center; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--sm); font-size: .72rem; }
 .settings-login { border-bottom: 1px solid #222226; }
+.settings-account { display: grid; justify-items: start; gap: 2px; overflow-wrap: anywhere; }
+.settings-group:has(.reset-action) > h2, .reset-action > span { color: #FB7185; }
+.settings-group:has(.reset-action) .settings-card { border-color: #592d38; }
+.settings-row.reset-action { display: grid; gap: 3px; padding-block: 11px; }
+.reset-action > span { font-weight: 650; }
+.reset-action small { color: var(--sm); font-size: .75rem; }
 .filter-actions .primary:disabled { opacity: .56; }
 .destination-row>.icon:first-child{width:18px;height:18px;color:#aaaab2}
 .destination-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -640,7 +646,7 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 }
 
 /* New matches and incoming Super Likes share the welcome screen's type and palette. */
-#celebration {
+#celebration, #super-like-cooldown {
   --tone: #ff3773;
   --glint: #ff8755;
   --tint: #ffb7ac;
@@ -664,11 +670,20 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   --tint: #a3dfff;
   --panel: #111b2b;
 }
-#celebration::backdrop {
+#celebration::backdrop, #super-like-cooldown::backdrop {
   background: rgb(6 7 14 / 78%);
   backdrop-filter: blur(9px);
 }
-#celebration[open] { animation: celebration-in .35s cubic-bezier(.16,.94,.31,1.22); }
+#celebration[open], #super-like-cooldown[open] { animation: celebration-in .35s cubic-bezier(.16,.94,.31,1.22); }
+#super-like-cooldown {
+  background: radial-gradient(ellipse at top, #1d3658, #111b2b 74%);
+  padding: 34px 24px 24px;
+}
+.cooldown-icon { display: grid; place-items: center; width: 92px; height: 92px; margin: 0 auto 24px; border-radius: 50%; background: #253d63; color: #76caff; }
+.cooldown-icon .icon { width: 52px; height: 52px; fill: currentColor; }
+#cooldown-title { font-size: clamp(2rem, 8vw, 2.5rem); line-height: 1.05; letter-spacing: -.04em; text-wrap: balance; }
+#cooldown-message { margin-top: 12px; color: #dce8f7; text-wrap: balance; }
+#super-like-cooldown button { width: 100%; min-height: 48px; margin-top: 24px; border: 0; border-radius: 28px; background: #a3dfff; color: #111b2b; font-weight: 700; }
 .celebration-art {
   position: relative;
   flex: none;

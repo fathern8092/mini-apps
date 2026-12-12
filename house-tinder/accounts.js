@@ -107,8 +107,22 @@ window.HouseAccounts=(()=>{
   async function immediate(action,listing,starId){
     const version=lastState?.version??0;
     await sync();
+    const checkSuperLike=()=>{
+      const nextSuperLikeAt=lastState?.nextSuperLikeAt;
+      if(action==="super-like"&&nextSuperLikeAt>Date.now())
+        throw Object.assign(Error("One Super Like every 24 hours."),{nextSuperLikeAt});
+    };
+    checkSuperLike();
     const id=crypto.randomUUID();
-    const result=await api("decision",session,{id,action,listing,starId,version,includeMatchState:true});
+    let result;
+    try{result=await api("decision",session,{id,action,listing,starId,version,includeMatchState:true});}
+    catch(error){
+      if(action==="super-like"&&error.status===409){
+        await sync().catch(()=>{});
+        checkSuperLike();
+      }
+      throw error;
+    }
     revision++;
     await sync(result.matchState);
     return result;
