@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' https: data:; connect-src 'self' https://*.workers.dev https://accounts.google.com/gsi/; frame-src https://www.google.com https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>House Tinder</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=48"><link rel="stylesheet" href="likes.css?v=4">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=19"></script><script defer src="swipe.js?v=6"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=12"></script><script defer src="account-storage.js?v=2"></script><script defer src="accounts.js?v=8"></script><script defer src="notifications.js?v=1"></script><script defer src="app.js?v=60"></script>
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=49"><link rel="stylesheet" href="likes.css?v=5">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=19"></script><script defer src="swipe.js?v=6"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=13"></script><script defer src="account-storage.js?v=2"></script><script defer src="accounts.js?v=9"></script><script defer src="notifications.js?v=1"></script><script defer src="app.js?v=61"></script>
 </head>
 <body>
 <svg class="icon-palette" width="0" height="0" aria-hidden="true" focusable="false">
@@ -52,6 +52,7 @@
     </div>
     <div class="decisions">
       <span id="decision-status" class="sr-only" role="status"></span>
+      <div id="match-notice" hidden><span role="status"></span><button data-action="house-undo">Undo</button></div>
       <div id="likes-removal" hidden><span role="status"></span><button data-likes="undo">Undo</button></div>
       <div id="toast" role="status" class="toast" hidden></div>
       <div class="actions" role="group" aria-label="Property decisions" hidden>
@@ -65,7 +66,7 @@
   <nav aria-label="Main navigation">
     <button data-action="screen" data-value="discover" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#home"></use></svg><span>Discover</span></button>
     <button data-action="screen" data-value="shortlist"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#heart"></use></svg><span id="count" class="count" aria-hidden="true" hidden></span></span><span>Likes</span></button>
-    <button data-action="screen" data-value="matches"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#star"></use></svg><span id="match-count" class="count" aria-hidden="true" hidden></span></span><span>Matches</span></button>
+    <button data-action="screen" data-value="matches"><span class="nav-icon"><svg class="icon" viewBox="0 0 28 24" aria-hidden="true"><use href="icons.svg?v=7#heart" x="8" width="20" height="20"/><use href="icons.svg?v=7#heart" y="5" width="19" height="19"/></svg><span id="match-count" class="count" aria-hidden="true" hidden></span></span><span>Matches</span></button>
     <button data-action="screen" data-value="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#settings"></use></svg><span>Settings</span></button>
   </nav>
 </div>

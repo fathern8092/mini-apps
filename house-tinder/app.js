@@ -44,9 +44,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function safeURL(x,allowDemo=false){if(typeof x!=="string")return "";if(allowDemo&&/^demo-[123]\.svg$/.test(x))return x;try{const u=new URL(x);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
  const pics=(p,field="images")=>Array.isArray(p?.[field])?p[field].map(x=>safeURL(x,isDemo())).filter(Boolean):[];
  function notify(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2500);}
- function setState(s){
+ function setState(s,extraCommands=[]){
    const before=S(), key=mode();
-   const saved=!isDemo() && accounts.session ? accounts.changed(before.decisions,s.decisions) : null;
+   const saved=!isDemo() && accounts.session ? accounts.changed(before.decisions,s.decisions,extraCommands) : null;
    data[key]=s;persist();
    return saved?saved.then(()=>true,()=>{
      if(data[key]===s){data[key]=before;persist();render();}
@@ -98,6 +98,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.savedDestinations=normalizeDestinations(stored);
     data.destinationVersion=stored?.destinationVersion;
     data.destinationNotice=stored?.destinationNotice;
+    data.viewedMatches=stored?.viewedMatches||[];
     data.announced=stored?.announced??accounts.snapshot?.shared.map(C.activityKey)??[];
     if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo.toLowerCase()===stationName.toLowerCase()?stationName:stored.driveTo;
     data.swipeHintSeen = stored?.swipeHintSeen === true || !!(data.live.decisions.length || data.demo.decisions.length);
@@ -277,7 +278,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return detail?[detail,...cards.filter(p=>p.id!==detail.id)].slice(0,2):cards.slice(0,2);
  }
  function syncDrive() {
-   if (screen === "shortlist") {
+   if (screen === "shortlist" || screen==="matches") {
      extraDrive.reset();
      likesPage.syncRoutes(dialog.open ? lookup(detailOrigin?.id) : null);
      return;
@@ -352,9 +353,20 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      else tab.removeAttribute("aria-current");
    });
    const saved = signedOut()?0:C.likes(S()).length;
-   const matches = accounts.session&&!isDemo()?accounts.snapshot?.shared.filter(r=>r.kind==="match").length??0:0;
+   const {mutual,stars}=matchGroups();
+   const keys=mutual.map(C.activityKey);
+   const viewed=new Set(data.viewedMatches);
+   const unseen=keys.filter(key=>!viewed.has(key)).length;
+   if(screen==="matches"&&!isDemo()&&accounts.snapshot&&JSON.stringify(keys)!==JSON.stringify(data.viewedMatches)){
+     data.viewedMatches=keys;
+     persist();
+   }
    updateCount("count",saved,"Likes","saved");
-   updateCount("match-count",matches,"Matches","mutual");
+   const badge=document.getElementById("match-count");
+   badge.classList.toggle("pending-stars",!!stars.length);
+   const newMatches=screen==="matches"?0:unseen;
+   updateCount("match-count",stars.length||newMatches,"Matches",stars.length?"partner Super Likes":"new matches");
+   badge.classList.toggle("unseen-dot",!stars.length&&!!newMatches);
  }
  function updateCount(id,total,label,description){
    const badge=document.getElementById(id);
@@ -816,11 +828,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    dismissCelebration.textContent=preview?"Back to diagnostics":screen==="discover"&&current()?"Keep swiping":"Close";
    if(!celebration.open)celebration.showModal();
  }
- function updateActivity(shared,openedId){
+ function updateActivity(shared,openedId,editedIds){
    // Keep a visible announcement current if a home is withdrawn or a star becomes a match.
    const preview=celebration.open&&celebration.hasAttribute("data-preview");
    const known=celebration.open&&!preview?data.announced.filter(key=>!displayed.includes(key)):data.announced;
-   const {seen,pending}=C.matchActivity(shared,known,openedId);
+   // Local decisions and Undo already give feedback in Matches.
+   const reviewed=shared.filter(row=>editedIds.has(row.property.id)).map(C.activityKey);
+   const {seen,pending}=C.matchActivity(shared,[...known,...reviewed],openedId);
    deferredActivity=false;
    if(!pending.length){
      if(celebration.open&&!preview)celebration.close();
@@ -848,21 +862,121 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const starsOnly=celebration.classList.contains("star-only");
    celebration.close();
    navigateTo("matches");
-   if(starsOnly)view.querySelector(".household-list section:last-child")?.scrollIntoView({block:"start"});
+   if(starsOnly)view.querySelector(".partner-section")?.scrollIntoView({block:"start"});
  });
+ // Keep the local decision visible until the household queue is acknowledged.
+ const matchEdits=new Map();
+ function matchGroups(){
+   const mutual=[],stars=[];
+   if(!accounts.session||isDemo())return {mutual,stars};
+   const shared=new Map();
+   for(const item of accounts.snapshot?.shared||[]){
+     const id=item.property.id;
+     const prior=shared.get(id);
+     const match=prior?.kind==="match"?prior:item;
+     shared.set(id,{...match,starId:item.starId||prior?.starId});
+   }
+   for(const [id,item] of matchEdits){
+     if(item)shared.set(id,item);
+     else shared.delete(id);
+   }
+   const mine=new Map(data.live.decisions.map(d=>[d.id,d]));
+   for(const item of shared.values()){
+     const decision=mine.get(item.property.id);
+     if(decision?.choice==="like"||(!decision&&item.kind==="match")){
+       mutual.push({...item,kind:"match",starred:!!item.starId||!!decision?.starred});
+     }else if(item.starId)stars.push({...item,passed:decision?.choice==="pass"});
+   }
+   return {mutual,stars};
+ }
+ function partnerCard(item){
+   const p=newestProperty(item.property),id=esc(p.id);
+   const {area,street}=C.cardLocation(p.address,localities,true);
+   const value=C.pricePerSqFt(p),status=marketLabel(p);
+   const spec=(symbol,label,text)=>'<span>'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+esc(text??"—")+'</span>';
+   const type=p.type?.replace(/^semi[- ]detached(?: house)?$/i,"Semi").replace(/^detached house$/i,"Detached");
+   const rail=window.StationDrive.railStation(p);
+   return `<article class="partner-card">
+     <button class="partner-open saved-open" data-action="detail" data-value="${id}">
+       <span class="partner-photo">${icon("photo")}${imageTag(pics(p)[0],"",true)}
+         <span class="partner-pill">${icon("star")}Super Liked</span>
+         ${item.passed?'<span class="passed-pill">You passed</span>':""}
+       </span>
+       <span class="partner-copy">
+         <span class="likes-price"><strong>${esc(money(p.price))}</strong>${value===null?"":'<span>'+esc(money(value))+'/sq ft</span>'}</span>
+         <span class="partner-address"><span class="likes-location"><strong>${esc(area)}</strong>${street?' · '+esc(street):""}</span>${icon("next")}</span>
+         <span class="likes-specs">${spec("bed","Beds",p.bedrooms)}${spec("bath","Baths",p.bathrooms)}${spec("home","Type",type||null)}${spec("ruler","Size",p.sizeSqFt>0?pounds(Math.round(p.sizeSqFt))+" sq ft":null)}</span>
+         ${rail?'<span class="partner-station">'+icon("train")+esc(window.StationDrive.railLabel(p))+'</span>':""}
+         ${status?'<span class="market-status">'+esc(status)+'</span>':""}
+       </span>
+     </button>
+     <div class="partner-actions">
+       <button data-action="house-dismiss" data-value="${id}">${icon("pass")}${item.passed?"Dismiss":"Pass"}</button>
+       <button data-action="house-like" data-value="${id}">${icon("heart")}Like back</button>
+     </div>
+   </article>`;
+ }
  function matchesView(){
-   if(!accounts.session||isDemo())return empty("Matches","Partner matches are available in your signed-in live feed.",button("live","Open live feed"));
-   const shared=accounts.snapshot?.shared||[];
-   const section=(kind,title,none)=>{
-     const rows=shared.filter(r=>r.kind===kind);
-     return '<section><h2>'+title+'</h2>'+(rows.length?rows.map(({property})=>{const p=newestProperty(property);
-       return '<article class="household-home">'+button("detail",p.address+" · "+money(p.price),"settings-row",p.id)+
-       '<p class="muted">'+esc([marketLabel(p),checkedLabel(p)].filter(Boolean).join(" · "))+'</p>'+
-       (kind==="star"?'<p class="muted">Your partner Super Liked this home.</p><div class="choices">'+button("house-like","Like back","primary",p.id)+
-       button("house-dismiss","Dismiss","secondary",p.id)+'</div>':"")+'</article>';}).join(""):'<p class="muted">'+none+'</p>')+'</section>';
+   const {mutual,stars}=matchGroups();
+   const decisions=mutual.map(item=>({id:item.property.id,property:newestProperty(item.property),choice:"like",starred:item.starred}));
+   const sections=body=>{
+     const emptyMatches='<div class="match-empty"><strong>No mutual matches yet</strong><p>Like back a Super Like or keep swiping in Discover.</p></div>';
+     const matches='<section class="mutual-section"><h2>Mutual matches <span>'+mutual.length+'</span></h2>'+(body||emptyMatches)+'</section>';
+     const incoming=stars.length?'<section class="partner-section"><h2>Super Liked by your partner <span>'+stars.length+'</span></h2>'+stars.map(partnerCard).join("")+'</section>':"";
+     return '<div class="matches-scroll">'+(mutual.length?matches+incoming:incoming+matches)+'</div>';
    };
-   return '<div class="household-list"><h1>Matches</h1>'+section("match","Mutual matches","Homes you both like will appear here.")+
-     section("star","Super Liked by your partner","No Super Likes to review.")+'</div>';
+   return {decisions,sections};
+ }
+ const matchNotice=document.getElementById("match-notice");
+ let matchUndo,matchTimer;
+ function dismissMatchNotice(){
+   clearTimeout(matchTimer);
+   matchNotice.hidden=true;
+   matchUndo=null;
+ }
+ async function editMatch(action,id){
+   const undo=action==="house-undo";
+   const previous=matchUndo;
+   if(undo&&!previous)return;
+   const {mutual,stars}=matchGroups();
+   const item=undo?previous.item:[...mutual,...stars].find(r=>r.property.id===id);
+   if(!item)return;
+   id=item.property.id;
+   const before=S(),prior=before.decisions.find(d=>d.id===id);
+   if(undo&&prior?.choice!==previous.choice)return dismissMatchNotice();
+   const decisions=before.decisions.filter(d=>d.id!==id);
+   const p=newestProperty(item.property);
+   const commands=[];
+   let replacement=null,verb;
+   if(undo){
+     if(previous.prior)decisions.splice(previous.index,0,previous.prior);
+     replacement=item;
+     if(previous.action==="house-dismiss")commands.push({action:"undismiss",listing:id,starId:item.starId});
+   }else if(action==="house-like"){
+     decisions.push({id,choice:"like",property:p,at:new Date().toISOString()});
+     replacement={...item,kind:"match",matchedAt:Date.now()};
+     verb="Matched";
+   }else if(action==="house-dismiss"){
+     if(prior)decisions.splice(before.decisions.indexOf(prior),0,prior);
+     else decisions.push({id,choice:"pass",at:new Date().toISOString()});
+     commands.push({action:"dismiss",listing:id,starId:item.starId});
+     verb=prior?"Dismissed":"Passed";
+   }else{
+     replacement=item.starId?{...item,kind:"star"}:null;
+     verb="Removed";
+   }
+   dismissMatchNotice();
+   matchEdits.set(id,replacement);
+   const saved=setState({...before,decisions},commands);
+   if(dialog.open)closeDetails();
+   render();
+   if(!undo){
+     matchUndo={prior,item,action,index:before.decisions.indexOf(prior),choice:decisions.find(d=>d.id===id)?.choice};
+     matchNotice.querySelector("span").textContent=verb+" "+C.cardLocation(p.address,localities,true).area;
+     matchNotice.hidden=false;
+     matchTimer=setTimeout(dismissMatchNotice,4000);
+   }
+   if(!await saved){matchEdits.delete(id);dismissMatchNotice();render();}
  }
  function signInView(){
    return `<section class="welcome" aria-labelledby="welcome-title">
@@ -925,10 +1039,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        accounts.signIn(view.querySelector("#house-signin"));
      }
    }
-   else if (screen === "shortlist") likesPage.mount();
+   else if (screen === "shortlist") likesPage.mount({household:null});
+   else if(screen==="matches"&&!isDemo())likesPage.mount({household:matchesView()});
    else {
      if (view.querySelector(".likes-screen")) likesPage.leave();
-     view.innerHTML = screen === "discover" ? discover() : screen==="matches"?matchesView():settings();
+     view.innerHTML = screen === "discover" ? discover() : screen==="matches"?empty("Matches","Sign in to see your household matches.",button("live","Open live feed")):settings();
    }
    syncDrive();
    actions.hidden = screen !== "discover" || !current();
@@ -945,7 +1060,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function lookup(id){
    if(!id)return;
    if(screen==="matches"){
-     const shared=accounts.snapshot?.shared.find(r=>r.property.id===id);
+     const shared=matchEdits.has(id)?matchEdits.get(id):accounts.snapshot?.shared.find(r=>r.property.id===id);
      if(shared)return newestProperty(shared.property);
      return;
    }
@@ -1080,6 +1195,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      for (const button of actions.querySelectorAll(".pass, .like, .super-like")) footer.append(button.cloneNode(true));
      dialog.append(footer);
    }
+   if(detailOrigin.screen==="matches"&&matchGroups().mutual.some(r=>r.property.id===p.id)){
+     dialog.insertAdjacentHTML("beforeend",'<footer class="detail-decisions match-footer">'+
+       (url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open original listing '+icon("external")+'</a>':"")+
+       button("house-remove","Remove","settings-text",p.id)+'</footer>');
+   }
    if (!dialog.open) dialog.showModal();
    syncDrive();
  }
@@ -1106,7 +1226,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      render();
    }
    let trigger;
-   if (screen === "shortlist") trigger = Array.from(view.querySelectorAll(".saved-open")).find(el=>el.dataset.value===origin.id);
+   if (screen === "shortlist"||screen==="matches") trigger = Array.from(view.querySelectorAll(".saved-open")).find(el=>el.dataset.value===origin.id);
    else trigger = (origin.trigger === "photo-open" && view.querySelector("#swipe-card .photo-open")) || view.querySelector("#swipe-card .summary-open") || view.querySelector(".empty button");
    scroller.scrollTop = origin.top;
    trigger?.focus({preventScroll:true});
@@ -1268,6 +1388,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    refresh(true);
  }
  function navigateTo(next) {
+   if(toast.textContent===swipeHint)toast.hidden=true;
+   dismissMatchNotice();
    clearStarWarning();
    draft=null;
    versionTaps=0;settingsPage="main"; if(destinationSheet.open)destinationSheet.close();
@@ -1332,11 +1454,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
      return;
    }
-   const row=accounts.snapshot?.shared.find(r=>r.property.id===value && r.kind==="star");
-   if(!row)return;
-   el.disabled=true;
-   try{await accounts.immediate(action==="house-like"?"like":"dismiss",value,row.starId);render();}
-   finally{el.disabled=false;}
+   if(["house-like","house-dismiss","house-remove","house-undo"].includes(action))return editMatch(action,value);
  }
  document.addEventListener("click", event => {
    const el = event.target.closest("[data-action]");
@@ -1513,6 +1631,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(swipe?.busy||starPending){
      householdTimer=setTimeout(()=>applyHousehold(accounts.snapshot),100);return;
    }
+   const editedIds=new Set(matchEdits.keys());
+   matchEdits.clear();
    const first=!householdReady;
    householdReady=true;
    const search=snapshot.search,previous=C.filters(data.live);
@@ -1529,7 +1649,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const decisionsKey=rows=>JSON.stringify(rows.map(d=>[d.id,d.choice,!!d.starred,d.starId]));
    const changed=signature!==lastHouseholdSignature || decisionsKey(data.live.decisions)!==decisionsKey(snapshot.decisions);
    lastHouseholdSignature=signature;
-   if(changed||first||destinationsChanged){
+   if(changed||first||destinationsChanged||editedIds.size){
      data.live.decisions=snapshot.decisions.map(d=>d.property?{...d,property:newestProperty(d.property)}:d);
      data.live.nextSuperLikeAt=snapshot.nextSuperLikeAt;
      persist();
@@ -1551,7 +1671,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
      else if(id)notify(changedMessage);
    }
-   updateActivity(snapshot.shared,openedId);
+   updateActivity(snapshot.shared,openedId,editedIds);
  }
  accounts.init().then(initDB).then(async()=>{
    if(landing.searchParams.has("house-discover")&&accounts.session){

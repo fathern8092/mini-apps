@@ -61,6 +61,8 @@ test("two private accounts, a pass then a partner star, like back, undo, dismiss
   await act(B,"a","dismiss",1001,{starId:cmd.id});
   assert.deepEqual((await state(db,B)).shared,[]);
   assert.equal((await state(db,A)).decisions[0].starred,true);
+  await act(B,"a","undismiss",1002,{starId:cmd.id});
+  assert.equal((await state(db,B)).shared[0].kind,"star");
   await act(A,"a","unstar");await act(A,"a","remove");
   await assert.rejects(act(A,"b","super-like",2000),e=>e.status===409);
   await act(A,"b","super-like",1000+86400000);

@@ -63,7 +63,7 @@ export async function state(db, {owner,partner,admin=false,members=[]}) {
     seen:seen.results.map(r=>r.listing),nextSuperLikeAt:user.results[0]?.next_star||0};
 }
 
-const actions = new Set(["seen","like","pass","remove","super-like","unstar","dismiss","restore-star"]);
+const actions = new Set(["seen","like","pass","remove","super-like","unstar","dismiss","undismiss","restore-star"]);
 export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
   const {id,listing,action,starId=""}=cmd;
   if(typeof id!=="string" || !/^[a-z\d-]{36}$/i.test(id) || typeof listing!=="string" || !listing.trim() || listing.length>512 ||
@@ -107,6 +107,8 @@ export async function applyCommand(db, {owner,partner}, cmd, now=Date.now()) {
   if(action==="seen") write(`INSERT OR IGNORE INTO ht_seen SELECT ?1,?3 WHERE ${guard}`,...first);
   if(action==="remove") write(`DELETE FROM ht_choices WHERE owner=?1 AND listing=?3 AND ${fresh}`,...first);
   if(action==="unstar") write(`UPDATE ht_choices SET star=NULL WHERE owner=?1 AND listing=?3 AND ${fresh}`,...first);
+  if(action==="undismiss") write(`DELETE FROM ht_dismissed WHERE owner=?1 AND star=?5 AND ${fresh}
+    AND EXISTS (SELECT 1 FROM ht_choices WHERE owner=?4 AND listing=?3 AND star=?5)`,...first,partner,starId);
   if(action==="dismiss") write(`INSERT OR IGNORE INTO ht_dismissed SELECT ?1,star FROM ht_choices WHERE owner=?4 AND listing=?3 AND star=?5 AND ${fresh}`,...first,partner,starId);
   if(action!=="seen"){
     // Retracted matches, withdrawn stars and dismissed recommendations must

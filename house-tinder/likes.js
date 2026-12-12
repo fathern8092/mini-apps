@@ -19,7 +19,8 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   } catch {}
   let rows = [], best = {}, positions = {}, range = "", menuId, pendingUndo, expiry, observer, frame, gesture, suppressClick = false;
   const missing = '<span class="likes-missing" aria-label="Unavailable">—</span>';
-  const position = () => positions[mode()] ||= {list:0,compare:0,x:0,strip:0};
+  let matches=null, likesLayout=layout, matchLayout="list";
+  const position = () => positions[matches?"matches":mode()] ||= {list:0,compare:0,x:0,strip:0};
   const select = selector => view.querySelector(selector);
   const entry = id => rows.find(r => r.id === id);
   const attr = id => ' data-value="'+esc(id)+'"';
@@ -60,6 +61,14 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     return withName?'<span>'+esc(Rail.railLabel(row.p))+'</span><br>'+value:value;
   }
   function cardDrives(r) {
+    if(matches){
+      const station=Rail.railStation(r.p);
+      const index=station?destinations.length:0;
+      const label=station?Rail.railLabel(r.p):destinations[0]?.label;
+      if(!label)return "";
+      return '<div class="likes-drive"><span>'+icon(station?"train":destinationIcon(destinations[0]))+esc(label)+'</span><b>'+driveValue(r,index)+'</b></div>'+
+        (r.routes?.[index]?credit:"");
+    }
     return '<div class="likes-drive"><span>'+icon("train")+esc(Rail.railLabel(r.p))+'</span><b>'+railValue(r)+'</b></div>'+destinations.map((d,i)=>'<div class="likes-drive"><span>'+icon(destinationIcon(d))+
       esc(d.label)+'</span><b>'+driveValue(r,i)+'</b></div>').join("")+(r.routes?.some(Boolean) ? credit : "");
   }
@@ -69,7 +78,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     let targets = [];
     if (connected() && (addresses.length||rows.some(r=>Rail.railStation(r.p))||Rail.railStation(detail)) && !document.hidden) {
       if (detail) targets=[detail];
-      else if (layout==="compare" || driveSort()) targets=rows.map(r=>r.p);
+      else if (layout==="compare" || (!matches && driveSort())) targets=rows.map(r=>r.p);
       else targets=rows.filter(r=>visibleIds.has(r.id)).map(r=>r.p);
     }
     drives.show(targets,addresses);
@@ -83,7 +92,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if (!select(".likes-screen")) return;
     const changed = readRoutes();
     if (detail) paintExtras(detail,getRoutes(detail));
-    if (driveSort() && readyDrives()) {
+    if (!matches && driveSort() && readyDrives()) {
       // Reorder once, after the whole shortlist can be ranked.
       const ordered = D.ordered(rows,sort,direction);
       if (ordered.some((r,i)=>r!==rows[i])) {mount(); return;}
@@ -121,15 +130,17 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   }
   const propertyLabel = r => esc(r.p.address)+(r.market ? ", "+esc(r.market) : "");
   function thumb(r) {
+    const badge=matches?'<span class="likes-star '+(r.starred?"partner-star":"mutual-heart")+'" role="img" aria-label="'+(r.starred?"Super Liked":"Mutual like")+'">'+icon(r.starred?"star":"heart")+'</span>':
+      (r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "");
     return icon("photo")+imageTag(pics(r.p)[0],"",true)+
-      (r.starred ? '<span class="likes-star" role="img" aria-label="Starred">'+icon("star")+'</span>' : "")+
+      badge+
       (r.market ? '<span class="likes-market" aria-hidden="true">'+esc(r.market)+'</span>' : "");
   }
   function card(r) {
     const id = attr(r.id);
     const spec = (symbol,label,value) => '<span title="'+label+'">'+icon(symbol)+'<span class="sr-only">'+label+' </span>'+value+'</span>';
     return '<article class="likes-item" data-house="'+esc(r.id)+'">'+
-      '<button class="likes-reveal" data-likes="remove"'+id+' inert>Remove</button>'+
+      (matches?"":'<button class="likes-reveal" data-likes="remove"'+id+' inert>Remove</button>')+
       '<div class="likes-face"><button class="likes-open saved-open" data-action="detail"'+id+' aria-label="Property details for '+propertyLabel(r)+'"></button>'+
       '<div class="likes-thumb">'+thumb(r)+'</div><div class="likes-copy">'+
       '<div class="likes-price"><strong>'+num(r.price,money)+'</strong>'+(r.value === null ? "" : '<span>'+esc(money(r.value))+'/sq ft</span>')+'</div>'+
@@ -138,10 +149,12 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       '<div class="likes-specs">'+spec("bed","Bedrooms",num(r.beds))+spec("bath","Bathrooms",num(r.baths))+spec("ruler","Size",num(r.size,n=>size.format(n)+" sq ft"))+'</div>'+
       (r.p.type ? '<p class="likes-type">'+esc(r.p.type)+'</p>' : "")+'</div>'+
       '<div class="likes-drives">'+cardDrives(r)+'</div>'+
-      '<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button></div></article>';
+      (matches?'<span class="match-chevron">'+icon("next")+'</span>':'<button class="likes-more" data-likes="menu"'+id+' aria-label="Actions for '+esc(r.p.address)+'" aria-haspopup="dialog">'+icon("more")+'</button>')+'</div></article>';
   }
   function controls() {
     const segment = (key,label,symbol) => '<button data-likes="layout"'+attr(key)+' aria-pressed="'+(layout === key)+'">'+icon(symbol)+label+'</button>';
+    if(matches)return '<header class="likes-heading"><h1>Matches</h1>'+(rows.length>=2?
+      '<div class="likes-toggle" role="group" aria-label="Mutual matches view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>':"")+'</header>';
     return '<header class="likes-heading"><h1>Likes <span>'+rows.length+'</span></h1>'+
       (rows.length ? '<div class="likes-toggle" role="group" aria-label="Shortlist view">'+segment("list","List","list")+segment("compare","Compare","columns")+'</div>' : "")+'</header>'+
       (rows.length ? '<div class="likes-sorts" role="group" aria-label="Sort saved houses">'+Object.entries(sorts).map(([key,option])=>{
@@ -153,7 +166,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   function headerCell(r) {
     return '<th class="matrix-house" scope="col" data-house="'+esc(r.id)+'"><button class="matrix-open saved-open" data-action="detail"'+attr(r.id)+' aria-label="Property details for '+propertyLabel(r)+'">'+
       '<span class="matrix-thumb">'+thumb(r)+'</span><strong>'+esc(name(r))+'</strong><span class="matrix-street">'+esc(r.address.street)+'</span></button>'+
-      '<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button></th>';
+      (matches?"":'<button class="matrix-remove" data-likes="remove"'+attr(r.id)+' aria-label="Remove '+esc(r.p.address)+' from Likes">'+icon("pass")+'</button>')+'</th>';
   }
   function metric(r,key) {
     const i = destinations.findIndex(d=>d.key===key);
@@ -216,7 +229,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     table.prepend(group);
   }
   function remember() {
-    const list = select(".likes-list"), compare = select(".compare-scroll"), strip = select(".likes-sorts");
+    const list = select(".matches-scroll, .likes-list"), compare = select(".compare-scroll"), strip = select(".likes-sorts");
     const pos = position();
     if (list) pos.list = list.scrollTop;
     if (compare) {pos.compare = compare.scrollTop; pos.x = compare.scrollLeft;}
@@ -226,9 +239,16 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     visibleIds.clear();
     cancelAnimationFrame(frame);
   }
-  function mount({resetX=false, fade=false, resetTop=false}={}) {
+  function mount({resetX=false, fade=false, resetTop=false, household=matches}={}) {
     select(".likes-outgoing")?.remove();
     remember();
+    if(!!household!==!!matches){
+      dismissUndo();
+      drives.reset();
+      detail=null;
+    }
+    matches=household;
+    layout=matches?(matches.decisions.length>=2?matchLayout:"list"):likesLayout;
     let oldBody;
     if (fade && !matchMedia("(prefers-reduced-motion: reduce)").matches) oldBody = select(".likes-body");
     const pos = position();
@@ -236,16 +256,17 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     if (resetTop) pos[layout] = 0;
     configureDestinations();
     const state = getState();
-    rows = D.entries(state,localities);
+    rows = D.entries(matches||state,localities);
     for (const row of rows) row.market = marketLabel(row.p);
     readRoutes();
-    rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
+    if(!matches)rows = driveSort() && !readyDrives() ? D.ordered(rows,"recent",-1) : D.ordered(rows,sort,direction);
     best = layout === "compare" ? highlight() : {};
     const body = !rows.length ? '<div class="likes-empty"><h2>No likes yet</h2><p>Swipe right on properties in Discover to build your shortlist.</p><button class="primary" data-action="screen" data-value="discover">Go to Discover</button></div>' :
       layout === "list" ? '<div class="likes-list">'+rows.map(card).join("")+'</div>' :
       '<div class="compare-scroll" tabindex="0" role="region" aria-label="Compare saved houses"><div class="matrix-inner"><table aria-label="Property comparison"></table><div class="matrix-snaps" aria-hidden="true"></div></div></div>'+
         (rows.length > 2 ? '<div class="matrix-progress" aria-hidden="true"><i></i></div>' : "");
-    view.innerHTML = '<section class="likes-screen">'+controls()+'<div class="likes-stage"><div class="likes-body">'+body+'</div></div></section>';
+    const content=matches?matches.sections(rows.length?body:"") : body;
+    view.innerHTML = '<section class="likes-screen'+(matches?' matches-screen':'')+'">'+controls()+'<div class="likes-stage"><div class="likes-body">'+content+'</div></div></section>';
     if (oldBody) {
       oldBody.classList.add("likes-outgoing");
       oldBody.inert = true;
@@ -255,8 +276,9 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
     }
     const freshBody = select(".likes-body");
     const compare = freshBody.querySelector(".compare-scroll"), list = freshBody.querySelector(".likes-list");
+    const scroll=freshBody.querySelector(".matches-scroll")||list;
+    if(scroll)scroll.scrollTop=pos.list;
     if (list) {
-      list.scrollTop = pos.list;
       visibleCards = new IntersectionObserver(changes=>{
         if (!list.isConnected || list.closest(".likes-outgoing")) return;
         for (const change of changes) {
@@ -264,7 +286,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
           else visibleIds.delete(change.target.dataset.house);
         }
         syncRoutes();
-      },{root:list});
+      },{root:scroll});
       for (const card of list.children) visibleCards.observe(card);
     }
     if (compare) {
@@ -319,7 +341,11 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
       case "layout":
         if (layout === id) return;
         layout=id;
-        try {sessionStorage.setItem(viewKey,id);} catch {}
+        if(matches)matchLayout=id;
+        else{
+          likesLayout=id;
+          try {sessionStorage.setItem(viewKey,id);} catch {}
+        }
         mount({resetX:true,fade:true});
         focusButton("layout",id);
         break;
@@ -359,6 +385,7 @@ window.createHouseTinderLikes = function({view, getState, setState, awardSuperLi
   }
   view.addEventListener("pointerdown",e=>{
     suppressClick=false;
+    if(matches)return;
     const item=e.target.closest(".likes-item");
     view.querySelectorAll(".likes-item.revealed").forEach(other=>{if (other!==item) reveal(other,false);});
     if (!e.isPrimary || e.button !== 0 || !item || e.target.closest(".likes-more,.likes-reveal")) return;

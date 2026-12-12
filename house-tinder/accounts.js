@@ -88,7 +88,7 @@ window.HouseAccounts=(()=>{
     writes.then(background,()=>status("Device storage is unavailable. Your latest decision could not be saved."));
     return writes;
   }
-  function changed(before,after){
+  function changed(before,after,extraCommands=[]){
     if(before===after)return;
     const old=new Map(before.map(d=>[d.id,d])),items=[];
     for(const d of after){
@@ -98,7 +98,7 @@ window.HouseAccounts=(()=>{
       else if(prev.starred&&!d.starred)items.push({listing:d.id,action:"unstar"});
     }
     for(const listing of old.keys())items.push({listing,action:"remove"});
-    return record(items);
+    return record([...items,...extraCommands]);
   }
   function viewListing(id){
     if(!session||seen.has(id)||document.hidden)return;
