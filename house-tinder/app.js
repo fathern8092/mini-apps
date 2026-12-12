@@ -431,10 +431,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function searchControls(){
    const v=formValues(),p=plan(),disabled=!isDemo()&&loading?" disabled":"";
    const input=(id,label,value)=>'<label for="'+id+'">'+label+'<span class="pounds"><span aria-hidden="true">£</span><input id="'+id+'" type="text" inputmode="numeric" maxlength="14" value="'+esc(value)+'"'+disabled+'></span></label>';
-   return '<div class="filter-body">'+(!isDemo()&&accounts.snapshot?.search?'<p class="muted">Current household search: '+esc(fullCriteria(accounts.snapshot.search))+'</p>':'')+'<div class="setting-row radius-row"><label for="radius">Radius from Woking</label><select id="radius"'+disabled+'>'+C.RADII.map(n=>'<option value="'+n+'"'+(n===v.radiusMiles?' selected':'')+'>'+miles(n)+'</option>').join("")+'</select></div>'+
+   return '<div class="filter-body"><div class="setting-row radius-row"><label for="radius">Radius from Woking</label><select id="radius"'+disabled+'>'+C.RADII.map(n=>'<option value="'+n+'"'+(n===v.radiusMiles?' selected':'')+'>'+miles(n)+'</option>').join("")+'</select></div>'+
      '<div class="price-inputs">'+input("min-price","Min price",v.minPrice)+input("max-price","Max price",v.maxPrice)+'</div>'+
      '<p id="search-help" role="status" class="muted invalid"'+(p.error?'':' hidden')+'>'+esc(p.error||"")+'</p>'+
-     '<div class="filter-actions"><button class="primary" data-action="apply-search" id="apply-search"'+(searchDirty(p)?'':' hidden')+(disabled||p.error?' disabled':'')+'>'+(isDemo()?"Apply filters":"Apply for both of us")+'</button><button class="settings-text" data-action="daily"'+disabled+(C.sameSearch(C.filters(S()),C.DAILY)?' hidden':'')+'>Reset filters</button></div></div>';
+     '<div class="filter-actions"><button class="primary" data-action="apply-search" id="apply-search"'+(!searchDirty(p)||disabled||p.error?' disabled':'')+'>'+(isDemo()?"Apply filters":"Apply for both of us")+'</button><button class="settings-text" data-action="daily"'+disabled+(C.sameSearch(C.filters(S()),C.DAILY)?' hidden':'')+'>Reset filters</button></div></div>';
  }
  function editCriteria(e){
    if(!ready||screen!=="settings"||settingsPage!=="main"||!["radius","min-price","max-price"].includes(e.target.id))return;
@@ -444,7 +444,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    else v[e.target.id==="min-price"?"minPrice":"maxPrice"]=e.target.value;
    draft=v;
    const p=plan(),note=document.getElementById("search-help"),apply=document.getElementById("apply-search");
-   note.textContent=p.error||"";note.hidden=!p.error;apply.hidden=!searchDirty(p);apply.disabled=!!p.error||(!isDemo()&&loading);
+   note.textContent=p.error||"";note.hidden=!p.error;apply.disabled=!searchDirty(p)||!!p.error||(!isDemo()&&loading);
  }
  document.addEventListener("input",editCriteria);
  document.addEventListener("change",editCriteria);
@@ -463,6 +463,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function applyFilters(){
    const p=plan();
+   if(!searchDirty(p))return;
    if(p.error){notify(p.error);return;}
    showLocal(p.f);
  }
@@ -626,30 +627,55 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<img src="'+esc(icon)+'" alt="" width="40" height="40"><div><small>House Tinder · Preview</small><strong>'+
      esc(title)+'</strong>'+esc(body)+'</div>';
  }
+ const settingsVersion="v1.2", developerKey="house-tinder.dev-mode";
+ let devMode=false, versionTaps=0;
+ try{devMode=localStorage.getItem(developerKey)==="1";}catch{/* Settings still works without local storage. */}
+ function setDeveloperMode(enabled){
+   devMode=enabled;
+   versionTaps=0;
+   try{
+     if(enabled)localStorage.setItem(developerKey,"1");
+     else localStorage.removeItem(developerKey);
+   }catch{/* Keep the preference for this session. */}
+   openSettingsPage("main");
+   view.querySelector(enabled?'[data-action="settings-diagnostics"]':'.settings-version').focus();
+ }
+ const inDiagnostics=()=>devMode&&screen==="settings"&&settingsPage==="diagnostics";
+ const pushPermission=()=>"Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window?Notification.permission:"unsupported";
+ const pushStatus=()=>({granted:"Allowed",denied:"Blocked",default:"Not enabled",unsupported:"Unavailable"})[pushPermission()];
+ function notificationSettings(){
+   const permission=pushPermission();
+   return heading("Notifications",true)+group("This phone",info('<p>Permission · '+esc(pushStatus())+'</p>'+
+     '<p class="muted">Get alerts for new homes, mutual matches and your partner’s Super Likes. Manage permission in your browser’s site settings.</p>')+
+     (accounts.session&&permission!=="unsupported"&&permission!=="denied"?row("house-notify",permission==="granted"?"Set up phone alerts":"Enable phone notifications"):"")+
+     (!accounts.session?info('<p>Sign in to set up household alerts.</p>'):""));
+ }
  function diagnostics(){
-   const supported="Notification" in window&&"serviceWorker" in navigator;
-   const permission=supported?Notification.permission:"unsupported";
-   const status={granted:"Allowed",denied:"Blocked in browser settings",default:"Not enabled",unsupported:"Unavailable in this browser"}[permission];
+   const feedTime=Date.parse(data.live.updatedAt);
+   const feedAge=Number.isFinite(feedTime)?Math.max(0,Math.floor((Date.now()-feedTime)/60000))+" min":"Unavailable";
+   const status=[["Feed age",feedAge],["Push permission",pushStatus()],["Session token",accounts.session?"Present":"Absent"],
+     ["Route cache","In memory only"],["Mode",isDemo()?"Demo":"Live"]];
    const options=phoneSamples.map((sample,i)=>'<option value="'+i+'"'+(i===sampleIndex?' selected':'')+'>'+sample[2]+'</option>').join("");
+   const triggers=[["preview-match","Match popup"],["preview-saved","Toast: Info"],["preview-withdrawn","Toast: Unavailable"],
+     ["preview-undo","Toast: Undo"],["preview-empty","Empty state"],["preview-offline","Simulate offline"]];
+   const moreTriggers=[["preview-star","Super Like popup"],["preview-batch","Grouped alerts"],["preview-search","Toast: Search"],
+     ["preview-cooldown","Toast: Cooldown"],["preview-swipe","Swipe hint"],["preview-banner","Destinations notice"]];
+   const triggerButtons=items=>items.map(([action,label])=>button(action,label,"diagnostic-trigger")).join("");
    return heading("Diagnostics",true)+
-     '<p class="diagnostic-intro">Try sample alerts on this phone. Your partner won’t be notified and your saved homes won’t change.</p>'+
-     group("Popups",row("preview-match","It’s a match!")+row("preview-star","Partner Super Like")+
-       row("preview-batch","Multiple matches and a Super Like"))+
-     group("Toasts & notices",row("preview-search","Search filters changed")+row("preview-saved","Destinations saved")+
-       row("preview-banner","Partner updated destinations")+row("preview-cooldown","Super Like cooldown")+
-       row("preview-withdrawn","Match no longer available")+row("preview-swipe","Swipe hint"))+
-     group("Phone notification preview",'<div class="settings-info diagnostic-push">'+
+     group("Runtime",'<dl class="diagnostic-status">'+status.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join("")+'</dl>')+
+     group("Test alerts & states",'<div class="diagnostic-grid">'+triggerButtons(triggers)+
+       '<button class="diagnostic-trigger" data-action="preview-phone"'+(pushPermission()==="granted"?"":" disabled")+'>Local notif</button>'+
+       '<button class="diagnostic-trigger" data-action="house-test"'+(accounts.session?"":" disabled")+'>Push notif</button></div>'+
+       '<div id="diagnostic-preview" hidden></div><details class="diagnostic-options"><summary>More previews</summary><div class="diagnostic-grid">'+triggerButtons(moreTriggers)+'</div></details>'+
+       '<details class="diagnostic-options"><summary>Phone notification sample</summary><div class="settings-info diagnostic-push">'+
        '<select id="sample-kind" aria-label="Notification type">'+options+'</select>'+
-       '<div class="diagnostic-sample" role="status">'+phoneSample()+'</div>'+
-       '<p class="muted">Notification permission · '+esc(status)+'</p>'+
-       (permission==="granted"?button("preview-phone","Show sample on this phone","secondary"):"")+'</div>')+
-     group("Push delivery",accounts.session?
-       info('<p>Send a real test from the server to this phone only. Allow 30 seconds between tests.</p>')+
-       row("house-notify","Enable phone notifications")+row("house-test","Send test notification"):
-       info("<p>Sign in to test delivery from the server.</p>"));
+       '<div class="diagnostic-sample" role="status">'+phoneSample()+'</div></div></details>')+
+     group("Overrides & resets",row(isDemo()?"live":"demo",isDemo()?"Switch to live feed":"Switch to demo data")+
+       (!isDemo()&&accounts.connection()?row("refresh","Force feed sync"):"")+
+       row("diagnostics-clear-routes","Clear route cache")+row("developer-hide","Hide developer tools"));
  }
  document.addEventListener("change",event=>{
-   if(event.target.id!=="sample-kind")return;
+   if(event.target.id!=="sample-kind"||!inDiagnostics())return;
    sampleIndex=event.target.selectedIndex;
    view.querySelector(".diagnostic-sample").innerHTML=phoneSample();
  });
@@ -667,6 +693,22 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "preview-cooldown":return warnCooldown(Date.now()+90*60000);
      case "preview-withdrawn":return notify(changedMessage);
      case "preview-swipe":return notify(swipeHint);
+     case "preview-empty":
+     case "preview-offline":
+     case "preview-undo":{
+       const preview=view.querySelector("#diagnostic-preview");
+       preview.hidden=false;
+       preview.innerHTML=action==="preview-undo"?
+         '<div class="diagnostic-undo"><span role="status">Removed example home</span>'+button("preview-dismiss","Undo","settings-text")+'</div>':
+         empty(action==="preview-empty"?"No matching properties":"You’re offline",
+           action==="preview-empty"?"Try changing the price range or search radius.":"Reconnect to check for new homes.",
+           button("preview-dismiss","Close preview"));
+       preview.scrollIntoView({block:"nearest"});
+       return;
+     }
+     case "preview-dismiss":
+       view.querySelector("#diagnostic-preview").hidden=true;
+       return;
      case "preview-banner":{
        // A separate button keeps the real household acknowledgement untouched.
        const sample=destinationNotice.cloneNode(true);
@@ -676,7 +718,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        close.removeAttribute("data-action");
        close.onclick=()=>{sample.remove();el.focus();};
        view.querySelector(".destination-notice")?.remove();
-       el.after(sample);
+       view.querySelector(".diagnostic-options").before(sample);
        sample.scrollIntoView({block:"nearest"});
        return;
      }
@@ -692,8 +734,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function feedSettings(){
    const connected=!!accounts.connection();
    return heading("Property feed",true)+group("Status",info(feedPill()+'<p>'+esc(isDemo()?"Fictional demo. Live and demo histories are separate.":feedStatus()||"Checking your household feed.")+'</p><p class="muted">House Tinder '+(connected?"connected":"disconnected")+'</p>'+(!isDemo()&&connected?'<button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>Refresh listings</button>':'') ))+
-     group("Connections",link("https://console.apify.com/","Apify Console",true)+link("https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md","Feed setup instructions",true))+
-     group("Demo mode",row(isDemo()?"live":"demo",isDemo()?"Use live feed":"Try fictional demo"));
+     group("Connections",link("https://console.apify.com/","Apify Console",true)+link("https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md","Feed setup instructions",true));
  }
  function aboutSettings(){
    return heading("About & legal",true)+group("Privacy & terms",link("privacy.html","Privacy and terms",true))+
@@ -734,9 +775,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      (previousDecisions.length?previousDecisions.slice().reverse().map(d=>'<p>'+esc(d.property?.address||("Listing "+d.id))+' · '+esc(d.starred?"Super Liked":d.choice==="like"?"Liked":"Passed")+'</p>').join(""):info("No previous decisions.")));
  }
  function accountSettings(){
-   if(!accounts.session)return button("house-login","Sign in with Google")+row("house-erase","Erase House Tinder data on this phone");
-   return info('<p>'+esc(accounts.session.email)+'</p>')+row("house-notify","Enable phone notifications")+
-     row("house-test","Send test notification")+row("house-legacy","Previous history on this phone")+row("house-logout","Sign out")+row("house-clear","Clear my history")+
+   if(!accounts.session)return '<div class="settings-login">'+row("house-login","Sign in with Google")+'</div>'+row("house-erase","Erase House Tinder data on this phone");
+   return info('<p>'+esc(accounts.session.email)+'</p>')+row("house-legacy","Previous history on this phone")+row("house-logout","Sign out")+row("house-clear","Clear my history")+
      (accounts.snapshot?.admin?row("house-reset","Reset household for a fresh start"):"")+row("house-erase","Erase House Tinder data on this phone");
  }
  function newestProperty(saved){
@@ -828,26 +868,33 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      </div>
    </section>`;
  }
+ function destinationSettings(){
+   const destinations=savedDestinations().map((d,i)=>'<button class="settings-row destination-row" data-action="destination-edit" data-value="'+i+'" aria-label="Edit '+esc(d.label)+'">'+icon(destinationIcon(d))+'<span class="destination-line"><strong>'+esc(d.label)+'</strong><span> · '+esc(d.address)+'</span></span><span class="destination-tag">'+(d.pinned?"Card":"Map")+'</span>'+icon("next")+'</button>').join("");
+   return heading("Destinations",true)+group(accounts.session?"Shared destinations":"Saved destinations",destinations+
+     '<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>');
+ }
+ function dataSettings(){
+   const marked=S().offMarket?.length||0;
+   return heading("Data & reset",true)+group("Household",accountSettings())+
+     group("This feed",row("settings-marked","Marked off market",meta(marked))+
+       (isDemo()?'<button class="settings-row settings-danger" data-action="clear">Clear demo decisions</button>':""));
+ }
  function settings(){
-   let body;
-   if(settingsPage==="feed")body=feedSettings();
-   else if(settingsPage==="diagnostics")body=diagnostics();
-   else if(settingsPage==="about")body=aboutSettings();
-   else if(settingsPage==="legacy")body=previousHistory();
-   else if(settingsPage==="passed")body=historySettings();
-   else if(settingsPage==="marked")body=markedSettings();
-   else{
-     const passed=S().decisions.filter(d=>d.choice==="pass").length,marked=S().offMarket?.length||0;
-     const destinations=savedDestinations().map((d,i)=>'<button class="settings-row destination-row" data-action="destination-edit" data-value="'+i+'" aria-label="Edit '+esc(d.label)+'">'+icon(destinationIcon(d))+'<span class="destination-line"><strong>'+esc(d.label)+'</strong><span> · '+esc(d.address)+'</span></span><span class="destination-tag">'+(d.pinned?"Card":"Map")+'</span>'+icon("next")+'</button>').join("");
-     body=heading("Settings")+group("Search filters",searchControls())+group(accounts.session?"Shared destinations":"Destinations",destinations+'<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>')+
-       group("History",row("settings-passed","Passed homes",meta(passed))+(marked?row("settings-marked","Marked off market",meta(marked)):"")+(isDemo()?'<button class="settings-row settings-danger" data-action="clear">Clear demo decisions</button>':""))+
-       group("Household",accountSettings())+
-       group("Feed & system",row("settings-feed","Property feed",feedPill())+row("settings-diagnostics","Diagnostics",meta("Alerts & toasts"))+row("settings-about","About & legal",meta("Privacy, data sources & licences")));
-   }
-   return '<div class="settings-screen">'+body+'</div>';
+   const pages={feed:feedSettings,diagnostics,about:aboutSettings,legacy:previousHistory,passed:historySettings,
+     marked:markedSettings,destinations:destinationSettings,notifications:notificationSettings,data:dataSettings};
+   if(settingsPage!=="main")return '<div class="settings-screen">'+pages[settingsPage]()+'</div>';
+   const passed=S().decisions.filter(d=>d.choice==="pass").length;
+   return '<div class="settings-screen settings-index">'+heading("Settings")+group("Search",searchControls())+
+     group("Preferences",row("settings-destinations","Destinations",meta(extraDestinations().length+" on card"))+
+       row("settings-notifications","Notifications",meta(pushStatus()))+row("settings-passed","Passed homes",meta(passed)))+
+     group("System",row("settings-feed","Property feed",feedPill())+row("settings-data","Data & reset")+
+       row("settings-about","About & legal",meta(settingsVersion))+(devMode?row("settings-diagnostics","Diagnostics"):""))+
+     button("settings-version","HouseTinder "+settingsVersion,"settings-version")+'</div>';
  }
  function openSettingsPage(page){
+   if(page==="diagnostics"&&!devMode)return;
    if(screen!=="settings"){draft=null;screen="settings";photo=0;}
+   versionTaps=0;
    settingsPage=page;render();scroller.scrollTop=0;
  }
  function render() {
@@ -1206,7 +1253,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function navigateTo(next) {
    clearStarWarning();
    draft=null;
-   settingsPage="main"; if(destinationSheet.open)destinationSheet.close();
+   versionTaps=0;settingsPage="main"; if(destinationSheet.open)destinationSheet.close();
    screen = next;
    photo = 0;
    render();
@@ -1264,7 +1311,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        notify(await accounts.notifications(action==="house-test"));
      }finally{
        el.disabled=false;
-       if(action==="house-notify"&&screen==="settings"&&settingsPage==="diagnostics")render();
+       if(action==="house-notify"&&screen==="settings"&&settingsPage==="notifications")render();
      }
      return;
    }
@@ -1279,9 +1326,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if (!el || !ready || (swipe?.exiting && el.closest("#swipe-card"))) return;
    const action = el.dataset.action, value = el.dataset.value;
    if(action.startsWith("preview-")){
-     previewAlert(action,el).catch(e=>notify(e.message));
+     if(inDiagnostics())previewAlert(action,el).catch(e=>notify(e.message));
      return;
    }
+   if(action==="house-test"&&!inDiagnostics())return;
    if(action.startsWith("house-")){
      handleHouseAction(action,value,el).catch(e=>notify(e.message));
      return;
@@ -1290,11 +1338,23 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "full-radius": showLocal(C.DAILY); break;
      case "apply-search": applyFilters(); break;
      case "settings-feed": openSettingsPage("feed"); break;
+     case "settings-destinations": openSettingsPage("destinations"); break;
+     case "settings-notifications": openSettingsPage("notifications"); break;
+     case "settings-data": openSettingsPage("data"); break;
+     case "settings-version":
+       if(++versionTaps===5)setDeveloperMode(!devMode);
+       break;
+     case "developer-hide":
+       if(inDiagnostics())setDeveloperMode(false);
+       break;
+     case "diagnostics-clear-routes":
+       if(inDiagnostics()){extraDrive.reset();likesPage.resetRoutes();notify("Route cache cleared.");}
+       break;
      case "settings-diagnostics": openSettingsPage("diagnostics"); break;
      case "settings-about": openSettingsPage("about"); break;
      case "settings-passed": openSettingsPage("passed"); break;
      case "settings-marked": openSettingsPage("marked"); break;
-     case "settings-back": openSettingsPage("main"); break;
+     case "settings-back": openSettingsPage(["legacy","marked"].includes(settingsPage)?"data":"main"); break;
      case "destination-add": openDestination(-1); break;
      case "destination-edit": openDestination(Number(value)); break;
      case "destination-close": destinationSheet.close(); break;
@@ -1487,7 +1547,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(landing.searchParams.has("house-diagnostics")){
      landing.searchParams.delete("house-diagnostics");
      history.replaceState(null,"",landing);
-     if(!signedOut()){screen="settings";settingsPage="diagnostics";}
+     if(devMode&&!signedOut()){screen="settings";settingsPage="diagnostics";}
    }
    householdReady=!!accounts.snapshot;
    ready=true;

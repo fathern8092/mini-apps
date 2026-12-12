@@ -445,6 +445,13 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 .settings-back{background:none;border:0;display:grid;place-items:center;width:44px;height:44px;color:var(--ink);flex:none;border-radius:8px}
 .settings-danger{color:#ff6578;background:none;border:0;font-weight:600}
 .settings-add{color:var(--accent);font-weight:650}
+#view:has(> .settings-index) { padding-bottom: 0; }
+.settings-screen.settings-index { gap: 8px; padding-bottom: 4px; }
+.settings-index .settings-group { gap: 3px; }
+.settings-index .settings-row > :is(.settings-label, .settings-meta, .feed-pill) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-version { justify-self: center; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--sm); font-size: .72rem; }
+.settings-login { border-bottom: 1px solid #222226; }
+.filter-actions .primary:disabled { opacity: .56; }
 .destination-row>.icon:first-child{width:18px;height:18px;color:#aaaab2}
 .destination-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .destination-line strong{font-weight:600}
@@ -735,7 +742,18 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   100% { transform: none; }
 }
 
-.diagnostic-intro { color: var(--muted); font-size: .86rem; padding-inline: 4px; }
+.diagnostic-status { display: grid; gap: 5px; padding: 10px 12px; font: .75rem/1.35 ui-monospace, monospace; }
+.diagnostic-status > div { display: flex; justify-content: space-between; gap: 8px; }
+.diagnostic-status dt { color: var(--sm); }
+.diagnostic-status dd { text-align: right; }
+.diagnostic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+.diagnostic-trigger { min-height: 44px; padding: 5px 7px; border: 1px solid #303035; border-radius: 10px; background: #1b1b1e; font-size: .78rem; }
+.diagnostic-trigger:active { background: #303035; }
+.diagnostic-options { border-top: 1px solid #222226; font-size: .83rem; }
+.diagnostic-options summary { padding: 12px; cursor: pointer; }
+#diagnostic-preview { padding: 0 10px; }
+.diagnostic-undo { display: flex; align-items: center; justify-content: space-between; padding-inline: 10px; border-radius: 12px; background: #222226; font-size: .82rem; }
+.diagnostic-undo button { color: var(--accent); }
 .diagnostic-push select { width: 100%; min-height: 44px; padding: 0 8px; font: inherit; }
 .diagnostic-sample { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px; }
 .diagnostic-sample img { border-radius: 10px; }
