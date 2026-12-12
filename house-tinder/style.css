@@ -62,25 +62,15 @@ h2 { font-size: 1.0625rem; line-height: 1.3; }
   align-items: center;
   justify-content: space-between;
 }
-.brand { display: inline-flex; min-height: 52px; align-items: center; color: inherit; text-decoration: none; font-size: 1.5rem; font-weight: 750; letter-spacing: -.06em; }
-.brand img { width: 36px; height: 36px; margin-right: 9px; border-radius: 8px; }
-.brand span { color: var(--accent); }
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .brand span {
-    background-image: linear-gradient(65deg, #fb2983, #ff4866 42%, #ff8139);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-}
+.brand { display:inline-flex; min-height:52px; align-items:center; text-decoration:none; }
+.brand img { width:126px; height:auto; display:block; }
 .icon-button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
 .icon-button .icon { width: 24px; height: 24px; }
 .context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .8125rem; color: var(--muted); padding-bottom: 10px; }
 .header-identity { display: flex; flex: 1 1 9rem; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 @media (max-width: 380px) {
   .app-header { column-gap: 2px; }
-  .brand { font-size: 1.3125rem; }
-  .brand img { width: 32px; height: 32px; margin-right: 6px; }
+  .brand img { width:110px; }
 }
 .remaining { color: var(--muted); font-size: .875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mode-label { font-size: .8125rem; color: var(--accent); font-weight: 650; }
@@ -407,7 +397,6 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
 @media(max-width:350px){.pounds{padding:0 6px;gap:2px}.price-inputs{gap:6px}}
 
 @media (forced-colors: active) {
-  .brand span { color: LinkText; background: none; }
   .action .icon, nav .icon, nav button[aria-current] .icon { stroke: currentColor; }
   .action.like .icon, .action.super-like .icon, nav button[aria-current] .icon { fill: currentColor; }
 }
@@ -529,9 +518,6 @@ dialog::backdrop { background: rgb(0 0 0 / 72%); }
   padding: max(12px, env(safe-area-inset-top)) var(--welcome-inset) 16px;
   background: transparent;
 }
-.app:has(.welcome) .brand { color: #fff9f5; font-size: 1.28rem; }
-.app:has(.welcome) .brand span { color: inherit; background: none; }
-.app:has(.welcome) .brand img { width: 30px; height: 30px; margin-right: 8px; border-radius: 8px; }
 #view:has(> .welcome) { flex: 1 0 auto; display: flex; padding: 0; }
 .welcome {
   flex: 1;

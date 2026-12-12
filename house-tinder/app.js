@@ -64,7 +64,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
       req.onupgradeneeded=event=>{
         const store=req.result.objectStoreNames.contains("state")
           ? req.transaction.objectStore("state") : req.result.createObjectStore("state");
-        // This store belongs solely to House Tinder. Never repeat this reset
+        // This store belongs solely to timber. Never repeat this reset
         // when adding future database versions, or if a snapshot is missing.
         if(event.oldVersion<2){
           store.clear();
@@ -72,13 +72,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
         }
       };
       req.onblocked=()=>{
-        view.innerHTML=empty("Close other House Tinder tabs",
-          "This update will continue automatically once you close the other open copies of House Tinder.");
+        view.innerHTML=empty("Close other timber tabs",
+          "This update will continue automatically once you close the other open copies of timber.");
       };
       req.onerror=()=>reject(req.error);
       req.onsuccess=()=>{
         const connection=req.result;
-        connection.onversionchange=event=>{connection.close();if(event.newVersion===null){ready=false;view.textContent="House Tinder data was erased. Reopen the app.";}else location.reload();};
+        connection.onversionchange=event=>{connection.close();if(event.newVersion===null){ready=false;view.textContent="timber data was erased. Reopen the app.";}else location.reload();};
         resolve(connection);
       };
     });
@@ -670,7 +670,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const sampleMessage=()=>window.HouseNotification(...phoneSamples[sampleIndex]);
  function phoneSample(){
    const {title,body,icon}=sampleMessage();
-   return '<img src="'+esc(icon)+'" alt="" width="40" height="40"><div><small>House Tinder · Preview</small><strong>'+
+   return '<img src="'+esc(icon)+'" alt="" width="40" height="40"><div><small>timber · Preview</small><strong>'+
      esc(title)+'</strong>'+esc(body)+'</div>';
  }
  const settingsVersion="v1.2", developerKey="house-tinder.dev-mode";
@@ -779,7 +779,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function feedSettings(){
    const connected=!!accounts.connection();
-   return heading("Property feed",true)+group("Status",info(feedPill()+'<p>'+esc(isDemo()?"Fictional demo. Live and demo histories are separate.":feedStatus()||"Checking your household feed.")+'</p><p class="muted">House Tinder '+(connected?"connected":"disconnected")+'</p>'+(!isDemo()&&connected?'<button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>Refresh listings</button>':'') ))+
+   return heading("Property feed",true)+group("Status",info(feedPill()+'<p>'+esc(isDemo()?"Fictional demo. Live and demo histories are separate.":feedStatus()||"Checking your household feed.")+'</p><p class="muted">timber '+(connected?"connected":"disconnected")+'</p>'+(!isDemo()&&connected?'<button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>Refresh listings</button>':'') ))+
      group("Connections",link("https://console.apify.com/","Apify Console",true)+link("https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md","Feed setup instructions",true));
  }
  function aboutSettings(){
@@ -1025,7 +1025,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const resets=(signedIn?danger("house-clear","Clear my history","Clears your likes, passes and Super Likes across devices."):"")+
      (accounts.snapshot?.admin?danger("house-reset","Reset household","Clears both histories and resets the shared search."):"")+
      (isDemo()?danger("clear","Clear demo decisions","Clears demo swipes on this phone."):"")+
-     danger("house-erase","Erase data on this phone","Signs out and clears HouseTinder data on this phone.");
+     danger("house-erase","Erase data on this phone","Signs out and clears timber data on this phone.");
    return heading("Data & reset",true)+group("Household",household)+
      group("History & feed",(signedIn?row("house-legacy","Previous history on this phone"):"")+row("settings-marked","Marked off market",meta(marked)))+
      group("Danger zone",resets);
@@ -1040,7 +1040,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        row("settings-notifications","Notifications",meta(pushStatus()))+row("settings-passed","Passed homes",meta(passed)))+
      group("System",row("settings-feed","Property feed",feedPill())+row("settings-data","Data & reset")+
        row("settings-about","About & legal",meta(settingsVersion))+(devMode?row("settings-diagnostics","Diagnostics"):""))+
-     button("settings-version","HouseTinder "+settingsVersion,"settings-version")+'</div>';
+     button("settings-version","timber "+settingsVersion,"settings-version")+'</div>';
  }
  function openSettingsPage(page){
    if(page==="diagnostics"&&!devMode)return;
@@ -1454,7 +1454,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  async function handleHouseAction(action,value,el){
    if(action==="house-erase"){
-     if(!confirm("Erase all HouseTinder data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
+     if(!confirm("Erase all timber data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
      await accounts.erasePhone(async()=>{ready=false;await saveChain;db?.close();});return;
    }
    if(action==="house-clear"||action==="house-reset"){
@@ -1734,7 +1734,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!isDemo()&&!signedOut())refresh(true);
  },()=>{
    db?.close();
-   view.innerHTML=empty("Couldn’t open House Tinder storage",
+   view.innerHTML=empty("Couldn’t open timber storage",
      "Check that this browser allows site storage, then try again.",
      button("retry-storage","Try again","primary"));
    view.querySelector('[data-action="retry-storage"]').onclick=()=>location.reload();

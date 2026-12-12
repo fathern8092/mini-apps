@@ -38,7 +38,7 @@ The AI and record lookup secrets are `OPENAI_API_KEY` and the existing private `
 | `POST /recipes/edit` | `tasks/recipe-edit.mjs` | Suggest field replacements from the cook’s prompt for review before saving. |
 | `POST /recipes/parse` | `tasks/recipe-parse.mjs` | Organise pasted recipe text into an editable draft in one model call. The app saves only after the user reviews and submits it. |
 
-House Tinder supports its own account session for the catalogue, listings and driving routes. Other task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
+timber supports its own account session for the catalogue, listings and driving routes. Other task and capability requests retain the existing bearer access code and allowed origin `https://fathern8092.github.io`. Public `/health` only verifies the deployed runtime. Authenticated readiness checks confirm that service credentials are configured; they do not perform a billable model call or prove API billing/model access. There is no browser-accessible endpoint for arbitrary model names, tools or prompts.
 
 The legacy shopping-list response groups contain `name`, `sourceIds` and `category`. Supported legacy categories, in shopping order, are `produce`, `meat`, `dairy`, `bread_eggs`, `cupboard`, `alcohol`, `frozen`. The server validates every category and returns groups sorted by that fixed order, then their earliest input source. The model uses original ingredient text to distinguish fresh, dried, canned and frozen forms; frozen takes precedence over the underlying food type. Category metadata cannot change quantities, ingredient names or source coverage. Optional, alternative and unparsed ingredient lines retain the existing singleton rules.
 
@@ -74,7 +74,7 @@ Validation limits are 240 characters for the title or ingredient-group heading, 
 
 `shared/openai.mjs` applies server-owned model settings, storage-disabled Responses requests, fixed request deadlines, bounded responses and safe errors. It makes no automatic paid retries. `shared/http.mjs` enforces streamed byte limits, while `shared/photo.mjs` validates JPEG uploads. App prompts, output validation, research rules and shopping arithmetic policy stay in their task modules.
 
-Worker logs contain only task/model identifiers, HTTP status, durations and numeric token counts when supplied by OpenAI. They omit API keys, access codes, prompts, images, ingredient text, listener preferences, response prose and upstream exception messages. The House Tinder catalogue has a dedicated D1 database. The AI tasks do not store user content there.
+Worker logs contain only task/model identifiers, HTTP status, durations and numeric token counts when supplied by OpenAI. They omit API keys, access codes, prompts, images, ingredient text, listener preferences, response prose and upstream exception messages. The timber catalogue has a dedicated D1 database. The AI tasks do not store user content there.
 
 An optional Cloudflare Rate Limiting binding named `AI_RATE_LIMITER` can apply one shared authenticated allowance. If the binding is absent, request-size, timeout and output limits still apply; no distributed request-rate limit is claimed. A suggested configuration is 60 requests per 60 seconds, after selecting an unused numeric namespace for this Cloudflare account:
 
@@ -92,9 +92,9 @@ Speech-to-text and text-to-speech can be added later as separate task modules wi
 
 The focused Node suites cover authentication and legacy routes, public runtime health, per-task model settings, input/output bounds, schema rejection, safe errors, Discogs matching and fallback, cited album research, shopping grouping, recipe-draft parsing and the optional rate-limit contract. Provider responses are mocked; these tests do not perform paid OpenAI calls or establish live model/billing access. Deployment and live service verification are separate release steps.
 
-## House Tinder catalogue
+## timber catalogue
 
-The existing `sleevenote` Worker serves the catalogue using the Mini Apps bearer code. No OpenAI key is required for House Tinder. The Cloudflare scheduled handler runs every ten minutes (`*/10 * * * *`) to check Apify for completed runs. This is a read-only operation on Apify. The separate [Apify schedules](../../house-tinder/README.md#target-schedule) control collection and costs. Neither serving the catalogue nor polling starts an Actor.
+The existing `sleevenote` Worker serves the catalogue using the Mini Apps bearer code. No OpenAI key is required for timber. The Cloudflare scheduled handler runs every ten minutes (`*/10 * * * *`) to check Apify for completed runs. This is a read-only operation on Apify. The separate [Apify schedules](../../house-tinder/README.md#target-schedule) control collection and costs. Neither serving the catalogue nor polling starts an Actor.
 
 ### Configure the existing Worker
 
@@ -112,7 +112,7 @@ ON CONFLICT(singleton) DO UPDATE SET task = excluded.task;
 ```
 
 3. Grant the existing scoped `APIFY_API_TOKEN` **Read** and **List runs** access on this additional saved task and access to its runs’ default datasets and key-value stores for input and output checks. Keep the token in Worker secrets. The monitor does not need Run permission. Retain `HOUSE_TINDER_TASK_ID` and its read permissions for the previous feed.
-4. Follow [House Tinder setup](../../house-tinder/README.md#set-up-the-monitor) to initialise the full search before relying on changes-only runs. Verify deployment of the existing Worker, its D1 binding and its cron trigger separately from GitHub Pages. Check the authenticated endpoint and compare the baseline time and total with Apify. A green `/health` response or successful connection check does not validate the catalogue.
+4. Follow [timber setup](../../house-tinder/README.md#set-up-the-monitor) to initialise the full search before relying on changes-only runs. Verify deployment of the existing Worker, its D1 binding and its cron trigger separately from GitHub Pages. Check the authenticated endpoint and compare the baseline time and total with Apify. A green `/health` response or successful connection check does not validate the catalogue.
 
 ### Update and read contracts
 

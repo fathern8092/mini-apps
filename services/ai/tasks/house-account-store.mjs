@@ -20,7 +20,7 @@ const schema = [
 ];
 const initialized = new WeakMap();
 export function ensureAccounts(db) {
-  if (!db) throw new ApiError(503,"House Tinder storage is unavailable.");
+  if (!db) throw new ApiError(503,"timber storage is unavailable.");
   if (!initialized.has(db)) initialized.set(db, ensureCatalogue(db).then(()=>db.batch(schema.map(s=>db.prepare(s)))).catch(e=>{initialized.delete(db);throw e;}));
   return initialized.get(db);
 }

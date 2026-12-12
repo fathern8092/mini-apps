@@ -113,7 +113,7 @@ function fail(status,message){return new ApiError(status,message);}
 
 export function apifyToken(env){
  const token=typeof env.APIFY_API_TOKEN==="string"?env.APIFY_API_TOKEN.trim():"";
- if(!token)throw fail(503,"House Tinder is not connected to Apify yet. Check APIFY_API_TOKEN on the existing Worker.");
+ if(!token)throw fail(503,"timber is not connected to Apify yet. Check APIFY_API_TOKEN on the existing Worker.");
  if(!/^[\x21-\x7E]+$/.test(token))throw fail(503,"Apify token has invalid characters. Check the Worker secret.");
  return token;
 }
@@ -159,7 +159,7 @@ export function apifyReader(token,fetcher=fetch,{daily=false}={}){
 
 export async function houseTinderListings(env,fetcher=fetch){
  const task=typeof env.HOUSE_TINDER_TASK_ID==="string"?env.HOUSE_TINDER_TASK_ID.trim():"";
- if(!/^[A-Za-z0-9_~.-]{3,150}$/.test(task))throw fail(503,"House Tinder is not connected to Apify yet. Check APIFY_API_TOKEN and HOUSE_TINDER_TASK_ID on the existing Worker.");
+ if(!/^[A-Za-z0-9_~.-]{3,150}$/.test(task))throw fail(503,"timber is not connected to Apify yet. Check APIFY_API_TOKEN and HOUSE_TINDER_TASK_ID on the existing Worker.");
  const get=apifyReader(apifyToken(env),fetcher,{daily:true});
  // Use the ordinary paginated task-runs endpoint instead of the last-run
  // convenience endpoint. This needs only task/run read access.

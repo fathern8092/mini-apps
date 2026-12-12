@@ -1,5 +1,5 @@
 "use strict";
-importScripts("./account-storage.js?v=2","./notifications.js?v=1");
+importScripts("./account-storage.js?v=3","./notifications.js?v=2");
 // This worker only handles notifications. Update click handling for installed apps too.
 self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener("push",event=>event.waitUntil((async()=>{

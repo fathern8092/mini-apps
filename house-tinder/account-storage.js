@@ -34,7 +34,7 @@ self.HouseAccountStorage = (() => {
       body:JSON.stringify(body),signal:AbortSignal.timeout(12000)
     });
     const result=await response.json();
-    if(!response.ok)throw Object.assign(Error(result.error||"Could not reach House Tinder."),{status:response.status});
+    if(!response.ok)throw Object.assign(Error(result.error||"Could not reach timber."),{status:response.status});
     return result;
   }
   return {origin,transaction,read,save,api};

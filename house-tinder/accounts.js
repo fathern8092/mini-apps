@@ -231,7 +231,7 @@ window.HouseAccounts=(()=>{
       ["house-tinder-guest","house-tinder-v1","house-tinder-household"].includes(name)||name?.startsWith("house-tinder-profile-"));
     await Promise.all(names.map(name=>new Promise((resolve,reject)=>{
       const req=indexedDB.deleteDatabase(name);
-      req.onblocked=()=>report?.("Close other House Tinder tabs to finish erasing this phone.");
+      req.onblocked=()=>report?.("Close other timber tabs to finish erasing this phone.");
       req.onerror=()=>reject(req.error);req.onsuccess=resolve;
     })));
     for(const key of Object.keys(sessionStorage))if(key.startsWith("house-tinder."))sessionStorage.removeItem(key);

@@ -1,6 +1,6 @@
-# House Tinder
+# timber
 
-[Open House Tinder](https://fathern8092.github.io/mini-apps/house-tinder/) to browse homes for sale within five miles of Woking, Surrey, from £850,000 to £1,300,000. The search covers all property types and bedroom counts. The fictional demo uses original illustrations and separate local history.
+[Open timber](https://fathern8092.github.io/mini-apps/house-tinder/) to browse homes for sale within five miles of Woking, Surrey, from £850,000 to £1,300,000. The search covers all property types and bedroom counts. The fictional demo uses original illustrations and separate local history.
 
 ## Browse and save homes
 
@@ -10,9 +10,9 @@ In **Settings → Search criteria**, enter a radius of 1–5 miles and whole-pou
 
 Sign in with one of the household’s two Google accounts. Likes, passes and seen homes sync to that account. An undecided home stays in Discover. The Matches tab shows mutual likes and incoming Super Likes, including homes you passed. Like back to match or dismiss the recommendation privately. Undoing or removing a Like updates the shared result. Decisions made on a loaded deck while offline sync on reconnect. A Super Like requires a connection.
 
-House Tinder celebrates a mutual Like as soon as the service confirms it. On opening or returning to the app, new matches and incoming Super Likes appear together in one popup. **View matches** opens the shared list. Dismiss the popup to carry on browsing. Each signed-in profile on this phone remembers which announcements it has shown. Opening a phone notification goes straight to the home and skips its popup. Withdrawn homes remain in Matches without a new celebration.
+timber celebrates a mutual Like as soon as the service confirms it. On opening or returning to the app, new matches and incoming Super Likes appear together in one popup. **View matches** opens the shared list. Dismiss the popup to carry on browsing. Each signed-in profile on this phone remembers which announcements it has shown. Opening a phone notification goes straight to the home and skips its popup. Withdrawn homes remain in Matches without a new celebration.
 
-Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks stay local. Signed-in destinations sync between both accounts. To receive a match or Super Like while House Tinder is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
+Use **Settings → Previous history on this phone** for read-only solo history. Accounts start fresh. Manual marks stay local. Signed-in destinations sync between both accounts. To receive a match or Super Like while timber is closed, open the app in Android Chrome, sign in, choose **Settings → Enable phone notifications**, allow the Android prompt and choose **Send test notification**. You can install the app from Chrome’s menu.
 
 When all matching listings have a synced Like or Pass, a successful update with new matching listing IDs sends one notification to that account’s subscribed phones. Open it to put those homes first in Discover. Viewed but undecided cards still count as pending. A price change or a returning listing with the same ID does not trigger the alert.
 
@@ -22,18 +22,18 @@ Open **Settings → Feed & system → Diagnostics**. Preview match and Super Lik
 
 ### Reset and sync
 
-The first approved Google address in `HOUSE_ALLOWED_EMAILS` is the household owner. Settings → **Clear my history** removes that account’s decisions and seen history. **Reset household for a fresh start** clears both histories, resets both daily stars and restores the shared search. Both accounts and the catalogue remain available. Offline changes from before a reset are discarded when the phone reconnects. **Erase House Tinder data on this phone** removes this app’s local profiles, queued swipes, old history and push registration. Use it on each phone for a fresh-install test.
+The first approved Google address in `HOUSE_ALLOWED_EMAILS` is the household owner. Settings → **Clear my history** removes that account’s decisions and seen history. **Reset household for a fresh start** clears both histories, resets both daily stars and restores the shared search. Both accounts and the catalogue remain available. Offline changes from before a reset are discarded when the phone reconnects. **Erase timber data on this phone** removes this app’s local profiles, queued swipes, old history and push registration. Use it on each phone for a fresh-install test.
 
 ### Set up the household
 
-1. Configure the Google Auth Platform branding and select **External** for the audience. You can leave the publishing status at **Testing** and skip **Test users**. House Tinder uses only Sign in with Google, which qualifies for [Google’s basic sign-in exception](https://support.google.com/cloud/answer/15549945?hl=en). In [Clients](https://console.cloud.google.com/auth/clients), create a **Web application** client. Add `https://fathern8092.github.io` under **Authorized JavaScript origins** and leave **Authorized redirect URIs** empty. Copy the client ID for step 3.
+1. Configure the Google Auth Platform branding and select **External** for the audience. You can leave the publishing status at **Testing** and skip **Test users**. timber uses only Sign in with Google, which qualifies for [Google’s basic sign-in exception](https://support.google.com/cloud/answer/15549945?hl=en). In [Clients](https://console.cloud.google.com/auth/clients), create a **Web application** client. Add `https://fathern8092.github.io` under **Authorized JavaScript origins** and leave **Authorized redirect URIs** empty. Copy the client ID for step 3.
 2. Deploy the backend from `services/ai` to the existing `sleevenote` Worker with its existing `HOUSE_DB` binding. The account tables initialize additively on first configured request.
 3. From a trusted terminal with Wrangler access to that Worker, run `node services/ai/setup-house-accounts.mjs` from the repository root. Enter the Web client ID and both approved addresses privately. The helper generates a Web Push signing key on first setup and preserves it on reruns. Keep the allowlist and private key out of Git.
 4. Check `GET /house-tinder/account/config` on the existing Worker. It returns the public client ID and public push key. Before publishing the sign-in UI, verify both approved accounts and a denied third account using the account build. After Pages deploys, sign in on each phone, enable notifications, and send a test with the receiving app closed. Test a mutual like and an incoming Super Like, including tapping the notification to open the property.
 
 ### Fresh start on 11 December 2026
 
-On first opening this update, each browser clears the old House Tinder data once. This resets Likes, Super Likes, passes, the 24-hour allowance, manual marks, saved destinations, filters, demo history and cached property data. The app opens in live mode and requests the complete current catalogue. The shared Mini Apps connection and the monitor’s price and availability history stay intact. Future launches keep new decisions.
+On first opening this update, each browser clears the old timber data once. This resets Likes, Super Likes, passes, the 24-hour allowance, manual marks, saved destinations, filters, demo history and cached property data. The app opens in live mode and requests the complete current catalogue. The shared Mini Apps connection and the monitor’s price and availability history stay intact. Future launches keep new decisions.
 
 The reset runs inside the version 2 upgrade of the dedicated IndexedDB database `house-tinder-v1`. Old tabs may hold it open. Close those tabs if prompted and the update will continue. The previous decisions cannot be recovered from Git. Keep the database version and the new state keys when rolling back unrelated code.
 

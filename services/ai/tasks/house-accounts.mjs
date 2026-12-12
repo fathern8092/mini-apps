@@ -8,7 +8,7 @@ export const base64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))
 const bytes=s=>Uint8Array.from(atob(s.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));
 const digest=async s=>base64url(await crypto.subtle.digest("SHA-256",enc.encode(s)));
 const random=()=>base64url(crypto.getRandomValues(new Uint8Array(32)));
-const denied=()=>new ApiError(401,"Sign in to House Tinder again.");
+const denied=()=>new ApiError(401,"Sign in to timber again.");
 const json=r=>readBoundedJson(r.body,16384,new ApiError(400,"Invalid account request."));
 const emails=env=>[...new Set((env.HOUSE_ALLOWED_EMAILS||"").toLowerCase().split(",").map(s=>s.trim()).filter(Boolean))];
 let googleKeys, keyExpiry=0;
@@ -37,7 +37,7 @@ async function loadKeys(){
       const {keys}=await r.json();
       if(!Array.isArray(keys)||!keys.length)throw Error();
       googleKeys=keys;
-    }catch{throw new ApiError(503,"House Tinder could not reach Google to verify your sign-in. Please retry.");}
+    }catch{throw new ApiError(503,"timber could not reach Google to verify your sign-in. Please retry.");}
     keyExpiry=Date.now()+300000;
   }
   return googleKeys;
@@ -130,7 +130,7 @@ export async function accountRoute(request,env,ctx){
     if(!result[0].results.length)throw new ApiError(409,"Enable notifications first and wait 30 seconds between tests.");
     const delivery=await deliverPush(env,fetch,id);
     if(delivery==="expired")throw new ApiError(409,"This phone’s push subscription expired. Enable phone notifications again.");
-    if(delivery==="retry")throw new ApiError(503,"The push service did not confirm the send. House Tinder will retry.");
+    if(delivery==="retry")throw new ApiError(503,"The push service did not confirm the send. timber will retry.");
     if(delivery==="unconfigured")throw new ApiError(503,"Phone notifications are not configured.");
     return {delivery};
   }

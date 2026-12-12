@@ -7,6 +7,6 @@ self.HouseNotification = (kind,count=1)=>{
     case "match":return {icon,title:"It’s a match!",body:"Tap to see the home."};
     case "discover":return {icon,title:count===1?"A new home to explore":count+" new homes to explore",
       body:"Your search has new results. Tap to open Discover."};
-    case "test":return {icon,title:"House Tinder notifications are on",body:"Your phone is ready."};
+    case "test":return {icon,title:"timber notifications are on",body:"Your phone is ready."};
   }
 };
