@@ -1,19 +1,58 @@
 {
   "backupVersion": 1,
-  "capturedAt": "2026-12-09T09:12:52.872Z",
+  "capturedAt": "2026-12-13T16:15:49.941Z",
   "source": {
     "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
-    "revision": 75,
-    "recipeCount": 13,
-    "catalogueSha256": "c49a21beaa7c2f32c229e7d364fc31d6e2f75cc9251f89b42d802509d49faaf7",
-    "toolCommit": "868cbb8e050129f42282f3916276a53901968b9c"
+    "revision": 124,
+    "recipeCount": 20,
+    "catalogueSha256": "f43b42c56102663f471e94850db9d3f44d2e6c12019e3df547a161f8cafbc227",
+    "toolCommit": "edb5a8e0172ef78d0f6fa004df1464931f9927f6"
   },
   "cookbook": {
     "path": "cookbook.json",
-    "sha256": "0a79af042d0fb3b3d301caab5a0c14fdcca008861e2a3540fee8c913744895ab",
-    "bytes": 30026
+    "sha256": "c8be75fed30819c055fd31b0657638c545158f455e17a1264f10251b2fd20325",
+    "bytes": 44416
   },
   "photos": [
+    {
+      "path": "photos/03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a.webp",
+      "sha256": "03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a",
+      "bytes": 120698,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-2657d0a3-0e3e-4eec-9c8e-64b97f57a162",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/0ffe415836ab8ea8b11f6fe619558e7e4c3e2ba63d9a22431a64245f40337350.webp",
+      "sha256": "0ffe415836ab8ea8b11f6fe619558e7e4c3e2ba63d9a22431a64245f40337350",
+      "bytes": 129740,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-77e5784a-787e-4d6f-8fea-b6a383ef4ed6",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/0ffe415836ab8ea8b11f6fe619558e7e4c3e2ba63d9a22431a64245f40337350.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/0ffe415836ab8ea8b11f6fe619558e7e4c3e2ba63d9a22431a64245f40337350.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb.webp",
+      "sha256": "100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb",
+      "bytes": 103712,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-8d81c649-ebd3-4f1b-86de-a7f003a9362c",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb.webp"
+        }
+      ]
+    },
     {
       "path": "photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp",
       "sha256": "26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86",
@@ -24,6 +63,45 @@
           "recipeId": "adams-tomato-soup",
           "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp",
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/26c43572f8b2370756b5e1875b54b025f7da4574d0d722a31437fe5db68b8c86.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/470e9c048ea35aca150f69b6a9ce64ede3f59cc41749591fd533c88a72d08d9e.webp",
+      "sha256": "470e9c048ea35aca150f69b6a9ce64ede3f59cc41749591fd533c88a72d08d9e",
+      "bytes": 102954,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-59f11a8a-0471-4433-b2cd-c5fadb4208f6",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/470e9c048ea35aca150f69b6a9ce64ede3f59cc41749591fd533c88a72d08d9e.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/470e9c048ea35aca150f69b6a9ce64ede3f59cc41749591fd533c88a72d08d9e.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/5089779ae60aa5f53cecbb1a610ae84e4aaaac45892418bdbbfe7059e5762796.webp",
+      "sha256": "5089779ae60aa5f53cecbb1a610ae84e4aaaac45892418bdbbfe7059e5762796",
+      "bytes": 72942,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-b06295bb-a553-40d8-8743-9f0528b19ff0",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/5089779ae60aa5f53cecbb1a610ae84e4aaaac45892418bdbbfe7059e5762796.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/5089779ae60aa5f53cecbb1a610ae84e4aaaac45892418bdbbfe7059e5762796.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/5e6fe0cf04057c87b27592773b13953fba1cf5a500717e1465836f5eb9d1a474.webp",
+      "sha256": "5e6fe0cf04057c87b27592773b13953fba1cf5a500717e1465836f5eb9d1a474",
+      "bytes": 217734,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-f6f892e4-5dd3-480e-8fec-040cd6f292af",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/5e6fe0cf04057c87b27592773b13953fba1cf5a500717e1465836f5eb9d1a474.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/5e6fe0cf04057c87b27592773b13953fba1cf5a500717e1465836f5eb9d1a474.webp"
         }
       ]
     },
@@ -54,6 +132,58 @@
       ]
     },
     {
+      "path": "photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp",
+      "sha256": "761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af",
+      "bytes": 136336,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-6d4292c1-664b-415e-b434-d4c6e1956499",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/7b125db2ac55a8c360e9803444c5a9eb265ee96b9ca56aac71aab56f28597293.webp",
+      "sha256": "7b125db2ac55a8c360e9803444c5a9eb265ee96b9ca56aac71aab56f28597293",
+      "bytes": 118254,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-7971cc58-324c-4119-b99b-9f239b947efe",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/7b125db2ac55a8c360e9803444c5a9eb265ee96b9ca56aac71aab56f28597293.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/7b125db2ac55a8c360e9803444c5a9eb265ee96b9ca56aac71aab56f28597293.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/90dce63256434770984cbf5a8d815074f6318f0d05ea93a5162662e028d008dd.webp",
+      "sha256": "90dce63256434770984cbf5a8d815074f6318f0d05ea93a5162662e028d008dd",
+      "bytes": 134902,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-17fd120b-09a2-4e80-8830-c94b54049e87",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/90dce63256434770984cbf5a8d815074f6318f0d05ea93a5162662e028d008dd.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/90dce63256434770984cbf5a8d815074f6318f0d05ea93a5162662e028d008dd.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/92e007231db99d870da74b818d44bace6a7a1623a38ca99fa60d0ed36b71990a.webp",
+      "sha256": "92e007231db99d870da74b818d44bace6a7a1623a38ca99fa60d0ed36b71990a",
+      "bytes": 208462,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-96aac0ac-ae24-4c8c-854d-d6b5b8525665",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/92e007231db99d870da74b818d44bace6a7a1623a38ca99fa60d0ed36b71990a.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/92e007231db99d870da74b818d44bace6a7a1623a38ca99fa60d0ed36b71990a.webp"
+        }
+      ]
+    },
+    {
       "path": "photos/93e60540e9cde39468bb10d7f261a81875155889d49ea89280a6a0c2ce47cb35.webp",
       "sha256": "93e60540e9cde39468bb10d7f261a81875155889d49ea89280a6a0c2ce47cb35",
       "bytes": 95370,
@@ -67,6 +197,19 @@
       ]
     },
     {
+      "path": "photos/96b75452765e5d73ebe97cc1efd076487ba1232698e337e8367f127d41b0e0e2.webp",
+      "sha256": "96b75452765e5d73ebe97cc1efd076487ba1232698e337e8367f127d41b0e0e2",
+      "bytes": 162440,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-1e7bd64c-fcc0-4b70-a313-1ad6704d2feb",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/96b75452765e5d73ebe97cc1efd076487ba1232698e337e8367f127d41b0e0e2.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/96b75452765e5d73ebe97cc1efd076487ba1232698e337e8367f127d41b0e0e2.webp"
+        }
+      ]
+    },
+    {
       "path": "photos/b50b40cfe596644c170f958f7fadc2b02824b1a8672db4a41e9f3c0010665362.webp",
       "sha256": "b50b40cfe596644c170f958f7fadc2b02824b1a8672db4a41e9f3c0010665362",
       "bytes": 250694,
@@ -76,6 +219,19 @@
           "recipeId": "recipe-d8faca40-f1cc-4d95-8b7e-fc72ea62fad6",
           "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/b50b40cfe596644c170f958f7fadc2b02824b1a8672db4a41e9f3c0010665362.webp",
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/b50b40cfe596644c170f958f7fadc2b02824b1a8672db4a41e9f3c0010665362.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/bb3e6fae79d351c7fe388e216339907c785a59a56494e1ac0718101c15d36221.webp",
+      "sha256": "bb3e6fae79d351c7fe388e216339907c785a59a56494e1ac0718101c15d36221",
+      "bytes": 150900,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "roasted-aubergine-crispy-chickpea-feta-flatbreads",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/bb3e6fae79d351c7fe388e216339907c785a59a56494e1ac0718101c15d36221.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/bb3e6fae79d351c7fe388e216339907c785a59a56494e1ac0718101c15d36221.webp"
         }
       ]
     },
@@ -104,7 +260,20 @@
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/e1be18691f2eef1e09c04f53baef6fb0930cb0d0cb2e93cffdc0cb7c1064b66d.webp"
         }
       ]
+    },
+    {
+      "path": "photos/ec334e4c874015995d86f18929a4b02fe67938f44645169ee55c150b3e041276.webp",
+      "sha256": "ec334e4c874015995d86f18929a4b02fe67938f44645169ee55c150b3e041276",
+      "bytes": 169716,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-8c13d0d6-923f-47fc-b64b-8c0bda67f187",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/ec334e4c874015995d86f18929a4b02fe67938f44645169ee55c150b3e041276.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/ec334e4c874015995d86f18929a4b02fe67938f44645169ee55c150b3e041276.webp"
+        }
+      ]
     }
   ],
-  "contentDigest": "8b1fa0d54e04e08e595d68ae1c27629a5d808bdde87ee5462e9f947832479b54"
+  "contentDigest": "0486810f5278b0092ec525a3d0c9f11f1662b14e0d99af78a0764a8bd850bb5b"
 }
