@@ -14,6 +14,20 @@ const timestamp = value => typeof value === "string" && Number.isFinite(Date.par
 const invalid = () => new ApiError(502, "The property update is incomplete. The previous catalogue has been kept.");
 const damaged = () => new ApiError(503, "Could not verify the stored property catalogue.");
 
+// Shared compact summary for household sync and off-market archival.
+// Keeps card/route metadata while omitting full descriptions and galleries.
+export const summarySql = (column, idExpr = `json_extract(${column},'$.id')`, priceExpr = `json_extract(${column},'$.price')`) =>
+  `json_object('id',${idExpr},'address',json_extract(${column},'$.address'),
+  'price',${priceExpr},'type',json_extract(${column},'$.type'),
+  'bedrooms',json_extract(${column},'$.bedrooms'),'bathrooms',json_extract(${column},'$.bathrooms'),
+  'sizeSqFt',json_extract(${column},'$.sizeSqFt'),'firstListedDate',json_extract(${column},'$.firstListedDate'),
+  'listingDateIsMinimum',CASE WHEN json_extract(${column},'$.listingDateIsMinimum')=1 THEN json('true') ELSE NULL END,
+  'lastReducedDate',json_extract(${column},'$.lastReducedDate'),'tenure',json_extract(${column},'$.tenure'),
+  'latitude',json_extract(${column},'$.latitude'),'longitude',json_extract(${column},'$.longitude'),
+  'postcode',json_extract(${column},'$.postcode'),'outcode',json_extract(${column},'$.outcode'),
+  'nearestRailStation',json(json_extract(${column},'$.nearestRailStation')),
+  'url',json_extract(${column},'$.url'),'images',json_array(json_extract(${column},'$.images[0]')))`;
+
 export async function ensureCatalogue(db) {
   // D1 executes a batch as a transaction, including the initial schema.
   await db.batch([
@@ -29,11 +43,10 @@ export async function ensureCatalogue(db) {
       CHECK ((status = 'available') = (payload IS NOT NULL))
     )`),
     db.prepare("CREATE TABLE IF NOT EXISTS ht_homes (id TEXT PRIMARY KEY,payload TEXT NOT NULL)"),
-    db.prepare(`CREATE TRIGGER IF NOT EXISTS house_archive_unavailable BEFORE UPDATE OF payload ON house_listings
+    db.prepare("DROP TRIGGER IF EXISTS house_archive_unavailable"),
+    db.prepare(`CREATE TRIGGER house_archive_unavailable BEFORE UPDATE OF payload ON house_listings
       WHEN OLD.payload IS NOT NULL AND NEW.payload IS NULL BEGIN
-        INSERT INTO ht_homes(id,payload) VALUES(OLD.id,json_object('id',OLD.id,'address',json_extract(OLD.payload,'$.address'),
-          'price',OLD.price,'type',json_extract(OLD.payload,'$.type'),'url',json_extract(OLD.payload,'$.url'),
-          'images',json_array(json_extract(OLD.payload,'$.images[0]'))))
+        INSERT INTO ht_homes(id,payload) VALUES(OLD.id,${summarySql("OLD.payload","OLD.id","coalesce(NEW.price,OLD.price,json_extract(OLD.payload,'$.price'))")})
         ON CONFLICT(id) DO UPDATE SET payload=excluded.payload;
       END`),
     db.prepare(`CREATE TABLE IF NOT EXISTS house_prices (

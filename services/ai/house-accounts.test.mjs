@@ -236,3 +236,67 @@ test("only withdrawing the current Super Like refunds it and Undo restores its o
   assert.equal((await state(db,a)).decisions.find(d=>d.id==="c").choice,"like");
   assert.equal((await state(db,a)).nextSuperLikeAt,0);
 });
+
+test("archiving an unavailable listing preserves specs, dates, location and nearest rail station",async t=>{
+  const {db,sql}=database(t);
+  // Seed the legacy 6-field trigger first to verify ensureAccounts upgrades it in place.
+  sql.exec(`CREATE TABLE IF NOT EXISTS ht_homes (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+    CREATE TRIGGER house_archive_unavailable BEFORE UPDATE OF payload ON house_listings
+      WHEN OLD.payload IS NOT NULL AND NEW.payload IS NULL BEGIN
+        INSERT INTO ht_homes(id,payload) VALUES(OLD.id,json_object('id',OLD.id,'address',json_extract(OLD.payload,'$.address')))
+        ON CONFLICT(id) DO UPDATE SET payload=excluded.payload;
+      END;`);
+  await ensureAccounts(db);
+  sql.exec("INSERT INTO ht_users(id,google_sub) VALUES ('A','sub-a'),('B','sub-b')");
+  const rich={
+    id:"a", address:"1 High St, Woking", price:950000, type:"Detached",
+    bedrooms:4, bathrooms:2, sizeSqFt:1850, firstListedDate:"2026-11-01",
+    listingDateIsMinimum:true, lastReducedDate:"2026-11-15", tenure:"Freehold",
+    latitude:51.32, longitude:-0.56, postcode:"GU21 5AA", outcode:"GU21",
+    nearestRailStation:{id:"9100WOKING",name:"Woking",source:"listing"},
+    url:"https://www.rightmove.co.uk/properties/1", images:["https://example.test/1.jpg","https://example.test/2.jpg"]
+  };
+  sql.prepare("UPDATE house_listings SET payload=?, price=? WHERE id='a'").run(JSON.stringify(rich),950000);
+  const A={owner:"A",partner:"B"};
+  await applyCommand(db,A,{id:crypto.randomUUID(),listing:"a",action:"like"},1000);
+  sql.exec("UPDATE house_listings SET status='sold_stc', payload=NULL, price=925000 WHERE id='a'");
+  const saved=(await state(db,A)).decisions.find(d=>d.id==="a").property;
+  assert.equal(saved.price,925000);
+  assert.equal(saved.catalogueStatus,"sold_stc");
+  assert.equal(saved.bedrooms,4);
+  assert.equal(saved.bathrooms,2);
+  assert.equal(saved.sizeSqFt,1850);
+  assert.equal(saved.firstListedDate,"2026-11-01");
+  assert.equal(saved.listingDateIsMinimum,true);
+  assert.equal(saved.lastReducedDate,"2026-11-15");
+  assert.equal(saved.tenure,"Freehold");
+  assert.equal(saved.latitude,51.32);
+  assert.equal(saved.longitude,-0.56);
+  assert.equal(saved.postcode,"GU21 5AA");
+  assert.equal(saved.outcode,"GU21");
+  assert.deepEqual(saved.nearestRailStation,rich.nearestRailStation);
+});
+
+test("clear-passes removes only the caller's passes in one guarded transaction",async t=>{
+  const {clearPasses,resetHistory}=await import("./tasks/house-household.mjs");
+  const {db,sql}=database(t);await ensureAccounts(db);
+  sql.exec("INSERT INTO ht_users VALUES ('A','a',0),('B','b',0)");
+  const a={owner:"A",partner:"B",admin:true},b={owner:"B",partner:"A",admin:false};
+  const act=(who,listing,action,version=0)=>applyCommand(db,who,{id:crypto.randomUUID(),listing,action,version},1000);
+  await act(a,"a","pass");
+  await act(a,"b","super-like");
+  await act(a,"c","pass");
+  await act(b,"a","pass");
+  await act(b,"c","like");
+  await clearPasses(db,a,{version:0});
+  const snapA=await state(db,a),snapB=await state(db,b);
+  assert.deepEqual(snapA.decisions.map(d=>[d.id,d.choice,!!d.starred]),[["b","like",true]]);
+  assert.ok(snapA.nextSuperLikeAt>0);
+  assert.equal(snapA.version,0);
+  assert.deepEqual(snapB.decisions.map(d=>[d.id,d.choice]),[["a","pass"],["c","like"]]);
+  await resetHistory(db,a,{scope:"mine",version:0});
+  await assert.rejects(clearPasses(db,a,{version:0}),e=>e.status===409);
+  const env={HOUSE_DB:db,HOUSE_GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com",HOUSE_ALLOWED_EMAILS:"a@example.test,b@example.test"};
+  const unauth=await worker.fetch(new Request("https://service.test/house-tinder/account/clear-passes",{method:"POST",body:JSON.stringify({version:0})}),env);
+  assert.equal(unauth.status,401);
+});

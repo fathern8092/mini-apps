@@ -422,3 +422,47 @@ test("withdrawing a Super Like returns its allowance without removing the ordina
  assert.equal(restored.nextSuperLikeAt,newer.nextSuperLikeAt);
  assert.deepEqual(restored.decisions.filter(d=>d.starred).map(d=>d.id),[b.id]);
 });
+
+test("mergeProperty preserves rich local details when overlaying compact sync summaries",()=>{
+ const rich={
+   id:"a", address:"1 High St, Woking", price:1000000, bedrooms:4, bathrooms:2, sizeSqFt:1850,
+   firstListedDate:"2026-11-01", tenure:"Freehold", latitude:51.32, longitude:-0.56, postcode:"GU21 5AA",
+   nearestRailStation:{id:"9100WOKING",name:"Woking",source:"listing"},
+   images:["https://example.test/1.jpg","https://example.test/2.jpg"],
+   floorplans:["https://example.test/fp.jpg"], description:"Full description", features:["Garden"], agent:"Agent Co"
+ };
+ const summary={
+   id:"a", address:"1 High St, Woking", price:950000, bedrooms:null, bathrooms:null, sizeSqFt:null,
+   lastReducedDate:null, images:["https://example.test/1.jpg"], catalogueStatus:"sold_stc", checkedAt:"2026-12-12T07:00:00Z"
+ };
+ const merged=C.mergeProperty(rich,summary);
+ assert.equal(merged.price,950000);
+ assert.equal(merged.catalogueStatus,"sold_stc");
+ assert.equal(merged.bedrooms,4);
+ assert.equal(merged.sizeSqFt,1850);
+ assert.equal(merged.description,"Full description");
+ assert.deepEqual(merged.floorplans,rich.floorplans);
+ assert.deepEqual(merged.images,rich.images);
+ assert.deepEqual(merged.nearestRailStation,rich.nearestRailStation);
+ const emptyPhoto=C.mergeProperty(rich,{...summary,images:[null]});
+ assert.deepEqual(emptyPhoto.images,rich.images);
+ const newMainPhoto=C.mergeProperty(rich,{...summary,images:["https://example.test/new.jpg"]});
+ assert.deepEqual(newMainPhoto.images,["https://example.test/new.jpg"]);
+ assert.equal(C.mergeProperty(null,summary),summary);
+});
+
+test("undoTarget only allows Discover Undo when the last decision can return to the active filtered deck",()=>{
+ const near={id:"near",price:950000,wokingStationMiles:1};
+ const far={id:"far",price:950000,wokingStationMiles:4};
+ let s=C.feed(C.empty(),[near,far],atDay(1));
+ s=C.decide(s,near,"pass");
+ assert.equal(C.undoTarget(s,C.DAILY).id,"near");
+ assert.equal(C.undoTarget(s,{...C.DAILY,radiusMiles:2}).id,"near");
+ assert.equal(C.undoTarget(s,C.DAILY,null,new Set(["near"])),null);
+ s=C.decide(s,far,"like");
+ assert.equal(C.undoTarget(s,C.DAILY).id,"far");
+ assert.equal(C.undoTarget(s,{...C.DAILY,radiusMiles:2}),null);
+ assert.equal(C.undoTarget(C.markOffMarket(s,far),C.DAILY),null);
+ const unavailable=C.feed(s,[near],atDay(2),false,{unavailable:[{id:"far",status:"sold_stc"}]});
+ assert.equal(C.undoTarget(unavailable,C.DAILY),null);
+});

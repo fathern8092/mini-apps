@@ -214,6 +214,15 @@ window.HouseAccounts=(()=>{
     if(!lastState)throw Error("Connect to load household settings first.");
     try{await api(path,session,body);}finally{revision++;await sync();}
   }
+  async function clearPasses(){
+    if(!lastState)throw Error("Connect to load household settings first.");
+    await sync();
+    try{await api("clear-passes",session,{version:lastState.version??0});}
+    catch(e){if(e.status===404)return false;throw e;}
+    revision++;
+    await sync();
+    return true;
+  }
   async function erasePhone(closeProfile){
     if(session){
       try{await api("logout",session,{});}catch(e){if(e.status!==401)throw e;}
@@ -245,6 +254,6 @@ window.HouseAccounts=(()=>{
     setInterval(()=>{if(!document.hidden)background();},30000);
     background();
   }
-  return {configure,erasePhone,init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
+  return {clearPasses,configure,erasePhone,init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
     get status(){return syncMessage;},get session(){return session;},get snapshot(){return lastState;}};
 })();

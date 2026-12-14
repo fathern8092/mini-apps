@@ -1,4 +1,4 @@
-import {ensureCatalogue} from "./house-catalogue.mjs";
+import {ensureCatalogue,summarySql} from "./house-catalogue.mjs";
 import { ApiError } from "../shared/http.mjs";
 
 import {householdKey,householdSchema,versionQuery,guarded} from "./house-household.mjs";
@@ -26,11 +26,6 @@ export function ensureAccounts(db) {
 }
 
 // Polling accounts should not resend the catalogue's photo galleries and descriptions.
-const summarySql=column=>`json_object('id',json_extract(${column},'$.id'),'address',json_extract(${column},'$.address'),
-  'price',json_extract(${column},'$.price'),'type',json_extract(${column},'$.type'),
-  'bedrooms',json_extract(${column},'$.bedrooms'),'bathrooms',json_extract(${column},'$.bathrooms'),
-  'sizeSqFt',json_extract(${column},'$.sizeSqFt'),'firstListedDate',json_extract(${column},'$.firstListedDate'),
-  'url',json_extract(${column},'$.url'),'images',json_array(json_extract(${column},'$.images[0]')))`;
 const currentSummary=`CASE WHEN l.payload IS NULL THEN h.payload ELSE ${summarySql("l.payload")} END`;
 
 export async function state(db, {owner,partner,admin=false,members=[]}) {

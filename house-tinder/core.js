@@ -151,7 +151,30 @@
       return like;
     })};
   }
+  // Preserve rich local or catalogue fields when overlaying a compact server summary.
+  function mergeProperty(base, summary) {
+    if (!base || base.id !== summary?.id) return summary;
+    const merged = {...base};
+    for (const [key, value] of Object.entries(summary)) {
+      if (value === null || value === undefined) continue;
+      if (key === "images") {
+        const incoming = Array.isArray(value) ? value.filter(Boolean) : [];
+        const existing = Array.isArray(base.images) ? base.images.filter(Boolean) : [];
+        if (existing.length > incoming.length && (!incoming.length || existing[0] === incoming[0])) continue;
+        if (!incoming.length && existing.length) continue;
+      }
+      merged[key] = value;
+    }
+    return merged;
+  }
   function undo(s){return s.decisions.length?{...s,decisions:s.decisions.slice(0,-1)}:s;}
+  function undoTarget(s,criteria=filters(s),index=null,excludedIds=null){
+    const last=s.decisions.at(-1);
+    if(!last||excludedIds?.has(last.id)||s.market?.[last.id]||marked(s,last.id))return null;
+    const listing=s.listings.find(p=>p.id===last.id);
+    if(!listing||!matches(listing,criteria,DAILY,index))return null;
+    return last;
+  }
   function remove(s,id){return {...s,decisions:s.decisions.filter(d=>d.id!==id||d.choice!=="like")};}
   function resetPasses(s){return {...s,decisions:s.decisions.filter(d=>d.choice==="like")};}
   // Woking railway station (NaPTAN/UK Passenger Transport WOK), WGS84.
@@ -321,5 +344,5 @@
     return stars===1?{title:"A Super Like!",summary:"Your partner Super Liked this home. Like it back to make a match."}:
       {title:stars+" Super Likes!",summary:"Your partner Super Liked these homes. See which ones you like too."};
   }
-  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,undo,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

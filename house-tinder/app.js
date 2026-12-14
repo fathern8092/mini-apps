@@ -30,6 +30,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return C.marketLabel(p,S());
  }
  let priorityHomes;
+ const matchDecisionIds=new Set();
+ function canUndoDiscover(){
+   return !!C.undoTarget(S(),C.filters(S()),geodata,isDemo()?null:matchDecisionIds);
+ }
  function pending(){
    if(!verified())return [];
    const f=C.filters(S()),source=C.DAILY;
@@ -418,7 +422,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        return caughtUp(priceChanged?"No more homes match your filters":"No more homes within "+miles(radius()),
          "Widen your search to see more homes.",
          button("full-radius",narrow&&!priceChanged?"Widen to "+miles(source.radiusMiles):"Clear filters","primary")+
-         button("screen","Edit search","secondary","settings")+(S().decisions.length?button("undo","Undo last decision"):""));
+         button("screen","Edit search","secondary","settings")+(canUndoDiscover()?button("undo","Undo last decision"):""));
      }
      const passed = S().decisions.filter(d => d.choice === "pass").length;
      const liked=C.likes(S()).length;
@@ -427,7 +431,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        isDemo()?"You’ve seen every home in the demo.":"You’ve seen every home in your feed. New listings will appear here.",
        (liked?button("screen","View likes","primary","shortlist"):"")+
        (passed?button("reset-passes","Review passed homes",liked?"secondary":"primary"):"")+
-       (S().decisions.length?button("undo","Undo last decision","undo-last"):button("screen","Edit search","primary","settings")),recap);
+       (canUndoDiscover()?button("undo","Undo last decision","undo-last"):button("screen","Edit search","primary","settings")),recap);
    }
    return '<div class="swipe-glow glow-pass" aria-hidden="true"></div><div class="swipe-glow glow-like" aria-hidden="true"></div><div class="swipe-glow glow-super" aria-hidden="true"></div>'+
      '<div class="deck">'+propertyCard(p,photo,false)+(listings[1]?propertyCard(listings[1],0,true):"")+'</div>';
@@ -824,11 +828,18 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return heading("Previous history on this phone",true)+group("Before sign-in",info("<p>Saved on this phone only.</p>")+
      (previousDecisions.length?previousDecisions.slice().reverse().map(d=>'<p>'+esc(d.property?.address||("Listing "+d.id))+' · '+esc(d.starred?"Super Liked":d.choice==="like"?"Liked":"Passed")+'</p>').join(""):info("No previous decisions.")));
  }
- function newestProperty(saved){
-   if(!(Date.parse(data.live.updatedAt)>=Date.parse(saved.checkedAt)))return saved;
+ function newestProperty(saved,local=null){
+   const base=local&&local.id===saved.id?local:data.live.decisions.find(d=>d.id===saved.id&&d.property)?.property;
+   const merged=base?C.mergeProperty(base,saved):saved;
    const fresh=data.live.listings.find(p=>p.id===saved.id);
-   return {...saved,...fresh,checkedAt:data.live.updatedAt,
-     catalogueStatus:fresh?"available":data.live.market?.[saved.id]?.status||"missing"};
+   const catalogueNewer=Date.parse(data.live.updatedAt)>=Date.parse(saved.checkedAt);
+   if(fresh){
+     return catalogueNewer
+       ? {...merged,...fresh,checkedAt:data.live.updatedAt,catalogueStatus:"available"}
+       : C.mergeProperty(fresh,merged);
+   }
+   if(!catalogueNewer)return merged;
+   return {...merged,checkedAt:data.live.updatedAt,catalogueStatus:data.live.market?.[saved.id]?.status||"missing"};
  }
  function checkedLabel(p){
    const time=Date.parse(p.checkedAt||data.live.updatedAt);
@@ -976,17 +987,20 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(previous.prior)decisions.splice(previous.index,0,previous.prior);
      replacement=item;
      if(previous.action==="house-dismiss")commands.push({action:"undismiss",listing:id,starId:item.starId});
+     matchDecisionIds.delete(id);
    }else if(action==="house-like"){
      decisions.push({id,choice:"like",property:p,at:new Date().toISOString()});
      replacement={...item,kind:"match",matchedAt:Date.now()};
+     matchDecisionIds.add(id);
      verb="Matched";
    }else if(action==="house-dismiss"){
      if(prior)decisions.splice(before.decisions.indexOf(prior),0,prior);
-     else decisions.push({id,choice:"pass",at:new Date().toISOString()});
+     else{decisions.push({id,choice:"pass",at:new Date().toISOString()});matchDecisionIds.add(id);}
      commands.push({action:"dismiss",listing:id,starId:item.starId});
      verb=prior?"Dismissed":"Passed";
    }else{
      replacement=item.starId?{...item,kind:"star"}:null;
+     matchDecisionIds.delete(id);
      verb="Removed";
    }
    dismissMatchNotice();
@@ -1071,7 +1085,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
    syncDrive();
    actions.hidden = screen !== "discover" || !current();
-   undoButton.disabled = !S().decisions.length;
+   undoButton.disabled = !canUndoDiscover();
    if (!actions.hidden) {
      attachSwipe();
      if (!data.swipeHintSeen) {
@@ -1302,6 +1316,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!await setState(C.decide(S(),property,choice)))return false;
    }
    clearStarWarning();
+   matchDecisionIds.delete(property.id);
    photo = 0;
    renderContext();
    decisionStatus.textContent = {"like":"Saved to Likes", "pass":"Passed", "super-like":"Super Liked and saved to Likes"}[choice];
@@ -1334,7 +1349,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        under.id="swipe-card";
        if(listings[1])under.insertAdjacentHTML("afterend",propertyCard(listings[1],0,true));
        syncDrive();
-       undoButton.disabled=false;
+       undoButton.disabled=!canUndoDiscover();
        attachSwipe();
      }
    });
@@ -1571,7 +1586,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        else swipe?.choose(action);
        break;
      case "undo":
-       if (S().decisions.length) {
+       if (!swipe?.busy && !starPending && canUndoDiscover()) {
          setState(C.undo(S()));
          photo = 0;
          render();
@@ -1580,8 +1595,17 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
        break;
      case "reset-passes":
        if (confirm("Show passed properties again? Your likes will be kept.")) {
-         setState(C.resetPasses(S()));
-         navigateTo("discover");
+         if (!isDemo() && accounts.session) {
+           el.disabled = true;
+           accounts.clearPasses().then(handled => {
+             if (handled === false) setState(C.resetPasses(S()));
+             navigateTo("discover");
+           }, e => notify(e.status === 409 ? e.message : "Connect to review passed homes."))
+             .finally(() => { el.disabled = false; });
+         } else {
+           setState(C.resetPasses(S()));
+           navigateTo("discover");
+         }
        }
        break;
      case "clear":
@@ -1630,12 +1654,12 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  setInterval(checkMorningRun,5*60000);
  document.addEventListener("visibilitychange",()=>{if(ready){if(!document.hidden&&screen==="discover"&&!dialog.open&&!isDemo()&&current())accounts.viewListing(current().id);syncDrive();if(!document.hidden)refresh();}});
  window.addEventListener("offline",()=>{
-   if (ready && screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
+   if (ready && (screen==="shortlist" || screen==="matches")) {likesPage.resetRoutes();syncDrive();}
  });
  window.addEventListener("online",()=>{
    if (!ready) return;
    checkMorningRun();
-   if (screen==="shortlist") {likesPage.resetRoutes();syncDrive();}
+   if (screen==="shortlist" || screen==="matches") {likesPage.resetRoutes();syncDrive();}
    else if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
  });
  window.MiniAppsConnection?.onChange(()=>{
@@ -1659,7 +1683,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
   }catch{ /* Listings with their own distances still work without the index. */ }
   finally{
     locating=false;
-    if (ready && !signedOut() && screen==="shortlist" && !dialog.open) likesPage.mount();
+    if (ready && !signedOut() && (screen==="shortlist" || screen==="matches") && !dialog.open) render();
     if(ready&&screen==="discover"&&!isDemo()&&!dialog.open&&!swipe?.busy){
       if(current()?.id!==pending()[0]?.id)photo=0;
       render();
@@ -1693,7 +1717,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const changed=signature!==lastHouseholdSignature || decisionsKey(data.live.decisions)!==decisionsKey(snapshot.decisions);
    lastHouseholdSignature=signature;
    if(changed||first||destinationsChanged||editedIds.size){
-     data.live.decisions=snapshot.decisions.map(d=>d.property?{...d,property:newestProperty(d.property)}:d);
+     const existing=new Map(data.live.decisions.filter(d=>d.property).map(d=>[d.id,d.property]));
+     data.live.decisions=snapshot.decisions.map(d=>d.property?{...d,property:newestProperty(d.property,existing.get(d.id))}:d);
      data.live.nextSuperLikeAt=snapshot.nextSuperLikeAt;
      persist();
      if((!isDemo()||destinationsChanged)&&!dialog.open&&!swipe?.busy&&!starPending)render();

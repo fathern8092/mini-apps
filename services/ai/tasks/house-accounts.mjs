@@ -1,5 +1,5 @@
 import {ApiError,readBoundedJson} from "../shared/http.mjs";
-import {updateDestinations,resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
+import {clearPasses,updateDestinations,resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
 import {applyCommand,ensureAccounts,state} from "./house-account-store.mjs";
 import {deliverPush,validEndpoint,vapidPublic} from "./house-push.mjs";
 
@@ -94,8 +94,9 @@ export async function accountRoute(request,env,ctx){
     await updateDestinations(db,who,body);
     return {};
   }
-  if(path==="reset"||path==="search"){
-    await (path==="reset"?resetHistory:updateSearch)(db,who,await json(request));
+  if(path==="reset"||path==="search"||path==="clear-passes"){
+    const handler=path==="reset"?resetHistory:path==="search"?updateSearch:clearPasses;
+    await handler(db,who,await json(request));
     return {};
   }
   if(path==="logout"){

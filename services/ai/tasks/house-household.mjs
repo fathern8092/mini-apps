@@ -33,6 +33,11 @@ export async function resetHistory(db,who,{scope,version}){
     db.prepare("DELETE FROM ht_alerts"),db.prepare("DELETE FROM ht_homes"));
   await guarded(db,who.owner,version,writes);
 }
+export async function clearPasses(db,who,{version}){
+  await guarded(db,who.owner,version,[
+    db.prepare("DELETE FROM ht_choices WHERE owner=? AND choice='pass'").bind(who.owner)
+  ]);
+}
 export async function updateSearch(db,who,{radiusMiles,minPrice,maxPrice,version}){
   if(![1,2,3,4,5].includes(radiusMiles)||![minPrice,maxPrice,version].every(Number.isSafeInteger)||minPrice<850000||maxPrice>1300000||minPrice>maxPrice)
     throw new ApiError(400,"Choose a supported radius and price range.");

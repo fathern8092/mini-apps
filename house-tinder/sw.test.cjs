@@ -58,3 +58,33 @@ test("diagnostics and push use the same notification wording",()=>{
   assert.equal(self.HouseNotification("discover",3).title,"3 new homes to explore");
   assert.equal(self.HouseNotification("test").body,"Your phone is ready.");
 });
+
+test("account storage clears a failed IndexedDB open promise so later calls can retry",async()=>{
+  let attempts=0;
+  const store={get:()=>{const req={result:"ok"};queueMicrotask(()=>req.onsuccess?.());return req;}};
+  const indexedDB={
+    open(){
+      attempts++;
+      const req={};
+      queueMicrotask(()=>{
+        if(attempts===1){req.error=new Error("transient open error");req.onerror?.();}
+        else{
+          req.result={
+            transaction:()=>{
+              const tx={objectStore:()=>store};
+              queueMicrotask(()=>tx.oncomplete?.());
+              return tx;
+            }
+          };
+          req.onsuccess?.();
+        }
+      });
+      return req;
+    }
+  };
+  const self={};
+  vm.runInNewContext(fs.readFileSync(__dirname+"/account-storage.js","utf8"),{self,indexedDB});
+  await assert.rejects(self.HouseAccountStorage.read("session"),/transient open error/);
+  assert.equal(await self.HouseAccountStorage.read("session"),"ok");
+  assert.equal(attempts,2);
+});

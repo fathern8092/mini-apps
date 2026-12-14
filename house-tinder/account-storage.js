@@ -12,7 +12,7 @@ self.HouseAccountStorage = (() => {
         queue.createIndex("owner","owner");
       };
       request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opening=null;};resolve(request.result);};
-      request.onerror=()=>reject(request.error);
+      request.onerror=()=>{opening=null;reject(request.error);};
     });
     return opening;
   }
