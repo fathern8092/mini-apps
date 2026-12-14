@@ -344,16 +344,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      (interactive?'<button class="summary-open" data-action="detail" aria-label="View property details for '+esc(p.address)+'"></button>':"")+'</div>';
  }
  function imageTag(src,alt,lazy=false){return src?'<img src="'+esc(src)+'" alt="'+esc(alt)+'" '+(lazy?'loading="lazy" ':"")+'referrerpolicy="no-referrer" draggable="false">':"";}
- function dateLabel(d,prefix="Updated "){if(!d)return "No live feed yet";try{return prefix+new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/London"}).format(new Date(d))+" UK";}catch{return "Last update unknown";}}
- function feedStatus() {
-   if(isDemo())return "";
-   if(loading)return "Checking the latest listings…";
-   if(!verified())return message || "Waiting for a complete property check.";
-   const state=S(), notes=[dateLabel(state.updatedAt),pounds(state.listings.length)+" available"];
-   notes.push(pounds(state.rawCount)+" in the search");
-   notes.push(pounds(state.lastRunChanges)+(state.lastRunChanges===1?" change":" changes")+" in the last check");
-   notes.push(dateLabel(state.baselineAt,"Full search on "));
-   return notes.join(" · ");
+ function feedTime(d){
+   if(!d)return "";
+   try{
+     const date=new Date(d),day=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",dateStyle:"short"});
+     const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+     if(day.format(date)===day.format(new Date()))return "Today, "+time+" UK";
+     return new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"numeric",month:"short"}).format(date)+", "+time+" UK";
+   }catch{return "Unknown";}
  }
  function renderContext() {
    const discoverScreen = screen === "discover";
@@ -786,9 +784,54 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }
  }
  function feedSettings(){
-   const connected=!!accounts.connection();
-   return heading("Property feed",true)+group("Status",info(feedPill()+'<p>'+esc(isDemo()?"Fictional demo. Live and demo histories are separate.":feedStatus()||"Checking your household feed.")+'</p><p class="muted">timber '+(connected?"connected":"disconnected")+'</p>'+(!isDemo()&&connected?'<button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>Refresh listings</button>':'') ))+
-     group("Connections",link("https://console.apify.com/","Apify Console",true)+link("https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md","Feed setup instructions",true));
+   const connected=!!accounts.connection(), state=data.live, ok=!isDemo()&&verified();
+   const stat=(label,value)=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>';
+   const detailRow=(label,value,raw=false)=>'<div class="feed-row"><dt>'+esc(label)+'</dt><dd>'+(raw?value:esc(value))+'</dd></div>';
+   let title,summary,badge,tone="",action="";
+   if(isDemo()){
+     title="Fictional demo";
+     summary="Showing illustrative homes with separate local history.";
+     badge="Demo";tone="feed-demo";
+     action='<div class="feed-action"><button class="primary" data-action="live">Switch to live feed</button></div>';
+   }else if(!connected){
+     title="Feed disconnected";
+     summary="Sign in or connect Mini Apps to load live homes around Woking.";
+     badge="Offline";
+   }else if(loading&&!ok){
+     title="Checking feed…";
+     summary="Reading the latest Woking property catalogue.";
+     badge="Syncing";
+     action='<div class="feed-action"><button class="secondary" data-action="refresh" disabled>'+icon("refresh")+'Checking listings…</button></div>';
+   }else if(!ok){
+     title="Discover paused";
+     summary=message||"Waiting for a complete, up-to-date property check.";
+     badge="Needs attention";tone="feed-warning";
+     action='<div class="feed-action"><button class="primary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
+   }else{
+     title="Live feed";
+     summary="Woking, "+miles(C.DAILY.radiusMiles)+" · "+priceBand(C.DAILY);
+     badge="Healthy";tone="feed-healthy";
+     action='<div class="feed-action"><button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
+   }
+   const metrics=ok?'<dl class="feed-metrics">'+
+     stat("Available",pounds(state.listings.length))+
+     stat("In search",pounds(state.rawCount))+
+     stat(state.lastRunChanges===1?"Change":"Changes",pounds(state.lastRunChanges))+'</dl>':"";
+   const hero='<div class="feed-hero"><div class="feed-hero-copy"><h3>'+esc(title)+'</h3><p>'+esc(summary)+'</p></div>'+
+     '<span class="feed-badge '+tone+'"><i></i>'+esc(badge)+'</span></div>';
+   const rows=[];
+   if(isDemo()){
+     rows.push(detailRow("Demo catalogue",demoRows.length+" homes"));
+   }else{
+     if(state.updatedAt)rows.push(detailRow("Last check",feedTime(state.updatedAt)));
+     if(state.baselineAt)rows.push(detailRow("Full search",feedTime(state.baselineAt)));
+     rows.push(detailRow("Schedule","Daily 07:00 UK · Full Sun"));
+   }
+   rows.push(detailRow("Service",'<span class="feed-conn'+(connected?' on':'')+'"><i></i>'+(connected?"Connected":"Disconnected")+'</span>',true));
+   return heading("Property feed",true)+
+     group("Status",hero+metrics+action)+
+     group("Details",'<dl>'+rows.join("")+'</dl>')+
+     group("Resources",link("https://console.apify.com/","Apify Console",true)+link("https://github.com/fathern8092/mini-apps/blob/main/house-tinder/README.md","Feed setup instructions",true));
  }
  function aboutSettings(){
    return heading("About & legal",true)+group("Privacy & terms",link("privacy.html","Privacy and terms",true))+
