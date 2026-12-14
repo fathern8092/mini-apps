@@ -466,3 +466,25 @@ test("undoTarget only allows Discover Undo when the last decision can return to 
  const unavailable=C.feed(s,[near],atDay(2),false,{unavailable:[{id:"far",status:"sold_stc"}]});
  assert.equal(C.undoTarget(unavailable,C.DAILY),null);
 });
+
+test("activityCopy personalises Super Like messages with partner display name",()=>{
+ const match={kind:"match",matchedAt:100,property:{...a,catalogueStatus:"available"}};
+ const star={kind:"star",starId:"s",property:{...b,catalogueStatus:"available"}};
+ assert.match(C.activityCopy([star],"Sarah").summary,/^Sarah Super Liked this home/);
+ assert.match(C.activityCopy([star,star],"Sarah").summary,/^Sarah Super Liked these homes/);
+ assert.match(C.activityCopy([match,star],"Sarah").summary,/Sarah also sent a Super Like/);
+ assert.match(C.activityCopy([star]).summary,/^Your partner Super Liked this home/);
+});
+
+test("local SVG QR generator encodes invite URLs cleanly across versions",()=>{
+ const qrSandbox={window:{},TextEncoder};
+ vm.runInNewContext(fs.readFileSync(__dirname+"/qr.js","utf8"),qrSandbox);
+ const QR=qrSandbox.window.HouseQR;
+ const url="https://fathern8092.github.io/mini-apps/house-tinder/?join=K7M9P2XQ";
+ const m=QR.matrix(url);
+ assert.ok(m.version>=4&&m.version<=6);
+ assert.equal(m.size,m.version*4+17);
+ const svg=QR.svg(url,"Invite QR");
+ assert.match(svg,/^<svg class="qr-svg" viewBox="0 0 \d+ \d+" role="img" aria-label="Invite QR"/);
+ assert.ok(svg.includes("<path d="));
+});

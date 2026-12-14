@@ -95,7 +95,11 @@ test("real Google signature, allowlist, replay protection, scoped session and cl
   assert.equal((await account("state")).status,401);
   assert.equal((await account("login",await credentials("a@example.test"))).status,503);
   keysAvailable=true;
-  assert.equal((await account("login",await credentials("outsider@example.test"))).status,403);
+  const outsiderRes=await account("login",await credentials("outsider@example.test",{given_name:"Alex"}));
+  assert.equal(outsiderRes.status,200);
+  const outsider=await outsiderRes.json();
+  assert.equal(outsider.suggestedName,"Alex");
+  assert.equal((await (await account("state",null,outsider)).json()).profile.paired,false);
   for(const claim of [{aud:"other"},{exp:1},{email_verified:false},{nonce:"no"}])
     assert.equal((await account("login",await credentials("a@example.test",claim))).status,401);
   const proof=await credentials("a@example.test"),a=await (await account("login",proof)).json();
@@ -299,4 +303,86 @@ test("clear-passes removes only the caller's passes in one guarded transaction",
   const env={HOUSE_DB:db,HOUSE_GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com",HOUSE_ALLOWED_EMAILS:"a@example.test,b@example.test"};
   const unauth=await worker.fetch(new Request("https://service.test/house-tinder/account/clear-passes",{method:"POST",body:JSON.stringify({version:0})}),env);
   assert.equal(unauth.status,401);
+});
+
+test("general Google sign-up, display names, QR/code partner pairing, household isolation, unlink, deletion and route quota",async t=>{
+  const {checkRouteQuota}=await import("./tasks/house-accounts.mjs");
+  const {db,sql}=database(t);
+  const rsa=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:Uint8Array.of(1,0,1),hash:"SHA-256"},true,["verify","sign"]);
+  const pub=await crypto.subtle.exportKey("jwk",rsa.publicKey);pub.kid="multi";
+  const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);
+  globalThis.fetch=async ()=>Response.json({keys:[pub]});
+  // No HOUSE_ALLOWED_EMAILS required for general sign-in!
+  const env={HOUSE_DB:db,HOUSE_GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com"};
+  const req=(path,body,session)=>worker.fetch(new Request("https://service.test/house-tinder/account/"+path,{
+    method:body===undefined?"GET":"POST",headers:session?{Authorization:"Bearer "+session.token}:{},body:body===undefined?undefined:JSON.stringify(body)
+  }),env);
+  async function loginAs(email,given_name){
+    const {nonce}=await (await req("challenge",{})).json();
+    const now=Math.floor(Date.now()/1000);
+    const seg=o=>base64url(new TextEncoder().encode(JSON.stringify(o)));
+    const signed=seg({kid:"multi",alg:"RS256"})+"."+seg({iss:"https://accounts.google.com",aud:env.HOUSE_GOOGLE_CLIENT_ID,email,email_verified:true,sub:"sub-"+email,given_name,iat:now,exp:now+300,nonce});
+    const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",rsa.privateKey,new TextEncoder().encode(signed));
+    const r=await req("login",{credential:signed+"."+base64url(sig),nonce});
+    assert.equal(r.status,200);
+    return r.json();
+  }
+  const claire=await loginAs("claire@example.test","Claire");
+  const sam=await loginAs("sam@example.test","Sam");
+  const third=await loginAs("third@example.test","Jamie");
+  assert.equal(claire.suggestedName,"Claire");
+  assert.equal((await req("profile",{name:"Claire"},claire)).status,200);
+  assert.equal((await req("profile",{name:"Sam"},sam)).status,200);
+  assert.equal((await req("profile",{name:"   "},sam)).status,400);
+
+  // Both browse solo while waiting; they both like listing "a", and Claire customises her search.
+  assert.equal((await req("decision",{id:crypto.randomUUID(),listing:"a",action:"like"},claire)).status,200);
+  assert.equal((await req("decision",{id:crypto.randomUUID(),listing:"a",action:"like"},sam)).status,200);
+  assert.equal((await req("search",{radiusMiles:3,minPrice:900000,maxPrice:1200000,version:0},claire)).status,200);
+  assert.deepEqual((await (await req("state",undefined,claire)).json()).shared,[]);
+  assert.equal((await (await req("state",undefined,sam)).json()).search.radiusMiles,5);
+
+  // Claire generates an invite code; cannot join her own code; Sam inspects & joins.
+  const invite=await (await req("invite",{},claire)).json();
+  assert.match(invite.code,/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/);
+  assert.equal((await req("invite-info?code="+invite.code,undefined,claire)).status,400);
+  const preview=await (await req("invite-info?code="+invite.code.slice(0,4)+"-"+invite.code.slice(4),undefined,sam)).json();
+  assert.equal(preview.valid,true);
+  assert.equal(preview.partnerName,"Claire");
+  const joined=await (await req("join",{code:invite.code},sam)).json();
+  assert.equal(joined.partnerName,"Claire");
+
+  // Invite is consumed and household is capped at 2 members; third user cannot join.
+  assert.equal((await req("join",{code:invite.code},third)).status,404);
+  assert.equal((await req("invite",{},claire)).status,409);
+
+  // Mutual like on "a" made while solo immediately shows up in Matches, with partner names and shared search!
+  const claireState=await (await req("state",undefined,claire)).json();
+  const samState=await (await req("state",undefined,sam)).json();
+  assert.equal(claireState.profile.paired,true);
+  assert.equal(claireState.profile.partnerName,"Sam");
+  assert.equal(samState.profile.partnerName,"Claire");
+  assert.equal(samState.search.radiusMiles,3);
+  assert.equal(claireState.shared[0].kind,"match");
+  assert.equal(samState.shared[0].kind,"match");
+
+  // Third user's household stays completely isolated.
+  const thirdState=await (await req("state",undefined,third)).json();
+  assert.equal(thirdState.search.radiusMiles,5);
+  assert.deepEqual(thirdState.shared,[]);
+
+  // Unlink moves Sam back to solo and promotes Claire (still owner) cleanly.
+  assert.equal((await req("unlink",{},sam)).status,200);
+  assert.equal((await (await req("state",undefined,sam)).json()).profile.paired,false);
+  assert.equal((await (await req("state",undefined,claire)).json()).profile.paired,false);
+
+  // Self-service account deletion removes Sam's profile/session without touching Claire.
+  assert.equal((await req("delete-account",{},sam)).status,200);
+  assert.equal((await req("state",undefined,sam)).status,401);
+  assert.equal((await (await req("state",undefined,claire)).json()).decisions.length,1);
+
+  // Per-user daily driving route quota rejects after 500 lookups.
+  const day="2026-12-14";
+  sql.prepare("INSERT INTO ht_route_quota VALUES (?,?,?)").run(claire.owner,day,500);
+  await assert.rejects(checkRouteQuota(db,claire.owner,Date.parse("2026-12-14T12:00:00Z")),e=>e.status===429);
 });

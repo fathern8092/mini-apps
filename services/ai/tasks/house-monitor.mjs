@@ -137,7 +137,7 @@ export async function syncMonitor(env, fetcher = fetch) {
       const {listings, unavailable} = normalizeMonitor(rows, updatedAt);
       stage = "catalogue";
       cursor = await applyCatalogue(db, {runId:run.id, updatedAt, full, listings, unavailable,
-        prepareAlerts:env.HOUSE_ALLOWED_EMAILS ? discoverAlerts : undefined,
+        prepareAlerts:(env.HOUSE_GOOGLE_CLIENT_ID || env.HOUSE_ALLOWED_EMAILS) ? discoverAlerts : undefined,
         rawCount:rows.length, total, previousRunId:cursor?.runId});
     }
     await record(db, "ok");

@@ -223,10 +223,36 @@ window.HouseAccounts=(()=>{
     await sync();
     return true;
   }
-  async function erasePhone(closeProfile){
-    if(session){
-      try{await api("logout",session,{});}catch(e){if(e.status!==401)throw e;}
-    }
+  async function setName(name){
+    const res=await api("profile",session,{name});
+    if(session){session={...session,name:res.name};await save("session",session);}
+    revision++;
+    await sync();
+    return res;
+  }
+  async function createInvite(regenerate=false){
+    const res=await api("invite",session,{regenerate});
+    if(lastState)lastState={...lastState,invite:res};
+    return res;
+  }
+  async function inspectInvite(code){
+    return api("invite-info?code="+encodeURIComponent(code),session);
+  }
+  async function joinHousehold(code){
+    await sync().catch(()=>{});
+    const res=await api("join",session,{code});
+    revision++;
+    await sync();
+    return res;
+  }
+  async function unlink(){
+    await sync().catch(()=>{});
+    const res=await api("unlink",session,{});
+    revision++;
+    await sync();
+    return res;
+  }
+  async function wipeLocal(closeProfile){
     const registration=await navigator.serviceWorker?.getRegistration("./");
     if(registration?.scope===new URL("./",location.href).href){
       for(const note of await registration.getNotifications())note.close();
@@ -246,6 +272,24 @@ window.HouseAccounts=(()=>{
     for(const key of Object.keys(sessionStorage))if(key.startsWith("house-tinder."))sessionStorage.removeItem(key);
     location.reload();
   }
+  async function erasePhone(closeProfile){
+    if(session){
+      try{await api("logout",session,{});}catch(e){if(e.status!==401)throw e;}
+    }
+    await wipeLocal(closeProfile);
+  }
+  async function deleteAccount(closeProfile){
+    if(session)await api("delete-account",session,{});
+    await wipeLocal(closeProfile);
+  }
+  let fastTimer=null;
+  function pollFast(enabled){
+    if(enabled&&session){
+      if(!fastTimer)fastTimer=setInterval(()=>{if(!document.hidden)background();},5000);
+    }else if(fastTimer){
+      clearInterval(fastTimer);fastTimer=null;
+    }
+  }
   function listen(fn,message){
     listener=fn;report=message;
     if(!session)return;
@@ -254,6 +298,6 @@ window.HouseAccounts=(()=>{
     setInterval(()=>{if(!document.hidden)background();},30000);
     background();
   }
-  return {clearPasses,configure,erasePhone,init,connection,listen,sync,changed,viewListing,immediate,signIn,logout,notifications,
+  return {clearPasses,configure,createInvite,deleteAccount,erasePhone,init,inspectInvite,joinHousehold,connection,listen,pollFast,setName,sync,changed,unlink,viewListing,immediate,signIn,logout,notifications,
     get status(){return syncMessage;},get session(){return session;},get snapshot(){return lastState;}};
 })();

@@ -1,4 +1,4 @@
-import { accountRoute, houseSession } from "./tasks/house-accounts.mjs";
+import { accountRoute, checkRouteQuota, houseSession } from "./tasks/house-accounts.mjs";
 import { deliverPush } from "./tasks/house-push.mjs";
 import { startHouseSearch, pollHouseSearch } from "./tasks/house-search.mjs";
 import { houseTinderListings } from "./tasks/house-tinder.mjs";
@@ -60,8 +60,9 @@ export default {
     const drive = path === "/house-tinder/station-drive";
     const extraDrive = path === "/house-tinder/extra-drives";
     if (catalogue || daily || drive || extraDrive || path === "/house-tinder/search" || path === "/house-tinder/search/status") {
+      let who = null;
       if ((catalogue || daily || drive || extraDrive) && request.headers.get("Authorization") !== "Bearer "+env.SCAN_TOKEN && request.headers.get("Authorization")?.startsWith("Bearer ht_")) {
-        try { await houseSession(request,env); }
+        try { who = await houseSession(request,env); }
         catch (e) { return reply({error:"timber session unavailable."},e instanceof ApiError ? e.status : 503); }
       } else {
         if (typeof env?.SCAN_TOKEN !== "string" || env.SCAN_TOKEN.length < 24) return reply({ error: "Mini Apps private access code is not configured." }, 503);
@@ -74,6 +75,7 @@ export default {
           return data ? reply(data) : reply({ code:"monitor_pending", error:"Waiting for the first complete catalogue." }, 503);
         }
         if (daily) return reply(await houseTinderListings(env));
+        if (who && (drive || extraDrive)) await checkRouteQuota(env.HOUSE_DB, who.owner);
         if (drive) return reply(await stationDrive(request, env));
         if (extraDrive) return reply(await extraDrives(request, env));
         if (path === "/house-tinder/search/status") return reply(await pollHouseSearch(request, env));

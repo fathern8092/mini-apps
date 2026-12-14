@@ -333,16 +333,17 @@
     }
     return {seen,pending};
   }
-  function activityCopy(rows){
+  function activityCopy(rows, partnerName = ""){
+    const who = partnerName || "Your partner";
     const matches=rows.filter(row=>row.kind==="match").length,stars=rows.length-matches;
     if(matches){
       const title=matches===1?"It’s a match!":matches+" new matches!";
       let summary=matches===1?"You both liked this home.":"You both liked these homes.";
-      if(stars)summary+=" Your partner also sent "+(stars===1?"a Super Like.":stars+" Super Likes.");
+      if(stars)summary+=" "+who+" also sent "+(stars===1?"a Super Like.":stars+" Super Likes.");
       return {title,summary};
     }
-    return stars===1?{title:"A Super Like!",summary:"Your partner Super Liked this home. Like it back to make a match."}:
-      {title:stars+" Super Likes!",summary:"Your partner Super Liked these homes. See which ones you like too."};
+    return stars===1?{title:"A Super Like!",summary:who+" Super Liked this home. Like it back to make a match."}:
+      {title:stars+" Super Likes!",summary:who+" Super Liked these homes. See which ones you like too."};
   }
   return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

@@ -5,6 +5,25 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const accounts=window.HouseAccounts;
  const signedOut=()=>!accounts.session && !isDemo();
  let householdReady=false;
+ const profile=()=>accounts.snapshot?.profile||null;
+ const isPaired=()=>!!profile()?.paired;
+ const myName=()=>profile()?.name||accounts.session?.name||"";
+ const partnerLabel=(fallback="your partner")=>profile()?.partnerName||fallback;
+ const partnerTitle=()=>profile()?.partnerName||"Your partner";
+ const joinStorageKey="house-tinder.pending-join";
+ let pendingJoinCode="", invitePreview=null, invitePreviewCode="", invitePreviewError="", loadingInvite=false, openingPairScreen=false, editingName=false;
+ try{pendingJoinCode=sessionStorage.getItem(joinStorageKey)||"";}catch{}
+ const formatCode=code=>code&&code.length===8?code.slice(0,4)+"-"+code.slice(4):code||"";
+ const cleanJoinCode=value=>String(value??"").toUpperCase().replace(/[\s-]+/g,"");
+ function setPendingJoin(code){
+   const clean=cleanJoinCode(code);
+   pendingJoinCode=/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(clean)?clean:"";
+   invitePreview=null;invitePreviewCode="";invitePreviewError="";
+   try{
+     if(pendingJoinCode)sessionStorage.setItem(joinStorageKey,pendingJoinCode);
+     else sessionStorage.removeItem(joinStorageKey);
+   }catch{}
+ }
  const view = document.getElementById("view");
  const scroller = document.getElementById("scroll-content");
  const decisionStatus = document.getElementById("decision-status");
@@ -103,6 +122,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     data.savedDestinations=normalizeDestinations(stored);
     data.destinationVersion=stored?.destinationVersion;
     data.destinationNotice=stored?.destinationNotice;
+    data.browseSolo=stored?.browseSolo===true;
     data.viewedMatches=stored?.viewedMatches||[];
     data.announced=stored?.announced??accounts.snapshot?.shared.map(C.activityKey)??[];
     if(stored?.driveTo===stationName || mapDestinations().includes(stored?.driveTo)) data.driveTo=stored.driveTo.toLowerCase()===stationName.toLowerCase()?stationName:stored.driveTo;
@@ -354,7 +374,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    }catch{return "Unknown";}
  }
  function renderContext() {
-   const discoverScreen = screen === "discover";
+   const discoverScreen = screen === "discover" && !onboardingStep();
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
    ctx.innerHTML = storage+(accounts.status&&!isDemo()?'<p class="status warn">'+esc(accounts.status)+'</p>':"");
@@ -486,7 +506,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    return '<div class="filter-body"><div class="setting-row radius-row"><label for="radius">Radius from Woking</label><select id="radius"'+disabled+'>'+C.RADII.map(n=>'<option value="'+n+'"'+(n===v.radiusMiles?' selected':'')+'>'+miles(n)+'</option>').join("")+'</select></div>'+
      '<div class="price-inputs">'+input("min-price","Min price",v.minPrice)+input("max-price","Max price",v.maxPrice)+'</div>'+
      '<p id="search-help" role="status" class="muted invalid"'+(p.error?'':' hidden')+'>'+esc(p.error||"")+'</p>'+
-     '<div class="filter-actions"><button class="primary" data-action="apply-search" id="apply-search"'+(!searchDirty(p)||disabled||p.error?' disabled':'')+'>'+(isDemo()?"Apply filters":"Apply for both of us")+'</button><button class="settings-text" data-action="daily"'+disabled+(C.sameSearch(C.filters(S()),C.DAILY)?' hidden':'')+'>Reset filters</button></div></div>';
+     '<div class="filter-actions"><button class="primary" data-action="apply-search" id="apply-search"'+(!searchDirty(p)||disabled||p.error?' disabled':'')+'>'+(isDemo()||!isPaired()?"Apply filters":"Apply for both of us")+'</button><button class="settings-text" data-action="daily"'+disabled+(C.sameSearch(C.filters(S()),C.DAILY)?' hidden':'')+'>Reset filters</button></div></div>';
  }
  function editCriteria(e){
    if(!ready||screen!=="settings"||settingsPage!=="main"||!["radius","min-price","max-price"].includes(e.target.id))return;
@@ -546,7 +566,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  const destinationNotice=document.getElementById("destination-notice");
  function showDestinationNotice(){
-   destinationNotice.hidden=!accounts.session||!data.destinationNotice;
+   destinationNotice.querySelector("span").textContent=partnerTitle()+" updated your shared destinations.";
+   destinationNotice.hidden=!accounts.session||!isPaired()||!data.destinationNotice;
  }
  let importingPlaces=false;
  function receiveDestinations(shared){
@@ -592,7 +613,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      }
      destinationSheet.close();
      render();
-     notify(accounts.session?savedMessage:"Destinations saved on this phone.");
+     notify(accounts.session?(isPaired()?(profile()?.partnerName?"Destinations saved for you and "+profile().partnerName+".":savedMessage):"Destinations saved."):"Destinations saved on this phone.");
    }catch(e){
      if(e.status===409){
        destinationSheet.close();
@@ -895,7 +916,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function showActivity(rows,preview=false){
    celebration.toggleAttribute("data-preview",preview);
    const match=rows.find(r=>r.kind==="match"),home=(match||rows[0]).property;
-   const {title,summary}=C.activityCopy(rows);
+   const {title,summary}=C.activityCopy(rows,preview?"":profile()?.partnerName||"");
    celebration.classList.toggle("star-only",!match);
    celebration.querySelector("#celebration-title").textContent=title;
    celebration.querySelector("#celebration-summary").textContent=summary;
@@ -998,9 +1019,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const {mutual,stars}=matchGroups();
    const decisions=mutual.map(item=>({id:item.property.id,property:newestProperty(item.property),choice:"like",starred:item.starred}));
    const sections=body=>{
+     if(!isPaired()){
+       const waiting='<section class="solo-pair-card"><h2>Link with your partner</h2><p>Share your QR code or invite link so your likes and Super Likes match up automatically.</p><button class="primary" data-action="house-open-pair">Show QR code &amp; invite link</button></section>';
+       return '<div class="matches-scroll">'+waiting+'</div>';
+     }
      const emptyMatches='<div class="match-empty"><strong>No mutual matches yet</strong><p>Like back a Super Like or keep swiping in Discover.</p></div>';
      const matches='<section class="mutual-section"><h2>Mutual matches <span>'+mutual.length+'</span></h2>'+(body||emptyMatches)+'</section>';
-     const incoming=stars.length?'<section class="partner-section"><h2>Super Liked by your partner <span>'+stars.length+'</span></h2>'+stars.map(partnerCard).join("")+'</section>':"";
+     const incoming=stars.length?'<section class="partner-section"><h2>Super Liked by '+esc(partnerLabel())+' <span>'+stars.length+'</span></h2>'+stars.map(partnerCard).join("")+'</section>':"";
      return '<div class="matches-scroll">'+(mutual.length?matches+incoming:incoming+matches)+'</div>';
    };
    return {decisions,sections};
@@ -1060,11 +1085,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!await saved){matchEdits.delete(id);dismissMatchNotice();render();}
  }
  function signInView(){
+   const invite=pendingJoinCode?'<p class="welcome-invite">You’ve been invited to link on timber. Sign in with Google to continue.</p>':"";
    return `<section class="welcome" aria-labelledby="welcome-title">
      <div class="welcome-photo" aria-hidden="true"></div>
      <div class="welcome-content">
        <h1 id="welcome-title">Find a home<br><em>together.</em></h1>
        <p>Save your favourite homes and see which ones you both love.</p>
+       ${invite}
        <div class="welcome-actions">
          <div id="house-signin"><span class="welcome-loading" role="status">Loading Google sign-in…</span></div>
          <button class="welcome-demo" data-action="demo">Try the demo ${icon("next")}</button>
@@ -1072,21 +1099,141 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      </div>
    </section>`;
  }
+ function inviteUrl(code){
+   const url=new URL("./",location.href);
+   url.searchParams.set("join",code);
+   return url.href;
+ }
+ function onboardingStep(){
+   if(isDemo()||signedOut()||!accounts.snapshot)return null;
+   if(editingName||(!myName()&&!isPaired()))return "name";
+   if(!isPaired()&&pendingJoinCode)return "join";
+   if(!isPaired()&&(openingPairScreen||!data.browseSolo))return "pair";
+   return null;
+ }
+ function ensureInvite(regenerate=false){
+   if(loadingInvite||!accounts.session||isPaired())return;
+   loadingInvite=true;
+   accounts.createInvite(regenerate).then(()=>{loadingInvite=false;render();},e=>{
+     loadingInvite=false;notify(e.message||"Could not create an invite code.");
+   });
+ }
+ function loadInvitePreview(){
+   if(!pendingJoinCode||invitePreviewCode===pendingJoinCode)return;
+   invitePreviewCode=pendingJoinCode;
+   invitePreview=null;invitePreviewError="";
+   accounts.inspectInvite(pendingJoinCode).then(res=>{
+     if(invitePreviewCode!==pendingJoinCode)return;
+     invitePreview=res;render();
+   },e=>{
+     if(invitePreviewCode!==pendingJoinCode)return;
+     invitePreviewError=e.message||"This invite code is not available.";render();
+   });
+ }
+ function nameView(){
+   const current=myName()||accounts.session?.suggestedName||"";
+   const updating=editingName&&!!myName();
+   return `<section class="onboarding onboarding-name" aria-labelledby="onboarding-title">
+     <div class="onboarding-card">
+       <span class="onboarding-eyebrow">${updating?"Profile":"Step 1 of 2"}</span>
+       <h1 id="onboarding-title">${updating?"Edit your name":"What’s your name?"}</h1>
+       <p class="onboarding-copy">Your partner will see this on matches, Super Likes and shared settings.</p>
+       <form id="house-name-form" class="onboarding-form">
+         <label for="house-name-input">First name or nickname</label>
+         <input id="house-name-input" type="text" required maxlength="24" autocomplete="given-name" placeholder="e.g. Sarah" value="${esc(current)}">
+         <p id="onboarding-error" class="invalid" role="alert" hidden></p>
+         <button class="primary" type="submit">${updating?"Save name":"Continue"}</button>
+         ${updating?'<button type="button" class="onboarding-subtle" data-action="house-cancel-name">Cancel</button>':""}
+       </form>
+     </div>
+   </section>`;
+ }
+ function joinView(){
+   if(invitePreviewError){
+     return `<section class="onboarding onboarding-join" aria-labelledby="onboarding-title">
+       <div class="onboarding-card">
+         <span class="onboarding-eyebrow">Partner invite</span>
+         <h1 id="onboarding-title">Invite unavailable</h1>
+         <p class="onboarding-copy">${esc(invitePreviewError)}</p>
+         <div class="onboarding-actions">
+           <button class="primary" data-action="house-join-cancel">Show my QR code instead</button>
+         </div>
+       </div>
+     </section>`;
+   }
+   if(!invitePreview){
+     return `<section class="onboarding onboarding-join" aria-labelledby="onboarding-title">
+       <div class="onboarding-card">
+         <span class="onboarding-eyebrow">Partner invite</span>
+         <h1 id="onboarding-title">Checking invite…</h1>
+         <p class="onboarding-copy">Looking up code <strong>${esc(formatCode(pendingJoinCode))}</strong>.</p>
+       </div>
+     </section>`;
+   }
+   return `<section class="onboarding onboarding-join" aria-labelledby="onboarding-title">
+     <div class="onboarding-card">
+       <span class="onboarding-eyebrow">Partner invite</span>
+       <h1 id="onboarding-title">Link with ${esc(invitePreview.partnerName)}?</h1>
+       <p class="onboarding-copy">You’ll share mutual matches, Super Likes, search filters and saved destinations on timber.</p>
+       <div class="onboarding-actions">
+         <button class="primary" data-action="house-join-confirm">Link &amp; start browsing</button>
+         <button class="onboarding-subtle" data-action="house-join-cancel">Not now</button>
+       </div>
+     </div>
+   </section>`;
+ }
+ function pairView(){
+   const invite=accounts.snapshot?.invite;
+   const code=invite?.code||"";
+   const qr=code&&window.HouseQR?window.HouseQR.svg(inviteUrl(code),"QR code to link with "+myName()):'<div class="qr-loading">Generating QR code…</div>';
+   const returning=openingPairScreen&&data.browseSolo;
+   return `<section class="onboarding onboarding-pair" data-code="${esc(code)}" aria-labelledby="onboarding-title">
+     <div class="onboarding-card">
+       <span class="onboarding-eyebrow">${returning?"Partner linking":"Step 2 of 2"}</span>
+       <h1 id="onboarding-title">Link with your partner</h1>
+       <p class="onboarding-copy">Have your partner scan this code with their phone camera, or share the link so your likes match up.</p>
+       <div class="qr-frame">${qr}</div>
+       ${code?`<div class="pair-code-row">
+         <span class="pair-code" aria-label="Invite code">${esc(formatCode(code))}</span>
+         <button type="button" class="pair-chip" data-action="house-copy-code">Copy</button>
+         <button type="button" class="pair-chip" data-action="house-refresh-invite">New code</button>
+       </div>`:""}
+       <div class="onboarding-actions">
+         <button class="primary" data-action="house-share-invite"${code?"":" disabled"}>Share invite link</button>
+       </div>
+       <details class="pair-manual">
+         <summary>Have a code from your partner?</summary>
+         <form id="house-join-form" class="pair-join-form">
+           <label class="sr-only" for="house-code-input">Partner invite code</label>
+           <input id="house-code-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" required>
+           <button class="secondary" type="submit">Link</button>
+         </form>
+       </details>
+       <button type="button" class="onboarding-subtle" data-action="house-browse-solo">${returning?"Back to timber":"Browse while waiting"}</button>
+     </div>
+   </section>`;
+ }
  function destinationSettings(){
    const destinations=savedDestinations().map((d,i)=>'<button class="settings-row destination-row" data-action="destination-edit" data-value="'+i+'" aria-label="Edit '+esc(d.label)+'">'+icon(destinationIcon(d))+'<span class="destination-line"><strong>'+esc(d.label)+'</strong><span> · '+esc(d.address)+'</span></span><span class="destination-tag">'+(d.pinned?"Card":"Map")+'</span>'+icon("next")+'</button>').join("");
-   return heading("Destinations",true)+group(accounts.session?"Shared destinations":"Saved destinations",destinations+
+   return heading("Destinations",true)+group(accounts.session&&isPaired()?"Shared destinations":"Saved destinations",destinations+
      '<button class="settings-row settings-add" data-action="destination-add">＋ Add destination</button>');
  }
  function dataSettings(){
    const marked=S().offMarket?.length||0;
    const signedIn=!!accounts.session;
+   const nameRow=signedIn?row("house-edit-name","Your name",meta(myName()||"Add name")):"";
+   const partnerRow=signedIn?(isPaired()
+     ?'<div class="settings-row"><span class="settings-label">Partner</span>'+meta("Linked with "+partnerLabel())+'</div>'
+     :row("house-open-pair","Link with your partner",meta("Not linked"))):"";
    const household=signedIn?info('<div class="settings-account"><span class="settings-meta">Signed in</span><strong>'+esc(accounts.session.email)+'</strong></div>')+
-     button("house-logout","Sign out","settings-row"):'<div class="settings-login">'+button("house-login","Sign in with Google","settings-row")+'</div>';
+     nameRow+partnerRow+button("house-logout","Sign out","settings-row"):'<div class="settings-login">'+button("house-login","Sign in with Google","settings-row")+'</div>';
    const danger=(action,label,scope)=>'<button class="settings-row reset-action" data-action="'+action+'"><span>'+esc(label)+'</span><small>'+esc(scope)+'</small></button>';
    const resets=(signedIn?danger("house-clear","Clear my history","Clears your likes, passes and Super Likes across devices."):"")+
-     (accounts.snapshot?.admin?danger("house-reset","Reset household","Clears both histories and resets the shared search."):"")+
+     (accounts.snapshot?.admin&&isPaired()?danger("house-reset","Reset household","Clears both histories and resets the shared search."):"")+
+     (signedIn&&isPaired()?danger("house-unlink","Unlink from "+partnerLabel(),"Moves your account into its own solo search while keeping your likes."):"")+
      (isDemo()?danger("clear","Clear demo decisions","Clears demo swipes on this phone."):"")+
-     danger("house-erase","Erase data on this phone","Signs out and clears timber data on this phone.");
+     danger("house-erase","Erase data on this phone","Signs out and clears timber data on this phone.")+
+     (signedIn?danger("house-delete-account","Delete my account","Permanently deletes your timber profile, likes and passes."):"");
    return heading("Data & reset",true)+group("Household",household)+
      group("History & feed",(signedIn?row("house-legacy","Previous history on this phone"):"")+row("settings-marked","Marked off market",meta(marked)))+
      group("Danger zone",resets);
@@ -1113,11 +1260,27 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    swipe?.destroy();
    swipe = null;
    renderContext();
+   const step=onboardingStep();
+   accounts.pollFast(step==="pair");
    if(signedOut()){
      // Keep Google's in-flight sign-in and its button attached across background renders.
      if(!view.querySelector("#house-signin")){
        view.innerHTML=signInView();
        accounts.signIn(view.querySelector("#house-signin"));
+     }
+   }else if(step){
+     if(view.querySelector(".likes-screen"))likesPage.leave();
+     if(step==="name"){
+       if(!view.querySelector(".onboarding-name"))view.innerHTML=nameView();
+     }else if(step==="join"){
+       loadInvitePreview();
+       view.innerHTML=joinView();
+     }else{
+       const currentCode=accounts.snapshot?.invite?.code||"";
+       if(!currentCode)ensureInvite();
+       if(view.querySelector(".onboarding-pair")?.dataset.code!==currentCode||!view.querySelector(".onboarding-pair")){
+         view.innerHTML=pairView();
+       }
      }
    }
    else if (screen === "shortlist") likesPage.mount({household:null});
@@ -1127,7 +1290,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      view.innerHTML = screen === "discover" ? discover() : screen==="matches"?empty("Matches","Sign in to see your household matches.",button("live","Open live feed")):settings();
    }
    syncDrive();
-   actions.hidden = screen !== "discover" || !current();
+   actions.hidden = !!step || screen !== "discover" || !current();
    undoButton.disabled = !canUndoDiscover();
    if (!actions.hidden) {
      attachSwipe();
@@ -1519,10 +1682,80 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(!confirm("Erase all timber data on this phone, including queued swipes, guest destinations and previous history? Shared destinations and synced history will stay available."))return;
      await accounts.erasePhone(async()=>{ready=false;await saveChain;db?.close();});return;
    }
+   if(action==="house-delete-account"){
+     if(!confirm("Permanently delete your timber account, likes, passes and profile? This cannot be undone."))return;
+     el.disabled=true;
+     try{await accounts.deleteAccount(async()=>{ready=false;await saveChain;db?.close();});}
+     finally{el.disabled=false;}
+     return;
+   }
+   if(action==="house-unlink"){
+     const former=partnerLabel();
+     if(!confirm("Unlink from "+former+"? Your likes and passes stay with your account, and you’ll move into your own solo search."))return;
+     el.disabled=true;
+     try{
+       await accounts.unlink();
+       data.browseSolo=true;persist();
+       notify("Unlinked from "+former+".");
+       render();
+     }finally{el.disabled=false;}
+     return;
+   }
+   if(action==="house-edit-name"){editingName=true;render();return;}
+   if(action==="house-cancel-name"){editingName=false;render();return;}
+   if(action==="house-open-pair"){openingPairScreen=true;render();return;}
+   if(action==="house-browse-solo"){
+     data.browseSolo=true;openingPairScreen=false;persist();
+     render();return;
+   }
+   if(action==="house-copy-code"){
+     const code=accounts.snapshot?.invite?.code;
+     if(!code)return;
+     try{await navigator.clipboard.writeText(formatCode(code));notify("Invite code copied.");}
+     catch{notify("Code: "+formatCode(code));}
+     return;
+   }
+   if(action==="house-share-invite"){
+     const code=accounts.snapshot?.invite?.code;
+     if(!code)return;
+     const url=inviteUrl(code);
+     const text=(myName()||"I")+" invited you to link on timber so we can swipe on homes together.";
+     if(navigator.share){
+       try{await navigator.share({title:"Link on timber",text,url});return;}
+       catch(e){if(e.name==="AbortError")return;}
+     }
+     try{await navigator.clipboard.writeText(url);notify("Invite link copied.");}
+     catch{notify(url);}
+     return;
+   }
+   if(action==="house-refresh-invite"){
+     el.disabled=true;
+     try{await accounts.createInvite(true);render();notify("New invite code created.");}
+     finally{el.disabled=false;}
+     return;
+   }
+   if(action==="house-join-cancel"){
+     setPendingJoin("");
+     render();return;
+   }
+   if(action==="house-join-confirm"){
+     if(!pendingJoinCode)return;
+     el.disabled=true;
+     try{
+       const res=await accounts.joinHousehold(pendingJoinCode);
+       setPendingJoin("");
+       openingPairScreen=false;
+       data.browseSolo=false;
+       persist();
+       notify("Linked with "+(res.partnerName||"your partner")+"!");
+       navigateTo("discover");
+     }finally{el.disabled=false;}
+     return;
+   }
    if(action==="house-clear"||action==="house-reset"){
      const snap=accounts.snapshot,all=action==="house-reset";
      if(!snap)throw Error("Connect to load your household first.");
-     if(!confirm(all?"Reset all history, matches, alerts, search filters and star allowances for "+snap.members.join(" and ")+"? This cannot be undone.":"Clear your seen homes, likes, passes and Super Likes on all your devices? Your partner keeps their decisions."))return;
+     if(!confirm(all?"Reset all history, matches, alerts, search filters and star allowances for "+snap.members.join(" and ")+"? This cannot be undone.":"Clear your seen homes, likes, passes and Super Likes on all your devices?"+(isPaired()?" "+partnerTitle()+" keeps their decisions.":"")))return;
      el.disabled=true;
      try{await accounts.configure("reset",{scope:all?"household":"mine",version:snap.version});}finally{el.disabled=false;}
      return;
@@ -1557,6 +1790,37 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(action==="house-take-back")return takeBack(value);
    if(["house-like","house-dismiss","house-remove","house-undo"].includes(action))return editMatch(action,value);
  }
+ document.addEventListener("submit",async event=>{
+   if(event.target.id==="house-name-form"){
+     event.preventDefault();
+     const input=event.target.querySelector("#house-name-input");
+     const error=event.target.querySelector("#onboarding-error");
+     const submit=event.target.querySelector('button[type="submit"]');
+     const value=input.value.trim();
+     if(!value){error.textContent="Enter a short name your partner will recognise.";error.hidden=false;return;}
+     error.hidden=true;submit.disabled=true;
+     try{
+       const wasEditing=editingName;
+       await accounts.setName(value);
+       editingName=false;
+       if(wasEditing)notify("Name updated.");
+       render();
+     }catch(e){
+       error.textContent=e.message||"Could not save your name.";error.hidden=false;
+     }finally{submit.disabled=false;}
+     return;
+   }
+   if(event.target.id==="house-join-form"){
+     event.preventDefault();
+     const input=event.target.querySelector("#house-code-input");
+     const clean=cleanJoinCode(input.value);
+     if(!/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(clean)){
+       notify("Enter the 8-character code from your partner.");return;
+     }
+     setPendingJoin(clean);
+     render();
+   }
+ });
  document.addEventListener("click", event => {
    const el = event.target.closest("[data-action]");
    if (!el || !ready || ((swipe?.exiting || likesPage.exiting) && el.closest("#swipe-card"))) return;
@@ -1733,8 +1997,13 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
     }
   }
  }
- let lastHouseholdSignature="",householdTimer;
+ let lastHouseholdSignature="",householdTimer,wasPaired=null;
  const landing=new URL(location.href);
+ if(landing.searchParams.has("join")){
+   setPendingJoin(landing.searchParams.get("join"));
+   landing.searchParams.delete("join");
+   history.replaceState(null,"",landing);
+ }
  let fromNotification=landing.searchParams.get("house-match");
  function applyHousehold(snapshot,cached=false){
    clearTimeout(householdTimer);
@@ -1745,6 +2014,14 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    matchEdits.clear();
    const first=!householdReady;
    householdReady=true;
+   const nowPaired=!!snapshot.profile?.paired;
+   if(wasPaired===false&&nowPaired){
+     openingPairScreen=false;
+     setPendingJoin("");
+     data.browseSolo=false;
+     notify("Linked with "+(snapshot.profile?.partnerName||"your partner")+"!");
+   }
+   wasPaired=nowPaired;
    const search=snapshot.search,previous=C.filters(data.live);
    if(search&&search.version!==data.live.searchVersion){
      if(search.editor&&search.editor!==accounts.session.owner&&!C.sameSearch(search,previous))
@@ -1755,7 +2032,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!cached)receiveDestinations(snapshot.destinations);
    const destinationsChanged=previousVersion!==data.destinationVersion;
    data.live.historyVersion=snapshot.version;
-   const signature=JSON.stringify([snapshot.decisions,snapshot.shared,snapshot.nextSuperLikeAt,snapshot.version,search?.version]);
+   const signature=JSON.stringify([snapshot.decisions,snapshot.shared,snapshot.nextSuperLikeAt,snapshot.version,search?.version,snapshot.profile,snapshot.invite?.code]);
    const decisionsKey=rows=>JSON.stringify(rows.map(d=>[d.id,d.choice,!!d.starred,d.starId]));
    const changed=signature!==lastHouseholdSignature || decisionsKey(data.live.decisions)!==decisionsKey(snapshot.decisions);
    lastHouseholdSignature=signature;
@@ -1785,6 +2062,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    updateActivity(snapshot.shared,openedId,editedIds);
  }
  accounts.init().then(initDB).then(async()=>{
+   if(pendingJoinCode&&data.mode==="demo")data.mode="live";
    if(landing.searchParams.has("house-discover")&&accounts.session){
      priorityHomes=new Set(await HouseAccountStorage.read("discover:"+accounts.session.owner));
      landing.searchParams.delete("house-discover");
@@ -1798,6 +2076,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(devMode&&!signedOut()){screen="settings";settingsPage="diagnostics";}
    }
    householdReady=!!accounts.snapshot;
+   if(accounts.snapshot?.profile)wasPaired=!!accounts.snapshot.profile.paired;
    ready=true;
    showDestinationNotice();
    if(accounts.snapshot&&data.live.historyVersion!==accounts.snapshot.version)applyHousehold(accounts.snapshot,true);

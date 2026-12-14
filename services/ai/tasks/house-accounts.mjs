@@ -1,5 +1,6 @@
 import {ApiError,readBoundedJson} from "../shared/http.mjs";
-import {clearPasses,updateDestinations,resetHistory,updateSearch,versionQuery} from "./house-household.mjs";
+import {londonDay} from "./house-listing-dates.mjs";
+import {cleanDisplayName,clearPasses,createInvite,deleteAccount,inspectInvite,joinHousehold,resetHistory,unlinkHousehold,updateDestinations,updateProfileName,updateSearch,versionQuery} from "./house-household.mjs";
 import {applyCommand,ensureAccounts,state} from "./house-account-store.mjs";
 import {deliverPush,validEndpoint,vapidPublic} from "./house-push.mjs";
 
@@ -22,15 +23,17 @@ export async function verifyGoogle(token,audience,nonce,now=Date.now(),getKeys=l
        claim.aud!==audience || (claim.azp && claim.azp!==audience) || !Number.isFinite(claim.exp) || claim.exp*1000<=now ||
        !Number.isFinite(claim.iat) || claim.iat*1000>now+60000 || !claim.sub || typeof claim.sub!=="string" ||
        claim.email_verified!==true || typeof claim.email!=="string" || claim.nonce!==nonce)throw denied();
-    const jwk=(await getKeys()).find(k=>k.kid===header.kid&&k.kty==="RSA");
+    let jwk=(await getKeys()).find(k=>k.kid===header.kid&&k.kty==="RSA");
+    if(!jwk)jwk=(await getKeys(true)).find(k=>k.kid===header.kid&&k.kty==="RSA");
     if(!jwk)throw denied();
     const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
     if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,bytes(parts[2]),enc.encode(parts[0]+"."+parts[1])))throw denied();
-    return {email:claim.email.toLowerCase(),sub:claim.sub};
+    const givenName=cleanDisplayName(claim.given_name||claim.name||"");
+    return {email:claim.email.toLowerCase(),sub:claim.sub,givenName};
   }catch(error){if(error instanceof ApiError)throw error;throw denied();}
 }
-async function loadKeys(){
-  if(!googleKeys||Date.now()>=keyExpiry){
+async function loadKeys(force=false){
+  if(force||!googleKeys||Date.now()>=keyExpiry){
     try{
       const r=await fetch("https://www.googleapis.com/oauth2/v3/certs",{redirect:"manual",signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw Error();
@@ -43,27 +46,68 @@ async function loadKeys(){
   return googleKeys;
 }
 function config(env){
+  if(!env.HOUSE_GOOGLE_CLIENT_ID || !env.HOUSE_DB)throw new ApiError(503,"Household sign-in has not been configured.");
+}
+const migrated=new WeakMap();
+async function ensureLegacyHousehold(db,env){
   const allowed=emails(env);
-  if(allowed.length!==2 || !env.HOUSE_GOOGLE_CLIENT_ID || !env.HOUSE_DB)throw new ApiError(503,"Household sign-in has not been configured.");
-  return allowed;
+  if(allowed.length!==2)return;
+  const tag=allowed.join(",");
+  if(migrated.get(db)===tag)return;
+  const members=await Promise.all(allowed.map(digest));
+  const legacyKey=[...members].sort().join(".");
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO ht_profiles(owner,email,name,household,role,created_at) VALUES (?,?,'',?,'owner',0)").bind(members[0],allowed[0],legacyKey),
+    db.prepare("INSERT OR IGNORE INTO ht_profiles(owner,email,name,household,role,created_at) VALUES (?,?,'',?,'member',0)").bind(members[1],allowed[1],legacyKey),
+    db.prepare("INSERT OR IGNORE INTO ht_household_search(household,version,radiusMiles,minPrice,maxPrice,editor) SELECT ?,version,radiusMiles,minPrice,maxPrice,editor FROM ht_search WHERE id=1").bind(legacyKey),
+    db.prepare("INSERT OR IGNORE INTO ht_household_search(household) VALUES(?)").bind(legacyKey)
+  ]);
+  migrated.set(db,tag);
 }
 export async function houseSession(request,env){
-  const allowed=config(env),token=request.headers.get("Authorization")?.match(/^Bearer (ht_[A-Za-z0-9_-]{43})$/)?.[1];
+  config(env);
+  const token=request.headers.get("Authorization")?.match(/^Bearer (ht_[A-Za-z0-9_-]{43})$/)?.[1];
   if(!token)throw denied();
   const db=env.HOUSE_DB;
   await ensureAccounts(db);
+  await ensureLegacyHousehold(db,env);
   const session=await digest(token);
   const row=await db.prepare("SELECT owner FROM ht_sessions WHERE token=? AND expires>?").bind(session,Date.now()).first();
   if(!row)throw denied();
-  const members=await Promise.all(allowed.map(digest));
-  const index=members.indexOf(row.owner);
-  if(index<0)throw denied();
-  return {owner:row.owner,partner:members[1-index],email:allowed[index],admin:index===0,members:allowed,session};
+  const profile=await db.prepare("SELECT owner,email,name,household,role FROM ht_profiles WHERE owner=?").bind(row.owner).first();
+  if(!profile)throw denied();
+  const mate=await db.prepare("SELECT owner,email,name FROM ht_profiles WHERE household=? AND owner<>? LIMIT 1").bind(profile.household,profile.owner).first();
+  const partnerName=mate?(mate.name||mate.email||"Your partner"):null;
+  const members=[profile.name||profile.email||"You",...(mate?[partnerName]:[])];
+  return {
+    owner:profile.owner,
+    partner:mate?.owner||null,
+    partnerName,
+    name:profile.name||"",
+    email:profile.email||"",
+    household:profile.household,
+    admin:profile.role==="owner",
+    members,
+    session
+  };
+}
+const DAILY_ROUTE_LIMIT=500;
+export async function checkRouteQuota(db,owner,now=Date.now()){
+  const day=londonDay(new Date(now));
+  const [updated]=await db.batch([
+    db.prepare("INSERT INTO ht_route_quota(owner,day,count) VALUES(?,?,1) ON CONFLICT(owner,day) DO UPDATE SET count=count+1 RETURNING count").bind(owner,day),
+    db.prepare("DELETE FROM ht_route_quota WHERE day<?").bind(londonDay(new Date(now-2*86400000)))
+  ]);
+  if((updated.results[0]?.count||0)>DAILY_ROUTE_LIMIT){
+    throw new ApiError(429,"Daily driving route limit reached. Routes reset tomorrow.");
+  }
 }
 export async function accountRoute(request,env,ctx){
-  const db=env.HOUSE_DB,allowed=config(env),path=new URL(request.url).pathname.split("/").pop();
+  config(env);
+  const db=env.HOUSE_DB,url=new URL(request.url),path=url.pathname.split("/").pop();
   await ensureAccounts(db);
-  const get=["config","state","inbox","version"].includes(path);
+  await ensureLegacyHousehold(db,env);
+  const get=["config","state","inbox","version","invite-info"].includes(path);
   if(request.method!==(get?"GET":"POST"))throw new ApiError(405,"Method not allowed.");
   if(path==="config")return {clientId:env.HOUSE_GOOGLE_CLIENT_ID,pushKey:vapidPublic(env)};
   if(path==="challenge"){
@@ -76,19 +120,34 @@ export async function accountRoute(request,env,ctx){
     const {credential,nonce}=await json(request);
     if(typeof nonce!=="string"||nonce.length!==43)throw denied();
     const identity=await verifyGoogle(credential,env.HOUSE_GOOGLE_CLIENT_ID,nonce);
-    if(!allowed.includes(identity.email))throw new ApiError(403,"This Google account is not in this household.");
-    const owner=await digest(identity.email),token="ht_"+random(),hash=await digest(token),now=Date.now();
+    const existingBySub=await db.prepare("SELECT id FROM ht_users WHERE google_sub=?").bind(identity.sub).first();
+    const owner=existingBySub?.id||await digest(identity.email);
+    const token="ht_"+random(),hash=await digest(token),now=Date.now();
+    const soloHousehold="hh_"+random().slice(0,22);
     const valid="EXISTS(SELECT 1 FROM ht_nonces WHERE nonce=? AND expires>?)";
     const results=await db.batch([
       db.prepare("INSERT OR IGNORE INTO ht_users(id,google_sub) SELECT ?,? WHERE "+valid).bind(owner,identity.sub,nonce,now),
       db.prepare("INSERT INTO ht_sessions SELECT ?,?,? WHERE "+valid+" AND EXISTS(SELECT 1 FROM ht_users WHERE id=? AND google_sub=?) RETURNING owner").bind(hash,owner,now+180*86400000,nonce,now,owner,identity.sub),
+      db.prepare("INSERT OR IGNORE INTO ht_profiles(owner,email,name,household,role,created_at) SELECT ?,?,'',?,'owner',? WHERE "+valid+" AND EXISTS(SELECT 1 FROM ht_users WHERE id=? AND google_sub=?)").bind(owner,identity.email,soloHousehold,now,nonce,now,owner,identity.sub),
+      db.prepare("INSERT OR IGNORE INTO ht_household_search(household) SELECT household FROM ht_profiles WHERE owner=?").bind(owner),
       db.prepare("DELETE FROM ht_nonces WHERE nonce=?").bind(nonce)
     ]);
     if(!results[1].results.length)throw denied();
-    return {token,owner,email:identity.email};
+    const profile=await db.prepare("SELECT name,email FROM ht_profiles WHERE owner=?").bind(owner).first();
+    if(profile&&!profile.email)await db.prepare("UPDATE ht_profiles SET email=? WHERE owner=?").bind(identity.email,owner).run();
+    return {token,owner,email:identity.email,name:profile?.name||"",suggestedName:identity.givenName||""};
   }
   const who=await houseSession(request,env);
   const runPush=()=>ctx?.waitUntil(deliverPush(env).catch(()=>{}));
+  if(path==="profile")return updateProfileName(db,who,await json(request));
+  if(path==="invite")return createInvite(db,who,await json(request));
+  if(path==="invite-info")return inspectInvite(db,who,url.searchParams.get("code")||"");
+  if(path==="join")return joinHousehold(db,who,await json(request));
+  if(path==="unlink")return unlinkHousehold(db,who,"hh_"+random().slice(0,22));
+  if(path==="delete-account"){
+    await deleteAccount(db,who);
+    return {};
+  }
   if(path==="destinations"){
     const body=await readBoundedJson(request.body,262144,new ApiError(400,"Invalid destination list."));
     await updateDestinations(db,who,body);
