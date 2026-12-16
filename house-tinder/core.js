@@ -199,13 +199,15 @@
   }
   // A count difference applies to the whole search. It says nothing about
   // any particular card, and can persist even after a successful update.
+  const feedWarningAge=48*3600000;
   function feedNotice(state,now=Date.now()){
     if(!state.previousFeed)return null;
     const check=state.reconciliation;
-    if(!check||!recent(state.updatedAt,now)||dailyDue(state.updatedAt,now)){
+    if(!recent(state.updatedAt,now,feedWarningAge)){
       return {delayed:true,title:"Update delayed",
         summary:"You’re browsing the last saved feed. Prices and availability may have changed. We’ll show new listings as soon as the update arrives."};
     }
+    if(!check)return {delayed:false,title:"Saved feed",summary:"We’ll check for new listings automatically."};
     const gap=state.rawCount-check.reported;
     if(!gap)return {delayed:false,title:"Listing counts match again",
       summary:"The latest changes are in. Sunday’s full search will check that the two lists contain the same homes."};
@@ -373,5 +375,5 @@
     return stars===1?{title:"A Super Like!",summary:who+" Super Liked this home. Like it back to make a match."}:
       {title:stars+" Super Likes!",summary:who+" Super Liked these homes. See which ones you like too."};
   }
-  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,previousAgeLimit,priceMovement,freshState,dailyDue,feedNotice,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,previousAgeLimit,priceMovement,freshState,dailyDue,feedWarningAge,feedNotice,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

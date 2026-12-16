@@ -44,7 +44,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function marketLabel(p){
    if(C.marked(S(),p.id))return C.marketLabel(p,S());
    if(!isDemo()&&p.catalogueStatus && !(Date.parse(data.live.updatedAt)>Date.parse(p.checkedAt))){
-     if(p.catalogueStatus==="available")return C.recent(p.checkedAt)?"":"Availability unconfirmed";
+     if(p.catalogueStatus==="available")return C.recent(p.checkedAt,Date.now(),C.feedWarningAge)?"":"Availability unconfirmed";
      return C.marketLabel(p,{market:{[p.id]:{status:p.catalogueStatus}}});
    }
    if(!verified()&&!C.marked(S(),p.id))return "Availability unconfirmed";
@@ -375,28 +375,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      return new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"numeric",month:"short"}).format(date)+", "+time+" UK";
    }catch{return "Unknown";}
  }
- const feedInfo=document.getElementById("feed-info");
- const feedSheet=document.getElementById("feed-sheet");
- function renderFeedInfo(browsing,open=false){
-   const notice=browsing&&!isDemo()&&verified()&&C.feedNotice(data.live);
-   feedInfo.hidden=!notice;
-   if(!notice){
-     if(feedSheet.open)feedSheet.close();
-     return;
-   }
-   feedInfo.querySelector("span").hidden=!notice.delayed;
-   feedInfo.setAttribute("aria-label","Property feed · "+notice.title);
-   if(open||feedSheet.open){
-     document.getElementById("feed-time").textContent="Last update · "+feedTime(data.live.updatedAt);
-     document.getElementById("feed-title").textContent=notice.title;
-     document.getElementById("feed-message").textContent=notice.summary;
-     if(!feedSheet.open)feedSheet.showModal();
-   }
- }
  function renderContext() {
    const discoverScreen = screen === "discover" && !onboardingStep();
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
-   renderFeedInfo(discoverScreen||screen==="shortlist"||screen==="matches");
+   const browsing=discoverScreen||screen==="shortlist"||screen==="matches";
+   document.getElementById("feed-delay").hidden=!(browsing&&!isDemo()&&verified()&&C.feedNotice(data.live)?.delayed);
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
    ctx.innerHTML = storage+(accounts.status&&!isDemo()?'<p class="status warn">'+esc(accounts.status)+'</p>':"");
    ctx.hidden = !ctx.childElementCount;
@@ -700,11 +683,11 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(loading&&!verified())return pill("Checking…");
    if(!verified())return message||(data.live.updatedAt&&!C.recent(data.live.updatedAt))?pill("Needs attention","feed-warning"):pill("Not checked");
    const notice=C.feedNotice(data.live);
-   if(notice)return pill(notice.title,notice.delayed?"feed-warning":"");
+   if(notice?.delayed)return pill(notice.title,"feed-warning");
    const date=new Date(data.live.updatedAt),day=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",dateStyle:"short"});
    const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
    const stamp=day.format(date)===day.format(new Date())?time:new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"numeric",month:"short"}).format(date)+" "+time;
-   return pill(pounds(data.live.listings.length)+" live · "+stamp,"feed-healthy");
+   return pill(pounds(data.live.listings.length)+" homes · "+stamp,"feed-healthy");
  }
  const info=body=>'<div class="settings-info">'+body+'</div>';
  const link=(href,label,external=false)=>'<a class="settings-row" href="'+href+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'><span class="settings-label">'+esc(label)+'</span>'+icon(external?"external":"next")+'</a>';
@@ -856,8 +839,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      const notice=C.feedNotice(state);
      title=notice?.delayed?"Last saved feed":notice?.title??"Live feed";
      summary=notice?.summary??("Woking, "+miles(C.DAILY.radiusMiles)+" · "+priceBand(C.DAILY));
-     badge=notice?.delayed?"Delayed":notice?"Updated":"Healthy";
-     tone=notice?.delayed?"feed-warning":"feed-healthy";
+     badge=notice?.delayed?"Delayed":check?"Updated":notice?"Saved":"Healthy";
+     tone=notice?.delayed?"feed-warning":notice&&!check?"":"feed-healthy";
      action='<div class="feed-action"><button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
    }
    const metrics=ok?'<dl class="feed-metrics">'+
@@ -886,7 +869,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function aboutSettings(){
    return heading("About & legal",true)+group("Privacy & terms",link("privacy.html","Privacy and terms",true))+
-     group("Property data",info("<p>Apify checks for changes daily. Refresh reads saved results without starting another search. If an update is delayed or some homes cannot be verified, Discover shows a warning and keeps the feed available for up to seven days from the last verified check. Sold and withdrawn homes stay in Likes with their status. A missing home may have moved outside the price range, so its availability is unconfirmed.</p><p>Filters use the daily catalogue locally. Narrower radii hide homes without a reliable distance.</p>"))+
+     group("Property data",info("<p>Apify checks for changes daily. Refresh reads saved results without starting another search. Discover warns you after 48 hours without an update and stays available for up to seven days from the last verified check. Sold and withdrawn homes stay in Likes with their status. A missing home may have moved outside the price range, so its availability is unconfirmed.</p><p>Filters use the daily catalogue locally. Narrower radii hide homes without a reliable distance.</p>"))+
      group("Routes & attribution",info('<p>The card shows drives to the geographically nearest National Rail station and your configured destinations from the listing pin, postcode or street. Pins can be approximate. Times exclude live traffic. Each displayed driving route uses one Google Routes calculation for the visible home and next rendered card. Signed-in destinations are shared with your partner. Google receives addresses when calculating a route or displaying directions.</p><p>Station locations use DfT NaPTAN (Open Government Licence). Search radius and straight-line estimates use direct distance. Local estimates use OS Open Names. Contains OS data © Crown copyright and database rights 2026. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence</a>.</p>'));
  }
  function historySettings(){
@@ -1871,7 +1854,6 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    switch (action) {
      case "full-radius": showLocal(C.DAILY); break;
      case "apply-search": applyFilters(); break;
-     case "feed-info": renderFeedInfo(true,true); break;
      case "settings-feed": openSettingsPage("feed"); break;
      case "settings-destinations": openSettingsPage("destinations"); break;
      case "settings-notifications": openSettingsPage("notifications"); break;

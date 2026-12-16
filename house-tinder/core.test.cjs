@@ -381,7 +381,7 @@ test("feed information distinguishes retained listings from genuinely delayed up
  const state={updatedAt:"2026-12-16T07:01:00Z",previousFeed:true,rawCount:806};
  const notice=gap=>C.feedNotice({...state,reconciliation:{reported:806-gap}},now);
  assert.equal(C.feedNotice({...state,previousFeed:false},now),null);
- assert.equal(C.feedNotice(state,now).delayed,true);
+ assert.equal(C.feedNotice(state,now).delayed,false);
  assert.equal(notice(1).delayed,false);
  assert.equal(notice(1).title,"1 extra listing");
  assert.match(notice(1).summary,/Sunday/);
@@ -389,8 +389,12 @@ test("feed information distinguishes retained listings from genuinely delayed up
  assert.match(notice(0).title,/match again/);
  const pending={...state,reconciliation:{reported:805}};
  assert.equal(C.feedNotice(pending,Date.parse("2026-12-17T06:30Z")).delayed,false);
- assert.equal(C.feedNotice(pending,Date.parse("2026-12-17T12:00Z")).delayed,true);
- assert.equal(C.feedNotice(pending,Date.parse("2026-12-18T06:30Z")).delayed,true);
+ for(const feed of [state,pending]){
+   const threshold=Date.parse(feed.updatedAt)+48*3600000;
+   assert.equal(C.feedNotice(feed,threshold-1).delayed,false);
+   assert.equal(C.feedNotice(feed,threshold).delayed,true);
+ }
+ assert.equal(C.feedNotice(pending,Date.parse("2026-12-18T06:30Z")).delayed,false);
 });
 
 test("a Super Like, Like back and later rematch are distinct announcements",()=>{
