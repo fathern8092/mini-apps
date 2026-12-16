@@ -1,3 +1,4 @@
+import { ensureAccounts } from "./house-account-store.mjs";
 import { discoverAlerts } from "./house-discover-alerts.mjs";
 import { ApiError } from "../shared/http.mjs";
 import { apifyReader, apifyToken, DAILY } from "./house-tinder.mjs";
@@ -87,7 +88,10 @@ export async function syncMonitor(env, fetcher = fetch) {
   try {
     await db.batch([db.prepare(taskTable), db.prepare(statusTable)]);
     const config = await db.prepare("SELECT task FROM house_monitor WHERE singleton=1").first();
-    await ensureCatalogue(db);
+    const alerts=!!(env.HOUSE_GOOGLE_CLIENT_ID || env.HOUSE_ALLOWED_EMAILS);
+    // ensureAccounts also prepares the catalogue. Avoid repeating D1 schema work per import.
+    if(alerts)await ensureAccounts(db);
+    else await ensureCatalogue(db);
     if (!config) return false;
     check(resource(config.task));
     stage = "runs";
@@ -137,13 +141,15 @@ export async function syncMonitor(env, fetcher = fetch) {
       const {listings, unavailable} = normalizeMonitor(rows, updatedAt);
       stage = "catalogue";
       cursor = await applyCatalogue(db, {runId:run.id, updatedAt, full, listings, unavailable,
-        prepareAlerts:(env.HOUSE_GOOGLE_CLIENT_ID || env.HOUSE_ALLOWED_EMAILS) ? discoverAlerts : undefined,
+        prepareAlerts:alerts ? discoverAlerts : undefined,
+        progress:step=>{stage=step;},
         rawCount:rows.length, total, previousRunId:cursor?.runId});
     }
     await record(db, "ok");
     return true;
   } catch (err) {
     // Store a fixed diagnostic only. No request URLs, listings, keys or raw errors.
+    if (/too many (subrequests|requests|queries)/i.test(err.message)) stage="quota";
     if (err instanceof ApiError && /\((401|403|404)\)/.test(err.message)) stage += "_access";
     try { await record(db, stage); } catch { /* D1 itself may be unavailable. */ }
     return false;
@@ -174,7 +180,7 @@ export async function monitorCatalogue(env, since) {
 export async function monitorHealth({HOUSE_DB:db}) {
   const row=await db.prepare(`SELECT stage,(SELECT max(updated_at) FROM house_runs) updated
     FROM house_sync WHERE singleton=1`).first();
-  const stage=/^(ok|setup|runs|history|input|coverage|dataset|mapping|catalogue)(_access)?$/.test(row?.stage)
+  const stage=/^(ok|setup|runs|history|input|coverage|dataset|mapping|catalogue|merge|totals|alerts|commit|quota)(_access)?$/.test(row?.stage)
     ? row.stage : "unknown";
   const age=Date.now()-Date.parse(row?.updated);
   return {stage,ageHours:Number.isFinite(age)?Math.floor(age/3600000):null};

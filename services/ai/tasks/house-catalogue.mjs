@@ -200,6 +200,7 @@ export async function applyCatalogue(db, snapshot) {
   if (old.size !== (prior?.records ?? 0) || includedBefore !== (prior?.rawCount ?? 0) ||
       activeBefore !== (prior?.activeCount ?? 0)) throw damaged();
 
+  snapshot.progress?.("merge");
   const seen = new Set(), writes = [], prices = [], dates = [];
   const today = londonDay(new Date(updatedAt));
   let records = old.size, activeCount = prior?.activeCount ?? 0, changes = 0;
@@ -257,6 +258,7 @@ export async function applyCatalogue(db, snapshot) {
   // Compare the independently merged membership to the Actor's whole-search
   // count. Removals can be emitted as extra rows and are outside that total.
   // An omitted new listing or unreported disappearance must stop the cursor.
+  snapshot.progress?.("totals");
   if (!amount(sourceCount) || sourceCount < activeCount || sourceCount > records ||
       (total != null && sourceCount !== total)) throw invalid();
   const count = sourceCount;
@@ -272,9 +274,11 @@ export async function applyCatalogue(db, snapshot) {
     runId, parent, parent, updatedAt, baselineAt, Number(full), count, activeCount, records, changes)];
   appendWrites(statements, db, writes, prices, dates);
   if (prior && snapshot.prepareAlerts) {
+    snapshot.progress?.("alerts");
     const additions = listings.filter(home => !old.has(home.id));
     statements.push(...await snapshot.prepareAlerts(db, additions, updatedAt));
   }
+  snapshot.progress?.("commit");
   try {
     await db.batch(statements);
   } catch (e) {
