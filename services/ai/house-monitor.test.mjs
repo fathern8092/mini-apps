@@ -384,3 +384,27 @@ test("feed health only reports an allowlisted stage and rounded age",async t=>{
   f.sql.exec("UPDATE house_sync SET stage='private'");
   assert.deepEqual(await check(),{stage:"unknown",ageHours:0});
 });
+
+test("only an explicit authenticated request can browse the last complete week-old-or-newer feed",async t=>{
+  const f=fixture(t);
+  f.add([home(1),home(2)],{full:true});
+  assert.ok(await f.sync());
+  const {updatedAt}=await f.snapshot();
+  f.add([home(3)],{unchanged:0,days:2});
+  assert.equal(await f.sync(),false);
+  assert.equal((await f.read()).body.lastCompleteAt,updatedAt);
+  assert.match((await f.read()).body.error,/listing totals/);
+  const previous=()=>worker.fetch(new Request("https://worker.example/house-tinder/catalogue?previous=1",
+    {headers:{Authorization:"Bearer "+f.env.SCAN_TOKEN}}),f.env);
+  const body=await (await previous()).json();
+  assert.equal(body.previousFeed,true);
+  assert.equal(body.updatedAt,updatedAt);
+  assert.equal(body.listings.length,2);
+  assert.ok(!body.listings.some(p=>p.id===key(3)));
+  t.mock.timers.tick(5*day);
+  assert.equal((await previous()).status,503);
+  assert.equal((await f.read()).body.lastCompleteAt,undefined);
+  f.add([home(4)],{full:true});
+  assert.ok(await f.sync());
+  assert.equal((await (await previous()).json()).previousFeed,undefined);
+});

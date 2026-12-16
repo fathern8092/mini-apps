@@ -156,7 +156,7 @@ export async function syncMonitor(env, fetcher = fetch) {
   }
 }
 
-export async function monitorCatalogue(env, since) {
+export async function monitorCatalogue(env, since, allowPrevious=false) {
   const db = env.HOUSE_DB;
   if (!db) return null;
   // A just-bound database is empty until the first Cron Trigger fires.
@@ -165,14 +165,24 @@ export async function monitorCatalogue(env, since) {
   const [cursor, health] = await Promise.all([catalogueCursor(db),
     db.prepare("SELECT stage FROM house_sync WHERE singleton=1").first()]);
   if (!cursor) return null;
-  if (health?.stage !== "ok")
-    throw new ApiError(503, "The latest property check was incomplete. Discover is paused. Your saved homes are safe.");
-  if (Date.now() - Date.parse(cursor.updatedAt) >= 36*3600000)
-    throw new ApiError(503, "The property check is over 36 hours old. Discover is paused until a fresh check succeeds.");
-  if (since === cursor.updatedAt)
+  const {recent,previousAgeLimit}=globalThis.HouseTinderCore;
+  const previousFeed=health?.stage!=="ok"||!recent(cursor.updatedAt);
+  if (previousFeed) {
+    const usable=recent(cursor.updatedAt,Date.now(),previousAgeLimit);
+    if (!allowPrevious||!usable) {
+      const error=new ApiError(503,health?.stage==="totals"
+        ? "The listing totals didn’t match. A full property check is needed. Your saved homes are safe."
+        : health?.stage!=="ok"
+        ? "The latest property check was incomplete. Your saved homes are safe."
+        : "The property check is over 36 hours old.");
+      if(usable)error.lastCompleteAt=cursor.updatedAt;
+      throw error;
+    }
+  }
+  if (!previousFeed && since === cursor.updatedAt)
     return {unchanged:true, updatedAt:since, source:"monitor"};
   const state = await readCatalogue(db);
-  return {...state, search:DAILY, source:"monitor", complete:true, limit:null, capped:false};
+  return {...state, ...(previousFeed?{previousFeed:true}:{}), search:DAILY, source:"monitor", complete:true, limit:null, capped:false};
 }
 
 // Public service health contains only a fixed processing stage and a rounded age.

@@ -44,7 +44,7 @@ The reset runs inside the version 2 upgrade of the dedicated IndexedDB database 
 - **Availability unconfirmed** means there is no reliable current status. A home can disappear because the asking price left the search range. A home missing from a complete search drops out of Discover without being declared sold. An update with inconsistent removal checks pauses Discover for verification.
 - **Price changes** compare the asking price with the last different price observed for that listing. The observation date can differ from the date the agent changed the price. A full refresh keeps existing price history.
 - **Mark off market** hides a listing on this device even if it becomes active again. Use **Settings → Marked off market → Clear mark** to follow the feed again.
-- **Settings → Property feed** shows the last check, available homes, total search count including unavailable stock, latest changes and last full search. Discover pauses on a failed feed check or when the data reaches 36 hours old. Saved homes remain accessible.
+- **Settings → Property feed** shows the last check, available homes, total search count including unavailable stock, latest changes and last full search. Discover pauses on a failed feed check or when the data reaches 36 hours old. Saved homes remain accessible. **Browse last complete feed** lets you opt in to the previous verified catalogue if it is less than seven days old. Check prices and availability before making plans. Refreshing returns to live results automatically when the monitor recovers.
 
 ## Set up the monitor
 

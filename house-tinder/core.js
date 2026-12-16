@@ -28,15 +28,17 @@
   }
   // The Worker merges the change log. The browser only accepts complete
   // catalogues, never an individual day's new or changed listings.
-  const catalogueAgeLimit=36*3600000;
-  function recent(updatedAt,now=Date.now()){
+  const catalogueAgeLimit=36*3600000, previousAgeLimit=7*86400000;
+  function recent(updatedAt,now=Date.now(),limit=catalogueAgeLimit){
     const age=now-Date.parse(updatedAt);
-    return typeof updatedAt==="string"&&age>=-5*60000&&age<catalogueAgeLimit;
+    return typeof updatedAt==="string"&&age>=-5*60000&&age<limit;
   }
   function catalogueSince(s,now=Date.now()){
     return s.source==="monitor" && s.capped===false && s.listings.length && recent(s.updatedAt,now) ? s.updatedAt : null;
   }
-  function readCatalogue(s,body,now=Date.now(),since=null){
+  function readCatalogue(s,body,now=Date.now(),since=null,allowPrevious=false){
+    const previousFeed=body?.previousFeed===true;
+    if(previousFeed&&(!allowPrevious||body.unchanged))throw Error("Choose whether to browse the previous feed.");
     if(body?.warning)throw Error(typeof body.warning==="string"?body.warning.slice(0,220):"The latest property check failed.");
     if(body?.unchanged===true){
       // The same session must still hold the exact verified snapshot requested.
@@ -53,7 +55,7 @@
        !Number.isSafeInteger(lastRunChanges)||lastRunChanges<0){
       throw Error("The property check is incomplete. Please try again later.");
     }
-    if(!recent(updatedAt,now))throw Error("The feed is out of date. Check again after the next update.");
+    if(!recent(updatedAt,now,previousFeed?previousAgeLimit:catalogueAgeLimit))throw Error("The feed is out of date. Check again after the next update.");
     const lastSeen=s.dailyAt||(s.custom?null:s.updatedAt);
     if(Date.parse(updatedAt)<Date.parse(lastSeen))throw Error("The feed is older than the last successful check.");
     const seen=new Set();
@@ -345,5 +347,5 @@
     return stars===1?{title:"A Super Like!",summary:who+" Super Liked this home. Like it back to make a match."}:
       {title:stars+" Super Likes!",summary:who+" Super Liked these homes. See which ones you like too."};
   }
-  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,previousAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

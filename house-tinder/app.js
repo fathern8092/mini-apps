@@ -37,8 +37,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  const mode=()=>data.mode, S=()=>data[mode()], isDemo=()=>mode()==="demo";
  const radius=()=>C.filters(S()).radiusMiles;
  const miles=n=>n+(n===1?" mile":" miles");
- let catalogueReady=false,expiryTimer;
- const verified=()=>isDemo() || (householdReady && catalogueReady && C.recent(data.live.updatedAt));
+ let catalogueReady=false,expiryTimer,previousFeed=false,lastCompleteAt=null;
+ const feedAgeLimit=()=>previousFeed?C.previousAgeLimit:C.catalogueAgeLimit;
+ const verified=()=>isDemo() || (householdReady && catalogueReady && C.recent(data.live.updatedAt,Date.now(),feedAgeLimit()));
  function marketLabel(p){
    if(C.marked(S(),p.id))return C.marketLabel(p,S());
    if(!isDemo()&&p.catalogueStatus && !(Date.parse(data.live.updatedAt)>Date.parse(p.checkedAt))){
@@ -376,6 +377,9 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function renderContext() {
    const discoverScreen = screen === "discover" && !onboardingStep();
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
+   const notice=document.getElementById("previous-feed");
+   notice.hidden=!(discoverScreen&&!isDemo()&&previousFeed&&verified());
+   if(!notice.hidden)notice.textContent="Last checked "+feedTime(data.live.updatedAt)+" · Availability may have changed";
    const storage = storageOK ? "" : '<p class="status warn">Device storage unavailable. Changes may not persist.</p>';
    ctx.innerHTML = storage+(accounts.status&&!isDemo()?'<p class="status warn">'+esc(accounts.status)+'</p>':"");
    ctx.hidden = !ctx.childElementCount;
@@ -427,8 +431,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if (!p) {
      if (!verified()) {
        if (loading) return empty("Loading properties", "Checking the latest listings around Woking.");
-       if (accounts.connection()) return empty("Discover paused", message || "Waiting for a complete, up-to-date property check.",
-         button("refresh","Try again","primary")+button("screen","View likes","secondary","shortlist"));
+       if (accounts.connection()) return empty("Discover paused", lastCompleteAt?message+" Last complete check "+feedTime(lastCompleteAt)+". Prices and availability may have changed.":message || "Waiting for a complete, up-to-date property check.",
+         (lastCompleteAt?button("browse-previous","Browse last complete feed","primary"):"")+button("refresh","Try again",lastCompleteAt?"secondary":"primary")+button("screen","View likes","secondary","shortlist"));
        return empty("Connect your property feed", "Connect Mini Apps to see homes for sale around Woking.", button("settings-feed","Connection settings","primary")+button("demo","Try the demo"));
      }
      if(!S().listings.length)return caughtUp("No matching properties","Try changing the price range or search radius.",button("screen","Edit search","primary","settings")+button("screen","Likes","secondary","shortlist"));
@@ -678,6 +682,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    if(!accounts.connection())return pill("Disconnected");
    if(loading&&!verified())return pill("Checking…");
    if(!verified())return message||(data.live.updatedAt&&!C.recent(data.live.updatedAt))?pill("Needs attention","feed-warning"):pill("Not checked");
+   if(previousFeed)return pill("Previous feed","feed-warning");
    const date=new Date(data.live.updatedAt),day=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",dateStyle:"short"});
    const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
    const stamp=day.format(date)===day.format(new Date())?time:new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"numeric",month:"short"}).format(date)+" "+time;
@@ -829,9 +834,10 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      badge="Needs attention";tone="feed-warning";
      action='<div class="feed-action"><button class="primary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
    }else{
-     title="Live feed";
+     title=previousFeed?"Last complete feed":"Live feed";
      summary="Woking, "+miles(C.DAILY.radiusMiles)+" · "+priceBand(C.DAILY);
-     badge="Healthy";tone="feed-healthy";
+     badge=previousFeed?"Update delayed":"Healthy";tone=previousFeed?"feed-warning":"feed-healthy";
+     if(previousFeed)summary="Prices and availability may have changed.";
      action='<div class="feed-action"><button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
    }
    const metrics=ok?'<dl class="feed-metrics">'+
@@ -1575,7 +1581,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(r.status===404)throw Object.assign(Error("The property service needs updating."),{status:404});
      const body=await readJSON(r);
      controller.signal.throwIfAborted();
-     if(!r.ok||body?.code==="monitor_pending")throw Object.assign(Error(body?.error||"The property service is unavailable."),{status:r.status,code:body?.code});
+     if(!r.ok||body?.code==="monitor_pending")throw Object.assign(Error(body?.error||"The property service is unavailable."),{status:r.status,code:body?.code,lastCompleteAt:body?.lastCompleteAt});
      return body;
    }catch(error){
      if(controller.signal.reason==="details-open")throw Error("details-open");
@@ -1585,7 +1591,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(feedRequest===controller)feedRequest=null;
    }
  }
- async function refresh(force=false){
+ async function refresh(force=false,allowPrevious=previousFeed){
    if(!ready||loading||isDemo()||signedOut()||swipe?.busy||starPending)return;
    if(dialog.open){refreshPending=true;return;}
    if(!accounts.connection()){
@@ -1595,23 +1601,25 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      return;
    }
    if(!force&&verified()&&Date.now()-lastFetch<900000)return;
-   const since=catalogueReady?C.catalogueSince(data.live):null;
+   const since=catalogueReady&&!allowPrevious?C.catalogueSince(data.live):null;
    let unchanged=false;
    loading=true;message="";lastFetch=Date.now();
    if(since)renderContext();
    else render();
    try{
-     const body=await service(since?"catalogue?since="+encodeURIComponent(since):"catalogue");
+     const body=await service(allowPrevious?"catalogue?previous=1":since?"catalogue?since="+encodeURIComponent(since):"catalogue");
      while(!refreshPending&&(swipe?.busy||starPending))await new Promise(resolve=>setTimeout(resolve,40));
      if(refreshPending||dialog.open)throw Error("details-open");
      const previousId=current()?.id;
-     const next=C.readCatalogue(data.live,body,Date.now(),catalogueReady?since:null);
+     const next=C.readCatalogue(data.live,body,Date.now(),catalogueReady?since:null,allowPrevious);
      unchanged=next===data.live;
      if(unchanged)return;
      data.live=next;
+     previousFeed=body.previousFeed===true;
+     lastCompleteAt=null;
      catalogueReady=true;
      clearTimeout(expiryTimer);
-     expiryTimer=setTimeout(expireCatalogue,Date.parse(data.live.updatedAt)+C.catalogueAgeLimit-Date.now());
+     expiryTimer=setTimeout(expireCatalogue,Date.parse(data.live.updatedAt)+feedAgeLimit()-Date.now());
      if(!isDemo()&&previousId!==pending()[0]?.id)photo=0;
      persist();
    }catch(e){
@@ -1619,6 +1627,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      if(e.message==="details-open")refreshPending=true;
      else{
        catalogueReady=false;
+       lastCompleteAt=C.recent(e.lastCompleteAt,Date.now(),C.previousAgeLimit)?e.lastCompleteAt:null;
+       previousFeed=false;
        message=e.name==="AbortError"?"The property check timed out.":String(e.message||"Could not check the latest listings.").slice(0,220);
      }
    }finally{
@@ -1861,6 +1871,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      case "destination-delete": deleteDestination(); break;
      case "daily": showLocal(C.DAILY); break;
      case "screen": navigateTo(value); break;
+     case "browse-previous": refresh(true,true); break;
      case "refresh":
        if (extraDrive.failed()) {extraDrive.retryFailed();syncDrive();}
        refresh(true); break;

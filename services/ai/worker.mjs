@@ -75,7 +75,8 @@ export default {
       if (request.method !== (catalogue || daily ? "GET" : "POST")) return reply({ error: "Method not allowed." }, 405);
       try {
         if (catalogue) {
-          const data = await monitorCatalogue(env, new URL(request.url).searchParams.get("since"));
+          const params=new URL(request.url).searchParams;
+          const data = await monitorCatalogue(env,params.get("since"),params.get("previous")==="1");
           return data ? reply(data) : reply({ code:"monitor_pending", error:"Waiting for the first complete catalogue." }, 503);
         }
         if (daily) return reply(await houseTinderListings(env));
@@ -85,6 +86,8 @@ export default {
         if (path === "/house-tinder/search/status") return reply(await pollHouseSearch(request, env));
         return reply(await startHouseSearch(request, env));
       } catch (error) {
+        if (catalogue && error instanceof ApiError && error.lastCompleteAt)
+          return reply({error:error.message,lastCompleteAt:error.lastCompleteAt},503);
         if (error instanceof ApiError) return reply({ error: error.message }, error.status);
         return reply({ error: "Could not reach the property service." }, 502);
       }

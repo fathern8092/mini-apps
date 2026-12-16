@@ -488,3 +488,15 @@ test("local SVG QR generator encodes invite URLs cleanly across versions",()=>{
  assert.match(svg,/^<svg class="qr-svg" viewBox="0 0 \d+ \d+" role="img" aria-label="Invite QR"/);
  assert.ok(svg.includes("<path d="));
 });
+
+test("previous feed opt-in keeps decisions, validates coverage and expires after one week",()=>{
+ const body=snapshot(),saved=C.decide(C.readCatalogue(C.empty(),body,now),a,"like");
+ const old={...body,previousFeed:true};
+ const later=now+48*3600000;
+ assert.throws(()=>C.readCatalogue(saved,old,later));
+ assert.throws(()=>C.readCatalogue(saved,{...old,complete:false},later,null,true));
+ assert.throws(()=>C.readCatalogue(saved,old,now+C.previousAgeLimit,null,true));
+ const kept=C.readCatalogue(saved,old,later,null,true);
+ assert.equal(kept.updatedAt,body.updatedAt);
+ assert.equal(C.likes(kept).length,1);
+});

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="timber">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
 <link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=60"><link rel="stylesheet" href="likes.css?v=13">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=22"></script><script defer src="swipe.js?v=8"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=19"></script><script defer src="account-storage.js?v=4"></script><script defer src="accounts.js?v=13"></script><script defer src="qr.js?v=1"></script><script defer src="notifications.js?v=2"></script><script defer src="app.js?v=70"></script>
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=23"></script><script defer src="swipe.js?v=8"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=19"></script><script defer src="account-storage.js?v=4"></script><script defer src="accounts.js?v=13"></script><script defer src="qr.js?v=1"></script><script defer src="notifications.js?v=2"></script><script defer src="app.js?v=71"></script>
 </head>
 <body>
 <svg class="icon-palette" width="0" height="0" aria-hidden="true" focusable="false">
@@ -44,6 +44,7 @@
         <span id="remaining" class="remaining" hidden></span>
         <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#refresh"></use></svg></button>
       </header>
+      <div id="previous-feed" class="context warn" role="status" hidden></div>
       <div id="destination-notice" class="destination-notice" role="status" hidden>
         <span>Your partner updated your shared destinations.</span>
         <button type="button" data-action="house-places-seen">Got it</button>
