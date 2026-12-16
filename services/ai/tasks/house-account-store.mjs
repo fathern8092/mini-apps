@@ -47,7 +47,8 @@ export async function state(db, who, now=Date.now()) {
     db.prepare(versionQuery).bind(owner),
     db.prepare("SELECT version,radiusMiles,minPrice,maxPrice,editor FROM ht_household_search WHERE household=?").bind(key),
     db.prepare("SELECT version,radiusMiles,minPrice,maxPrice,editor FROM ht_search WHERE id=1"),
-    db.prepare("SELECT max(updated_at) checked FROM house_runs"),
+    db.prepare(`SELECT coalesce(verified_at,updated_at) checked FROM house_runs
+      LEFT JOIN house_reconciliation USING(updated_at) ORDER BY updated_at DESC LIMIT 1`),
     db.prepare("SELECT version,places,editor FROM ht_destinations WHERE household=?").bind(key),
     partner
       ? db.prepare("SELECT NULL WHERE 0")

@@ -28,9 +28,17 @@ export const summarySql = (column, idExpr = `json_extract(${column},'$.id')`, pr
   'nearestRailStation',json(json_extract(${column},'$.nearestRailStation')),
   'url',json_extract(${column},'$.url'),'images',json_array(json_extract(${column},'$.images[0]')))`;
 
+// Only runs with unresolved membership have a row. Keep this fact atomic
+// with the cursor so a retry or a new day can't renew the verified timestamp.
+export const reconciliationTable = `CREATE TABLE IF NOT EXISTS house_reconciliation (
+  updated_at TEXT PRIMARY KEY, verified_at TEXT NOT NULL, reported INTEGER NOT NULL,
+  entered INTEGER NOT NULL, exited INTEGER NOT NULL
+)`;
+
 export async function ensureCatalogue(db) {
   // D1 executes a batch as a transaction, including the initial schema.
   await db.batch([
+    db.prepare(reconciliationTable),
     db.prepare(`CREATE TABLE IF NOT EXISTS house_runs (
       run_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, updated_at TEXT NOT NULL UNIQUE,
       baseline_at TEXT NOT NULL, full INTEGER NOT NULL, raw_count INTEGER NOT NULL,
@@ -61,15 +69,23 @@ export async function ensureCatalogue(db) {
 }
 
 const latest = `SELECT run_id AS runId, updated_at AS updatedAt, baseline_at AS baselineAt, full,
-  raw_count AS rawCount, active_count AS activeCount, records, changes_count AS lastRunChanges
-  FROM house_runs ORDER BY updated_at DESC LIMIT 1`;
+  raw_count AS rawCount, active_count AS activeCount, records, changes_count AS lastRunChanges,
+  verified_at AS verifiedAt, reported, entered, exited
+  FROM house_runs LEFT JOIN house_reconciliation USING(updated_at) ORDER BY updated_at DESC LIMIT 1`;
 
 function cursor(row) {
   if (!row) return null;
   if (!validId(row.runId) || !timestamp(row.updatedAt) || !timestamp(row.baselineAt) ||
       row.updatedAt < row.baselineAt || !amount(row.rawCount) || row.rawCount < row.activeCount ||
       !amount(row.records) || row.records < row.rawCount) throw damaged();
-  return { ...row, full: !!row.full };
+  const {verifiedAt,reported,entered,exited,...run}=row;
+  if (verifiedAt != null) {
+    if (row.full || !timestamp(verifiedAt) || verifiedAt < row.baselineAt || verifiedAt >= row.updatedAt ||
+        !amount(reported) || reported > row.rawCount ||
+        ![entered,exited].every(n=>Number.isSafeInteger(n)&&n>=0)) throw damaged();
+    run.reconciliation={verifiedAt,reported,entered,exited};
+  }
+  return { ...run, full: !!row.full };
 }
 
 export async function catalogueCursor(db) {
@@ -104,7 +120,8 @@ export async function readCatalogue(db) {
   }
   if (listings.length !== meta.activeCount || included !== meta.rawCount) throw damaged();
   const { updatedAt, baselineAt, rawCount, lastRunChanges } = meta;
-  return { listings, unavailable, updatedAt, baselineAt, rawCount, lastRunChanges };
+  return { listings, unavailable, updatedAt, baselineAt, rawCount, lastRunChanges,
+    ...(meta.reconciliation && {reconciliation:meta.reconciliation}) };
 }
 
 function priceDetails(home, old, at) {
@@ -205,6 +222,7 @@ export async function applyCatalogue(db, snapshot) {
   const today = londonDay(new Date(updatedAt));
   let records = old.size, activeCount = prior?.activeCount ?? 0, changes = 0;
   let sourceCount = full ? 0 : includedBefore;
+  let entered = 0, exited = 0;
   function merge(id, status, home, included = inSearch.has(status), evidence = home) {
     if (!validId(id) || seen.has(id) || typeof included !== "boolean" ||
         (home ? status !== active : !closed.has(status))) throw invalid();
@@ -213,6 +231,8 @@ export async function applyCatalogue(db, snapshot) {
     if (!before) records++;
     if (!full && before?.in_search) sourceCount--;
     if (included) sourceCount++;
+    if (included && !before?.in_search) entered++;
+    if (!included && before?.in_search) exited++;
     if (before?.status === active) activeCount--;
     if (status === active) activeCount++;
     const repriced = home && before?.price !== home.price;
@@ -257,10 +277,22 @@ export async function applyCatalogue(db, snapshot) {
   }
   // Compare the independently merged membership to the Actor's whole-search
   // count. Removals can be emitted as extra rows and are outside that total.
-  // An omitted new listing or unreported disappearance must stop the cursor.
+  // A change-only search can lose results without identifying them. The
+  // actor emits removals only after checking the property page. Retain every
+  // unidentified home. A shortfall, broken chain or bad full scan still fails.
   snapshot.progress?.("totals");
-  if (!amount(sourceCount) || sourceCount < activeCount || sourceCount > records ||
-      (total != null && sourceCount !== total)) throw invalid();
+  if (!amount(sourceCount) || sourceCount < activeCount || sourceCount > records) throw invalid();
+  let reconciliation;
+  if ((total != null && sourceCount !== total) || (!full && prior.reconciliation)) {
+    if (full || !amount(total) || snapshot.previousRunId !== prior.runId ||
+        snapshot.validatedDelta !== true) throw invalid();
+    if (sourceCount < total) {
+      snapshot.progress?.("shortfall");
+      throw invalid();
+    }
+    // Matching counts on a later delta alone cannot establish ID equality.
+    reconciliation={verifiedAt:prior.reconciliation?.verifiedAt ?? prior.updatedAt,reported:total,entered,exited};
+  }
   const count = sourceCount;
   const baselineAt = full ? updatedAt : prior.baselineAt;
   const parent = prior?.runId ?? "";
@@ -272,6 +304,9 @@ export async function applyCatalogue(db, snapshot) {
     VALUES (?, CASE WHEN COALESCE((SELECT run_id FROM house_runs ORDER BY updated_at DESC LIMIT 1), '') = ?
       THEN ? ELSE NULL END, ?, ?, ?, ?, ?, ?, ?)`).bind(
     runId, parent, parent, updatedAt, baselineAt, Number(full), count, activeCount, records, changes)];
+  if (reconciliation) statements.push(db.prepare(`INSERT INTO house_reconciliation
+    (updated_at,verified_at,reported,entered,exited) VALUES (?,?,?,?,?)`)
+    .bind(updatedAt,reconciliation.verifiedAt,total,entered,exited));
   appendWrites(statements, db, writes, prices, dates);
   if (prior && snapshot.prepareAlerts) {
     snapshot.progress?.("alerts");
@@ -286,5 +321,6 @@ export async function applyCatalogue(db, snapshot) {
     if (current && (current.runId === runId || current.updatedAt >= updatedAt)) return current;
     throw e;
   }
-  return {runId, updatedAt, baselineAt, full, rawCount:count, activeCount, records, lastRunChanges:changes};
+  return {runId, updatedAt, baselineAt, full, rawCount:count, activeCount, records, lastRunChanges:changes,
+    ...(reconciliation && {reconciliation})};
 }

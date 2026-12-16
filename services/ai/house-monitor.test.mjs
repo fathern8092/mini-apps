@@ -109,9 +109,11 @@ function fixture(t) {
     return new Response(null,{status:404});
   }
 
-  async function read(since="",{method="GET",token=env.SCAN_TOKEN,origin="https://fathern8092.github.io"}={}) {
+  async function read(since="",{previous=false,previousSince,method="GET",token=env.SCAN_TOKEN,origin="https://fathern8092.github.io"}={}) {
     const url=new URL("https://worker.example/house-tinder/catalogue");
     if(since)url.searchParams.set("since",since);
+    if(previous)url.searchParams.set("previous","1");
+    if(previousSince)url.searchParams.set("previousSince",previousSince);
     const response=await worker.fetch(new Request(url,{method,headers:{Origin:origin,Authorization:"Bearer "+token}}),env);
     assert.equal(response.headers.get("cache-control"),"no-store");
     const body=await response.json();
@@ -305,7 +307,7 @@ test("a failed database write leaves the cursor, gallery and price history recov
   assert.equal((await f.read()).body.listings[0].priceChange,50000);
 });
 
-test("a first delta needs a baseline, and a missing or unverified removal cannot silently advance it",async t=>{
+test("a first delta needs a baseline and an unverified removal or omitted addition blocks the import",async t=>{
   const f=fixture(t);
   f.add([home(1)],{unchanged:1});
   assert.equal(await f.sync(),false);
@@ -313,16 +315,21 @@ test("a first delta needs a baseline, and a missing or unverified removal cannot
   f.add([home(1),home(2)],{full:true});
   assert.equal(await f.sync(),true);
   const previous=await f.snapshot();
-  const missing=f.add([],{unchanged:1});
+  const missing=f.add([],{unchanged:3});
   assert.equal(await f.sync(),false);
   assert.deepEqual(await f.snapshot(),previous);
-  // Fix the same incomplete run, still without proof of removal.
-  missing.rows.push({id:"1",changeType:"removed",removalVerified:false});
-  missing.output.changeCounts.removed=1;
-  missing.output.rowsEmitted=missing.search.rowsEmitted=1;
-  missing.search.removalsVerified=1;
+  assert.equal(f.sql.prepare("SELECT stage FROM house_sync").get().stage,"shortfall");
+  missing.search.listingsScanned=missing.search.resultCount=missing.output.listingsScanned=1;
+  missing.search.changeCounts.unchanged=1;
+  const bad=f.add([{id:"1",changeType:"removed",removalVerified:false}],{unchanged:1});
+  bad.search.removalsVerified=1;
+  // A count discrepancy alone retains both houses. Reject a subsequent
+  // explicit removal if its actual row contradicts the report.
   assert.equal(await f.sync(),false);
-  assert.deepEqual(await f.snapshot(),previous);
+  const retained=await f.snapshot();
+  assert.deepEqual(retained.listings,previous.listings);
+  assert.equal(retained.updatedAt,missing.run.finishedAt);
+  assert.equal(retained.reconciliation.verifiedAt,previous.updatedAt);
   await blocked(f,previous.updatedAt);
 });
 
@@ -385,15 +392,17 @@ test("feed health only reports an allowlisted stage and rounded age",async t=>{
   assert.deepEqual(await check(),{stage:"unknown",ageHours:0});
 });
 
-test("only an explicit authenticated request can browse the last complete week-old-or-newer feed",async t=>{
+test("the authenticated fallback keeps a verified deck through a damaged update for at most a week",async t=>{
   const f=fixture(t);
   f.add([home(1),home(2)],{full:true});
   assert.ok(await f.sync());
   const {updatedAt}=await f.snapshot();
-  f.add([home(3)],{unchanged:0,days:2});
+  const broken=f.add([home(3)],{unchanged:0,days:2});
+  broken.rows[0].changeType="status_changed";
   assert.equal(await f.sync(),false);
+  assert.equal(f.sql.prepare("SELECT stage FROM house_sync").get().stage,"changes");
   assert.equal((await f.read()).body.lastCompleteAt,updatedAt);
-  assert.match((await f.read()).body.error,/listing totals/);
+  assert.equal((await f.read("",{previous:true,token:"wrong"})).status,401);
   const previous=()=>worker.fetch(new Request("https://worker.example/house-tinder/catalogue?previous=1",
     {headers:{Authorization:"Bearer "+f.env.SCAN_TOKEN}}),f.env);
   const body=await (await previous()).json();
@@ -407,4 +416,51 @@ test("only an explicit authenticated request can browse the last complete week-o
   f.add([home(4)],{full:true});
   assert.ok(await f.sync());
   assert.equal((await (await previous()).json()).previousFeed,undefined);
+});
+
+test("replay keeps uncertain exits, applies daily facts once and waits for a full inventory to clear the warning",async t=>{
+  const f=fixture(t);
+  const base=f.add([home(1),home(2),home(3),home(4)],{full:true});
+  assert.ok(await f.sync());
+  // One disappearance has no verified removal row. We cannot tell which
+  // of the two unchanged IDs is still in the results.
+  f.add([home(1,{changeType:"price_reduced",price:900000}),home(5),
+    {id:"2",changeType:"removed",removalVerified:true}],{unchanged:1});
+  const latest=f.add([home(5,{changeType:"status_changed",status:"sold_stc"}),home(6)],{unchanged:2});
+  assert.ok(await f.sync());
+  const pages=f.pages.length;
+  assert.ok(await f.sync());
+  assert.equal(f.pages.length,pages);
+  const normal=await f.read(latest.run.finishedAt);
+  assert.equal(normal.status,503);
+  assert.equal(normal.body.lastCompleteAt,base.run.finishedAt);
+  const {body}=await f.read(latest.run.finishedAt,{previous:true});
+  assert.equal(body.updatedAt,latest.run.finishedAt);
+  assert.equal(body.previousFeed,true);
+  assert.equal(body.complete,false);
+  assert.deepEqual(body.reconciliation,{verifiedAt:base.run.finishedAt,reported:4,entered:1,exited:0});
+  assert.equal(body.rawCount,5);
+  const ack=await f.read("",{previous:true,previousSince:body.updatedAt});
+  assert.deepEqual(ack.body,{unchanged:true,source:"monitor",previousFeed:true,updatedAt:body.updatedAt});
+  assert.deepEqual(body.listings.map(p=>p.id).sort(),[1,3,4,6].map(key));
+  assert.equal(body.listings.find(p=>p.id===key(1)).priceChange,-100000);
+  assert.deepEqual(Object.fromEntries(body.unavailable.map(r=>[r.id,r.status])),{[key(2)]:"off_market",[key(5)]:"sold_stc"});
+  assert.equal(f.sql.prepare("SELECT count(*) n FROM house_prices").get().n,7);
+  const health=async()=>(await worker.fetch(new Request("https://worker.example/health?feed"),f.env)).json();
+  assert.deepEqual(await health(),{stage:"reconciling",ageHours:0,verifiedAgeHours:48,gap:1,entered:1,exited:0});
+  f.add([],{unchanged:5});
+  assert.ok(await f.sync());
+  assert.equal((await health()).gap,0);
+  assert.equal((await f.snapshot()).reconciliation.verifiedAt,base.run.finishedAt);
+  t.mock.timers.tick(4*day);
+  assert.equal((await f.read("",{previous:true,previousSince:(await f.snapshot()).updatedAt})).status,503);
+  f.add([home(1,{price:900000}),home(3),home(6)],{full:true});
+  assert.ok(await f.sync());
+  const fresh=(await f.read("",{previous:true})).body;
+  assert.equal(fresh.reconciliation,undefined);
+  assert.equal(fresh.previousFeed,undefined);
+  assert.equal(fresh.complete,true);
+  assert.deepEqual(fresh.listings.map(p=>p.id).sort(),[1,3,6].map(key));
+  assert.ok(!fresh.unavailable.some(r=>r.id===key(4)));
+  assert.deepEqual(await health(),{stage:"ok",ageHours:0});
 });

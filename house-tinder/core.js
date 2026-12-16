@@ -26,31 +26,40 @@
     if(status && status!=="missing")return marketNames[status]||"";
     return marked(s,p.id) ? marketNames.off_market : marketNames[status]||"";
   }
-  // The Worker merges the change log. The browser only accepts complete
-  // catalogues, never an individual day's new or changed listings.
+  // The Worker merges the change log. Even when inventory is uncertain the
+  // browser requires the entire deck, never an individual day's change list.
   const catalogueAgeLimit=36*3600000, previousAgeLimit=7*86400000;
   function recent(updatedAt,now=Date.now(),limit=catalogueAgeLimit){
     const age=now-Date.parse(updatedAt);
     return typeof updatedAt==="string"&&age>=-5*60000&&age<limit;
   }
   function catalogueSince(s,now=Date.now()){
-    return s.source==="monitor" && s.capped===false && s.listings.length && recent(s.updatedAt,now) ? s.updatedAt : null;
+    const fresh=s.previousFeed?recent(s.reconciliation?.verifiedAt??s.updatedAt,now,previousAgeLimit):recent(s.updatedAt,now);
+    return s.source==="monitor" && s.capped===false && s.listings.length && fresh ? s.updatedAt : null;
   }
   function readCatalogue(s,body,now=Date.now(),since=null,allowPrevious=false){
     const previousFeed=body?.previousFeed===true;
-    if(previousFeed&&(!allowPrevious||body.unchanged))throw Error("Choose whether to browse the previous feed.");
+    if(previousFeed&&!allowPrevious)throw Error("Could not verify the previous feed.");
     if(body?.warning)throw Error(typeof body.warning==="string"?body.warning.slice(0,220):"The latest property check failed.");
     if(body?.unchanged===true){
       // The same session must still hold the exact verified snapshot requested.
       // A confirmation never extends its freshness or replaces any decisions.
       if(!since||since!==catalogueSince(s,now)||body.updatedAt!==since||body.source!=="monitor"||
-          Object.keys(body).some(key=>!["unchanged","updatedAt","source"].includes(key)))
+          previousFeed!==!!s.previousFeed||Object.keys(body).some(key=>!["unchanged","updatedAt","source","previousFeed"].includes(key)))
         throw Error("Could not verify the saved catalogue. Refresh to check again.");
       return s;
     }
     if(!validSearch(body?.search)||!sameSearch(body.search,DAILY))throw Error("Waiting for the complete Woking search.");
-    const {updatedAt,baselineAt,rawCount,lastRunChanges,listings,unavailable,capped}=body;
-    if(body.source!=="monitor"||body.complete!==true||capped!==false||body.limit!==null||
+    const {updatedAt,baselineAt,rawCount,lastRunChanges,listings,unavailable,capped,reconciliation}=body;
+    if(reconciliation!==undefined){
+      const r=reconciliation;
+      if(!previousFeed||!r||!recent(r.verifiedAt,now,previousAgeLimit)||
+         Date.parse(r.verifiedAt)<Date.parse(baselineAt)||Date.parse(r.verifiedAt)>=Date.parse(updatedAt)||
+         ![r.reported,r.entered,r.exited].every(n=>Number.isSafeInteger(n)&&n>=0)||
+         !r.reported||r.reported>rawCount||r.entered>r.reported)
+        throw Error("The last verified feed is too old or could not be confirmed.");
+    }
+    if(body.source!=="monitor"||body.complete!==(reconciliation===undefined)||capped!==false||body.limit!==null||
        typeof baselineAt!=="string"||!Number.isFinite(Date.parse(baselineAt))||Date.parse(baselineAt)>Date.parse(updatedAt)||
        !Number.isSafeInteger(lastRunChanges)||lastRunChanges<0){
       throw Error("The property check is incomplete. Please try again later.");
@@ -69,7 +78,7 @@
       throw Error("The property feed is empty or invalid. Your saved homes are unchanged.");
     const {custom,job,dailyAt,dailyIds,...previous}=s;
     const state=feed({...previous,updatedAt:lastSeen},listings,updatedAt,capped,{unavailable});
-    return {...state,source:"monitor",rawCount,baselineAt,lastRunChanges};
+    return {...state,source:"monitor",rawCount,baselineAt,lastRunChanges,reconciliation,previousFeed};
   }
   // The daily catalogue covers every local price and radius filter, including
   // homes originally saved from a narrower one-off search. Absence alone can

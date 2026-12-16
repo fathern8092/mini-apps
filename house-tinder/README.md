@@ -41,10 +41,11 @@ The reset runs inside the version 2 upgrade of the dedicated IndexedDB database 
 
 - **Discover** excludes unavailable homes. Undo and **Review passed homes** cannot restore them. The daily update merges changes by Rightmove listing ID, so a day with zero changes keeps the whole deck.
 - **Likes** keeps the saved details, date and star. An explicit Sold STC, Under offer or Reserved status appears on the saved home. A verified removal is labelled Off market. A newer active result for the same ID restores the home and updates its details. Readvertising under a new ID can create a new card.
-- **Availability unconfirmed** means there is no reliable current status. A home can disappear because the asking price left the search range. A home missing from a complete search drops out of Discover without being declared sold. An update with inconsistent removal checks pauses Discover for verification.
+- **Availability unconfirmed** means there is no reliable current status. A home can disappear because the asking price left the search range. A home missing from a complete search drops out of Discover without being declared sold. Inconsistent removal checks block that update. A change in the overall count cannot identify which homes have left the search.
 - **Price changes** compare the asking price with the last different price observed for that listing. The observation date can differ from the date the agent changed the price. A full refresh keeps existing price history.
 - **Mark off market** hides a listing on this device even if it becomes active again. Use **Settings → Marked off market → Clear mark** to follow the feed again.
-- **Settings → Property feed** shows the last check, available homes, total search count including unavailable stock, latest changes and last full search. Discover pauses on a failed feed check or when the data reaches 36 hours old. Saved homes remain accessible. **Browse last complete feed** lets you opt in to the previous verified catalogue if it is less than seven days old. Check prices and availability before making plans. Refreshing returns to live results automatically when the monitor recovers.
+- **Settings → Property feed** shows the latest update, last full search and catalogue counts. If a complete daily check reports fewer homes than the catalogue contains, timber keeps confirmed additions, price changes and status changes. It retains unidentified homes and shows the discrepancy until a verified full search. Check availability before making plans.
+- If a check fails or is more than 36 hours old, Discover automatically shows the last usable feed with a dated warning. Discover pauses seven days after the last verified inventory, even if more daily changes arrived in the meantime. Saved homes remain accessible.
 
 ## Set up the monitor
 
@@ -74,7 +75,7 @@ The first full search returned **806 listings across 34 pages** for **$0.403**. 
 
 For example, five full Sundays at 806 rows plus 26 days averaging 20 changed rows would cost about **$2.28** for 4,550 detailed rows at that rate. Allow separately for the initial baseline, retries, extra full checks, other tasks and changes in pricing. Check actual charges, account credit and result counts in Apify before increasing limits or frequency.
 
-No scraper can guarantee every property. A search can fail, hit a spending limit or miss a listing that appears and disappears between checks. Compare the full search count like for like, including Sold STC and under-offer homes. Never use a partial run as evidence of a sale. If the chain of updates breaks, resolve the collection error or budget issue, run the same task once with `{"onlyChanges": false}`, then verify the new full search time and total before resuming daily changes.
+No scraper can guarantee every property. A search can fail, hit a spending limit or miss a listing that appears and disappears between checks. Compare the full search count like for like, including Sold STC and under-offer homes. Never use a partial run as evidence of a sale. If the chain of updates breaks, check the error or budget issue. The Worker retries existing results and the next successful scheduled Sunday search restores the inventory without an extra paid run.
 
 ## Backup and rollback
 

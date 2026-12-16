@@ -76,7 +76,7 @@ export default {
       try {
         if (catalogue) {
           const params=new URL(request.url).searchParams;
-          const data = await monitorCatalogue(env,params.get("since"),params.get("previous")==="1");
+          const data = await monitorCatalogue(env,params.get("since"),params.get("previous")==="1",params.get("previousSince"));
           return data ? reply(data) : reply({ code:"monitor_pending", error:"Waiting for the first complete catalogue." }, 503);
         }
         if (daily) return reply(await houseTinderListings(env));

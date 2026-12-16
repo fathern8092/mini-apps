@@ -489,7 +489,7 @@ test("local SVG QR generator encodes invite URLs cleanly across versions",()=>{
  assert.ok(svg.includes("<path d="));
 });
 
-test("previous feed opt-in keeps decisions, validates coverage and expires after one week",()=>{
+test("previous feed support keeps decisions, validates coverage and expires after one week",()=>{
  const body=snapshot(),saved=C.decide(C.readCatalogue(C.empty(),body,now),a,"like");
  const old={...body,previousFeed:true};
  const later=now+48*3600000;
@@ -499,4 +499,23 @@ test("previous feed opt-in keeps decisions, validates coverage and expires after
  const kept=C.readCatalogue(saved,old,later,null,true);
  assert.equal(kept.updatedAt,body.updatedAt);
  assert.equal(C.likes(kept).length,1);
+});
+
+test("daily changes with uncertain membership cannot renew the last verified time or hide a warning",()=>{
+ const saved=C.decide(C.readCatalogue(C.empty(),snapshot(),now),a,"like");
+ const r={verifiedAt:atDay(2),reported:1,entered:0,exited:0};
+ const body=snapshot({complete:false,previousFeed:true,updatedAt:atDay(4),reconciliation:r});
+ const read=patch=>C.readCatalogue(saved,{...body,...patch},Date.parse(atDay(4)),null,true);
+ const kept=read({});
+ assert.deepEqual(kept.reconciliation,r);
+ const ack={unchanged:true,source:"monitor",previousFeed:true,updatedAt:body.updatedAt};
+ assert.equal(C.readCatalogue(kept,ack,Date.parse(atDay(5)),body.updatedAt,true),kept);
+ assert.throws(()=>C.readCatalogue(kept,{...ack,previousFeed:false},Date.parse(atDay(5)),body.updatedAt,true));
+ assert.throws(()=>C.readCatalogue(kept,ack,now+C.previousAgeLimit,body.updatedAt,true));
+ assert.equal(C.likes(kept).length,1);
+ for(const bad of [{previousFeed:false},{complete:true},{reconciliation:null},
+   ...[{verifiedAt:atDay(5)},{reported:3},{entered:-1}].map(patch=>({reconciliation:{...r,...patch}}))])
+   assert.throws(()=>read(bad));
+ assert.throws(()=>C.readCatalogue(saved,body,now+C.previousAgeLimit,null,true));
+ assert.equal(C.readCatalogue(kept,snapshot({updatedAt:atDay(5)}),Date.parse(atDay(5))).reconciliation,undefined);
 });
