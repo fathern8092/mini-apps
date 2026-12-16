@@ -195,8 +195,11 @@ test("saved recommendations follow catalogue status and delayed likes on withdra
   const a={owner:"A",partner:"B"},b={owner:"B",partner:"A"};
   const act=(who,listing,action)=>applyCommand(db,who,{id:crypto.randomUUID(),listing,action});
   await act(b,"a","pass");await act(a,"a","super-like");
+  sql.exec(`INSERT INTO house_runs VALUES ('2026-12-14T07:00:00Z'), ('2026-12-15T07:00:00Z');
+    INSERT INTO house_reconciliation VALUES ('2026-12-15T07:00:00Z','2026-12-14T07:00:00Z',2,0,0)`);
   sql.exec("UPDATE house_listings SET status='sold_stc',payload=NULL,price=920000 WHERE id='a'");
   const star=(await state(db,b)).shared[0];
+  assert.equal(star.property.checkedAt,"2026-12-15T07:00:00Z");
   assert.equal(star.kind,"star");assert.equal(star.property.catalogueStatus,"sold_stc");assert.equal(star.property.price,920000);
   await assert.rejects(act(b,"a","super-like"),e=>e.status===409);
   assert.equal((await state(db,b)).nextSuperLikeAt,0);

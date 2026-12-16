@@ -379,7 +379,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
    const discoverScreen = screen === "discover" && !onboardingStep();
    document.getElementById("demo-mode").hidden = !isDemo() || screen === "settings";
    const notice=document.getElementById("previous-feed");
-   notice.hidden=!(discoverScreen&&!isDemo()&&previousFeed&&verified());
+   const browsing=discoverScreen||screen==="shortlist"||screen==="matches";
+   notice.hidden=!(browsing&&!isDemo()&&previousFeed&&verified());
    if(!notice.hidden)notice.textContent=data.live.reconciliation
      ? "Updated "+feedTime(data.live.updatedAt)+" · Some availability is unconfirmed"
      : "Last checked "+feedTime(data.live.updatedAt)+" · Availability may have changed";
@@ -850,7 +851,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
      action='<div class="feed-action"><button class="secondary" data-action="refresh"'+(loading?' disabled':'')+'>'+icon("refresh")+(loading?"Checking listings…":"Refresh listings")+'</button></div>';
    }
    const metrics=ok?'<dl class="feed-metrics">'+
-     stat("Available",pounds(state.listings.length))+
+     stat(previousFeed?"In feed":"Available",pounds(state.listings.length))+
      stat(check?"In catalogue":"In search",pounds(state.rawCount))+
      stat(state.lastRunChanges===1?"Change":"Changes",pounds(state.lastRunChanges))+'</dl>':"";
    const hero='<div class="feed-hero"><div class="feed-hero-copy"><h3>'+esc(title)+'</h3><p>'+esc(summary)+'</p></div>'+
@@ -926,7 +927,7 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  }
  function checkedLabel(p){
    const time=Date.parse(p.checkedAt||data.live.updatedAt);
-   return Number.isFinite(time)?"Checked "+new Date(time).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"";
+   return Number.isFinite(time)?"Feed updated "+new Date(time).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"";
  }
  const celebration=document.getElementById("celebration");
  const viewMatches=document.getElementById("view-matches");
@@ -1416,7 +1417,8 @@ window.HouseTinderDemo = [{"id":"demo-1","price":995000,"address":"Horsell · Ex
  function marketDetails(p){
    const label=marketLabel(p), marked=C.marked(S(),p.id);
    const note=marked ? "You marked this home off market on this device." :
-     label==="Availability unconfirmed" ? "These are the last saved details. Check the original listing for the current price and availability." : "";
+     label==="Availability unconfirmed" ? "These are the last saved details. Check the original listing for the current price and availability." :
+     !label&&!isDemo()&&previousFeed ? "Check the original listing for the current price and availability." : "";
    return (label?'<p class="market-status">'+esc(label)+'</p>':"")+
      (!isDemo()&&checkedLabel(p)?'<p class="muted">'+esc(checkedLabel(p))+'</p>':"")+
      (note?'<p class="muted">'+note+'</p>':"");
