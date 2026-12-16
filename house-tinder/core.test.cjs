@@ -376,6 +376,23 @@ test("foreground checks wait for the daily UK run, including British Summer Time
  for(const [now,latest,due] of times)assert.equal(C.dailyDue(latest,Date.parse(now)),due);
 });
 
+test("feed information distinguishes retained listings from genuinely delayed updates",()=>{
+ const now=Date.parse("2026-12-16T19:52:00Z");
+ const state={updatedAt:"2026-12-16T07:01:00Z",previousFeed:true,rawCount:806};
+ const notice=gap=>C.feedNotice({...state,reconciliation:{reported:806-gap}},now);
+ assert.equal(C.feedNotice({...state,previousFeed:false},now),null);
+ assert.equal(C.feedNotice(state,now).delayed,true);
+ assert.equal(notice(1).delayed,false);
+ assert.equal(notice(1).title,"1 extra listing");
+ assert.match(notice(1).summary,/Sunday/);
+ assert.equal(notice(3).title,"3 extra listings");
+ assert.match(notice(0).title,/match again/);
+ const pending={...state,reconciliation:{reported:805}};
+ assert.equal(C.feedNotice(pending,Date.parse("2026-12-17T06:30Z")).delayed,false);
+ assert.equal(C.feedNotice(pending,Date.parse("2026-12-17T12:00Z")).delayed,true);
+ assert.equal(C.feedNotice(pending,Date.parse("2026-12-18T06:30Z")).delayed,true);
+});
+
 test("a Super Like, Like back and later rematch are distinct announcements",()=>{
   const property={...a,catalogueStatus:"available"};
   const star={kind:"star",starId:"first",property};

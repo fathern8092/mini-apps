@@ -197,6 +197,23 @@
     const completed=Date.parse(latest);
     return !Number.isFinite(completed) || dayFormatter.format(now)!==dayFormatter.format(completed) || ukClock.format(completed)<"07:00";
   }
+  // A count difference applies to the whole search. It says nothing about
+  // any particular card, and can persist even after a successful update.
+  function feedNotice(state,now=Date.now()){
+    if(!state.previousFeed)return null;
+    const check=state.reconciliation;
+    if(!check||!recent(state.updatedAt,now)||dailyDue(state.updatedAt,now)){
+      return {delayed:true,title:"Update delayed",
+        summary:"You’re browsing the last saved feed. Prices and availability may have changed. We’ll show new listings as soon as the update arrives."};
+    }
+    const gap=state.rawCount-check.reported;
+    if(!gap)return {delayed:false,title:"Listing counts match again",
+      summary:"The latest changes are in. Sunday’s full search will check that the two lists contain the same homes."};
+    return {delayed:false,title:gap===1?"1 extra listing":gap.toLocaleString("en-GB")+" extra listings",
+      summary:gap===1
+        ?"The latest search found one fewer home than we have on file. It didn’t say which one, so we’ve kept it until Sunday’s full check."
+        :"The latest search found fewer homes than we have on file. It didn’t say which ones dropped out, so we’ve kept them until Sunday’s full check."};
+  }
   const displayDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"});
   const shortDate=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short"});
   function listingAge(value,now=new Date()){
@@ -356,5 +373,5 @@
     return stars===1?{title:"A Super Like!",summary:who+" Super Liked this home. Like it back to make a match."}:
       {title:stars+" Super Likes!",summary:who+" Super Liked these homes. See which ones you like too."};
   }
-  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,previousAgeLimit,priceMovement,freshState,dailyDue,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
+  return {reconcileStars,unstar,activityKey,matchActivity,activityCopy,cardLocation,mapLocation,empty,feed,readCatalogue,catalogueSince,recent,catalogueAgeLimit,previousAgeLimit,priceMovement,freshState,dailyDue,feedNotice,validUnavailable,marketLabel,marked,markOffMarket,clearMark,unseen,likes,decide,starSaved,keepNewerAwards,mergeProperty,undo,undoTarget,remove,resetPasses,listingAge,listingDates,distanceMiles,stationDistance,pricePerSqFt,DAILY,RADII,radiusMiles,inRadius,filters,validSearch,priceInput,covers,sameSearch,matches};
 })();

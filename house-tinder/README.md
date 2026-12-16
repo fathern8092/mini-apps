@@ -45,7 +45,7 @@ The reset runs inside the version 2 upgrade of the dedicated IndexedDB database 
 - **Price changes** compare the asking price with the last different price observed for that listing. The observation date can differ from the date the agent changed the price. A full refresh keeps existing price history.
 - **Mark off market** hides a listing on this device even if it becomes active again. Use **Settings → Marked off market → Clear mark** to follow the feed again.
 - **Settings → Property feed** shows the latest update, last full search and catalogue counts. If a complete daily check reports fewer homes than the catalogue contains, timber keeps confirmed additions, price changes and status changes. It retains unidentified homes and shows the discrepancy until a verified full search. Check availability before making plans.
-- If a check fails or is more than 36 hours old, Discover automatically shows the last usable feed with a dated warning. Discover pauses seven days after the last verified inventory, even if more daily changes arrived in the meantime. Saved homes remain accessible.
+- On Discover, Likes and Matches, tap the info icon in the header to see the latest update time and why timber kept any extra listings. This applies to the whole search. If an update is late, the header shows **Delayed** and the last usable feed stays available. Discover pauses seven days after the last verified inventory, even if more daily changes arrived in the meantime. Saved homes remain accessible.
 
 ## Set up the monitor
 

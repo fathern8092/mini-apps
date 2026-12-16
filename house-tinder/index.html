@@ -7,8 +7,8 @@
 <title>timber</title>
 <meta name="apple-mobile-web-app-title" content="timber">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?art=house">
-<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=60"><link rel="stylesheet" href="likes.css?v=13">
-<script defer src="../shared/connection.js"></script><script defer src="core.js?v=24"></script><script defer src="swipe.js?v=8"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=19"></script><script defer src="account-storage.js?v=4"></script><script defer src="accounts.js?v=13"></script><script defer src="qr.js?v=1"></script><script defer src="notifications.js?v=2"></script><script defer src="app.js?v=73"></script>
+<link rel="apple-touch-icon" href="icon-192.png?art=house"><link rel="stylesheet" href="style.css?v=61"><link rel="stylesheet" href="likes.css?v=13">
+<script defer src="../shared/connection.js"></script><script defer src="core.js?v=25"></script><script defer src="swipe.js?v=8"></script><script defer src="rail-stations-data.js?v=1"></script><script defer src="station-drive.js?v=9"></script><script defer src="likes-data.js?v=3"></script><script defer src="likes.js?v=19"></script><script defer src="account-storage.js?v=4"></script><script defer src="accounts.js?v=13"></script><script defer src="qr.js?v=1"></script><script defer src="notifications.js?v=2"></script><script defer src="app.js?v=74"></script>
 </head>
 <body>
 <svg class="icon-palette" width="0" height="0" aria-hidden="true" focusable="false">
@@ -42,9 +42,12 @@
           <span id="demo-mode" class="mode-label" hidden>Fictional demo</span>
         </div>
         <span id="remaining" class="remaining" hidden></span>
+        <button id="feed-info" class="icon-button" data-action="feed-info" aria-label="Property feed information" aria-haspopup="dialog" aria-controls="feed-sheet" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg>
+          <span hidden>Delayed</span>
+        </button>
         <button class="icon-button" data-action="refresh" aria-label="Refresh listings" title="Refresh listings"><svg class="icon" aria-hidden="true"><use href="icons.svg?v=7#refresh"></use></svg></button>
       </header>
-      <div id="previous-feed" class="context warn" role="status" hidden></div>
       <div id="destination-notice" class="destination-notice" role="status" hidden>
         <span>Your partner updated your shared destinations.</span>
         <button type="button" data-action="house-places-seen">Got it</button>
@@ -98,6 +101,12 @@
     <button value="cancel" autofocus>Cancel</button>
     <button value="unlike">Unlike</button>
   </form>
+</dialog>
+<dialog id="feed-sheet" aria-labelledby="feed-title" aria-describedby="feed-time feed-message" closedby="any">
+  <p id="feed-time"></p>
+  <h2 id="feed-title"></h2>
+  <p id="feed-message"></p>
+  <form method="dialog"><button class="secondary" autofocus>Keep browsing</button></form>
 </dialog>
 <dialog id="details" aria-labelledby="detail-title"></dialog>
 </body></html>
