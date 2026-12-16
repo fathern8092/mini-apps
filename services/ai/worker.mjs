@@ -2,7 +2,7 @@ import { accountRoute, checkRouteQuota, houseSession } from "./tasks/house-accou
 import { deliverPush } from "./tasks/house-push.mjs";
 import { startHouseSearch, pollHouseSearch } from "./tasks/house-search.mjs";
 import { houseTinderListings } from "./tasks/house-tinder.mjs";
-import { monitorCatalogue, syncMonitor } from "./tasks/house-monitor.mjs";
+import { monitorCatalogue, monitorHealth, syncMonitor } from "./tasks/house-monitor.mjs";
 import { stationDrive, extraDrives } from "./tasks/station-drive.mjs";
 import { ApiError, logMetadata } from "./shared/http.mjs";
 import { scanSleeve, albumMatch } from "./tasks/sleevenote.mjs";
@@ -48,6 +48,10 @@ export default {
     // claiming that a configured provider account has credit/model access.
     if (path === "/health") {
       if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405);
+      if(new URL(request.url).searchParams.has("feed")){
+        try { return reply(await monitorHealth(env)); }
+        catch { return reply({stage:"unavailable"},503); }
+      }
       return reply({ service: "mini-apps", apiVersion: 1, status: "ok" });
     }
     if (path.startsWith("/house-tinder/account/")) {

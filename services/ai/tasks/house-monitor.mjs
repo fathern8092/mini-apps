@@ -168,3 +168,14 @@ export async function monitorCatalogue(env, since) {
   const state = await readCatalogue(db);
   return {...state, search:DAILY, source:"monitor", complete:true, limit:null, capped:false};
 }
+
+// Public service health contains only a fixed processing stage and a rounded age.
+// Never return task IDs, provider responses, listings, or account data here.
+export async function monitorHealth({HOUSE_DB:db}) {
+  const row=await db.prepare(`SELECT stage,(SELECT max(updated_at) FROM house_runs) updated
+    FROM house_sync WHERE singleton=1`).first();
+  const stage=/^(ok|setup|runs|history|input|coverage|dataset|mapping|catalogue)(_access)?$/.test(row?.stage)
+    ? row.stage : "unknown";
+  const age=Date.now()-Date.parse(row?.updated);
+  return {stage,ageHours:Number.isFinite(age)?Math.floor(age/3600000):null};
+}

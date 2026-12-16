@@ -118,7 +118,7 @@ function fixture(t) {
     assert.doesNotMatch(JSON.stringify(body),/fixture-private|exampletask/);
     return {status:response.status,body};
   }
-  return {add,pages,read,sql,sync:()=>syncMonitor(env,fetcher),snapshot:()=>readCatalogue(db)};
+  return {add,pages,read,sql,env,sync:()=>syncMonitor(env,fetcher),snapshot:()=>readCatalogue(db)};
 }
 
 async function blocked(f, since) {
@@ -373,4 +373,14 @@ test("returned sold, withdrawn and out-of-range listings count towards coverage 
   f.add([{id:"3",changeType:"removed",removalVerified:true}],{unchanged:3});
   assert.equal(await f.sync(),true);
   assert.equal((await f.read()).body.rawCount,3);
+});
+
+test("feed health only reports an allowlisted stage and rounded age",async t=>{
+  const f=fixture(t);
+  f.add([home(1)],{full:true});
+  assert.ok(await f.sync());
+  const check=async()=>(await worker.fetch(new Request("https://worker.example/health?feed"),f.env)).json();
+  assert.deepEqual(await check(),{stage:"ok",ageHours:0});
+  f.sql.exec("UPDATE house_sync SET stage='private'");
+  assert.deepEqual(await check(),{stage:"unknown",ageHours:0});
 });
