@@ -882,3 +882,42 @@ test("an unsafe shop label exposes the original in details without exporting ins
   assert.deepEqual(cleaned.warnings,["Frozen greens: check the original ingredient in the item details."]);
   assert.equal(cleaned.items[0].sources[0].text,text);
 });
+
+test("a choice of cooking methods and a product-first count make one supermarket purchase across recipes", async () => {
+  const {groupAssignments} = await import("../shared/shopping-products.mjs");
+  const long = "1 medium onion, roughly chopped (or finely diced if you don't want to blend the sauce";
+  const short = "Onion: 1";
+  for (const line of [long,long + ")"]) {
+    const prepared = S.prepareForShopping([recipe("sauce",[line]),recipe("soup",[short])]);
+    const [first,second] = prepared.sources;
+    assert.deepEqual(prepared.sources.map(s=>[s.quantity?.min,s.alternative]),[[1,false],[1,false]]);
+    for (const [amount,unit] of [["1",""],[null,""],["",""],["1","medium"]]) {
+      const plan = groupAssignments({
+        a:{name:"Medium onions",category:"produce",amount,unit,shoppingLine:"1 medium onion"},
+        b:{name:"Onion",category:"produce",amount:"1",unit:"",shoppingLine:"1 onion"}
+      },["a","b"],[first,second],true);
+      const result = S.buildShoppingItems(prepared,plan);
+      assert.equal(S.formatText(result),"Onions · x2 (1 medium)");
+      assert.deepEqual(result.warnings,[]);
+      assert.deepEqual(result.items[0].sources.map(s=>s.originalText),[line,short]);
+    }
+  }
+});
+
+test("purchase counts keep ingredient alternatives, approximate measures and buying forms distinct", () => {
+  for (const text of ["1 medium onion, chopped (or 2 shallots)", "1 onion, chopped (or diced tomatoes)",
+    "1 onion, sliced or diced if you prefer, or a leek", "1 onion or leek, sliced or diced"]) {
+    assert.equal(S.parseIngredient(text).alternative,true,text);
+  }
+  assert.equal(S.parseIngredient("1 pepper, sliced or diced if you prefer").alternative,false);
+  assert.equal(S.parseIngredient("Red peppers: 1–2").quantity.max,2);
+  assert.equal(S.parseIngredient("Greek yoghurt: 100 g").unit.key,"g");
+  assert.equal(S.parseIngredient("For the sauce: 1 onion").quantity,null);
+  assert.equal(S.parseIngredient("roughly 1 medium onion").quantity.approximate,true);
+  const list = productShopping([
+    {name:"Red onions",category:"produce",lines:[["1 medium red onion","1"]]},
+    {name:"Onions",category:"produce",lines:[["Onion: 1","1"]]},
+    {name:"Frozen onions",category:"frozen",lines:[["100 g frozen onions","100","g"]]}
+  ]);
+  assert.equal(list.items.length,3);
+});

@@ -230,3 +230,11 @@ test("a saved staple counts once across the pantry note and recipe and can chang
   assert.equal(M.recommend(menu,pantry,1)[0].title,"Rice bowl");
   assert.deepEqual(bowl.rows.filter(r=>r.status==="staple").map(r=>r.text),["rice","olive oil"]);
 });
+
+test("menu coverage treats preparation choices as one measured ingredient", () => {
+  const meals = M.catalogue([recipe("Sauce","1 medium onion, roughly chopped (or finely diced if you don't want to blend the sauce"),
+    recipe("Soup","Onion: 1", "1 onion or 2 shallots")]);
+  assert.deepEqual(meals.flatMap(meal => meal.lines.map(line => [line.alternative,line.amount?.min])),[
+    [false,1],[false,1],[true,undefined]
+  ]);
+});

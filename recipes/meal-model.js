@@ -47,7 +47,7 @@
     // cannot corroborate the product. It cannot silently cover that purchase.
     const confirmedIdentity = !hint || hint.confirmed === true || sameProduct(localName);
     const optional = parsed.optional || hint?.role === "optional" || /\bif (?:the |using|desired)/i.test(text);
-    const alternative = parsed.alternative || /\bor\b/i.test(cleaned);
+    const alternative = parsed.alternative;
     const role = optional ? "optional" : hint?.role || (/\b(?:for garnish|to garnish|to serve)\b/i.test(text) ? "garnish" :
       (title && identity(title).split(/\W+/).includes(key)) || (first && perishableCandidate(key) && !supporting.test(key)) ? "main" : "regular");
     const perishable = hint?.perishable ?? perishableCandidate(key);

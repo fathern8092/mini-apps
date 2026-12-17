@@ -101,7 +101,13 @@
   // Only recognised preparation vocabulary is expendable. In particular,
   // "chopped and garlic" must not hide a second ingredient after the comma.
   function safePrepClause(value) {
-    return PREP.test(value) && !/[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(value) && folded(value).split(/[^a-z]+/).filter(Boolean).every(word => /^(?:finely|roughly|thinly|thickly|freshly|very|well|coarsely|cut|chopped|diced|sliced|minced|grated|crumbled|crushed|peeled|rinsed|washed|drained|deseeded|seeded|beaten|melted|softened|shredded|halved|quartered|trimmed|dried|patted|dry|and|or|into|in|chunky|chunks|pieces|rounds|cubes|strips|matchsticks|lengthways|lengthwise|crosswise|diagonally|bite|sized|small|medium|large|thoroughly|gently)$/.test(word));
+    // The cook may explain a choice of techniques ("chopped or diced if
+    // you prefer"). Only disregard the explanation after actual prep words.
+    const note = folded(value);
+    const preference = note.match(/^(.+?)\s+(?:if|when) you (?:prefer|like|(?:do(?: not|n['’]t) )?want)\b([^,;().!?]*)\)?[.!]?$/);
+    const methods = preference ? preference[1] : note;
+    if (preference && (/\b(?:or|and|plus|extra|optional|instead|add|with)\b/.test(preference[2]) || unresolvedAmount(preference[2]))) return false;
+    return PREP.test(methods) && !/[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(value) && methods.split(/[^a-z]+/).filter(Boolean).every(word => /^(?:finely|roughly|thinly|thickly|freshly|very|well|coarsely|cut|chopped|diced|sliced|minced|grated|crumbled|crushed|peeled|rinsed|washed|drained|deseeded|seeded|beaten|melted|softened|shredded|halved|quartered|trimmed|dried|patted|dry|and|or|into|in|chunky|chunks|pieces|rounds|cubes|strips|matchsticks|lengthways|lengthwise|crosswise|diagonally|bite|sized|small|medium|large|thoroughly|gently)$/.test(word));
   }
 
   function editorialNote(value) {
@@ -152,9 +158,16 @@
     return { form: [...new Set(form)].sort(), variant: [...new Set(variant)].sort(), size, usage };
   }
 
-  // Read back product-first shopping labels without mistaking a bulb or bunch
-  // for a clove or stalk. Other products retain their original wording.
-  function produceAmountFirst(text) {
+  function quantityFirst(text) {
+    // A colon can separate any product from its measure. Only move a
+    // complete quantity, so headings such as "Sauce: 1 onion" stay intact.
+    const field = text.match(/^([^:]+):\s*(.+)$/);
+    if (field) {
+      const quantity = readQuantity(field[2]);
+      if (quantity && (!quantity.rest || readUnit(quantity.rest)?.rest === "")) {
+        return field[2] + " " + field[1].trim();
+      }
+    }
     const match = text.match(/^(garlic(?: (?:cloves?|clothes))?|celery(?: (?:sticks?|stalks?|ribs?))?)\s+([x×]\s*)?(\d.*)$/i);
     if (!match) return text;
     const [, product, multiplier, amount] = match;
@@ -172,7 +185,7 @@
     const original = String(text || ""), core = shoppingCore(original);
     // An explicit butter weight with its stick equivalent is one measurement.
     const measured = core.replace(/^(\d+(?:\.\d+)?\s*(?:g|oz)\s+(?:(?:un)?salted\s+)?butter)\s*\(\s*[\d½¼¾./ ]+\s*sticks?\s*\)$/i, "$1");
-    let value = produceAmountFirst(normalizeNumbers(measured)), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
+    let value = quantityFirst(normalizeNumbers(measured)), optional = /\b(?:optional|if using|if desired)\b/i.test(value), notes = [], usage = "", size = "", prep = "", approximate = false, opaque = false;
     value = clean(value.replace(/\(?\b(?:(?:very\s+)?optional|if using|if desired)\b\)?/gi, "").replace(/[,;]\s*$/, ""));
     const usageMatch = value.match(/^(juice|zest)\s+of\s+/i);
     if (usageMatch) { usage = usageMatch[1].toLowerCase(); value = value.slice(usageMatch[0].length); }
@@ -267,12 +280,12 @@
     const compoundPaste = /^(?:garlic\s*(?:&|and)\s*ginger|ginger\s*(?:&|and)\s*garlic) paste$/i.test(value);
     const composite = !compoundPaste && /\band\b(?!\/or)|\bwith\b|[&+,]/i.test(value);
     if (!value || (!parsed && /^\d/.test(value)) || unresolvedAmount(value) || unresolvedAmount(amountPrep) || composite || quantity && (extra || unit.key === "count" && !confidentCountName(value))) opaque = true;
+    const alternative = /\band\/or\b|\bor\b|[a-z]\s*\/\s*[a-z]/i.test(value);
     if (opaque) {
       value = core; quantity = null; unit = { kind: "unknown", key: "unknown", label: "" };
       notes = []; usage = ""; size = ""; prep = "";
     }
     if (quantity) quantity.approximate ||= approximate;
-    const alternative = /\band\/or\b|\bor\b|[a-z]\s*\/\s*[a-z]/i.test(value);
     const name = clean(value.replace(/[.;]+$/, "")), canonical = canonicalName(name);
     const limits = constraints(name, unit, size, usage, prep);
     return { text: original, name, canonicalName: canonical, quantity, unit, optional, alternative, opaque, notes: [...new Set(notes)], constraints: limits, ...(core !== clean(original) ? { shoppingText: core, cleaned: true } : {}) };
@@ -724,16 +737,21 @@
 
   // A numeric witness can occur before or after the product. Check the
   // entire amount, including ranges; never turn a quoted subtotal into a total.
-  function productMeasure(source, part) {
+  function productMeasure(source, part, original = true) {
     if (source.optional || source.alternative) return null;
-    if (part.amount === null) {
-      // The basic parser already verifies some complex measures, including
-      // labelled pack sizes. Reuse those when the full quantity is known.
-      if (source.quantity && !source.opaque && !source.notes.length && (source.unit.package ||
-          source.unit.kind === "mass" && /\([^)]*\)/.test(source.text))) return { quantity: source.quantity, unit: source.unit };
-      return null;
+    // If the model omits an amount, a complete count in the original recipe
+    // is still evidence. A rewritten display label cannot establish that count.
+    if (!part.amount && source.quantity && !source.opaque && !source.notes.length) {
+      const exactCount = original && source.unit.key === "count" && !source.quantity.approximate;
+      const knownMeasure = part.amount === null && (source.unit.package ||
+        source.unit.kind === "mass" && /\([^)]*\)/.test(source.text));
+      if (exactCount || knownMeasure) return { quantity: source.quantity, unit: source.unit };
     }
-    const raw = source.text, amount = part.amount.trim(), unitText = part.unit.trim();
+    if (part.amount === null) return null;
+    const raw = source.text, amount = part.amount.trim();
+    const suppliedUnit = part.unit.trim();
+    const sizeOnly = source.unit.key === "count" && source.constraints.size === suppliedUnit.toLowerCase();
+    const unitText = sizeOnly ? "" : suppliedUnit;
     if (/(?:\b(?:about|approx(?:imately)?|roughly(?! chopped)|heaped|heaping|scant|level|extra|plus|to taste|as needed|a few|some|splash|drizzle)\b|[~+])/i.test(raw)) return null;
     if (!amount) {
       return !hasSuppliedAmount(source) && !source.quantity && !source.notes.length ? { unspecified: true } : null;
@@ -789,9 +807,15 @@
         if (!original) throw new Error("An ingredient reference is unknown or repeated.");
         originals.delete(part.id);
         const {source,i} = original;
+        let name = product.name.trim();
+        const base = name.replace(SIZE,"");
+        // A medium vegetable and an unspecified one can share a purchase.
+        // Only strip a size from a model name when the counted source agrees.
+        if (base !== name && product.category === "produce" && source.unit.key === "count" &&
+            source.quantity && source.canonicalName === canonicalName(base)) name = displayName(base);
         const key = source.optional || source.alternative ? "source:" + source.id :
-          product.category + ":" + product.name.trim().toLowerCase();
-        if (!entries.has(key)) entries.set(key, { name: product.name.trim(), category: product.category, first: i, parts: [] });
+          product.category + ":" + canonicalName(name);
+        if (!entries.has(key)) entries.set(key, { name, category: product.category, first: i, parts: [] });
         const entry = entries.get(key);
         entry.first = Math.min(entry.first,i);
         entry.parts.push({source,part});
@@ -800,12 +824,12 @@
     if (originals.size) throw new Error("The shopping result left out an ingredient.");
     const ordered = [...entries.values()].sort((a,b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || a.first - b.first);
     const items = ordered.map(({name,category,parts},i) => {
-      const totals = new Map(), verbatim = [], sources = parts.map(({source}) => source);
+      const totals = new Map(), sizes = new Map(), verbatim = [], sources = parts.map(({source}) => source);
       let unspecified = false, checkQuantity = false;
       for (const {source,part} of parts) {
         const labelled = typeof part.shoppingLine === "string";
         const label = labelled ? checkedShoppingLabel(source,part.shoppingLine) : null;
-        const measure = productMeasure(source,part) || (label && productMeasure(label,part));
+        const measure = productMeasure(source,part) || (label && productMeasure(label,part,false));
         if (!measure) {
           if (label) {
             verbatim.push(label.text);
@@ -824,10 +848,23 @@
           const total = totals.get(unit.key).quantity;
           total.min += quantity.min;
           total.max += quantity.max;
+          const size = source.constraints.size;
+          if (category === "produce" && unit.key === "count" && size) {
+            const sized = sizes.get(size) || {min:0,max:0};
+            sized.min += quantity.min;
+            sized.max += quantity.max;
+            sizes.set(size,sized);
+          }
         }
       }
       const amounts = [...totals.values()];
-      const labels = amounts.map(({quantity,unit}) => shoppingAmountText(quantity,unit));
+      const labels = amounts.map(({quantity,unit}) => {
+        const label = shoppingAmountText(quantity,unit);
+        if (unit.key !== "count" || !sizes.size) return label;
+        const [size, sized] = sizes.entries().next().value;
+        if (sizes.size === 1 && sized.min === quantity.min && sized.max === quantity.max) return label + " " + size;
+        return label + " (" + [...sizes].map(([key,amount]) => range(amount) + " " + key).join(", ") + ")";
+      });
       if (unspecified && (labels.length || verbatim.length)) labels.push("an unspecified amount");
       const details = [...labels,...verbatim];
       if (checkQuantity) details.push(details.length ? "check remaining quantity" : "check quantity");
