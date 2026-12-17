@@ -541,3 +541,24 @@ test("version 2 rejects empty, extra, missing or unanchored assignments without 
     });
   }
 });
+
+test("shop labels request supermarket wording and preserve the measured and unmeasured source assignments", async () => {
+  const input = [source("fresh","2 onions, finely chop them for the sauce","onions"),
+    source("frozen","a bag of ready-chopped frozen onions","frozen onions")];
+  await mockFetch(async (_,options) => {
+    const body = JSON.parse(options.body);
+    assert(body.text.format.schema.$defs.assignment.required.includes("shoppingLine"));
+    assert.match(body.instructions,/what the cook should do/);
+    assert.match(body.instructions,/ready-chopped frozen onions/);
+    return completed({
+      s1:{...assignment("Onions","produce","2"),shoppingLine:"2 onions"},
+      s2:{...assignment("Ready-chopped frozen onions","frozen",null),shoppingLine:"a bag of ready-chopped frozen onions"}
+    });
+  },async calls => {
+    const result = await normalizeShoppingList(request({sources:input,presentationVersion:2,shopLabels:true}),env);
+    assert.deepEqual(result.products.map(p=>[p.name,p.parts[0].id,p.parts[0].shoppingLine]),[
+      ["Onions","fresh","2 onions"],["Ready-chopped frozen onions","frozen","a bag of ready-chopped frozen onions"]
+    ]);
+    assert.equal(calls(),1);
+  });
+});

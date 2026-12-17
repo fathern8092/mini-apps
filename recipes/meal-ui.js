@@ -539,6 +539,11 @@
         if (status !== "buy") continue;
         const item = { id: "meal-"+i, text: row.text, have: false,
           sources: row.sources.map(({ recipeId,recipeTitle,originalText })=>({ recipeId,recipeTitle,originalText })) };
+        // Where the entire recipe amount is wanted, give cleanup each original
+        // component separately. A shortfall or a selected staple uses row.text.
+        if (!row.exact && !row.sources[0].staple && row.text === row.required) {
+          item.purchaseInputs = row.sources.map((line,index) => ({ text: line.raw, sources: [item.sources[index]] }));
+        }
         groceries.push(item);
       }
       await accept(menu,groceries);

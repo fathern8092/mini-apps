@@ -214,6 +214,7 @@
     }
 
     function renderMatching() {
+      updateExportAvailability();
       const connected = aiAvailable();
       const eligible = remainingItems().some(item => !item.needsCheck);
       const undo = $("shopping-ai-undo");
@@ -252,15 +253,20 @@
       return (items || []).filter(item => !item.have && item.text.trim());
     }
 
-    function updateExportControls() {
-      const remaining = remainingItems().length;
-      $("shopping-item-count").textContent = remaining + (remaining === 1 ? " item" : " items");
-      $("shopping-copy").disabled = remaining === 0;
+    function updateExportAvailability() {
+      const unavailable = !remainingItems().length || (dinnerMenu.length > 0 && aiStatus === "busy");
+      $("shopping-copy").disabled = unavailable;
       const shareSupported = typeof navigator.share === "function";
       $("shopping-share").className = shareSupported ? "primary-button" : "secondary-button";
       $("shopping-copy").className = shareSupported ? "secondary-button" : "primary-button";
-      $("shopping-share").disabled = remaining === 0 || !shareSupported;
+      $("shopping-share").disabled = unavailable || !shareSupported;
       $("shopping-share").title = shareSupported ? "" : "Sharing is unavailable in this browser.";
+    }
+
+    function updateExportControls() {
+      updateExportAvailability();
+      const remaining = remainingItems().length;
+      $("shopping-item-count").textContent = remaining + (remaining === 1 ? " item" : " items");
       $("shopping-no-items").hidden = dinnerMenu.length ? remaining > 0 : !!items?.length;
       $("shopping-no-items").textContent = dinnerMenu.length ? "Nothing left to buy." : "Your list is empty. Use Edit to add an ingredient.";
       $("shopping-manual-copy").hidden = true;
@@ -412,7 +418,8 @@
     }
 
     async function refine() {
-      if (phase !== "result" || !dialog.open || !remainingItems().length || !aiAvailable() || aiStatus === "busy" || aiStatus === "done") return;
+      const eligible = remainingItems().filter(item => !item.needsCheck);
+      if (phase !== "result" || !dialog.open || !eligible.length || !aiAvailable() || aiStatus === "busy" || aiStatus === "done") return;
       cancelMatching();
       const ownGeneration = ++generation;
       const ownController = new AbortController();
@@ -422,17 +429,15 @@
       renderMatching();
       renderWarnings();
       try {
-        const eligible = items.filter(item => !item.have && !item.needsCheck);
-        // A planned row's recipe sources describe the whole meal. Cleanup must
-        // consume its residual shopping text; keep recipe provenance for display.
-        const prepared = root.RecipeShopping.prepareListCleanup(dinnerMenu.length ?
-          eligible.map(item => ({ ...item, sources: [] })) : eligible);
+        const prepared = root.RecipeShopping.prepareListCleanup(eligible, dinnerMenu.length > 0, root.RecipeShoppingAI.maxSources);
         const plan = await root.RecipeShoppingAI.normalize(prepared.sources, { signal: ownController.signal });
         if (ownGeneration !== generation || ownController.signal.aborted) return;
         const cleaned = root.RecipeShopping.buildShoppingItems(prepared, plan);
         if (dinnerMenu.length) {
-          const provenance = new Map(prepared.sources.map((source,i) => [source.id,eligible[i].sources || []]));
-          for (const item of cleaned.items) item.sources = item.sourceIds.flatMap(id => provenance.get(id) || []);
+          for (const item of cleaned.items) {
+            item.purchaseInputs = item.sources.map(source => ({ text: source.text, sources: source.recipeSources }));
+            item.sources = item.purchaseInputs.flatMap(input => input.sources);
+          }
         }
         const checked = items.filter(item => item.have || item.needsCheck);
         sortUndo = { items, warnings, organised };
@@ -510,7 +515,10 @@
 
     async function copy(mealsOnly = false) {
       if (!(mealsOnly ? dinnerMenu : remainingItems()).length) return;
-      if (aiStatus === "busy") cancelMatching();
+      if (!mealsOnly && aiStatus === "busy") {
+        if (dinnerMenu.length) return;
+        cancelMatching();
+      }
       const ownGeneration = generation;
       const text = mealsOnly ? dinnerMenu.map((meal,i) => "Night " + (i+1) + " · " + meal.title).join("\n") : exportText();
       try {
@@ -531,7 +539,10 @@
 
     async function share() {
       if (!remainingItems().length) return;
-      if (aiStatus === "busy") cancelMatching();
+      if (aiStatus === "busy") {
+        if (dinnerMenu.length) return;
+        cancelMatching();
+      }
       const ownGeneration = generation;
       const data = { title: "Kin's Cookbook shopping list", text: exportText() };
       try {
@@ -603,6 +614,7 @@
           }
           acceptedPlan = keys;
           showResult("shopping-title");
+          if (extra.length && navigator.onLine) void refine();
           return;
         }
         if ((hasManualChanges || organised) && !(await options.confirmDiscard("The new ingredients will replace your current shopping list.", "Replace shopping list?", "Replace list"))) return;
@@ -617,6 +629,7 @@
         hasManualChanges = false;
         $("shopping-menu").open = false;
         showResult("shopping-title");
+        if (navigator.onLine) void refine();
       }
     });
 

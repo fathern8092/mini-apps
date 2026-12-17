@@ -847,3 +847,38 @@ test("semantic cleanup handles cookbook equivalents, printed pack sizes and unre
   ]);
   assert.deepEqual(list.items.map(r => r.text),["Butter · 193 g","4 flatbreads or pittas","Tinned tomatoes · 2 tins (400 g each) + 1 tin (800 g each)"]);
 });
+
+test("final plan cleanup uses purchase amounts, keeps recipe provenance and exports shop labels", () => {
+  const ingredient = text => ({ recipeTitle:"Soup", originalText:text });
+  const onion = "2 onions, finely chop them for the sauce";
+  const herb = "a handful of parsley, chop just before serving";
+  const rows = [
+    {text:"onions for both meals",purchaseInputs:[onion,"1 onion sliced"].map(text=>({text,sources:[ingredient(text)]}))},
+    {text:"100 g flour",sources:[ingredient("350 g flour")]},
+    {text:herb,sources:[ingredient(herb)]},
+    {text:"2 tins of chopped tomatoes",have:true}
+  ];
+  const prepared = S.prepareListCleanup(rows,true);
+  assert.deepEqual(prepared.sources.map(s=>s.text),[onion,"1 onion sliced","100 g flour",herb]);
+  assert.equal(prepared.sources[2].recipeSources[0].text,"100 g flour");
+  assert.equal(prepared.sources[2].recipeSources[1].originalText,"350 g flour");
+  assert.deepEqual(S.prepareListCleanup(rows,true,3).sources.map(s=>s.text),["onions for both meals","100 g flour",herb]);
+  const part = (id,amount,unit,shoppingLine) => ({id,amount,unit,shoppingLine});
+  const cleaned = S.buildShoppingItems(prepared,{products:[
+    {name:"Onions",category:"produce",parts:[part("s1","2","","2 onions"),part("s2","1","","1 onion")]},
+    {name:"Flour",category:"cupboard",parts:[part("s3","100","g","100 g flour")]},
+    {name:"Parsley",category:"produce",parts:[part("s4",null,"","a handful of parsley")]}
+  ]});
+  assert.equal(S.formatText(cleaned),"Onions · x3\na handful of parsley\nFlour · 100 g");
+  assert.equal(cleaned.items[0].sources[0].recipeSources[0].originalText,onion);
+});
+
+test("an unsafe shop label exposes the original in details without exporting instructions or a guessed amount", () => {
+  const text = "2 bags (400 g each) of frozen greens, finely chop before serving";
+  const prepared = S.prepareListCleanup([{text}]);
+  const cleaned = S.buildShoppingItems(prepared,{products:[{name:"Frozen greens", category:"frozen",
+    parts:[{id:"s1",amount:"2",unit:"kg",shoppingLine:"2 kg frozen greens"}]}]});
+  assert.equal(S.formatText(cleaned),"Frozen greens · check quantity");
+  assert.deepEqual(cleaned.warnings,["Frozen greens: check the original ingredient in the item details."]);
+  assert.equal(cleaned.items[0].sources[0].text,text);
+});

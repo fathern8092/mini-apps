@@ -31,7 +31,7 @@ test("uses the shared authenticated connection and sends no model or arithmetic 
   assert.equal(request.options.credentials, "omit");
   assert.equal(request.options.redirect, "error");
   assert.equal(request.options.cache, "no-store");
-  assert.deepEqual(JSON.parse(request.options.body), { sources: sources.map(s => ({ ...s, optional: false, alternative: false, opaque: false })), presentationVersion: 2 });
+  assert.deepEqual(JSON.parse(request.options.body), { sources: sources.map(s => ({ ...s, optional: false, alternative: false, opaque: false })), presentationVersion: 2, shopLabels: true });
 });
 
 test("preserves every supported shopping category from a complete plan", async () => {

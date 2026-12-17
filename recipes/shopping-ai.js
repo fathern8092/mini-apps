@@ -134,7 +134,7 @@
     try {
       const response = await environment.MiniAppsConnection.request("/shopping-list/normalize", {
         connection: settings, method: "POST", timeoutMs: TIMEOUT_MS,
-        signal: options.signal, body: { sources: input, presentationVersion: 2 }
+        signal: options.signal, body: { sources: input, presentationVersion: 2, shopLabels: true }
       });
       if (response.status === 404) throw failure("AI_UPDATE_REQUIRED", "Your mini-app AI connection needs the shopping-list update. The combined list below is ready to use.");
       if (response.status === 401 || response.status === 403) throw failure("AI_CONNECTION", "Check your AI connection in Mini Apps settings. The combined list below is ready to use.");
@@ -167,5 +167,5 @@
     }
   }
 
-  return Object.freeze({ available: () => !!connection(), normalize });
+  return Object.freeze({ available: () => !!connection(), maxSources: MAX_SOURCES, normalize });
 });

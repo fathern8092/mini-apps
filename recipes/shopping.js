@@ -693,10 +693,26 @@
     return line;
   }
 
-  function prepareListCleanup(items) {
+  function prepareListCleanup(items, planned = false, sourceLimit = Infinity) {
     const sources = [];
+    // A long menu can still fit in one request using its approved, combined rows.
+    const expand = planned && items.reduce((count,item) => count + (item.have ? 0 : item.purchaseInputs?.length || 1),0) <= sourceLimit;
     for (const item of items) {
       if (item.have) continue;
+      if (planned) {
+        // Recipe provenance can describe a whole dish even when only a
+        // pantry shortfall is being bought. Replay only the purchase inputs.
+        const inputs = expand && item.purchaseInputs || [{ text: item.text, sources: item.sources }];
+        for (const input of inputs) {
+          let recipeSources = input.sources || [];
+          if (!recipeSources.length) recipeSources = [{text: input.text}];
+          else if ((!expand || !item.purchaseInputs) && !recipeSources.some(source => (source.originalText || source.text) === input.text)) {
+            recipeSources = [{recipeTitle:"Amount to buy", text:input.text}, ...recipeSources];
+          }
+          sources.push({ ...parseShoppingEdit(input.text), recipeSources, id: "s" + (sources.length + 1) });
+        }
+        continue;
+      }
       // Generated rows retain exact recipe quantities. A changed or added row
       // has no recipe sources, so its edited text is authoritative.
       const lines = item.sources?.length ? item.sources : [parseShoppingEdit(item.text)];
@@ -754,6 +770,16 @@
     return { quantity, unit };
   }
 
+  // Let the model remove prose even when an amount cannot be totalled.
+  // A display rewrite cannot drop a purchase measure or resolve a choice.
+  function checkedShoppingLabel(source, label) {
+    const parsed = parseShoppingEdit(label);
+    if (source.optional !== parsed.optional || source.alternative !== parsed.alternative) return null;
+    const before = cleanupParts(source.text).quantities;
+    const after = cleanupParts(label).quantities;
+    return JSON.stringify(before) === JSON.stringify(after) ? parsed : null;
+  }
+
   function buildProductList(prepared, products) {
     const originals = new Map(prepared.sources.map((source,i) => [source.id,{source,i}]));
     const warnings = [], entries = new Map();
@@ -775,12 +801,21 @@
     const ordered = [...entries.values()].sort((a,b) => CATEGORY_RANK.get(a.category) - CATEGORY_RANK.get(b.category) || a.first - b.first);
     const items = ordered.map(({name,category,parts},i) => {
       const totals = new Map(), verbatim = [], sources = parts.map(({source}) => source);
-      let unspecified = false;
+      let unspecified = false, checkQuantity = false;
       for (const {source,part} of parts) {
-        const measure = productMeasure(source,part);
+        const labelled = typeof part.shoppingLine === "string";
+        const label = labelled ? checkedShoppingLabel(source,part.shoppingLine) : null;
+        const measure = productMeasure(source,part) || (label && productMeasure(label,part));
         if (!measure) {
-          verbatim.push(source.text);
-          if (part.amount && !source.optional && !source.alternative) warnings.push(source.text + ": kept the original measure.");
+          if (label) {
+            verbatim.push(label.text);
+          } else if (labelled) {
+            checkQuantity = true;
+            warnings.push(name + ": check the original ingredient in the item details.");
+          } else {
+            verbatim.push(source.text);
+            if (part.amount && !source.optional && !source.alternative) warnings.push(source.text + ": kept the original measure.");
+          }
         } else if (measure.unspecified) {
           unspecified = true;
         } else {
@@ -794,8 +829,10 @@
       const amounts = [...totals.values()];
       const labels = amounts.map(({quantity,unit}) => shoppingAmountText(quantity,unit));
       if (unspecified && (labels.length || verbatim.length)) labels.push("an unspecified amount");
-      const text = !labels.length && verbatim.length === 1 ? verbatim[0] :
-        name + (labels.length || verbatim.length ? " · " + [...labels,...verbatim].join(" + ") : "");
+      const details = [...labels,...verbatim];
+      if (checkQuantity) details.push(details.length ? "check remaining quantity" : "check quantity");
+      const text = !checkQuantity && !labels.length && verbatim.length === 1 ? verbatim[0] :
+        name + (details.length ? " · " + details.join(" + ") : "");
       if (category === "other") warnings.push(name + ": check the shopping aisle.");
       return { id: "item-" + (i+1), name, category, text, amounts, sources, sourceIds: sources.map(source => source.id) };
     });
