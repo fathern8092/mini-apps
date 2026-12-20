@@ -1,17 +1,17 @@
 {
   "backupVersion": 1,
-  "capturedAt": "2026-12-13T16:15:49.941Z",
+  "capturedAt": "2026-12-20T08:28:08.586Z",
   "source": {
     "apiUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/recipes",
-    "revision": 124,
-    "recipeCount": 20,
-    "catalogueSha256": "f43b42c56102663f471e94850db9d3f44d2e6c12019e3df547a161f8cafbc227",
-    "toolCommit": "edb5a8e0172ef78d0f6fa004df1464931f9927f6"
+    "revision": 136,
+    "recipeCount": 22,
+    "catalogueSha256": "11ed5f851f4f68c5de78f200b44acc56faabb8c229efbc9b72a33cc319ea5582",
+    "toolCommit": "98471743a51997e65403249a9883346985d394ef"
   },
   "cookbook": {
     "path": "cookbook.json",
-    "sha256": "c8be75fed30819c055fd31b0657638c545158f455e17a1264f10251b2fd20325",
-    "bytes": 44416
+    "sha256": "ee6ad3005fb97e9b179b27ba978ebfd6c05aebf305a2a2ccb4c09654f0423926",
+    "bytes": 50856
   },
   "photos": [
     {
@@ -24,6 +24,19 @@
           "recipeId": "recipe-2657d0a3-0e3e-4eec-9c8e-64b97f57a162",
           "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a.webp",
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/03fac61d7659deee74d02f4428239e410f3d10e6aa09b64e60209d627eb7ce0a.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/0ebc551cda23d763c8f9c1d5a1c10e17e42fbecaeddd2467a32382dddf6711a9.webp",
+      "sha256": "0ebc551cda23d763c8f9c1d5a1c10e17e42fbecaeddd2467a32382dddf6711a9",
+      "bytes": 109278,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-c15c1f11-6085-4a21-a44f-89e51ca3f8c5",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/0ebc551cda23d763c8f9c1d5a1c10e17e42fbecaeddd2467a32382dddf6711a9.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/0ebc551cda23d763c8f9c1d5a1c10e17e42fbecaeddd2467a32382dddf6711a9.webp"
         }
       ]
     },
@@ -50,6 +63,32 @@
           "recipeId": "recipe-8d81c649-ebd3-4f1b-86de-a7f003a9362c",
           "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb.webp",
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/100b7199d04fe186cb0f61d2f335d7d774451b07d27f6b01d4468b4c4a7b51fb.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/12ff99933e2a8e3662f19f11ba819e4f42c399e7bb6c9621e8d40da99c8136fb.webp",
+      "sha256": "12ff99933e2a8e3662f19f11ba819e4f42c399e7bb6c9621e8d40da99c8136fb",
+      "bytes": 100542,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-6d4292c1-664b-415e-b434-d4c6e1956499",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/12ff99933e2a8e3662f19f11ba819e4f42c399e7bb6c9621e8d40da99c8136fb.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/12ff99933e2a8e3662f19f11ba819e4f42c399e7bb6c9621e8d40da99c8136fb.webp"
+        }
+      ]
+    },
+    {
+      "path": "photos/1e29c0d3533a320a7841a2d8545d5f4c5d6fe46d7e10e24f7c0de777b7317c3d.webp",
+      "sha256": "1e29c0d3533a320a7841a2d8545d5f4c5d6fe46d7e10e24f7c0de777b7317c3d",
+      "bytes": 122402,
+      "mimeType": "image/webp",
+      "sources": [
+        {
+          "recipeId": "recipe-ba8b29b2-11e3-4da2-af6e-871dfba4b58a",
+          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/1e29c0d3533a320a7841a2d8545d5f4c5d6fe46d7e10e24f7c0de777b7317c3d.webp",
+          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/1e29c0d3533a320a7841a2d8545d5f4c5d6fe46d7e10e24f7c0de777b7317c3d.webp"
         }
       ]
     },
@@ -128,19 +167,6 @@
           "recipeId": "recipe-52368a91-7ff9-4977-b41a-ed47fbb78a92",
           "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa.webp",
           "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/6d69deb037a945a5b8f2e2f5c7452ab324a0817112ab95e0db4e90a8283b5afa.webp"
-        }
-      ]
-    },
-    {
-      "path": "photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp",
-      "sha256": "761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af",
-      "bytes": 136336,
-      "mimeType": "image/webp",
-      "sources": [
-        {
-          "recipeId": "recipe-6d4292c1-664b-415e-b434-d4c6e1956499",
-          "url": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp",
-          "finalUrl": "https://family-table-recipes-dan.kindheartedscone1.chatgpt.site/api/photos/761e148dab7a91b2b8c6bfc1b4c9442afabe9ea1841a3d4df6613c54cb18d3af.webp"
         }
       ]
     },
@@ -275,5 +301,5 @@
       ]
     }
   ],
-  "contentDigest": "0486810f5278b0092ec525a3d0c9f11f1662b14e0d99af78a0764a8bd850bb5b"
+  "contentDigest": "9a01fb6968f64cf47aadbe9e52f159220cca22c70a50bb64566a6c97119e77e4"
 }
