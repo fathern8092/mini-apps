@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Picktone Guitar Tuner",
+  "name": "Picktone Guitar & Ukulele Tuner",
   "short_name": "Picktone",
-  "description": "Six-string tuning with your microphone or by ear.",
+  "description": "Tune guitar or high-G ukulele with your microphone or by ear.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
